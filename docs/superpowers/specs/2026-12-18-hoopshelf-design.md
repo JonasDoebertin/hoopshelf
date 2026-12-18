@@ -17,10 +17,12 @@ Die App läuft per Docker auf dem NAS des Haushalts. Andere sollen sie genauso l
 ### Hochladen und Erkennen
 
 - Sie zieht ein ZIP ins Browserfenster oder wählt es aus. Hoopshelf nimmt nur ZIP-Dateien an. Einen Import bestehender Ordner gibt es nicht: Sie lädt ihre vorhandenen Muster neu als ZIP aus den Shops herunter.
+- ZIPs werden einzeln nacheinander hochgeladen. Der erste Schwung sind etwa 50 ZIPs, dafür reicht das.
 - Die App packt das ZIP aus und sortiert den Inhalt in Stickdateien, Bilder, Anleitungen (PDF, Word) und Sonstiges.
 - Liegen weitere ZIPs im ZIP, packt die App sie mit aus. Viele Shops legen jedes Format als eigenes ZIP bei. (Vorschlag)
 - Hoopshelf speichert eine Prüfsumme jedes ZIPs und jeder Datei darin. Lädt sie ein ZIP hoch, das schon da ist, zeigt die App einen Hinweis mit Link zum vorhandenen Eintrag und legt keinen zweiten an. Manche Shops packen das ZIP bei jedem Download neu, dann passt die Prüfsumme des ZIPs nicht mehr. Stimmen Stickdateien mit denen eines vorhandenen Eintrags überein, warnt die App deshalb ebenfalls, lässt das Hochladen aber zu. (Vorschlag für das Verhalten und die Prüfsummen pro Datei. Besprochen ist, dass doppelte ZIPs per Prüfsumme erkannt werden.)
 - Nach dem Hochladen kommt eine Prüfseite mit Titelvorschlag, Titelbild, Kategorie, Tags und den erkannten Motiven. Sie korrigiert, was nicht stimmt, und speichert.
+- Verlässt sie die Prüfseite, ohne zu speichern, bleibt der Eintrag mit der Markierung "Zu prüfen" erhalten. Sie kann ihn später fertig prüfen oder verwerfen. So kann sie am Smartphone hochladen und am MacBook prüfen. (Vorschlag)
 
 ### Eintrag und Motive
 
@@ -28,6 +30,7 @@ Die App läuft per Docker auf dem NAS des Haushalts. Andere sollen sie genauso l
 - Ein Motiv fasst alle Dateien mit gleichem Namen und verschiedenen Endungen zusammen, zum Beispiel `A.exp`, `A.pes` und `A.jef`. Verschiedene Rahmengrößen eines Motivs haben meist verschiedene Dateinamen und werden deshalb eigene Motive. (Vorschlag)
 - Jedes Motiv hat eine Stichvorschau, Maße, Stichzahl, Farbanzahl, einen eigenen Kommentar und alle mitgelieferten Formate. Ein Kommentar wie "mit wasserlöslichem Vlies sticken" gilt so für alle Formate des Motivs.
 - Der Eintrag hat einen Titel, genau eine Kategorie, beliebig viele Tags und ein Textfeld für eigene Anleitungen und Notizen. Dazu gehören die Bilder aus dem ZIP, die Anleitungen und das Original-ZIP.
+- Die automatische Zuordnung von Dateien zu Motiven wird manchmal danebenliegen. Beim Prüfen und auch später kann sie deshalb eine Datei einem anderen Motiv zuordnen, Motive umbenennen, Dateien zwischen einem Motiv und "Sonstiges" verschieben und einzelne Dateien löschen. Zwei Motive legt sie zusammen, indem sie die Dateien des einen ins andere verschiebt. Das Original-ZIP bleibt dabei unverändert.
 - Alles lässt sich nach dem Speichern weiter bearbeiten. Ein Eintrag lässt sich nach einer Rückfrage samt Dateien löschen. (Vorschlag)
 
 ### Bilder und Vorschau
@@ -69,14 +72,18 @@ Die App läuft per Docker auf dem NAS des Haushalts. Andere sollen sie genauso l
 - Nach der Anmeldung bleibt der Browser lange angemeldet. (Vorschlag)
 - Die Oberfläche ist standardmäßig englisch und hat von Anfang an eine deutsche Übersetzung. Weitere Sprachen sollen sich später hinzufügen lassen, ohne den Code umzubauen.
 
-### Bedienung
+### Bedienung und Geräte
 
 - Die App soll sich flüssig anfühlen: keine neu ladenden Seiten, keine spürbaren Wartezeiten beim Navigieren, Filtern und Bearbeiten.
+- Das Hauptgerät ist ein MacBook mit Browser. Dort lädt sie die Stickdateien herunter und zieht sie auf einen USB-Stick, den sie in die Maschine steckt.
+- Hochladen und Prüfen müssen auch am Smartphone gehen: Muster kaufen, aufs Smartphone herunterladen und direkt als Eintrag anlegen. Am Smartphone läuft das Hochladen über die Dateiauswahl statt über Drag-and-drop.
+- Dateien vom Smartphone auf die Maschine zu bringen ist nicht nötig.
 - Wo etwas länger dauert, etwa beim Auspacken eines großen Sets und beim Zeichnen von 26 Vorschauen, zeigt die App den Fortschritt. (Vorschlag)
 
 ## Nicht-Ziele
 
 - Import bestehender Ordner.
+- Mehrere ZIPs auf einmal hochladen.
 - Benutzerkonten, Rechte, getrennte Bibliotheken für mehrere Personen.
 - Hierarchische Kategorien.
 - Andere Archivformate als ZIP, etwa RAR. (Vorschlag)
@@ -100,7 +107,9 @@ Auch wenn alles technisch läuft, ist Hoopshelf gescheitert, wenn
 - Zwei Volumes, die sich getrennt einhängen lassen:
   - `/data` enthält Datenbank, Vorschaubilder und Einstellungen. Klein und oft gelesen, gehört auf eine SSD.
   - `/library` enthält Original-ZIPs und entpackte Dateien. Groß, darf auf eine normale Festplatte.
-- Die App läuft auf einem NAS mit wenig Arbeitsspeicher und schwacher CPU. Das Image wird für amd64 und arm64 gebaut. (Vorschlag)
+- Zielsystem ist ein UGREEN DXP4800 (Intel N100, 8 GB RAM) mit Unraid. Das Image wird für amd64 gebaut, die übliche Architektur solcher NAS. Ein arm64-Image kommt dazu, wenn es ohne Mehraufwand geht. (Vorschlag für arm64)
+- Unraid lässt Container üblicherweise als Benutzer 99 und Gruppe 100 laufen. Damit die Dateien in `/library` auch über die Netzwerkfreigabe les- und schreibbar sind, lassen sich Benutzer- und Gruppen-ID per Umgebungsvariable setzen (`PUID`, `PGID`). (Vorschlag)
+- Neben einer `docker-compose.yml` gibt es eine Vorlage für Unraids Community Applications, damit die Installation dort ohne Handarbeit klappt. (Vorschlag)
 - Ohne KI-Einstellungen arbeitet die App komplett offline.
 - Hochgeladene ZIPs kommen aus dem Internet und sind nicht vertrauenswürdig. Pfade, die aus dem Zielordner herausführen, ZIP-Bomben und übergroße Dateien muss die App abfangen.
 - Ein Backup besteht aus beiden Volumes.
