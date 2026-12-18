@@ -19,7 +19,7 @@ Die App läuft per Docker auf dem NAS des Haushalts. Andere sollen sie genauso l
 - Sie zieht ein ZIP ins Browserfenster oder wählt es aus. Hoopshelf nimmt nur ZIP-Dateien an. Einen Import bestehender Ordner gibt es nicht: Sie lädt ihre vorhandenen Muster neu als ZIP aus den Shops herunter.
 - Die App packt das ZIP aus und sortiert den Inhalt in Stickdateien, Bilder, Anleitungen (PDF, Word) und Sonstiges.
 - Liegen weitere ZIPs im ZIP, packt die App sie mit aus. Viele Shops legen jedes Format als eigenes ZIP bei. (Vorschlag)
-- Hoopshelf speichert eine Prüfsumme jedes ZIPs. Lädt sie ein ZIP hoch, das schon da ist, zeigt die App einen Hinweis mit Link zum vorhandenen Eintrag und legt keinen zweiten an (Vorschlag für das Verhalten, die Erkennung ist besprochen).
+- Hoopshelf speichert eine Prüfsumme jedes ZIPs und jeder Datei darin. Lädt sie ein ZIP hoch, das schon da ist, zeigt die App einen Hinweis mit Link zum vorhandenen Eintrag und legt keinen zweiten an. Manche Shops packen das ZIP bei jedem Download neu, dann passt die Prüfsumme des ZIPs nicht mehr. Stimmen Stickdateien mit denen eines vorhandenen Eintrags überein, warnt die App deshalb ebenfalls, lässt das Hochladen aber zu. (Vorschlag für das Verhalten und die Prüfsummen pro Datei. Besprochen ist, dass doppelte ZIPs per Prüfsumme erkannt werden.)
 - Nach dem Hochladen kommt eine Prüfseite mit Titelvorschlag, Titelbild, Kategorie, Tags und den erkannten Motiven. Sie korrigiert, was nicht stimmt, und speichert.
 
 ### Eintrag und Motive
@@ -44,6 +44,7 @@ Die App läuft per Docker auf dem NAS des Haushalts. Andere sollen sie genauso l
 - Alle anderen Formate bleiben gespeichert, damit die Muster auch mit einer anderen Maschine nutzbar bleiben.
 - In der Übersicht zeigt jede Kachel, ob der Eintrag das bevorzugte Format enthält. (Vorschlag)
 - Herunterladen lassen sich das unveränderte Original-ZIP und jede einzelne Datei jedes Motivs in jedem Format.
+- Zusätzlich lassen sich alle Motive eines Eintrags im bevorzugten Format als ein ZIP herunterladen. Ein Alphabet mit 26 Buchstaben braucht so einen Klick statt 26. (Vorschlag)
 
 ### Übersicht, Suche und Ordnung
 
