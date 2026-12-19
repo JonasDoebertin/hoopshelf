@@ -5907,7 +5907,7 @@
                           "fontFamily": "$font-body",
                           "fontSize": 13,
                           "fontWeight": "600",
-                          "content": "Move “Schul_ABC_O (1).pes” to…",
+                          "content": "Move “ABC_O.pes” to…",
                           "textGrowth": "fixed-width"
                         },
                         {
@@ -13368,10 +13368,10 @@
                                               "content": "Format"
                                             },
                                             "Okhbv": {
-                                              "content": "Thumbs.db"
+                                              "content": "Shop-Link.url"
                                             },
                                             "czdmt": {
-                                              "content": "18 KB"
+                                              "content": "1 KB"
                                             },
                                             "cVEWb": {
                                               "enabled": false
@@ -15432,10 +15432,10 @@
                                               "content": "Format"
                                             },
                                             "Okhbv": {
-                                              "content": "Thumbs.db"
+                                              "content": "Shop-Link.url"
                                             },
                                             "czdmt": {
-                                              "content": "18 KB"
+                                              "content": "1 KB"
                                             },
                                             "cVEWb": {
                                               "enabled": false
@@ -17403,10 +17403,10 @@
                                               "content": "Format"
                                             },
                                             "Okhbv": {
-                                              "content": "Thumbs.db"
+                                              "content": "Shop-Link.url"
                                             },
                                             "czdmt": {
-                                              "content": "18 KB"
+                                              "content": "1 KB"
                                             },
                                             "cVEWb": {
                                               "enabled": false
@@ -18864,7 +18864,7 @@
                               "fontFamily": "$font-body",
                               "fontSize": 14,
                               "fontWeight": "normal",
-                              "content": "From Schulalphabet_Applikation.zip · 81 files · uploaded just now"
+                              "content": "From Schulalphabet_Applikation.zip · 80 files · uploaded just now"
                             }
                           ]
                         },
@@ -19105,7 +19105,7 @@
                                       "fontFamily": "$font-body",
                                       "fontSize": 14,
                                       "fontWeight": "normal",
-                                      "content": "26 detected · 79 files · EXP listed first"
+                                      "content": "27 detected · 78 files · EXP listed first"
                                     }
                                   ]
                                 },
@@ -19120,7 +19120,7 @@
                                   "width": "fill_container",
                                   "descendants": {
                                     "Y4mIca": {
-                                      "content": "2 designs need a look: Letter Q has two PES files and Letter O has none. “Schul_ABC_O (1).pes” probably belongs to O."
+                                      "content": "2 designs need a look: “ABC_O” has only a PES file, and Letter O has none. The file probably belongs to O."
                                     },
                                     "Y5MpX": {
                                       "content": "Show them"
@@ -19168,7 +19168,7 @@
                                       "name": "All Chip",
                                       "descendants": {
                                         "aFB7W": {
-                                          "content": "All 26"
+                                          "content": "All 27"
                                         }
                                       }
                                     },
@@ -19662,8 +19662,6 @@
                                           "ref": "yI6o3",
                                           "name": "Design Q",
                                           "width": "fill_container",
-                                          "stroke": "$warning-border",
-                                          "strokeWidth": 2,
                                           "descendants": {
                                             "yB3B9": {
                                               "inputs": {
@@ -19677,74 +19675,7 @@
                                               "content": "Letter Q"
                                             },
                                             "QDtRu": {
-                                              "content": "2 PES files",
-                                              "fill": "$warning",
-                                              "fontWeight": "600"
-                                            },
-                                            "rCd6n": {
-                                              "type": "frame",
-                                              "id": "xrFP2",
-                                              "name": "Row Files",
-                                              "gap": 6,
-                                              "alignItems": "center",
-                                              "children": [
-                                                {
-                                                  "id": "X4mnEs",
-                                                  "type": "ref",
-                                                  "ref": "II8S9",
-                                                  "variant": {
-                                                    "state": "preferred"
-                                                  },
-                                                  "name": "Chip EXP",
-                                                  "descendants": {
-                                                    "WLSjy": {
-                                                      "content": "EXP"
-                                                    }
-                                                  }
-                                                },
-                                                {
-                                                  "id": "JGaSI",
-                                                  "type": "ref",
-                                                  "ref": "II8S9",
-                                                  "variant": {
-                                                    "state": "default"
-                                                  },
-                                                  "name": "Chip PES",
-                                                  "descendants": {
-                                                    "fDmjY": {
-                                                      "content": "PES"
-                                                    }
-                                                  }
-                                                },
-                                                {
-                                                  "id": "bkeT0",
-                                                  "type": "ref",
-                                                  "ref": "II8S9",
-                                                  "variant": {
-                                                    "state": "open"
-                                                  },
-                                                  "name": "Chip PES",
-                                                  "descendants": {
-                                                    "pg8bP": {
-                                                      "content": "PES"
-                                                    }
-                                                  }
-                                                },
-                                                {
-                                                  "id": "fw6kd",
-                                                  "type": "ref",
-                                                  "ref": "II8S9",
-                                                  "variant": {
-                                                    "state": "default"
-                                                  },
-                                                  "name": "Chip VP3",
-                                                  "descendants": {
-                                                    "fDmjY": {
-                                                      "content": "VP3"
-                                                    }
-                                                  }
-                                                }
-                                              ]
+                                              "content": "4.6 x 5.0 cm · 3,318 st."
                                             }
                                           }
                                         },
@@ -19954,6 +19885,101 @@
                                               "content": "4.2 x 5.0 cm · 3,225 st."
                                             }
                                           }
+                                        },
+                                        {
+                                          "id": "tRM4K",
+                                          "type": "ref",
+                                          "ref": "yI6o3",
+                                          "name": "Design ABC_O",
+                                          "width": "fill_container",
+                                          "stroke": "$warning-border",
+                                          "strokeWidth": 2,
+                                          "descendants": {
+                                            "yB3B9": {
+                                              "inputs": {
+                                                "motif": "letter",
+                                                "letter": "O",
+                                                "c1": "#D9A42B",
+                                                "c2": "#8A8178"
+                                              }
+                                            },
+                                            "RyFIE": {
+                                              "content": "ABC_O"
+                                            },
+                                            "QDtRu": {
+                                              "fill": "$warning",
+                                              "content": "Only PES",
+                                              "fontWeight": "600"
+                                            },
+                                            "rCd6n": {
+                                              "type": "frame",
+                                              "id": "PZ674",
+                                              "name": "Row Files",
+                                              "gap": 6,
+                                              "alignItems": "center",
+                                              "children": [
+                                                {
+                                                  "id": "xNj1C",
+                                                  "type": "ref",
+                                                  "ref": "II8S9",
+                                                  "name": "Chip EXP",
+                                                  "variant": {
+                                                    "state": "preferred"
+                                                  },
+                                                  "enabled": false,
+                                                  "descendants": {
+                                                    "WLSjy": {
+                                                      "content": "EXP"
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "id": "btJ9Z",
+                                                  "type": "ref",
+                                                  "ref": "II8S9",
+                                                  "name": "Chip PES",
+                                                  "variant": {
+                                                    "state": "default"
+                                                  },
+                                                  "enabled": false,
+                                                  "descendants": {
+                                                    "fDmjY": {
+                                                      "content": "PES"
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "id": "X8ptG",
+                                                  "type": "ref",
+                                                  "ref": "II8S9",
+                                                  "name": "Chip PES",
+                                                  "variant": {
+                                                    "state": "open"
+                                                  },
+                                                  "descendants": {
+                                                    "pg8bP": {
+                                                      "content": "PES"
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "id": "b2Imw",
+                                                  "type": "ref",
+                                                  "ref": "II8S9",
+                                                  "name": "Chip VP3",
+                                                  "variant": {
+                                                    "state": "default"
+                                                  },
+                                                  "enabled": false,
+                                                  "descendants": {
+                                                    "fDmjY": {
+                                                      "content": "VP3"
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
                                         }
                                       ]
                                     }
@@ -20081,10 +20107,10 @@
                                               "content": "Format"
                                             },
                                             "Okhbv": {
-                                              "content": "Farbtabelle_Schulalphabet.pdf"
+                                              "content": "Garnfarben_Schulalphabet.txt"
                                             },
                                             "czdmt": {
-                                              "content": "96 KB"
+                                              "content": "2 KB"
                                             },
                                             "cVEWb": {
                                               "enabled": false
@@ -20108,10 +20134,10 @@
                                               "content": "Format"
                                             },
                                             "Okhbv": {
-                                              "content": "Thumbs.db"
+                                              "content": "Shop-Link.url"
                                             },
                                             "czdmt": {
-                                              "content": "18 KB"
+                                              "content": "1 KB"
                                             },
                                             "cVEWb": {
                                               "enabled": false
@@ -20214,7 +20240,7 @@
                                   "fontFamily": "$font-body",
                                   "fontSize": 14,
                                   "fontWeight": "600",
-                                  "content": "Images in this pattern · 1 photo, 26 stitch previews"
+                                  "content": "Images in this pattern · 1 photo, 27 stitch previews"
                                 },
                                 {
                                   "type": "frame",
@@ -20358,7 +20384,7 @@
                       "name": "File Menu Q",
                       "layoutPosition": "absolute",
                       "x": 610,
-                      "y": 1136,
+                      "y": 1856,
                       "descendants": {
                         "X8PWs": {
                           "enabled": false
@@ -20375,7 +20401,26 @@
                       "name": "Design Picker Q",
                       "layoutPosition": "absolute",
                       "x": 856,
-                      "y": 1120
+                      "y": 1840,
+                      "descendants": {
+                        "a4Zo0": {
+                          "content": "Move “ABC_O.pes” to…"
+                        },
+                        "UcbMG": {
+                          "inputs": {
+                            "motif": "letter",
+                            "letter": "O",
+                            "c1": "#5B7FC7",
+                            "c2": "#8A8178"
+                          }
+                        },
+                        "K0o2af": {
+                          "content": "ABC_O"
+                        },
+                        "wziR7": {
+                          "content": "current design, removed once empty"
+                        }
+                      }
                     }
                   ]
                 },
@@ -20431,7 +20476,7 @@
                               "fontFamily": "$font-body",
                               "fontSize": 14,
                               "fontWeight": "normal",
-                              "content": "26 · 79 files"
+                              "content": "27 · 78 files"
                             }
                           ]
                         },
@@ -20452,7 +20497,7 @@
                               "name": "All Chip",
                               "descendants": {
                                 "PtGgO": {
-                                  "content": "All 26"
+                                  "content": "All 27"
                                 }
                               }
                             },
@@ -20486,7 +20531,7 @@
                           "width": "fill_container",
                           "descendants": {
                             "Y4mIca": {
-                              "content": "Q has two PES files, O has none. One file probably belongs to O."
+                              "content": "“ABC_O” has only a PES file, and O has none. The file probably belongs to O."
                             },
                             "Y5MpX": {
                               "enabled": false
@@ -20551,23 +20596,23 @@
                               "id": "Nf88y",
                               "type": "ref",
                               "ref": "yI6o3",
-                              "name": "Design Q",
+                              "name": "Design ABC_O",
                               "width": "fill_container",
                               "stroke": "#00000000",
                               "descendants": {
                                 "yB3B9": {
                                   "inputs": {
                                     "motif": "letter",
-                                    "letter": "Q",
-                                    "c1": "#1E8C86",
+                                    "letter": "O",
+                                    "c1": "#D9A42B",
                                     "c2": "#8A8178"
                                   }
                                 },
                                 "RyFIE": {
-                                  "content": "Letter Q"
+                                  "content": "ABC_O"
                                 },
                                 "QDtRu": {
-                                  "content": "2 PES files",
+                                  "content": "Only PES",
                                   "fill": "$warning",
                                   "fontWeight": "600"
                                 },
@@ -20588,7 +20633,7 @@
                               "type": "ref",
                               "ref": "Cdfvn",
                               "name": "File EXP",
-                              "width": "fill_container",
+                              "width": "fill_container(358)",
                               "height": 44,
                               "padding": [
                                 0,
@@ -20597,6 +20642,7 @@
                                 10
                               ],
                               "fill": "$surface",
+                              "enabled": false,
                               "descendants": {
                                 "pitYM": {
                                   "variant": {
@@ -20623,7 +20669,7 @@
                               "type": "ref",
                               "ref": "Cdfvn",
                               "name": "File PES",
-                              "width": "fill_container",
+                              "width": "fill_container(358)",
                               "height": 44,
                               "padding": [
                                 0,
@@ -20632,6 +20678,7 @@
                                 10
                               ],
                               "fill": "$surface",
+                              "enabled": false,
                               "descendants": {
                                 "pitYM": {
                                   "variant": {
@@ -20674,7 +20721,7 @@
                                   }
                                 },
                                 "Okhbv": {
-                                  "content": "Schul_ABC_O (1).pes",
+                                  "content": "ABC_O.pes",
                                   "fontSize": 12
                                 },
                                 "czdmt": {
@@ -20693,7 +20740,7 @@
                               "type": "ref",
                               "ref": "Cdfvn",
                               "name": "File VP3",
-                              "width": "fill_container",
+                              "width": "fill_container(358)",
                               "height": 44,
                               "padding": [
                                 0,
@@ -20702,6 +20749,7 @@
                                 10
                               ],
                               "fill": "$surface",
+                              "enabled": false,
                               "descendants": {
                                 "pitYM": {
                                   "variant": {
@@ -20736,7 +20784,7 @@
                           "fontFamily": "$font-body",
                           "fontSize": 13,
                           "fontWeight": "normal",
-                          "content": "Showing 2 of 26 designs"
+                          "content": "Showing 2 of 27 designs"
                         }
                       ]
                     },
@@ -20770,12 +20818,12 @@
                       "y": 444,
                       "descendants": {
                         "RpqEC": {
-                          "content": "Schul_ABC_O (1).pes",
+                          "content": "ABC_O.pes",
                           "fontFamily": "$font-mono",
                           "fontSize": 16
                         },
                         "C52UW1": {
-                          "content": "In Letter Q · 52 KB · the name points to Letter O"
+                          "content": "Only file in “ABC_O” · 52 KB · the name points to Letter O"
                         },
                         "T70uC": {
                           "enabled": true,
@@ -20869,7 +20917,7 @@
                               "fontFamily": "$font-body",
                               "fontSize": 14,
                               "fontWeight": "normal",
-                              "content": "26 · 79 files"
+                              "content": "27 · 78 files"
                             }
                           ]
                         },
@@ -20890,7 +20938,7 @@
                               },
                               "descendants": {
                                 "PtGgO": {
-                                  "content": "All 26"
+                                  "content": "All 27"
                                 }
                               }
                             },
@@ -20924,7 +20972,7 @@
                           },
                           "descendants": {
                             "Y4mIca": {
-                              "content": "Q has two PES files, O has none. One file probably belongs to O."
+                              "content": "“ABC_O” has only a PES file, and O has none. The file probably belongs to O."
                             },
                             "Y5MpX": {
                               "enabled": false
@@ -20989,24 +21037,24 @@
                               "id": "xY7ho",
                               "type": "ref",
                               "ref": "yI6o3",
-                              "name": "Design Q",
+                              "name": "Design ABC_O",
                               "width": "fill_container",
                               "stroke": "#00000000",
                               "descendants": {
                                 "yB3B9": {
                                   "inputs": {
                                     "motif": "letter",
-                                    "letter": "Q",
-                                    "c1": "#1E8C86",
+                                    "letter": "O",
+                                    "c1": "#D9A42B",
                                     "c2": "#8A8178"
                                   }
                                 },
                                 "RyFIE": {
-                                  "content": "Letter Q"
+                                  "content": "ABC_O"
                                 },
                                 "QDtRu": {
                                   "fill": "$warning",
-                                  "content": "2 PES files",
+                                  "content": "Only PES",
                                   "fontWeight": "600"
                                 },
                                 "rCd6n": {
@@ -21026,7 +21074,7 @@
                               "type": "ref",
                               "ref": "Cdfvn",
                               "name": "File EXP",
-                              "width": "fill_container",
+                              "width": "fill_container(358)",
                               "height": 44,
                               "fill": "$surface",
                               "padding": [
@@ -21035,6 +21083,7 @@
                                 0,
                                 10
                               ],
+                              "enabled": false,
                               "descendants": {
                                 "pitYM": {
                                   "variant": {
@@ -21061,7 +21110,7 @@
                               "type": "ref",
                               "ref": "Cdfvn",
                               "name": "File PES",
-                              "width": "fill_container",
+                              "width": "fill_container(358)",
                               "height": 44,
                               "fill": "$surface",
                               "padding": [
@@ -21070,6 +21119,7 @@
                                 0,
                                 10
                               ],
+                              "enabled": false,
                               "descendants": {
                                 "pitYM": {
                                   "variant": {
@@ -21112,7 +21162,7 @@
                                   }
                                 },
                                 "Okhbv": {
-                                  "content": "Schul_ABC_O (1).pes",
+                                  "content": "ABC_O.pes",
                                   "fontSize": 12
                                 },
                                 "czdmt": {
@@ -21131,7 +21181,7 @@
                               "type": "ref",
                               "ref": "Cdfvn",
                               "name": "File VP3",
-                              "width": "fill_container",
+                              "width": "fill_container(358)",
                               "height": 44,
                               "fill": "$surface",
                               "padding": [
@@ -21140,6 +21190,7 @@
                                 0,
                                 10
                               ],
+                              "enabled": false,
                               "descendants": {
                                 "pitYM": {
                                   "variant": {
@@ -21174,7 +21225,7 @@
                           "fontFamily": "$font-body",
                           "fontSize": 13,
                           "fontWeight": "normal",
-                          "content": "Showing 2 of 26 designs"
+                          "content": "Showing 2 of 27 designs"
                         }
                       ]
                     },
@@ -21215,7 +21266,26 @@
                               "width": "fill_container",
                               "stroke": "#00000000",
                               "effect": [],
-                              "padding": 0
+                              "padding": 0,
+                              "descendants": {
+                                "a4Zo0": {
+                                  "content": "Move “ABC_O.pes” to…"
+                                },
+                                "UcbMG": {
+                                  "inputs": {
+                                    "motif": "letter",
+                                    "letter": "O",
+                                    "c1": "#5B7FC7",
+                                    "c2": "#8A8178"
+                                  }
+                                },
+                                "K0o2af": {
+                                  "content": "ABC_O"
+                                },
+                                "wziR7": {
+                                  "content": "current design, removed once empty"
+                                }
+                              }
                             }
                           ]
                         },
@@ -23392,10 +23462,10 @@
                                               "content": "Format"
                                             },
                                             "Okhbv": {
-                                              "content": "Thumbs.db"
+                                              "content": "Shop-Link.url"
                                             },
                                             "czdmt": {
-                                              "content": "18 KB"
+                                              "content": "1 KB"
                                             },
                                             "cVEWb": {
                                               "enabled": false
