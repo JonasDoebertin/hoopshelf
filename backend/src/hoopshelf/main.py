@@ -1,4 +1,6 @@
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -6,13 +8,27 @@ from fastapi.responses import JSONResponse
 
 from hoopshelf.api import health
 from hoopshelf.config import Config, load_config
+from hoopshelf.paths import Paths
 
 ALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    app.state.paths.ensure_directories()
+    yield
+
+
 def create_app(config: Config) -> FastAPI:
-    app = FastAPI(title="Hoopshelf", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(
+        title="Hoopshelf",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=lifespan,
+    )
     app.state.config = config
+    app.state.paths = Paths(config)
     app.include_router(health.router)
     register_api_not_found(app)
     if config.frontend_dir and config.frontend_dir.is_dir():
