@@ -1,7 +1,8 @@
 import re
+import time
 import zipfile
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from math import hypot
 from pathlib import Path
@@ -12,8 +13,10 @@ from pypdf import PdfReader
 MAX_DOCUMENT_BYTES = 50 * 1024**2
 MAX_PAGES = 50
 MAX_TEXT_CHARS = 200_000
+MAX_PDF_SECONDS = 20
 MAX_DOCX_ENTRIES = 1000
 MAX_DOCX_PART_BYTES = 20 * 1024**2
+MAX_DOCX_XML_PART_BYTES = 2 * 1024**2
 MAX_DOCX_UNPACKED_BYTES = 100 * 1024**2
 
 _MIN_HEADING_CHARS = 3
@@ -24,6 +27,7 @@ _GENERATED_TITLE = re.compile(
     r"(\.(doc|docx|pdf|indd)$)|(^microsoft word)|(^untitled$)", re.IGNORECASE
 )
 _DOCX_HEADING_STYLES = ("Title", "Heading")
+_DOCX_XML_SUFFIXES = (".xml", ".rels")
 
 
 @dataclass(frozen=True)
@@ -51,9 +55,10 @@ def read_document(path: Path) -> DocumentText | None:
     return read_pdf(path) if extension == ".pdf" else read_docx(path)
 
 
-def read_pdf(path: Path) -> DocumentText | None:
+def read_pdf(path: Path, clock: Callable[[], float] = time.monotonic) -> DocumentText | None:
+    """Read text and heading; pages after MAX_PDF_SECONDS of parsing are left out."""
     try:
-        return _parse_pdf(path)
+        return _parse_pdf(path, clock)
     except Exception:  # noqa: BLE001  (parsers raise anything on hostile input)
         return None
 
@@ -68,20 +73,28 @@ def read_docx(path: Path) -> DocumentText | None:
 
 
 def _is_plausibly_sized(path: Path) -> bool:
-    """Reject archives whose declared sizes promise a decompression bomb.
+    """Reject archives whose declared sizes promise a decompression bomb or a slow parse.
 
     zipfile stops reading a member at its declared size, so the declared sizes bound the parse.
+    XML parts get a lower cap because parsing costs far more per byte than storing media.
     """
     with zipfile.ZipFile(path) as archive:
         members = archive.infolist()
     return (
         len(members) <= MAX_DOCX_ENTRIES
-        and all(member.file_size <= MAX_DOCX_PART_BYTES for member in members)
+        and all(member.file_size <= _docx_part_limit(member.filename) for member in members)
         and sum(member.file_size for member in members) <= MAX_DOCX_UNPACKED_BYTES
     )
 
 
-def _parse_pdf(path: Path) -> DocumentText | None:
+def _docx_part_limit(name: str) -> int:
+    if name.lower().endswith(_DOCX_XML_SUFFIXES):
+        return MAX_DOCX_XML_PART_BYTES
+    return MAX_DOCX_PART_BYTES
+
+
+def _parse_pdf(path: Path, clock: Callable[[], float]) -> DocumentText | None:
+    deadline = clock() + MAX_PDF_SECONDS
     reader = PdfReader(path)
     if reader.is_encrypted and not reader.decrypt(""):
         return None
@@ -94,7 +107,7 @@ def _parse_pdf(path: Path) -> DocumentText | None:
         page_text = reader.pages[page_number].extract_text(visitor_text=visitor)
         texts.append(page_text)
         collected += len(page_text) + 1
-        if collected >= MAX_TEXT_CHARS:
+        if collected >= MAX_TEXT_CHARS or clock() >= deadline:
             break
     text = "\n".join(texts)[:MAX_TEXT_CHARS]
     heading = _largest_heading(chunks) or _metadata_heading(reader)
