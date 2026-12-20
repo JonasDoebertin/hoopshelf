@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
-import { api } from './client';
+import { api, REQUEST_HEADER_NAME, REQUEST_HEADER_VALUE } from './client';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }));
 
@@ -29,7 +29,7 @@ describe('api middleware', () => {
 
 		expect(fetchStub).toHaveBeenCalledTimes(2);
 		for (const [request] of fetchStub.mock.calls) {
-			expect(request.headers.get('X-Hoopshelf-Request')).toBe('1');
+			expect(request.headers.get(REQUEST_HEADER_NAME)).toBe(REQUEST_HEADER_VALUE);
 		}
 	});
 

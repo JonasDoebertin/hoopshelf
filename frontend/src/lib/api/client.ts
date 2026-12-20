@@ -4,6 +4,9 @@ import type { paths } from './schema';
 
 const lateBoundFetch: typeof fetch = (input, init) => globalThis.fetch(input, init);
 
+export const REQUEST_HEADER_NAME = 'X-Hoopshelf-Request';
+export const REQUEST_HEADER_VALUE = '1';
+
 const SIGN_IN_PATH = '/sign-in';
 
 function isOnSignInPage(): boolean {
@@ -13,7 +16,7 @@ function isOnSignInPage(): boolean {
 
 const hoopshelfMiddleware: Middleware = {
 	onRequest({ request }) {
-		request.headers.set('X-Hoopshelf-Request', '1');
+		request.headers.set(REQUEST_HEADER_NAME, REQUEST_HEADER_VALUE);
 		return request;
 	},
 	onResponse({ response }) {
