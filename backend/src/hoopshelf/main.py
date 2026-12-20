@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from starlette.routing import Match
 
 from hoopshelf.api import health, library, session
+from hoopshelf.api.caching import AddCacheHeaders
 from hoopshelf.api.errors import ApiError, register_error_handlers
 from hoopshelf.api.security import AddSecurityHeaders, RequireRequestHeader
 from hoopshelf.config import Config, load_config
@@ -43,6 +44,7 @@ def create_app(config: Config) -> FastAPI:
     register_error_handlers(app)
     app.add_middleware(RequireRequestHeader)
     app.add_middleware(AddSecurityHeaders)
+    app.add_middleware(AddCacheHeaders)
     for router in API_ROUTERS:
         app.include_router(router)
     register_api_not_found(app)
