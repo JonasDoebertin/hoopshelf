@@ -38,7 +38,7 @@ def test_unknown_api_path_is_a_json_404(frontend_client):
 
 
 def test_unknown_api_path_answers_every_method(frontend_client):
-    response = frontend_client.post("/api/nope")
+    response = frontend_client.post("/api/nope", headers={"X-Hoopshelf-Request": "1"})
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"
 
