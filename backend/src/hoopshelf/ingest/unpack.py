@@ -82,7 +82,7 @@ class _Scope:
     original_prefix: str
     folder: PurePosixPath
 
-    def original_path(self, relative: PurePosixPath) -> str:
+    def original_path(self, relative: PurePosixPath | str) -> str:
         if not self.original_prefix:
             return str(relative)
         return f"{self.original_prefix}/{relative}"
@@ -120,9 +120,9 @@ class _Unpacker:
     def _unpack_entry(self, archive: zipfile.ZipFile, info: zipfile.ZipInfo, scope: _Scope) -> None:
         name = _entry_name(info)
         if _is_directory(name):
-            _reject_parent_references(name)
+            _reject_parent_references(name, scope.original_path(name))
             return
-        relative = _relative_path(name)
+        relative = _relative_path(name, scope.original_path(name))
         if _is_symlink(info):
             return
         sanitized = PurePosixPath(*(sanitize_component(part) for part in relative.parts))
@@ -147,7 +147,7 @@ class _Unpacker:
     ) -> UnpackedFile:
         self._budget.check_declared_size(original_path, info.file_size, info.compress_size)
         stored_path = self._names.claim_file(base, relative)
-        destination = self._destination(stored_path)
+        destination = self._destination(stored_path, original_path)
         size, sha256 = self._copy(archive, info, original_path, destination)
         self._budget.add_to_disk(size)
         return UnpackedFile(original_path, stored_path, size, sha256)
@@ -176,10 +176,10 @@ class _Unpacker:
             raise
         return written, digest.hexdigest()
 
-    def _destination(self, stored_path: PurePosixPath) -> Path:
+    def _destination(self, stored_path: PurePosixPath, original_path: str) -> Path:
         destination = self._root.joinpath(*stored_path.parts)
         if not destination.resolve().is_relative_to(self._root):
-            raise IngestError("unsafe_path", {"name": str(stored_path)})
+            raise IngestError("unsafe_path", {"name": original_path})
         return destination
 
     def _should_expand(self, unpacked: UnpackedFile, nested_depth: int) -> bool:
@@ -190,7 +190,7 @@ class _Unpacker:
     def _expand_or_keep(self, nested: UnpackedFile, archive_stem: str, depth: int) -> None:
         folder_name = sanitize_component(archive_stem)
         folder = self._names.claim_new_folder(nested.stored_path.parent, folder_name)
-        archive_path = self._destination(nested.stored_path)
+        archive_path = self._destination(nested.stored_path, nested.original_path)
         checkpoint = _Checkpoint(len(self._files), self._skipped_system_files)
         try:
             with _open_archive(archive_path, self._budget) as archive:
@@ -198,21 +198,23 @@ class _Unpacker:
         except IngestError as error:
             if error.code not in _NOT_EXPANDABLE:
                 raise
-            self._roll_back(folder, checkpoint)
+            self._roll_back(folder, nested.original_path, checkpoint)
             self._files.append(nested)
             return
         archive_path.unlink()
         self._names.release(nested.stored_path)
         self._budget.remove_from_disk(nested.size_bytes)
 
-    def _roll_back(self, folder: PurePosixPath, checkpoint: _Checkpoint) -> None:
+    def _roll_back(
+        self, folder: PurePosixPath, original_path: str, checkpoint: _Checkpoint
+    ) -> None:
         removed = self._files[checkpoint.file_count :]
         del self._files[checkpoint.file_count :]
         self._skipped_system_files = checkpoint.skipped_system_files
         rolled_back_bytes = sum(file.size_bytes for file in removed)
         self._budget.remove_from_disk(rolled_back_bytes)
         self._budget.discard_written(rolled_back_bytes)
-        shutil.rmtree(self._destination(folder), ignore_errors=True)
+        shutil.rmtree(self._destination(folder, original_path), ignore_errors=True)
         self._names.forget_folder(folder)
 
 
@@ -323,16 +325,16 @@ def _is_directory(name: str) -> bool:
     return name.endswith(("/", "\\"))
 
 
-def _reject_parent_references(name: str) -> None:
+def _reject_parent_references(name: str, original_path: str) -> None:
     if ".." in _PATH_SEPARATORS.split(name):
-        raise IngestError("unsafe_path", {"name": name})
+        raise IngestError("unsafe_path", {"name": original_path})
 
 
-def _relative_path(name: str) -> PurePosixPath:
+def _relative_path(name: str, original_path: str) -> PurePosixPath:
     try:
         return safe_relative_path(name)
     except UnsafePath as error:
-        raise IngestError("unsafe_path", {"name": name}) from error
+        raise IngestError("unsafe_path", {"name": original_path}) from error
 
 
 def _is_symlink(info: zipfile.ZipInfo) -> bool:

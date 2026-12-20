@@ -882,3 +882,39 @@ def test_nested_archive_after_a_plain_folder_of_the_same_name_gets_its_own_folde
         "PES/A.pes": "PES/A.pes",
         "PES.zip/A.pes": "PES (2)/A.pes",
     }
+
+
+def _unsafe_path_name(tmp_path: Path, archive: ZipBuilder, target: Path) -> str:
+    with pytest.raises(IngestError) as caught:
+        _unpack(tmp_path, archive, target)
+    assert caught.value.code == "unsafe_path"
+    return caught.value.params["name"]
+
+
+def test_unsafe_path_names_include_the_nested_archive(tmp_path, target):
+    inner = ZipBuilder().add("A.pes", b"a").add("../evil.pes", b"x")
+
+    name = _unsafe_path_name(tmp_path, ZipBuilder().add_nested("PES.zip", inner), target)
+
+    assert name == "PES.zip/../evil.pes"
+
+
+def test_unsafe_path_names_are_shortened_and_free_of_control_characters(tmp_path, target):
+    archive = ZipBuilder().add("../" + "x\x01\x1b" * 300, b"x")
+
+    name = _unsafe_path_name(tmp_path, archive, target)
+
+    assert len(name) == 200
+    assert name.startswith("../x_")
+    assert all(character.isprintable() for character in name)
+
+
+def test_names_of_other_errors_are_shortened_too(tmp_path, target):
+    long_name = "n" * 1000 + ".pes"
+    archive = ZipBuilder().add(long_name, _noise(200))
+
+    with pytest.raises(IngestError) as caught:
+        _unpack(tmp_path, archive, target, max_file_bytes=100)
+
+    assert caught.value.code == "file_too_large"
+    assert len(caught.value.params["name"]) == 200
