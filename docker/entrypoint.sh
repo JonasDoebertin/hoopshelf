@@ -12,4 +12,4 @@ mkdir -p /data /library
 chown "$PUID:$PGID" /library
 chown -R "$PUID:$PGID" /data
 
-exec setpriv --reuid "$PUID" --regid "$PGID" --clear-groups "$@"
+exec setpriv --no-new-privs --reuid "$PUID" --regid "$PGID" --clear-groups "$@"
