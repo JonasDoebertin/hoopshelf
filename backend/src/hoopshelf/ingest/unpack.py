@@ -1,0 +1,326 @@
+import errno
+import hashlib
+import lzma
+import re
+import shutil
+import stat
+import zipfile
+import zlib
+from collections import defaultdict
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from typing import BinaryIO
+
+from hoopshelf.ingest.errors import IngestError
+from hoopshelf.ingest.limits import IngestLimits, UnpackBudget
+from hoopshelf.ingest.zipnames import (
+    UnsafePath,
+    decode_zip_name,
+    is_system_file,
+    numbered_component,
+    raw_name,
+    safe_relative_path,
+    sanitize_component,
+)
+
+CHUNK_BYTES = 64 * 1024
+
+_UTF8_FLAG = 0x800
+_ENCRYPTED_FLAG = 0x1
+_ZIP_SIGNATURE = b"PK"
+_ARCHIVE_SUFFIX = ".zip"
+_PATH_SEPARATORS = re.compile(r"[\\/]")
+_OPEN_ERRORS = (zipfile.BadZipFile, UnicodeDecodeError, ValueError, EOFError)
+_READ_ERRORS = (
+    zipfile.BadZipFile,
+    zlib.error,
+    lzma.LZMAError,
+    EOFError,
+    OSError,
+    ValueError,
+    NotImplementedError,
+)
+_NOT_EXPANDABLE = frozenset({"not_a_zip", "damaged_zip", "encrypted_zip"})
+_DEFAULT_LIMITS = IngestLimits()
+
+
+@dataclass(frozen=True)
+class UnpackedFile:
+    original_path: str
+    stored_path: PurePosixPath
+    size_bytes: int
+    sha256: str
+
+
+@dataclass(frozen=True)
+class UnpackResult:
+    files: tuple[UnpackedFile, ...]
+    skipped_system_files: int
+
+
+def unpack_zip(
+    zip_path: Path, target_dir: Path, limits: IngestLimits = _DEFAULT_LIMITS
+) -> UnpackResult:
+    """Unpack an untrusted archive into target_dir, which is removed again on any error."""
+    _require_empty_target(target_dir)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        return _Unpacker(target_dir, limits).unpack(zip_path)
+    except BaseException:
+        shutil.rmtree(target_dir, ignore_errors=True)
+        raise
+
+
+def _require_empty_target(target_dir: Path) -> None:
+    if target_dir.exists() and any(target_dir.iterdir()):
+        raise ValueError(f"Target folder is not empty: {target_dir}")
+
+
+@dataclass(frozen=True)
+class _Scope:
+    depth: int
+    original_prefix: str
+    folder: PurePosixPath
+
+    def original_path(self, relative: PurePosixPath) -> str:
+        if not self.original_prefix:
+            return str(relative)
+        return f"{self.original_prefix}/{relative}"
+
+
+@dataclass(frozen=True)
+class _Checkpoint:
+    file_count: int
+    skipped_system_files: int
+
+
+class _Unpacker:
+    def __init__(self, target_dir: Path, limits: IngestLimits) -> None:
+        self._root = target_dir.resolve()
+        self._budget = UnpackBudget(limits)
+        self._names = _FolderNames()
+        self._files: list[UnpackedFile] = []
+        self._skipped_system_files = 0
+
+    def unpack(self, zip_path: Path) -> UnpackResult:
+        with _open_archive(zip_path) as archive:
+            self._unpack_archive(archive, _Scope(1, "", PurePosixPath()))
+        return UnpackResult(tuple(self._files), self._skipped_system_files)
+
+    def _unpack_archive(self, archive: zipfile.ZipFile, scope: _Scope) -> None:
+        entries = archive.infolist()
+        self._budget.count_entries(len(entries))
+        _reject_encrypted(entries)
+        for info in entries:
+            self._unpack_entry(archive, info, scope)
+
+    def _unpack_entry(self, archive: zipfile.ZipFile, info: zipfile.ZipInfo, scope: _Scope) -> None:
+        name = _entry_name(info)
+        if _is_directory(name):
+            _reject_parent_references(name)
+            return
+        relative = _relative_path(name)
+        if _is_symlink(info):
+            return
+        sanitized = PurePosixPath(*(sanitize_component(part) for part in relative.parts))
+        if is_system_file(relative) or is_system_file(sanitized):
+            self._skipped_system_files += 1
+            return
+        unpacked = self._write_entry(
+            archive, info, scope.original_path(relative), scope.folder / sanitized
+        )
+        if self._should_expand(unpacked, scope.depth + 1):
+            self._expand_or_keep(unpacked, sanitized.stem, scope.depth + 1)
+        else:
+            self._files.append(unpacked)
+
+    def _write_entry(
+        self,
+        archive: zipfile.ZipFile,
+        info: zipfile.ZipInfo,
+        original_path: str,
+        wanted: PurePosixPath,
+    ) -> UnpackedFile:
+        self._budget.check_declared_size(original_path, info.file_size, info.compress_size)
+        stored_path = self._names.claim_file(wanted)
+        destination = self._destination(stored_path)
+        size, sha256 = self._copy(archive, info, original_path, destination)
+        self._budget.add_to_disk(size)
+        return UnpackedFile(original_path, stored_path, size, sha256)
+
+    def _copy(
+        self,
+        archive: zipfile.ZipFile,
+        info: zipfile.ZipInfo,
+        original_path: str,
+        destination: Path,
+    ) -> tuple[int, str]:
+        digest = hashlib.sha256()
+        written = 0
+        with (
+            _open_entry(archive, info, original_path) as source,
+            _create_file(destination, original_path) as sink,
+        ):
+            for chunk in _chunks(source, original_path):
+                written += len(chunk)
+                self._budget.check_written_size(original_path, written, info.compress_size)
+                sink.write(chunk)
+                digest.update(chunk)
+        return written, digest.hexdigest()
+
+    def _destination(self, stored_path: PurePosixPath) -> Path:
+        destination = self._root.joinpath(*stored_path.parts)
+        if not destination.resolve().is_relative_to(self._root):
+            raise IngestError("unsafe_path", {"name": str(stored_path)})
+        return destination
+
+    def _should_expand(self, unpacked: UnpackedFile, nested_depth: int) -> bool:
+        if unpacked.stored_path.suffix.lower() != _ARCHIVE_SUFFIX:
+            return False
+        return self._budget.admit_nested_archive(nested_depth)
+
+    def _expand_or_keep(self, nested: UnpackedFile, archive_stem: str, depth: int) -> None:
+        folder_name = sanitize_component(archive_stem)
+        folder = self._names.claim_new_folder(nested.stored_path.parent, folder_name)
+        archive_path = self._destination(nested.stored_path)
+        checkpoint = _Checkpoint(len(self._files), self._skipped_system_files)
+        try:
+            with _open_archive(archive_path) as archive:
+                self._unpack_archive(archive, _Scope(depth, nested.original_path, folder))
+        except IngestError as error:
+            if error.code not in _NOT_EXPANDABLE:
+                raise
+            self._roll_back(folder, checkpoint)
+            self._files.append(nested)
+            return
+        archive_path.unlink()
+        self._names.release(nested.stored_path)
+        self._budget.remove_from_disk(nested.size_bytes)
+
+    def _roll_back(self, folder: PurePosixPath, checkpoint: _Checkpoint) -> None:
+        removed = self._files[checkpoint.file_count :]
+        del self._files[checkpoint.file_count :]
+        self._skipped_system_files = checkpoint.skipped_system_files
+        self._budget.remove_from_disk(sum(file.size_bytes for file in removed))
+        shutil.rmtree(self._destination(folder), ignore_errors=True)
+        self._names.forget_folder(folder)
+
+
+@dataclass(frozen=True)
+class _TakenName:
+    name: str
+    is_folder: bool
+
+
+class _FolderNames:
+    """Names in use per stored folder, compared without case so no file overwrites another."""
+
+    def __init__(self) -> None:
+        self._taken: defaultdict[PurePosixPath, dict[str, _TakenName]] = defaultdict(dict)
+
+    def claim_file(self, wanted: PurePosixPath) -> PurePosixPath:
+        folder = PurePosixPath()
+        for part in wanted.parent.parts:
+            folder = folder / self._enter_folder(folder, part)
+        return folder / self._claim(folder, wanted.name, is_folder=False)
+
+    def claim_new_folder(self, parent: PurePosixPath, name: str) -> PurePosixPath:
+        return parent / self._claim(parent, name, is_folder=True)
+
+    def release(self, path: PurePosixPath) -> None:
+        del self._taken[path.parent][path.name.casefold()]
+
+    def forget_folder(self, folder: PurePosixPath) -> None:
+        self.release(folder)
+        for known in [known for known in self._taken if known.is_relative_to(folder)]:
+            del self._taken[known]
+
+    def _enter_folder(self, parent: PurePosixPath, name: str) -> str:
+        taken = self._taken[parent].get(name.casefold())
+        if taken is not None and taken.is_folder:
+            return taken.name
+        return self._claim(parent, name, is_folder=True)
+
+    def _claim(self, parent: PurePosixPath, name: str, *, is_folder: bool) -> str:
+        taken = self._taken[parent]
+        candidate = name
+        number = 1
+        while candidate.casefold() in taken:
+            number += 1
+            candidate = numbered_component(name, number)
+        taken[candidate.casefold()] = _TakenName(candidate, is_folder)
+        return candidate
+
+
+def _open_archive(path: Path) -> zipfile.ZipFile:
+    try:
+        return zipfile.ZipFile(path)
+    except _OPEN_ERRORS as error:
+        code = "damaged_zip" if _starts_like_zip(path) else "not_a_zip"
+        raise IngestError(code) from error
+
+
+def _starts_like_zip(path: Path) -> bool:
+    with path.open("rb") as file:
+        return file.read(len(_ZIP_SIGNATURE)) == _ZIP_SIGNATURE
+
+
+def _reject_encrypted(entries: list[zipfile.ZipInfo]) -> None:
+    if any(info.flag_bits & _ENCRYPTED_FLAG for info in entries):
+        raise IngestError("encrypted_zip")
+
+
+def _entry_name(info: zipfile.ZipInfo) -> str:
+    try:
+        return decode_zip_name(raw_name(info), bool(info.flag_bits & _UTF8_FLAG))
+    except UnsafePath as error:
+        raise IngestError("damaged_zip") from error
+
+
+def _is_directory(name: str) -> bool:
+    return name.endswith(("/", "\\"))
+
+
+def _reject_parent_references(name: str) -> None:
+    if ".." in _PATH_SEPARATORS.split(name):
+        raise IngestError("unsafe_path", {"name": name})
+
+
+def _relative_path(name: str) -> PurePosixPath:
+    try:
+        return safe_relative_path(name)
+    except UnsafePath as error:
+        raise IngestError("unsafe_path", {"name": name}) from error
+
+
+def _is_symlink(info: zipfile.ZipInfo) -> bool:
+    return stat.S_ISLNK(info.external_attr >> 16)
+
+
+def _open_entry(archive: zipfile.ZipFile, info: zipfile.ZipInfo, original_path: str) -> BinaryIO:
+    try:
+        return archive.open(info)
+    except _READ_ERRORS as error:
+        raise IngestError("damaged_zip", {"name": original_path}) from error
+
+
+def _create_file(destination: Path, original_path: str) -> BinaryIO:
+    try:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        return destination.open("xb")
+    except OSError as error:
+        if error.errno == errno.ENAMETOOLONG:
+            raise IngestError("unsafe_path", {"name": original_path}) from error
+        raise
+
+
+def _chunks(source: BinaryIO, original_path: str) -> Iterator[bytes]:
+    while True:
+        try:
+            chunk = source.read(CHUNK_BYTES)
+        except _READ_ERRORS as error:
+            raise IngestError("damaged_zip", {"name": original_path}) from error
+        if not chunk:
+            return
+        yield chunk

@@ -83,16 +83,33 @@ def sanitize_component(name: str) -> str:
     return _shorten(cleaned)
 
 
+def numbered_component(name: str, number: int) -> str:
+    stem, extension = _split_extension(name)
+    suffix = f" ({number})"
+    stem_budget = _MAX_COMPONENT_BYTES - len(extension.encode()) - len(suffix.encode())
+    if stem_budget < 1:
+        stem, extension = name, ""
+        stem_budget = _MAX_COMPONENT_BYTES - len(suffix.encode())
+    return _truncate(stem, stem_budget) + suffix + extension
+
+
 def _shorten(name: str) -> str:
     if len(name.encode()) <= _MAX_COMPONENT_BYTES:
         return name
-    stem, dot, extension = name.rpartition(".")
-    if not dot or not stem:
-        stem, extension = name, ""
-    else:
-        extension = f".{extension}"
+    stem, extension = _split_extension(name)
     stem_budget = _MAX_COMPONENT_BYTES - len(extension.encode())
     if stem_budget < 1:
         stem, extension, stem_budget = name, "", _MAX_COMPONENT_BYTES
-    shortened = stem.encode()[:stem_budget].decode(errors="ignore").rstrip(". ")
+    shortened = _truncate(stem, stem_budget).rstrip(". ")
     return (shortened or "_") + extension
+
+
+def _split_extension(name: str) -> tuple[str, str]:
+    stem, dot, extension = name.rpartition(".")
+    if not dot or not stem:
+        return name, ""
+    return stem, f".{extension}"
+
+
+def _truncate(text: str, max_bytes: int) -> str:
+    return text.encode()[:max_bytes].decode(errors="ignore")

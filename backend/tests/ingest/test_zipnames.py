@@ -9,6 +9,7 @@ from hoopshelf.ingest.zipnames import (
     UnsafePath,
     decode_zip_name,
     is_system_file,
+    numbered_component,
     raw_name,
     safe_relative_path,
     sanitize_component,
@@ -158,3 +159,28 @@ def test_shortens_on_character_boundaries():
 
 def test_shortens_names_without_extension():
     assert len(sanitize_component("x" * 300).encode()) == 200
+
+
+@pytest.mark.parametrize(
+    ("name", "number", "expected"),
+    [
+        ("a.pes", 2, "a (2).pes"),
+        ("README", 3, "README (3)"),
+        (".hidden", 2, ".hidden (2)"),
+        ("x.tar.gz", 2, "x.tar (2).gz"),
+    ],
+)
+def test_numbers_names_before_the_extension(name, number, expected):
+    assert numbered_component(name, number) == expected
+
+
+def test_numbered_names_stay_within_the_length_limit():
+    numbered = numbered_component(sanitize_component("ä" * 150 + ".pes"), 12)
+    assert len(numbered.encode()) <= 200
+    assert numbered.endswith(" (12).pes")
+
+
+def test_numbered_names_with_overlong_extensions_stay_within_the_length_limit():
+    numbered = numbered_component("a." + "x" * 198, 2)
+    assert len(numbered.encode()) <= 200
+    assert numbered.endswith(" (2)")
