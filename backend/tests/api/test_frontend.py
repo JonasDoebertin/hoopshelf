@@ -51,3 +51,15 @@ def test_unknown_api_path_is_a_json_404_without_a_frontend(client):
     response = client.get("/api/nope", headers=HTML)
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+def test_builtin_docs_paths_fall_back_to_the_app(frontend_client, path):
+    response = frontend_client.get(path, headers=HTML)
+    assert response.status_code == 200
+    assert "shell" in response.text
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+def test_builtin_docs_paths_are_not_served_without_a_frontend(client, path):
+    assert client.get(path, headers=HTML).status_code == 404

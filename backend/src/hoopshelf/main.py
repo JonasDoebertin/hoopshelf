@@ -11,7 +11,7 @@ ALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 
 
 def create_app(config: Config) -> FastAPI:
-    app = FastAPI(title="Hoopshelf")
+    app = FastAPI(title="Hoopshelf", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.config = config
     app.include_router(health.router)
     register_api_not_found(app)
