@@ -16,6 +16,7 @@ from hoopshelf.db.migrate import migrate
 from hoopshelf.paths import Paths
 
 ALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
+API_ROOT_PATH = "/api"
 API_CATCH_ALL_PATH = "/api/{rest:path}"
 API_ROUTERS = [health.router, session.router, library.router]
 
@@ -54,19 +55,26 @@ def create_app(config: Config) -> FastAPI:
 
 
 def register_api_not_found(app: FastAPI) -> None:
-    @app.api_route(API_CATCH_ALL_PATH, methods=ALL_METHODS, include_in_schema=False)
     def unknown_api_path(request: Request) -> None:
-        allowed_methods = methods_of_other_routes_matching_path(request)
+        allowed_methods = sorted(methods_of_other_routes_matching_path(request))
         if allowed_methods:
-            raise ApiError(405, "method_not_allowed", {"allowed": sorted(allowed_methods)})
+            raise ApiError(
+                405,
+                "method_not_allowed",
+                {"allowed": allowed_methods},
+                headers={"Allow": ", ".join(allowed_methods)},
+            )
         raise ApiError(404, "not_found")
+
+    for path in (API_ROOT_PATH, API_CATCH_ALL_PATH):
+        app.add_api_route(path, unknown_api_path, methods=ALL_METHODS, include_in_schema=False)
 
 
 def methods_of_other_routes_matching_path(request: Request) -> set[str]:
     return {
         method
         for route in request.app.routes
-        if getattr(route, "path", None) != API_CATCH_ALL_PATH
+        if getattr(route, "path", None) not in (API_ROOT_PATH, API_CATCH_ALL_PATH)
         for method in ALL_METHODS
         if route.matches({**request.scope, "method": method})[0] == Match.FULL
     }

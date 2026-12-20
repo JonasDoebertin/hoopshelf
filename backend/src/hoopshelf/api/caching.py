@@ -3,18 +3,22 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from hoopshelf.api.security import is_api_path
 
+NO_STORE = "no-store"
+REVALIDATE = "no-cache"
 IMMUTABLE_ASSET_PREFIX = "/_app/immutable/"
 SUCCESS_STATUSES = frozenset({200, 304})
 
 
 def cache_policy(path: str, status_code: int, content_type: str) -> str | None:
     if is_api_path(path):
-        return "no-store"
+        return NO_STORE
     if content_type.startswith("text/html"):
-        return "no-cache"
-    if path.startswith(IMMUTABLE_ASSET_PREFIX) and status_code in SUCCESS_STATUSES:
+        return REVALIDATE
+    if status_code not in SUCCESS_STATUSES:
+        return None
+    if path.startswith(IMMUTABLE_ASSET_PREFIX):
         return "public, max-age=31536000, immutable"
-    return None
+    return REVALIDATE
 
 
 class AddCacheHeaders:

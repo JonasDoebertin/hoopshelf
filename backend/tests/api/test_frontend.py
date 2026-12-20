@@ -15,6 +15,8 @@ def frontend_client(config, tmp_path):
     (frontend_dir / "index.html").write_text("<title>shell</title>")
     (frontend_dir / "_app" / "immutable").mkdir()
     (frontend_dir / "_app" / "immutable" / "chunk.js").write_text("console.log('chunk')")
+    (frontend_dir / "_app" / "version.json").write_text('{"version": "1"}')
+    (frontend_dir / "robots.txt").write_text("User-agent: *")
     (frontend_dir / "_app" / "app.js").write_text("console.log('app')")
     return TestClient(create_app(replace(config, frontend_dir=frontend_dir)))
 
@@ -95,3 +97,17 @@ def test_frontend_responses_carry_the_security_headers(frontend_client):
         assert (
             frontend_client.get(path, headers=HTML).headers["x-content-type-options"] == "nosniff"
         )
+
+
+@pytest.mark.parametrize("path", ["/robots.txt", "/_app/version.json", "/_app/app.js"])
+def test_other_static_files_are_revalidated(frontend_client, path):
+    response = frontend_client.get(path)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-cache"
+
+
+def test_not_modified_static_files_keep_the_revalidate_header(frontend_client):
+    first = frontend_client.get("/robots.txt")
+    second = frontend_client.get("/robots.txt", headers={"if-none-match": first.headers["etag"]})
+    assert second.status_code == 304
+    assert second.headers["cache-control"] == "no-cache"

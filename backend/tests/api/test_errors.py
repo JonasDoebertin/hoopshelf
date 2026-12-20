@@ -66,6 +66,16 @@ def test_unexpected_error_still_carries_security_headers(error_client):
     assert response.headers["x-content-type-options"] == "nosniff"
 
 
+def test_unexpected_error_is_never_stored(error_client):
+    assert error_client.get("/api/_test/crash").headers["cache-control"] == "no-store"
+
+
+def test_bare_api_path_is_a_json_404(client):
+    response = client.get("/api")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"
+
+
 def test_unknown_api_path_is_a_json_404(client):
     response = client.get("/api/nope")
     assert response.status_code == 404
@@ -75,6 +85,7 @@ def test_unknown_api_path_is_a_json_404(client):
 def test_wrong_method_on_a_real_route_is_a_405(client):
     response = client.post("/api/health")
     assert response.status_code == 405
+    assert response.headers["allow"] == "GET"
     assert response.json() == {
         "error": {"code": "method_not_allowed", "params": {"allowed": ["GET"]}}
     }
