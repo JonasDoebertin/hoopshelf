@@ -22,11 +22,15 @@ export default defineConfig({
 					'connect-src': ['self'],
 					'frame-src': ['self'],
 					'object-src': ['none'],
-					'base-uri': ['self']
+					'base-uri': ['self'],
+					'form-action': ['self']
 				}
 			}
 		})
 	],
+	build: {
+		assetsInlineLimit: 0
+	},
 	server: {
 		proxy: { '/api': 'http://127.0.0.1:8000' }
 	},
