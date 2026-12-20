@@ -64,7 +64,7 @@ def test_transaction_rolls_back_on_error(conn):
 
 def test_failed_migration_leaves_no_partial_schema(tmp_path, monkeypatch):
     broken = "CREATE TABLE half (id INTEGER);\nCREATE TABLE half (id INTEGER);"
-    monkeypatch.setattr(migrate_module, "pending_migrations", lambda current: [(1, broken)])
+    monkeypatch.setattr(migrate_module, "numbered_migrations", lambda: [(1, broken)])
     conn = connect(tmp_path / "test.db")
 
     with pytest.raises(sqlite3.OperationalError):
