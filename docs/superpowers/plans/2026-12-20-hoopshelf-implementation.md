@@ -174,7 +174,7 @@ Versions and APIs were checked on 2026-12-20 with Context7 and the package regis
 
 ### Settings and access
 
-- **D-43 Settings.** Key and JSON value rows in table `settings`. Defaults: preferred format `EXP`, language `en`, no password, AI off.
+- **D-43 Settings.** Key and JSON value rows in table `settings`. Defaults: preferred format `PES`, language `en`, no password, AI off. PES is the format most home machines read; the owner's install switches to EXP once in the settings. Tests and end-to-end specs that reproduce the mocks, which show EXP as the preferred format, set EXP first: the backend fixture `exp_preferred` and the Playwright helper `preferFormat(page, 'EXP')` in the global setup.
 - **D-44 Password and sessions.** `HOOPSHELF_PASSWORD` wins and locks the setting. A password set in the UI is stored as an scrypt hash. Sessions are random tokens stored hashed in table `sessions`, valid 365 days and extended on use. Cookie: `HttpOnly`, `SameSite=Lax`, `Secure` when the request came over HTTPS. Changing or removing the password ends all other sessions. More than five wrong attempts per minute answer with 429.
 - **D-45 Request hardening.** Every API request that changes state must carry the header `X-Hoopshelf-Request: 1`, which a foreign web page cannot send without a CORS preflight that the app never grants. This protects installs without a password from cross-site requests on the home network. SvelteKit writes a Content-Security-Policy meta tag that limits scripts, connections and images to the app's own origin.
 - **D-46 Language.** A server-side setting, delivered by the public `GET /api/session`, so the sign-in page is already translated and phone and laptop agree.
@@ -948,7 +948,7 @@ jobs:
 - Test: `backend/tests/settings/test_store.py`
 
 **Interfaces:**
-- Produces: `Settings` (frozen dataclass: `preferred_format: str = "EXP"`, `language: str = "en"`, `password_hash: str | None = None`, `ai_enabled: bool = False`, `ai_endpoint_url: str = ""`, `ai_api_key: str = ""`, `ai_extra_params: dict = {}`), `load_settings(conn) -> Settings`, `save_settings(conn, changes: Mapping[str, object]) -> Settings` (rejects unknown keys with `KeyError`).
+- Produces: `Settings` (frozen dataclass: `preferred_format: str = "PES"`, `language: str = "en"`, `password_hash: str | None = None`, `ai_enabled: bool = False`, `ai_endpoint_url: str = ""`, `ai_api_key: str = ""`, `ai_extra_params: dict = {}`), `load_settings(conn) -> Settings`, `save_settings(conn, changes: Mapping[str, object]) -> Settings` (rejects unknown keys with `KeyError`).
 - Produces: `PREFERRED_FORMAT_CHOICES`, a tuple of `(code, machines)` in the order of the settings screen: `EXP` "Melco, Bernina", `PES` "Brother, Babylock", `JEF` "Janome", `DST` "Tajima", `VP3` "Pfaff, Husqvarna", `HUS` "Husqvarna Viking", `XXX` "Singer", `VIP` "Pfaff".
 
 - [ ] **Step 1: Write failing tests.** Defaults on an empty table; `save_settings(conn, {"preferred_format": "PES"})` survives a new connection; `ai_extra_params` round-trips `{"model": "gpt-4.1-mini", "temperature": 0.2}`; an unknown key raises.
@@ -2258,7 +2258,7 @@ def test_download_file_name(title, expected):
 - Produces: `GET /api/settings` returning `SettingsOut`: `preferred_format`, `preferred_format_choices [{code, machines}]`, `language`, `password {set, locked_by_env}`, `ai {enabled, endpoint_url, api_key_set, api_key_last4, extra_params}`. `PATCH /api/settings` accepts `preferred_format` (one of the eight choices) and `language` (pattern `^[a-z]{2}(-[A-Z]{2})?$`) and answers with `SettingsOut`. The `ai` part of the PATCH arrives in M10.
 - A new preferred format changes what lists and details report from the next request on. Stored previews are not redrawn.
 
-- [ ] **Step 1: Write failing tests.** Defaults are `EXP`, `en`, password not set and not locked, AI disabled; `PATCH {"preferred_format": "PES"}` makes the autumn leaves summary report `preferred_format == "PES"` and `formats[0] == "PES"`; `"ZZZ"` is 422; `PATCH {"language": "de"}` shows in `GET /api/session`; `"german"` is 422; with `HOOPSHELF_PASSWORD` set, `password == {"set": True, "locked_by_env": True}`.
+- [ ] **Step 1: Write failing tests.** Defaults are `PES`, `en`, password not set and not locked, AI disabled; `PATCH {"preferred_format": "EXP"}` makes the autumn leaves summary report `preferred_format == "EXP"` and `formats[0] == "EXP"`; `"ZZZ"` is 422; `PATCH {"language": "de"}` shows in `GET /api/session`; `"german"` is 422; with `HOOPSHELF_PASSWORD` set, `password == {"set": True, "locked_by_env": True}`.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement,** regenerate the API types.
 - [ ] **Step 4: Run.** Expected: PASS.
@@ -2772,7 +2772,7 @@ Texts the screens need and the design file does not contain. They go into `en.js
 
 None of these blocks M1 to M4. The milestone in brackets is where an answer is needed at the latest.
 
-1. **Default preferred format (M9).** The plan starts new installs with EXP, as in the mocks. PES is more common among other users. Keep EXP?
+1. **Default preferred format (M9). Decided:** new installs start with PES (D-43). The owner's install switches to EXP in the settings.
 2. **Design names (M6).** The mocks show friendly names such as "Letter A" and "Oak leaf 10x10". The app can only know the file names, such as `Schul_ABC_A` and `HB_eiche_100`. The plan shows file names and lets her rename. Is that acceptable, or should names be cleaned up automatically?
 3. **Edit screen (M8).** It is not drawn. The plan reuses the review layout with the heading "Edit pattern" and one button "Done". Confirm or draw it.
 4. **"Ask AI again" (M10).** The design doc asks for it, the design file does not show it. The plan puts a button with that label into the "Details" section of the editor. Confirm label and place.
