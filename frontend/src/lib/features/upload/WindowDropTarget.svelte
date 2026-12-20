@@ -8,10 +8,21 @@
 	let { onfiles }: Props = $props();
 
 	let dragDepth = 0;
+	let dragStartedInPage = false;
 	let dragging = $state(false);
 
 	function carriesFiles(event: DragEvent): boolean {
+		if (dragStartedInPage) return false;
 		return event.dataTransfer?.types.includes('Files') ?? false;
+	}
+
+	function startInPage() {
+		dragStartedInPage = true;
+	}
+
+	function endInPage() {
+		dragStartedInPage = false;
+		stopDragging();
 	}
 
 	function stopDragging() {
@@ -29,16 +40,23 @@
 	function over(event: DragEvent) {
 		if (!carriesFiles(event)) return;
 		event.preventDefault();
+		dragDepth = Math.max(dragDepth, 1);
+		dragging = true;
 		if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
 	}
 
 	function leave(event: DragEvent) {
 		if (!carriesFiles(event)) return;
-		dragDepth = Math.max(0, dragDepth - 1);
+		const leftWindow = event.relatedTarget === null;
+		dragDepth = leftWindow ? 0 : Math.max(0, dragDepth - 1);
 		if (dragDepth === 0) dragging = false;
 	}
 
 	function drop(event: DragEvent) {
+		if (dragStartedInPage) {
+			endInPage();
+			return;
+		}
 		if (!carriesFiles(event)) return;
 		stopDragging();
 		if (event.defaultPrevented) return;
@@ -48,11 +66,12 @@
 </script>
 
 <svelte:window
+	ondragstart={startInPage}
 	ondragenter={enter}
 	ondragover={over}
 	ondragleave={leave}
 	ondrop={drop}
-	ondragend={stopDragging}
+	ondragend={endInPage}
 />
 
 {#if dragging}

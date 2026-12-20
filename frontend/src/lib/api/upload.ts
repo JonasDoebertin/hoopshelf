@@ -25,6 +25,10 @@ export function connectionLost(): UploadFailure {
 	return new UploadFailure('connection_lost');
 }
 
+export function hasErrorCode(body: unknown): boolean {
+	return isErrorBody((body as { error?: unknown } | null)?.error);
+}
+
 function isErrorBody(value: unknown): value is UploadErrorBody {
 	return (
 		typeof value === 'object' &&

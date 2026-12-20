@@ -4,6 +4,7 @@ import { LIBRARY_SUMMARY_DEPENDENCY, PATTERN_LIST_DEPENDENCY } from '#lib/api/de
 import type { components } from '#lib/api/schema.js';
 import {
 	failureFromErrorBody,
+	hasErrorCode,
 	UploadFailure,
 	uploadZip,
 	type UploadErrorBody
@@ -49,15 +50,18 @@ function isFinished(job: JobOut): boolean {
 	return job.state === 'done' || job.state === 'failed';
 }
 
+export async function fetchUploadJob(jobId: string): Promise<JobOut> {
+	const { data, error, response } = await api.GET('/api/uploads/{job_id}', {
+		params: { path: { job_id: jobId } }
+	});
+	if (data) return data;
+	if (hasErrorCode(error)) throw failureFromErrorBody(error);
+	throw new Error(`Polling the upload answered ${response.status}`);
+}
+
 const defaultDependencies: UploadDependencies = {
 	uploadZip,
-	async getJob(jobId) {
-		const { data, error } = await api.GET('/api/uploads/{job_id}', {
-			params: { path: { job_id: jobId } }
-		});
-		if (data) return data;
-		throw failureFromErrorBody(error);
-	},
+	getJob: fetchUploadJob,
 	async listJobs() {
 		const { data } = await api.GET('/api/uploads');
 		return data?.jobs ?? [];
@@ -180,7 +184,7 @@ export class UploadStore {
 			...this.#samples.filter((sample) => sample.at >= now - ESTIMATE_WINDOW_MS),
 			{ at: now, sent }
 		];
-		this.secondsLeft = estimateSecondsLeft(this.#samples, total);
+		this.secondsLeft = estimateSecondsLeft(this.#samples, total) ?? this.secondsLeft;
 	}
 
 	#follow(job: JobOut, run: number): void {
@@ -191,7 +195,7 @@ export class UploadStore {
 			this.#pollTimer = setTimeout(() => void this.#poll(job.id, run), POLL_INTERVAL_MS);
 			return;
 		}
-		if (job.state === 'done') {
+		if (job.state === 'done' && job.pattern_id !== null) {
 			this.phase = 'ready';
 		} else {
 			this.#fail(job.error ?? failure('internal_error'));

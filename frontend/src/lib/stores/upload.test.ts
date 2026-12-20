@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { components } from '#lib/api/schema.js';
 import { UploadFailure, type UploadAnswer } from '#lib/api/upload.js';
+import { toasts } from './toasts.svelte.js';
 import { estimateSecondsLeft, UploadStore, type UploadDependencies } from './upload.svelte.js';
 
 vi.mock('$app/navigation', () => ({
@@ -79,7 +80,9 @@ describe('upload store', () => {
 	});
 
 	afterEach(() => {
+		vi.clearAllTimers();
 		vi.useRealTimers();
+		toasts.clear();
 	});
 
 	it('refuses more than one file without contacting the server', async () => {
@@ -235,6 +238,76 @@ describe('upload store', () => {
 		expect(store.filename).toBe('Schulalphabet.zip');
 		await vi.advanceTimersByTimeAsync(500);
 		expect(dependencies.getJob).toHaveBeenCalledWith('job-2');
+		store.dismiss();
+	});
+
+	it('keeps the last time estimate while too few recent samples exist', () => {
+		let report: (sent: number, total: number) => void = () => {};
+		const store = new UploadStore(
+			fakeDependencies({
+				uploadZip: vi.fn<UploadDependencies['uploadZip']>((_file, onProgress) => {
+					report = onProgress;
+					return new Promise(() => {});
+				})
+			})
+		);
+
+		void store.start([zip('Herbstblaetter_2026.zip', 10 * MB)]);
+		vi.advanceTimersByTime(1000);
+		report(2 * MB, 10 * MB);
+		expect(store.secondsLeft).toBe(4);
+
+		vi.advanceTimersByTime(5000);
+		report(3 * MB, 10 * MB);
+		expect(store.secondsLeft).toBe(4);
+		store.dismiss();
+	});
+
+	it('refuses a second upload while one is running and says why', async () => {
+		const dependencies = fakeDependencies();
+		const store = new UploadStore(dependencies);
+
+		void store.start([zip('first.zip')]);
+		await store.start([zip('second.zip')]);
+
+		expect(store.phase).toBe('uploading');
+		expect(store.filename).toBe('first.zip');
+		expect(dependencies.uploadZip).toHaveBeenCalledTimes(1);
+		expect(toasts.items.map((toast) => toast.text)).toEqual(['One ZIP at a time']);
+		store.dismiss();
+	});
+
+	it('treats a finished job without a pattern as failed', async () => {
+		const store = new UploadStore(
+			fakeDependencies({
+				uploadZip: vi.fn(() => Promise.resolve({ outcome: 'accepted', job: job() } as const)),
+				getJob: vi.fn(() => Promise.resolve(job({ state: 'done', pattern_id: null })))
+			})
+		);
+
+		await store.start([zip()]);
+		await vi.advanceTimersByTimeAsync(500);
+
+		expect(store.phase).toBe('failed');
+		expect(store.error).toEqual({ code: 'internal_error', params: {} });
+	});
+
+	it('keeps polling after an answer without an error code', async () => {
+		const dependencies = fakeDependencies({
+			uploadZip: vi.fn(() => Promise.resolve({ outcome: 'accepted', job: job() } as const)),
+			getJob: vi
+				.fn<UploadDependencies['getJob']>()
+				.mockRejectedValueOnce(new Error('Polling the upload answered 502'))
+				.mockResolvedValueOnce(job({ state: 'done', pattern_id: 1 }))
+		});
+		const store = new UploadStore(dependencies);
+
+		await store.start([zip()]);
+		await vi.advanceTimersByTimeAsync(500);
+		expect(store.phase).toBe('processing');
+
+		await vi.advanceTimersByTimeAsync(500);
+		expect(store.phase).toBe('ready');
 	});
 
 	it('stays idle when no job is running at app start', async () => {
