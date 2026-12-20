@@ -1,5 +1,5 @@
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Literal
@@ -44,7 +44,7 @@ def pdfs_in_title_order(paths: Iterable[PurePosixPath]) -> list[PurePosixPath]:
     )
 
 
-def suggest_title(zip_name: str, pdf_headings: Sequence[str | None]) -> TitleSuggestion:
+def suggest_title(zip_name: str, pdf_headings: Iterable[str | None]) -> TitleSuggestion:
     for heading in pdf_headings:
         if heading:
             return TitleSuggestion(title=heading, source="pdf_heading", detail=heading)
