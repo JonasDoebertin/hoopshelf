@@ -20,6 +20,10 @@ class Paths:
         return self._data_dir / "previews"
 
     @property
+    def library_dir(self) -> Path:
+        return self._library_dir
+
+    @property
     def incoming_dir(self) -> Path:
         return self._library_dir / INTERNAL_DIR_NAME / "incoming"
 

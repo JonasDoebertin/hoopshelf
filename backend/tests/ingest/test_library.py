@@ -1,0 +1,221 @@
+import hashlib
+import os
+import stat
+
+import pytest
+
+from hoopshelf.db.connection import transaction
+from hoopshelf.ingest.library import (
+    delete_pattern_folder,
+    finalize_pattern_folder,
+    pattern_folder_name,
+    reconcile_folders,
+    rename_pattern_folder,
+)
+from hoopshelf.paths import Paths
+
+
+@pytest.fixture
+def paths(config):
+    paths = Paths(config)
+    paths.ensure_directories()
+    return paths
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        ("Autumn Leaves Set", "Autumn Leaves Set (12)"),
+        ('A/B: "C"?', "A B C (12)"),
+        ("Tree. ", "Tree (12)"),
+        ("...", "Pattern (12)"),
+        ("", "Pattern (12)"),
+        ("x" * 200, "x" * 80 + " (12)"),
+        ("a  \t b\nc", "a b c (12)"),
+        ("a\x00b\x1fc", "a b c (12)"),
+        (".hidden", "hidden (12)"),
+        (" . .hidden", "hidden (12)"),
+        ("x" * 79 + ". tail", "x" * 79 + " (12)"),
+        ("x" * 78 + " . tail", "x" * 78 + " (12)"),
+    ],
+)
+def test_pattern_folder_name(title, expected):
+    assert pattern_folder_name(title, 12) == expected
+
+
+def stage_upload(paths, job_id="job1", zip_bytes=b"zip content"):
+    paths.incoming_zip(job_id).write_bytes(zip_bytes)
+    unpacked = paths.incoming_unpack_dir(job_id)
+    (unpacked / "sub").mkdir(parents=True)
+    (unpacked / "sub" / "a.pes").write_bytes(b"pes")
+    return hashlib.sha256(zip_bytes).hexdigest()
+
+
+def sha256(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_finalize_moves_zip_read_only_and_files_into_the_pattern_folder(paths):
+    digest = stage_upload(paths)
+
+    finalize_pattern_folder(paths, "job1", "Set (1)", "set.zip")
+
+    original = paths.pattern_original_dir("Set (1)") / "set.zip"
+    assert sha256(original) == digest
+    assert stat.S_IMODE(original.stat().st_mode) == 0o444
+    assert (paths.pattern_files_dir("Set (1)") / "sub" / "a.pes").read_bytes() == b"pes"
+    assert not paths.incoming_zip("job1").exists()
+    assert not paths.incoming_unpack_dir("job1").exists()
+
+
+def test_finalize_twice_changes_nothing(paths):
+    digest = stage_upload(paths)
+    finalize_pattern_folder(paths, "job1", "Set (1)", "set.zip")
+
+    finalize_pattern_folder(paths, "job1", "Set (1)", "set.zip")
+
+    original = paths.pattern_original_dir("Set (1)") / "set.zip"
+    assert sha256(original) == digest
+    assert stat.S_IMODE(original.stat().st_mode) == 0o444
+    assert (paths.pattern_files_dir("Set (1)") / "sub" / "a.pes").exists()
+
+
+def test_finalize_completes_a_run_interrupted_after_the_first_move(paths):
+    digest = stage_upload(paths)
+    original = paths.pattern_original_dir("Set (1)") / "set.zip"
+    original.parent.mkdir(parents=True)
+    os.replace(paths.incoming_zip("job1"), original)
+
+    finalize_pattern_folder(paths, "job1", "Set (1)", "set.zip")
+
+    assert sha256(original) == digest
+    assert stat.S_IMODE(original.stat().st_mode) == 0o444
+    assert (paths.pattern_files_dir("Set (1)") / "sub" / "a.pes").exists()
+
+
+def test_rename_moves_the_folder(paths):
+    paths.pattern_dir("Old (1)").mkdir()
+
+    rename_pattern_folder(paths, "Old (1)", "New (1)")
+
+    assert paths.pattern_dir("New (1)").is_dir()
+    assert not paths.pattern_dir("Old (1)").exists()
+
+
+def test_rename_to_an_existing_name_raises(paths):
+    paths.pattern_dir("Old (1)").mkdir()
+    paths.pattern_dir("New (1)").mkdir()
+
+    with pytest.raises(FileExistsError):
+        rename_pattern_folder(paths, "Old (1)", "New (1)")
+    assert paths.pattern_dir("Old (1)").is_dir()
+
+
+def test_delete_removes_the_library_folder_and_the_previews(paths):
+    stage_upload(paths)
+    finalize_pattern_folder(paths, "job1", "Set (7)", "set.zip")
+    paths.pattern_previews_dir(7).mkdir(parents=True)
+    (paths.pattern_previews_dir(7) / "image-1-thumb.webp").write_bytes(b"x")
+
+    delete_pattern_folder(paths, "Set (7)", 7)
+
+    assert not paths.pattern_dir("Set (7)").exists()
+    assert not paths.pattern_previews_dir(7).exists()
+
+
+def test_delete_skips_what_is_missing(paths):
+    delete_pattern_folder(paths, "Gone (7)", 7)
+
+
+@pytest.mark.parametrize(
+    "folder_name", ["", ".", "..", "../x", "a/b", "a\\b", ".hoopshelf/incoming"]
+)
+def test_delete_refuses_names_that_are_not_a_single_component(paths, folder_name):
+    with pytest.raises(ValueError, match="plain folder name"):
+        delete_pattern_folder(paths, folder_name, 7)
+
+
+def insert_pattern(conn, folder_name):
+    cursor = conn.execute(
+        "INSERT INTO patterns (title, status, folder_name, zip_name, zip_size_bytes, zip_sha256,"
+        " title_suggestion, title_suggestion_source, title_suggestion_detail, created_at, updated_at)"
+        " VALUES ('t', 'saved', ?, 'a.zip', 1, ?, 't', 'zip_name', 'a.zip', 'now', 'now')",
+        (folder_name, folder_name),
+    )
+    return cursor.lastrowid
+
+
+def insert_job(conn, job_id, state):
+    conn.execute(
+        "INSERT INTO jobs (id, kind, state, steps, created_at) VALUES (?, 'ingest', ?, '[]', 'now')",
+        (job_id, state),
+    )
+
+
+def folder_name_of(conn, pattern_id):
+    return conn.execute("SELECT folder_name FROM patterns WHERE id = ?", (pattern_id,)).fetchone()[
+        0
+    ]
+
+
+def test_reconcile_repairs_a_row_whose_folder_was_renamed_on_disk(paths, conn):
+    with transaction(conn):
+        pattern_id = insert_pattern(conn, "Old (1)")
+    paths.pattern_dir(f"New title ({pattern_id})").mkdir()
+
+    with transaction(conn):
+        reconcile_folders(paths, conn)
+
+    assert folder_name_of(conn, pattern_id) == f"New title ({pattern_id})"
+
+
+def test_reconcile_leaves_a_row_whose_folder_exists(paths, conn):
+    with transaction(conn):
+        pattern_id = insert_pattern(conn, "Set (1)")
+    paths.pattern_dir("Set (1)").mkdir()
+    paths.pattern_dir("Other (1)").mkdir()
+
+    reconcile_folders(paths, conn)
+
+    assert folder_name_of(conn, pattern_id) == "Set (1)"
+
+
+@pytest.mark.parametrize("candidates", [[], ["A (1)", "B (1)"]])
+def test_reconcile_leaves_a_row_without_exactly_one_candidate_and_warns(
+    paths, conn, caplog, candidates
+):
+    with transaction(conn):
+        pattern_id = insert_pattern(conn, "Old (1)")
+    for name in candidates:
+        paths.pattern_dir(name.replace("1", str(pattern_id))).mkdir()
+
+    reconcile_folders(paths, conn)
+
+    assert folder_name_of(conn, pattern_id) == "Old (1)"
+    assert "Old (1)" in caplog.text
+
+
+def test_reconcile_clears_staging_that_belongs_to_no_active_job(paths, conn):
+    with transaction(conn):
+        insert_job(conn, "queued1", "queued")
+        insert_job(conn, "running1", "running")
+        insert_job(conn, "done1", "done")
+    paths.incoming_part("abc").write_bytes(b"partial")
+    for kept in ("queued1", "running1"):
+        paths.incoming_zip(kept).write_bytes(b"zip")
+        paths.incoming_unpack_dir(kept).mkdir()
+        paths.incoming_part(kept).write_bytes(b"part")
+    paths.incoming_zip("done1").write_bytes(b"zip")
+    paths.incoming_unpack_dir("done1").mkdir()
+    (paths.incoming_unpack_dir("done1") / "f").write_bytes(b"f")
+
+    reconcile_folders(paths, conn)
+
+    assert sorted(entry.name for entry in paths.incoming_dir.iterdir()) == [
+        "queued1",
+        "queued1.zip",
+        "queued1.zip.part",
+        "running1",
+        "running1.zip",
+        "running1.zip.part",
+    ]
