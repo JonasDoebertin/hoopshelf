@@ -10,9 +10,9 @@ from pathlib import Path, PurePosixPath
 from hoopshelf.ingest.classify import classify_file
 from hoopshelf.ingest.documents import read_document
 from hoopshelf.ingest.errors import IngestError
-from hoopshelf.ingest.grouping import EmbroideryFile, group_designs, natural_sort_key
+from hoopshelf.ingest.grouping import EmbroideryFile, group_designs
 from hoopshelf.ingest.needs_look import assess_designs
-from hoopshelf.ingest.titles import TitleSuggestion, suggest_title
+from hoopshelf.ingest.titles import TitleSuggestion, pdfs_in_title_order, suggest_title
 from hoopshelf.ingest.unpack import UnpackedFile, unpack_zip
 from hoopshelf.ingest.zipnames import numbered_component, sanitize_component
 from hoopshelf.previews.embroidery import choose_preview_source, describe, render_stitch_preview
@@ -155,10 +155,7 @@ def _preview_names(design_names: Iterable[str]) -> list[str]:
 def _suggest_title(
     zip_path: Path, files_root: Path, instruction_paths: list[PurePosixPath]
 ) -> TitleSuggestion:
-    pdf_paths = sorted(
-        (path for path in instruction_paths if path.suffix.lower() == ".pdf"),
-        key=lambda path: (len(path.parent.parts), natural_sort_key(path.name), path.name),
-    )
+    pdf_paths = pdfs_in_title_order(instruction_paths)
     return suggest_title(zip_path.name, _pdf_headings(files_root, pdf_paths))
 
 

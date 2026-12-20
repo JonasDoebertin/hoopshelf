@@ -133,3 +133,7 @@ def test_input_order_does_not_change_the_designs(paths):
     expected = group_designs([file(path) for path in paths])
     for permutation in itertools.permutations(paths):
         assert group_designs([file(path) for path in permutation]) == expected
+
+
+def test_a_file_name_without_a_stem_names_its_design():
+    assert names([" .pes", "leaf.pes"]) == [".pes", "leaf"]

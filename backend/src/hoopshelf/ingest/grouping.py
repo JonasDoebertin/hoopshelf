@@ -44,7 +44,11 @@ def stem_key(stored_path: PurePosixPath) -> str:
 
 
 def _written_stem(path: PurePosixPath) -> str:
-    return unicodedata.normalize("NFC", path.stem).strip()
+    """The file name without extension, or the whole file name if nothing else is left."""
+    return (
+        unicodedata.normalize("NFC", path.stem).strip()
+        or unicodedata.normalize("NFC", path.name).strip()
+    )
 
 
 def natural_sort_key(name: str) -> tuple:
