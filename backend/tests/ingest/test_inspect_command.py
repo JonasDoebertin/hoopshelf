@@ -7,6 +7,7 @@ from builders.documents import pdf_bytes
 from builders.scenarios import autumn_leaves_zip, school_alphabet_zip
 from builders.zips import ZipBuilder
 
+from hoopshelf.ingest import __main__ as inspect_command
 from hoopshelf.ingest.__main__ import _preview_names, main
 
 
@@ -179,3 +180,25 @@ def test_title_comes_from_the_shallowest_pdf_with_a_heading(tmp_path, capsys):
         "source": "pdf_heading",
         "detail": "Oberste Anleitung",
     }
+
+
+def test_pdfs_after_the_first_heading_are_not_read(tmp_path, capsys, monkeypatch):
+    heading_pdf = pdf_bytes([("Oberste Anleitung", 24), ("Text", 11), ("Text", 11)])
+    archive = (
+        ZipBuilder()
+        .add("a.pdf", heading_pdf)
+        .add("b.pdf", heading_pdf)
+        .add("c.pdf", heading_pdf)
+        .build(tmp_path / "set.zip")
+    )
+    read_paths = []
+    original = inspect_command.read_document
+    monkeypatch.setattr(
+        inspect_command,
+        "read_document",
+        lambda path: read_paths.append(path.name) or original(path),
+    )
+
+    _run(capsys, archive)
+
+    assert read_paths == ["a.pdf"]

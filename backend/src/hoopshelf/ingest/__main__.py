@@ -3,7 +3,7 @@ import json
 import re
 import sys
 import tempfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import asdict
 from pathlib import Path, PurePosixPath
 
@@ -12,7 +12,7 @@ from hoopshelf.ingest.documents import read_document
 from hoopshelf.ingest.errors import IngestError
 from hoopshelf.ingest.grouping import EmbroideryFile, group_designs, natural_sort_key
 from hoopshelf.ingest.needs_look import assess_designs
-from hoopshelf.ingest.titles import suggest_title
+from hoopshelf.ingest.titles import TitleSuggestion, suggest_title
 from hoopshelf.ingest.unpack import UnpackedFile, unpack_zip
 from hoopshelf.ingest.zipnames import numbered_component, sanitize_component
 from hoopshelf.previews.embroidery import choose_preview_source, describe, render_stitch_preview
@@ -152,16 +152,23 @@ def _preview_names(design_names: Iterable[str]) -> list[str]:
     return names
 
 
-def _suggest_title(zip_path: Path, files_root: Path, instruction_paths: list[PurePosixPath]):
+def _suggest_title(
+    zip_path: Path, files_root: Path, instruction_paths: list[PurePosixPath]
+) -> TitleSuggestion:
     pdf_paths = sorted(
         (path for path in instruction_paths if path.suffix.lower() == ".pdf"),
         key=lambda path: (len(path.parent.parts), natural_sort_key(path.name), path.name),
     )
-    headings = []
+    return suggest_title(zip_path.name, _pdf_headings(files_root, pdf_paths))
+
+
+def _pdf_headings(files_root: Path, pdf_paths: list[PurePosixPath]) -> Iterator[str | None]:
     for path in pdf_paths:
         document = read_document(files_root / path)
-        headings.append(document.heading if document else None)
-    return suggest_title(zip_path.name, headings)
+        heading = document.heading if document else None
+        yield heading
+        if heading:
+            return
 
 
 def _print_json(payload: dict) -> None:
