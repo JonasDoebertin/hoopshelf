@@ -32,6 +32,9 @@ let locale = $state(FALLBACK_LOCALE);
 export function setLocale(code: string): void {
 	if (code in catalogs) {
 		locale = code;
+		if (typeof document !== 'undefined') {
+			document.documentElement.lang = code;
+		}
 	}
 }
 
