@@ -11,7 +11,10 @@ from hoopshelf.ingest.unpack import UnpackResult, unpack_zip
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    arguments = _parse_arguments(argv)
+    parser = _build_parser()
+    arguments = parser.parse_args(argv)
+    if arguments.out is not None and arguments.out.exists() and any(arguments.out.iterdir()):
+        parser.error(f"--out folder is not empty: {arguments.out}")
     try:
         report = _inspect(arguments.zip_path, arguments.out)
     except IngestError as error:
@@ -21,13 +24,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
-def _parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
+def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m hoopshelf.ingest", description="Unpack and classify a ZIP archive."
     )
     parser.add_argument("zip_path", type=Path, metavar="ZIP")
     parser.add_argument("--out", type=Path, metavar="DIR", help="keep the unpacked files in DIR")
-    return parser.parse_args(argv)
+    return parser
 
 
 def _inspect(zip_path: Path, out: Path | None) -> dict:

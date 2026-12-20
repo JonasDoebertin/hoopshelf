@@ -5,11 +5,25 @@ import pyembroidery
 
 FileKind = Literal["embroidery", "image", "instruction", "other"]
 
-READABLE_EMBROIDERY_EXTENSIONS = frozenset(
-    fmt["extension"]
-    for fmt in pyembroidery.supported_formats()
-    if fmt["category"] == "embroidery" and fmt.get("reader") is not None
-) - {"dat"}
+_TOO_GENERIC_EXTENSIONS = frozenset({"dat", "nc", "g", "g-code"})
+
+
+def _extensions_of(embroidery_format: dict) -> tuple[str, ...]:
+    extensions = embroidery_format.get("extensions", embroidery_format["extension"])
+    if isinstance(extensions, str):
+        extensions = (extensions,)
+    return tuple(extension.removeprefix(".").lower() for extension in extensions)
+
+
+READABLE_EMBROIDERY_EXTENSIONS = (
+    frozenset(
+        extension
+        for fmt in pyembroidery.supported_formats()
+        if fmt["category"] == "embroidery" and fmt.get("reader") is not None
+        for extension in _extensions_of(fmt)
+    )
+    - _TOO_GENERIC_EXTENSIONS
+)
 UNREADABLE_EMBROIDERY_EXTENSIONS = frozenset(
     {"art", "emb", "vip", "vp4", "csd", "jan", "pxf", "ofm"}
 )

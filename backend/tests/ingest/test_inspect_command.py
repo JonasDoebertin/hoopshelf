@@ -1,4 +1,5 @@
 import json
+import tempfile
 from collections import Counter
 
 import pytest
@@ -40,14 +41,30 @@ def test_lists_classified_files(tmp_path, capsys):
     assert formats == {"EXP", "PES", "JEF", "DST"}
 
 
+def _scratch(tmp_path, monkeypatch):
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    return scratch
+
+
 def test_default_unpacks_into_a_temporary_folder(tmp_path, capsys, monkeypatch):
-    monkeypatch.setenv("TMPDIR", str(tmp_path / "scratch"))
-    (tmp_path / "scratch").mkdir()
+    scratch = _scratch(tmp_path, monkeypatch)
     archive = autumn_leaves_zip(tmp_path / "autumn.zip")
 
     _run(capsys, archive)
 
-    assert list((tmp_path / "scratch").iterdir()) == []
+    assert list(scratch.iterdir()) == []
+
+
+def test_temporary_folder_is_removed_after_an_error(tmp_path, capsys, monkeypatch):
+    scratch = _scratch(tmp_path, monkeypatch)
+    archive = ZipBuilder().add("../evil.pes", b"x").build(tmp_path / "evil.zip")
+
+    exit_code, _ = _run(capsys, archive)
+
+    assert exit_code == 1
+    assert list(scratch.iterdir()) == []
 
 
 def test_out_keeps_the_unpacked_files(tmp_path, capsys):
@@ -72,3 +89,17 @@ def test_reports_ingest_errors(tmp_path, capsys):
 def test_requires_an_archive_argument():
     with pytest.raises(SystemExit):
         main([])
+
+
+def test_rejects_a_non_empty_out_folder(tmp_path, capsys):
+    archive = autumn_leaves_zip(tmp_path / "autumn.zip")
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "keep.txt").write_text("keep")
+
+    with pytest.raises(SystemExit) as caught:
+        main([str(archive), "--out", str(out)])
+
+    assert caught.value.code == 2
+    assert "not empty" in capsys.readouterr().err
+    assert (out / "keep.txt").exists()

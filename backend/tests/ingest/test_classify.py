@@ -20,6 +20,10 @@ from hoopshelf.ingest.classify import (
         ("winmail.dat", ("other", None)),
         ("logo.svg", ("other", None)),
         ("Shop-Link.url", ("other", None)),
+        ("run.nc", ("other", None)),
+        ("a.U00", ("embroidery", "U00")),
+        ("a.e00", ("embroidery", "E00")),
+        ("a.z02", ("embroidery", "Z02")),
         ("README", ("other", None)),
     ],
 )
