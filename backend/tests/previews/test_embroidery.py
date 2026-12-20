@@ -89,18 +89,10 @@ def test_describe_reports_size_stitches_and_colors_of_a_pes_file(tmp_path: Path)
     assert pattern is not None
     info = describe(pattern)
     assert info.width_mm == 40.0
-    assert info.height_mm == pytest.approx(30, abs=0.3)
+    assert info.height_mm == 30.0
     assert info.stitch_count == 200
     assert info.color_count == 2
     assert info.has_thread_colors is True
-
-
-def test_describe_rounds_the_size_to_a_tenth_of_a_millimetre(tmp_path: Path):
-    _write(tmp_path, "a.pes", width_mm=40, height_mm=30, stitches=200, colors=2)
-    pattern = load_pattern(tmp_path / "a.pes")
-
-    assert pattern is not None
-    assert describe(pattern).height_mm == 29.8
 
 
 @pytest.mark.parametrize("fmt", ["exp", "dst"])

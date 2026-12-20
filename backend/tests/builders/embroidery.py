@@ -63,14 +63,17 @@ def _pattern(
     width = width_mm * _UNITS_PER_MM
     height = height_mm * _UNITS_PER_MM
     per_color = [stitches // colors + (1 if i < stitches % colors else 0) for i in range(colors)]
+    progresses = [index / max(stitches - 1, 1) for index in range(stitches)]
+    waves = [_triangle(progress, rhythm) for progress in progresses]
+    low, high = min(waves), max(waves)
+    heights = [(wave - low) / (high - low) if high > low else 0.0 for wave in waves]
     drawn = 0
     for color_index, count in enumerate(per_color):
         if color_index:
             pattern.add_command(COLOR_CHANGE)
         for _ in range(count):
-            progress = drawn / max(stitches - 1, 1)
             pattern.add_stitch_absolute(
-                STITCH, width * progress, height * _triangle(progress, rhythm)
+                STITCH, round(width * progresses[drawn]), round(height * heights[drawn])
             )
             drawn += 1
     pattern.end()
