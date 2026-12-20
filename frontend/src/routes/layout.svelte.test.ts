@@ -4,11 +4,12 @@ import { load } from './+layout';
 
 const summary = { pattern_count: 0, design_count: 0, to_review_count: 2 };
 
-function backendFetch(sessionResponse: () => Promise<Response>) {
+function backendFetch(
+	sessionResponse: () => Promise<Response>,
+	summaryResponse: () => Promise<Response> = () => Promise.resolve(Response.json(summary))
+) {
 	return vi.fn((request: Request) =>
-		new URL(request.url).pathname === '/api/session'
-			? sessionResponse()
-			: Promise.resolve(Response.json(summary))
+		new URL(request.url).pathname === '/api/session' ? sessionResponse() : summaryResponse()
 	);
 }
 
@@ -58,5 +59,17 @@ describe('root load', () => {
 
 		expect(currentLocale()).toBe('en');
 		expect(data).toEqual({ summary });
+	});
+
+	it('returns no summary when the summary request fails on the network', async () => {
+		const fetch = backendFetch(
+			() => Promise.resolve(Response.json({ language: 'de' })),
+			() => Promise.reject(new TypeError('Failed to fetch'))
+		);
+
+		const data = await runLoad(fetch);
+
+		expect(data).toEqual({ summary: null });
+		expect(currentLocale()).toBe('de');
 	});
 });

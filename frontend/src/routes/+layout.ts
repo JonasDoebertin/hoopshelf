@@ -6,12 +6,13 @@ export const ssr = false;
 export const prerender = false;
 
 const keepDefaultLanguage = () => undefined;
+const withoutSummary = () => null;
 
 export const load: LayoutLoad = async ({ fetch, depends }) => {
 	depends('app:summary');
 	const [, summary] = await Promise.all([
 		session.load(fetch).catch(keepDefaultLanguage),
-		api.GET('/api/library/summary', { fetch })
+		api.GET('/api/library/summary', { fetch }).catch(withoutSummary)
 	]);
-	return { summary: summary.data ?? null };
+	return { summary: summary?.data ?? null };
 };
