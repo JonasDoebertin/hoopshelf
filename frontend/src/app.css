@@ -1,0 +1,48 @@
+@import '@fontsource-variable/hanken-grotesk';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import './lib/styles/tokens.css';
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font: 400 15px/1.5 var(--font-body);
+}
+
+.type-display {
+	font: 700 44px/1.1 var(--font-heading);
+}
+
+.type-h1 {
+	font: 700 32px/1.2 var(--font-heading);
+}
+
+.type-h2 {
+	font: 700 24px/1.25 var(--font-heading);
+}
+
+.type-h3 {
+	font: 700 18px/1.3 var(--font-heading);
+}
+
+.type-body {
+	font: 400 15px/1.5 var(--font-body);
+}
+
+.type-label {
+	font: 600 14px/1.4 var(--font-body);
+}
+
+.type-caption {
+	font: 400 13px/1.4 var(--font-body);
+}
+
+.type-mono {
+	font: 400 13px/1.4 var(--font-mono);
+}

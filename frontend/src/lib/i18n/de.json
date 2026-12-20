@@ -1,0 +1,9 @@
+{
+	"$name": "Deutsch",
+	"$intl": "de-DE",
+	"library.title": "Bibliothek",
+	"pattern.designs": {
+		"one": "{count} Design",
+		"other": "{count} Designs"
+	}
+}
