@@ -534,3 +534,185 @@ def test_unexpected_errors_remove_the_target(tmp_path, target, monkeypatch):
         _unpack(tmp_path, ZipBuilder().add("A.pes", b"a"), target)
 
     assert not target.exists()
+
+
+_CENTRAL_HEADER = b"PK\x01\x02"
+_END_RECORD = b"PK\x05\x06"
+_CENTRAL_VERSION_NEEDED_OFFSET = 6
+_CENTRAL_METHOD_OFFSET = 10
+_END_ENTRY_COUNTS_OFFSET = 8
+_UNSUPPORTED_METHODS = [zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA, zipfile.ZIP_ZSTANDARD]
+
+
+def _patch_central_headers(data: bytes, offset: int, value: bytes) -> bytes:
+    patched = bytearray(data)
+    start = patched.find(_CENTRAL_HEADER)
+    while start >= 0:
+        patched[start + offset : start + offset + len(value)] = value
+        start = patched.find(_CENTRAL_HEADER, start + len(_CENTRAL_HEADER))
+    return bytes(patched)
+
+
+def _with_declared_entries(data: bytes, count: int) -> bytes:
+    patched = bytearray(data)
+    struct.pack_into(
+        "<HH", patched, data.rfind(_END_RECORD) + _END_ENTRY_COUNTS_OFFSET, count, count
+    )
+    return bytes(patched)
+
+
+def _write(tmp_path: Path, data: bytes) -> Path:
+    path = tmp_path / "upload.zip"
+    path.write_bytes(data)
+    return path
+
+
+def _rejects_bytes(tmp_path: Path, data: bytes, target: Path, code: str, **limits) -> IngestError:
+    with pytest.raises(IngestError) as caught:
+        unpack_zip(_write(tmp_path, data), target, IngestLimits(**limits))
+    assert caught.value.code == code
+    assert not target.exists()
+    return caught.value
+
+
+def _forbid_reading_entries(monkeypatch) -> None:
+    def fail(*arguments):
+        raise AssertionError("an entry was read")
+
+    monkeypatch.setattr(UnpackBudget, "check_written_size", fail)
+
+
+def _forbid_parsing_the_directory(monkeypatch) -> None:
+    def fail(*arguments, **keywords):
+        raise AssertionError("the central directory was parsed")
+
+    monkeypatch.setattr(zipfile, "ZipFile", fail)
+
+
+@pytest.mark.parametrize("method", _UNSUPPORTED_METHODS)
+def test_unsupported_compression_rejects_before_reading_any_entry(
+    tmp_path, target, monkeypatch, method
+):
+    data = ZipBuilder().add("A.pes", b"a").add("B.pes", b"b" * 100, compression=method).to_bytes()
+    _forbid_reading_entries(monkeypatch)
+
+    error = _rejects_bytes(tmp_path, data, target, "unsupported_compression")
+
+    assert error.params == {"method": method}
+
+
+@pytest.mark.parametrize("method", _UNSUPPORTED_METHODS)
+def test_nested_archive_with_unsupported_compression_is_kept_as_a_file(tmp_path, target, method):
+    inner = ZipBuilder().add("A.pes", b"a").add("B.pes", b"b" * 100, compression=method)
+    archive = ZipBuilder().add_nested("PES.zip", inner).add("C.pes", b"c")
+
+    result = _unpack(tmp_path, archive, target)
+
+    assert _stored(result) == {"PES.zip": "PES.zip", "C.pes": "C.pes"}
+    assert _tree(target) == {"PES.zip", "C.pes"}
+
+
+def test_unknown_compression_method_is_unsupported(tmp_path, target):
+    data = ZipBuilder().add("A.pes", b"a", compression=zipfile.ZIP_STORED).to_bytes()
+    data = _patch_central_headers(data, _CENTRAL_METHOD_OFFSET, struct.pack("<H", 97))
+
+    error = _rejects_bytes(tmp_path, data, target, "unsupported_compression")
+
+    assert error.params == {"method": 97}
+
+
+def test_stored_entries_are_unpacked(tmp_path, target):
+    archive = ZipBuilder().add("A.pes", b"stored", compression=zipfile.ZIP_STORED)
+
+    result = _unpack(tmp_path, archive, target)
+
+    assert (target / "A.pes").read_bytes() == b"stored"
+    assert result.files[0].size_bytes == 6
+
+
+def _unknown_version(archive: ZipBuilder) -> bytes:
+    return _patch_central_headers(archive.to_bytes(), _CENTRAL_VERSION_NEEDED_OFFSET, bytes([99]))
+
+
+def test_unknown_zip_version_is_damaged(tmp_path, target):
+    _rejects_bytes(
+        tmp_path, _unknown_version(ZipBuilder().add("A.pes", b"a")), target, "damaged_zip"
+    )
+
+
+def test_nested_archive_with_unknown_zip_version_is_kept_as_a_file(tmp_path, target):
+    inner = _unknown_version(ZipBuilder().add("A.pes", b"a"))
+    archive = ZipBuilder().add("PES.zip", inner).add("C.pes", b"c")
+
+    result = _unpack(tmp_path, archive, target)
+
+    assert _stored(result) == {"PES.zip": "PES.zip", "C.pes": "C.pes"}
+    assert (target / "PES.zip").read_bytes() == inner
+
+
+def test_declared_entry_count_rejects_before_parsing(tmp_path, target, monkeypatch):
+    data = _with_declared_entries(ZipBuilder().add("A.pes", b"a").to_bytes(), 60_000)
+    path = _write(tmp_path, data)
+    _forbid_parsing_the_directory(monkeypatch)
+
+    with pytest.raises(IngestError) as caught:
+        unpack_zip(path, target)
+
+    assert caught.value.code == "too_many_files"
+    assert not target.exists()
+
+
+def test_declared_entry_count_counts_against_the_remaining_budget(tmp_path, target):
+    inner = _with_declared_entries(ZipBuilder().add("A.pes", b"a").to_bytes(), 3)
+    archive = ZipBuilder().add("PES.zip", inner).add("B.pes", b"b")
+
+    _rejects(tmp_path, archive, target, "too_many_files", max_entries=4)
+
+
+def test_declared_entry_count_in_nested_archive_rejects_everything(tmp_path, target):
+    inner = _with_declared_entries(ZipBuilder().add("A.pes", b"a").to_bytes(), 60_000)
+
+    _rejects(tmp_path, ZipBuilder().add("PES.zip", inner), target, "too_many_files")
+
+
+def _oversized_directory() -> bytes:
+    archive = ZipBuilder()
+    for number in range(30):
+        archive.add(f"{number:02}.pes", b"x")
+    return _with_declared_entries(archive.to_bytes(), 1)
+
+
+def test_oversized_central_directory_is_damaged_before_parsing(tmp_path, target, monkeypatch):
+    path = _write(tmp_path, _oversized_directory())
+    _forbid_parsing_the_directory(monkeypatch)
+
+    with pytest.raises(IngestError) as caught:
+        unpack_zip(path, target)
+
+    assert caught.value.code == "damaged_zip"
+    assert not target.exists()
+
+
+def test_nested_archive_with_oversized_central_directory_is_kept_as_a_file(tmp_path, target):
+    archive = ZipBuilder().add("PES.zip", _oversized_directory())
+
+    result = _unpack(tmp_path, archive, target)
+
+    assert _stored(result) == {"PES.zip": "PES.zip"}
+
+
+def test_empty_entry(tmp_path, target):
+    result = _unpack(tmp_path, ZipBuilder().add("empty.pes", b""), target)
+
+    assert [(f.stored_path, f.size_bytes, f.sha256) for f in result.files] == [
+        (PurePosixPath("empty.pes"), 0, hashlib.sha256(b"").hexdigest())
+    ]
+    assert (target / "empty.pes").read_bytes() == b""
+
+
+def test_empty_archive(tmp_path, target):
+    result = _unpack(tmp_path, ZipBuilder(), target)
+
+    assert result == UnpackResult(files=(), skipped_system_files=0)
+    assert target.is_dir()
+    assert not any(target.iterdir())

@@ -24,8 +24,11 @@ class UnpackBudget:
         self.bytes_on_disk = 0
 
     def count_entries(self, count: int) -> None:
+        self.check_declared_entries(count)
         self.entries += count
-        if self.entries > self.limits.max_entries:
+
+    def check_declared_entries(self, count: int) -> None:
+        if self.entries + count > self.limits.max_entries:
             raise IngestError("too_many_files", {"limit": self.limits.max_entries})
 
     def check_declared_size(self, name: str, declared_size: int, compressed_size: int) -> None:

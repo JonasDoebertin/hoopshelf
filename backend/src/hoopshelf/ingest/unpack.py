@@ -1,6 +1,5 @@
 import errno
 import hashlib
-import lzma
 import re
 import shutil
 import stat
@@ -12,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
+from hoopshelf.ingest.directory import read_central_directory
 from hoopshelf.ingest.errors import IngestError
 from hoopshelf.ingest.limits import IngestLimits, UnpackBudget
 from hoopshelf.ingest.zipnames import (
@@ -31,17 +31,12 @@ _ENCRYPTED_FLAG = 0x1
 _ZIP_SIGNATURE = b"PK"
 _ARCHIVE_SUFFIX = ".zip"
 _PATH_SEPARATORS = re.compile(r"[\\/]")
-_OPEN_ERRORS = (zipfile.BadZipFile, UnicodeDecodeError, ValueError, EOFError)
-_READ_ERRORS = (
-    zipfile.BadZipFile,
-    zlib.error,
-    lzma.LZMAError,
-    EOFError,
-    OSError,
-    ValueError,
-    NotImplementedError,
+_OPEN_ERRORS = (zipfile.BadZipFile, UnicodeDecodeError, ValueError, EOFError, NotImplementedError)
+_READ_ERRORS = (zipfile.BadZipFile, zlib.error, EOFError, ValueError, NotImplementedError)
+_SUPPORTED_COMPRESSION = frozenset({zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED})
+_NOT_EXPANDABLE = frozenset(
+    {"not_a_zip", "damaged_zip", "encrypted_zip", "unsupported_compression"}
 )
-_NOT_EXPANDABLE = frozenset({"not_a_zip", "damaged_zip", "encrypted_zip"})
 _DEFAULT_LIMITS = IngestLimits()
 
 
@@ -104,7 +99,7 @@ class _Unpacker:
         self._skipped_system_files = 0
 
     def unpack(self, zip_path: Path) -> UnpackResult:
-        with _open_archive(zip_path) as archive:
+        with _open_archive(zip_path, self._budget) as archive:
             self._unpack_archive(archive, _Scope(1, "", PurePosixPath()))
         return UnpackResult(tuple(self._files), self._skipped_system_files)
 
@@ -112,6 +107,7 @@ class _Unpacker:
         entries = archive.infolist()
         self._budget.count_entries(len(entries))
         _reject_encrypted(entries)
+        _reject_unsupported_compression(entries)
         for info in entries:
             self._unpack_entry(archive, info, scope)
 
@@ -186,7 +182,7 @@ class _Unpacker:
         archive_path = self._destination(nested.stored_path)
         checkpoint = _Checkpoint(len(self._files), self._skipped_system_files)
         try:
-            with _open_archive(archive_path) as archive:
+            with _open_archive(archive_path, self._budget) as archive:
                 self._unpack_archive(archive, _Scope(depth, nested.original_path, folder))
         except IngestError as error:
             if error.code not in _NOT_EXPANDABLE:
@@ -253,12 +249,23 @@ class _FolderNames:
         return candidate
 
 
-def _open_archive(path: Path) -> zipfile.ZipFile:
+def _open_archive(path: Path, budget: UnpackBudget) -> zipfile.ZipFile:
+    _check_central_directory(path, budget)
     try:
         return zipfile.ZipFile(path)
     except _OPEN_ERRORS as error:
         code = "damaged_zip" if _starts_like_zip(path) else "not_a_zip"
         raise IngestError(code) from error
+
+
+def _check_central_directory(path: Path, budget: UnpackBudget) -> None:
+    with path.open("rb") as file:
+        directory = read_central_directory(file)
+    if directory is None:
+        return
+    budget.check_declared_entries(directory.entry_count)
+    if directory.is_oversized:
+        raise IngestError("damaged_zip")
 
 
 def _starts_like_zip(path: Path) -> bool:
@@ -269,6 +276,12 @@ def _starts_like_zip(path: Path) -> bool:
 def _reject_encrypted(entries: list[zipfile.ZipInfo]) -> None:
     if any(info.flag_bits & _ENCRYPTED_FLAG for info in entries):
         raise IngestError("encrypted_zip")
+
+
+def _reject_unsupported_compression(entries: list[zipfile.ZipInfo]) -> None:
+    for info in entries:
+        if info.compress_type not in _SUPPORTED_COMPRESSION:
+            raise IngestError("unsupported_compression", {"method": info.compress_type})
 
 
 def _entry_name(info: zipfile.ZipInfo) -> str:

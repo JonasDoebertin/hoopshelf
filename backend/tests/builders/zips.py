@@ -28,8 +28,9 @@ class ZipBuilder:
     def __init__(self) -> None:
         self._pending: list[_Pending] = []
 
-    def add(self, name: str, data: bytes) -> ZipBuilder:
-        return self._append(name.encode("utf-8"), data, _UTF8_FLAG if not name.isascii() else 0)
+    def add(self, name: str, data: bytes, compression: int = zipfile.ZIP_DEFLATED) -> ZipBuilder:
+        flags = _UTF8_FLAG if not name.isascii() else 0
+        return self._append(name.encode("utf-8"), data, flags, compression)
 
     def add_raw_name(self, raw: bytes, data: bytes, utf8_flag: bool = False) -> ZipBuilder:
         return self._append(raw, data, _UTF8_FLAG if utf8_flag else 0)
@@ -56,11 +57,13 @@ class ZipBuilder:
         path.write_bytes(self.to_bytes())
         return path
 
-    def _append(self, raw_name: bytes, data: bytes, flags: int) -> ZipBuilder:
+    def _append(
+        self, raw_name: bytes, data: bytes, flags: int, compression: int = zipfile.ZIP_DEFLATED
+    ) -> ZipBuilder:
         entry = _Entry(raw_name.decode("latin-1"), date_time=(2026, 1, 1, 0, 0, 0))
         entry.raw_name = raw_name
         entry.extra_flags = flags
-        entry.compress_type = zipfile.ZIP_DEFLATED
+        entry.compress_type = compression
         entry.external_attr = 0o644 << 16
         self._pending.append(_Pending(entry, data))
         return self
