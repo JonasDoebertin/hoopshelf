@@ -39,26 +39,43 @@ function initialFocusTarget(dialog: HTMLDialogElement): HTMLElement | undefined 
 }
 
 /**
- * Shows a `<dialog>` as a modal while it is mounted. A click on the backdrop
- * closes it, and focus goes back to the element that had it before.
+ * Shows a `<dialog>` as a modal while it is mounted and calls `onrequestclose`
+ * when the person dismisses it with Escape or a click on the backdrop. When the
+ * dialog goes away, focus returns to the element that had it before.
  */
-export const modal: Attachment<HTMLDialogElement> = (dialog) => {
-	const opener = document.activeElement;
-	const onKeydown = (event: KeyboardEvent) => keepTabFocusInside(dialog, event);
+export function modal(onrequestclose: () => void): Attachment<HTMLDialogElement> {
+	return (dialog) => {
+		const opener = document.activeElement;
+		let pointerStartedOnBackdrop = false;
 
-	const onClick = (event: MouseEvent) => {
-		if (event.target === dialog) dialog.close();
+		const listeners = {
+			keydown: (event: KeyboardEvent) => keepTabFocusInside(dialog, event),
+			pointerdown: (event: PointerEvent) => {
+				pointerStartedOnBackdrop = event.target === dialog;
+			},
+			click: (event: MouseEvent) => {
+				if (pointerStartedOnBackdrop && event.target === dialog) onrequestclose();
+				pointerStartedOnBackdrop = false;
+			},
+			cancel: (event: Event) => {
+				event.preventDefault();
+				onrequestclose();
+			},
+			close: () => onrequestclose()
+		};
+
+		for (const [type, listener] of Object.entries(listeners)) {
+			dialog.addEventListener(type, listener as EventListener);
+		}
+		dialog.showModal();
+		initialFocusTarget(dialog)?.focus();
+
+		return () => {
+			for (const [type, listener] of Object.entries(listeners)) {
+				dialog.removeEventListener(type, listener as EventListener);
+			}
+			if (dialog.open) dialog.close();
+			if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+		};
 	};
-
-	dialog.addEventListener('keydown', onKeydown);
-	dialog.addEventListener('click', onClick);
-	dialog.showModal();
-	initialFocusTarget(dialog)?.focus();
-
-	return () => {
-		dialog.removeEventListener('keydown', onKeydown);
-		dialog.removeEventListener('click', onClick);
-		if (dialog.open) dialog.close();
-		if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-	};
-};
+}

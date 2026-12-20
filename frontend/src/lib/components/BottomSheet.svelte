@@ -21,12 +21,9 @@
 	const id = $props.id();
 
 	function cancel() {
+		if (!open) return;
 		open = false;
 		oncancel?.();
-	}
-
-	function onclose() {
-		if (open) cancel();
 	}
 </script>
 
@@ -35,8 +32,7 @@
 		class="bottom-sheet"
 		aria-labelledby="{id}-title"
 		aria-describedby={text ? `${id}-text` : undefined}
-		{onclose}
-		{@attach modal}
+		{@attach modal(cancel)}
 	>
 		<div class="panel">
 			<span class="grabber" aria-hidden="true"></span>
@@ -71,8 +67,11 @@
 		margin: auto 0 0;
 		padding: 0;
 		border: 0;
-		background: transparent;
+		border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+		background: var(--surface);
+		box-shadow: var(--shadow-lg);
 		color: var(--text);
+		overflow: auto;
 	}
 
 	.bottom-sheet::backdrop {
@@ -85,12 +84,9 @@
 		align-items: center;
 		gap: 14px;
 		padding: 10px 20px calc(34px + env(safe-area-inset-bottom));
-		border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-		background: var(--surface);
-		box-shadow: var(--shadow-lg);
 	}
 
-	.bottom-sheet[open] .panel {
+	.bottom-sheet[open] {
 		animation: slide-up 200ms ease-out;
 	}
 
@@ -130,7 +126,7 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.bottom-sheet[open] .panel {
+		.bottom-sheet[open] {
 			animation: none;
 		}
 	}

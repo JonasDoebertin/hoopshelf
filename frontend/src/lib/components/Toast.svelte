@@ -20,8 +20,6 @@
 
 <style>
 	.toast {
-		--toast-highlight: #7fd1b3;
-
 		display: inline-flex;
 		align-items: center;
 		gap: 12px;

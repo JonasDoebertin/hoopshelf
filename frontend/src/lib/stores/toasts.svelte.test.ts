@@ -30,6 +30,26 @@ describe('toasts', () => {
 		expect(toasts.items).toEqual([]);
 	});
 
+	it('hides a toast after five seconds by default', () => {
+		toasts.show('Pattern saved to your library.');
+		vi.advanceTimersByTime(4999);
+		expect(toasts.items).toHaveLength(1);
+
+		vi.advanceTimersByTime(1);
+
+		expect(toasts.items).toEqual([]);
+	});
+
+	it('gives a toast with an action more time', () => {
+		toasts.show('Pattern deleted.', { action: { label: 'Undo', run: () => undefined } });
+		vi.advanceTimersByTime(9999);
+		expect(toasts.items).toHaveLength(1);
+
+		vi.advanceTimersByTime(1);
+
+		expect(toasts.items).toEqual([]);
+	});
+
 	it('keeps the action of a toast', () => {
 		const run = vi.fn();
 		toasts.show('Pattern deleted.', { action: { label: 'Undo', run } });

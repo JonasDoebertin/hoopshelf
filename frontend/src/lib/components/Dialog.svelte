@@ -21,12 +21,9 @@
 	const id = $props.id();
 
 	function cancel() {
+		if (!open) return;
 		open = false;
 		oncancel?.();
-	}
-
-	function onclose() {
-		if (open) cancel();
 	}
 </script>
 
@@ -35,8 +32,7 @@
 		class="dialog"
 		aria-labelledby="{id}-title"
 		aria-describedby={text ? `${id}-text` : undefined}
-		{onclose}
-		{@attach modal}
+		{@attach modal(cancel)}
 	>
 		<div class="panel">
 			<h2 class="title" id="{id}-title">{title}</h2>
@@ -65,11 +61,14 @@
 	.dialog {
 		width: 440px;
 		max-width: calc(100vw - 32px);
+		max-height: calc(100dvh - 32px);
 		padding: 0;
 		border: 0;
-		background: transparent;
+		border-radius: 20px;
+		background: var(--surface);
+		box-shadow: var(--shadow-lg);
 		color: var(--text);
-		overflow: visible;
+		overflow: auto;
 	}
 
 	.dialog::backdrop {
@@ -81,9 +80,6 @@
 		flex-direction: column;
 		gap: 16px;
 		padding: 24px;
-		border-radius: 20px;
-		background: var(--surface);
-		box-shadow: var(--shadow-lg);
 	}
 
 	.title {

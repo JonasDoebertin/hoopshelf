@@ -47,6 +47,10 @@ body {
 	font: 400 13px/1.4 var(--font-mono);
 }
 
+html:has(dialog[open]) {
+	overflow: hidden;
+}
+
 .visually-hidden {
 	position: absolute;
 	width: 1px;

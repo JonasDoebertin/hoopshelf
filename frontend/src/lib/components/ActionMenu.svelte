@@ -113,7 +113,7 @@
 			aria-label={accessibleLabel}
 			onkeydown={onMenuKeydown}
 		>
-			{#each items as item, index (item.label)}
+			{#each items as item, index (index)}
 				<button
 					bind:this={itemElements[index]}
 					type="button"

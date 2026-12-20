@@ -56,7 +56,7 @@
 		{#if showsRevealButton}
 			<button
 				type="button"
-				class="reveal"
+				class="reveal touch-target"
 				aria-label={revealed ? t('field.hidePassword') : t('field.showPassword')}
 				onclick={() => (revealed = !revealed)}
 			>

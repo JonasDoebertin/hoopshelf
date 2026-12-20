@@ -1,4 +1,5 @@
 const DEFAULT_DURATION_MS = 5000;
+const DEFAULT_DURATION_WITH_ACTION_MS = 10000;
 
 export type ToastAction = {
 	label: string;
@@ -21,13 +22,14 @@ class Toasts {
 	#nextId = 1;
 	#timers = new Map<number, ReturnType<typeof setTimeout>>();
 
-	show(text: string, { action, duration = DEFAULT_DURATION_MS }: ShowOptions = {}): number {
+	show(text: string, { action, duration }: ShowOptions = {}): number {
 		const id = this.#nextId++;
+		const timeout = duration ?? (action ? DEFAULT_DURATION_WITH_ACTION_MS : DEFAULT_DURATION_MS);
 		this.items.push({ id, text, action });
-		if (duration > 0) {
+		if (timeout > 0) {
 			this.#timers.set(
 				id,
-				setTimeout(() => this.dismiss(id), duration)
+				setTimeout(() => this.dismiss(id), timeout)
 			);
 		}
 		return id;

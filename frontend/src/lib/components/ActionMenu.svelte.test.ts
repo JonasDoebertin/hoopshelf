@@ -52,6 +52,20 @@ describe('ActionMenu', () => {
 		await expect.element(trigger).toHaveFocus();
 	});
 
+	it('closes on a click outside', async () => {
+		const outside = document.createElement('button');
+		outside.textContent = 'Outside';
+		document.body.append(outside);
+		await render(ActionMenu, { label: 'File actions', items: menuItems() });
+
+		await page.getByRole('button', { name: 'File actions' }).click();
+		await expect.element(page.getByRole('menu')).toBeVisible();
+		await page.getByRole('button', { name: 'Outside' }).click();
+
+		await expect.element(page.getByRole('menu')).not.toBeInTheDocument();
+		outside.remove();
+	});
+
 	it('jumps to the first and last item with Home and End', async () => {
 		await render(ActionMenu, { label: 'File actions', items: menuItems() });
 
