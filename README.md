@@ -27,6 +27,10 @@ Hoopshelf ships as a single container with two volumes that you can place indepe
 
 The `docker-compose.yml` at the repository root is a ready-to-use example.
 
+## Development
+
+Run `scripts/dev-backend.sh` for the backend on port 8000 and `npm run dev` in `frontend/` for the UI. The Vite dev server proxies `/api` to the backend, and the data lives in the git-ignored `.dev/` folder.
+
 ## Built with
 
 Python and FastAPI, [pyembroidery](https://github.com/embroidepy/pyembroidery) for reading embroidery files, SQLite, and Svelte.
