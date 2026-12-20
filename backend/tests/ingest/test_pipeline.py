@@ -229,6 +229,22 @@ def test_zip_without_embroidery_files(paths, conn, tmp_path):
     assert step_details(job)["drawing_previews"] == {"done": 0, "total": 0}
 
 
+def test_lone_surrogates_in_instructions_do_not_fail_the_upload(paths, conn, tmp_path):
+    lines = [("Kissen X Set", 24), ("Garn X Farben", 11), ("Garn X Farben", 11)]
+    archive = (
+        ZipBuilder()
+        .add("Anleitung.pdf", pdf_bytes(lines, to_unicode={"X": "D83D"}))
+        .build(tmp_path / "kissen.zip")
+    )
+
+    job = ingest(paths, conn, archive)
+
+    assert job.state == "done"
+    assert get_pattern(conn, job.pattern_id)["title"] == "Kissen \ufffd Set"
+    [instruction] = list_files(conn, job.pattern_id)
+    assert "Garn \ufffd Farben" in instruction["extracted_text"]
+
+
 def test_rejected_archive_leaves_nothing(paths, conn, tmp_path):
     archive = ZipBuilder().add("../evil.pes", b"x").build(tmp_path / "evil.zip")
 
