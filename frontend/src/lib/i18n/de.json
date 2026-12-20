@@ -1,9 +1,16 @@
 {
 	"$name": "Deutsch",
 	"$intl": "de-DE",
+	"actionMenu.label": "Weitere Aktionen",
+	"common.cancel": "Abbrechen",
+	"common.confirm": "Bestätigen",
+	"field.hidePassword": "Passwort verbergen",
+	"field.showPassword": "Passwort anzeigen",
 	"library.title": "Bibliothek",
 	"pattern.designs": {
 		"one": "{count} Design",
 		"other": "{count} Designs"
-	}
+	},
+	"tagChip.remove": "{tag} entfernen",
+	"toast.region": "Benachrichtigungen"
 }

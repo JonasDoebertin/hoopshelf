@@ -2,6 +2,7 @@
 	import '../app.css';
 	import { onMount } from 'svelte';
 	import favicon from '#lib/assets/favicon.svg';
+	import ToastRegion from '#lib/features/ToastRegion.svelte';
 	import { session } from '#lib/stores/session.svelte.js';
 	import type { LayoutProps } from './$types';
 
@@ -19,3 +20,4 @@
 </svelte:head>
 
 {@render children()}
+<ToastRegion />
