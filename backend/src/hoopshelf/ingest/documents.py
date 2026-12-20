@@ -9,12 +9,13 @@ from pathlib import Path, PurePosixPath
 
 from docx import Document
 from lxml import etree
-from pypdf import PdfReader
+from pypdf import PageObject, PdfReader
 
 MAX_DOCUMENT_BYTES = 50 * 1024**2
 MAX_PAGES = 50
 MAX_TEXT_CHARS = 200_000
 MAX_PDF_SECONDS = 20
+MAX_PDF_PAGE_CONTENT_BYTES = 4 * 1024**2
 MAX_DOCX_ENTRIES = 1000
 MAX_DOCX_PART_BYTES = 20 * 1024**2
 MAX_DOCX_XML_PART_BYTES = 2 * 1024**2
@@ -72,7 +73,11 @@ def read_document(path: Path) -> DocumentText | None:
 
 
 def read_pdf(path: Path, clock: Callable[[], float] = time.monotonic) -> DocumentText | None:
-    """Read text and heading; pages after MAX_PDF_SECONDS of parsing are left out."""
+    """Read text and heading.
+
+    Pages after MAX_PDF_SECONDS of parsing and pages whose decoded content exceeds
+    MAX_PDF_PAGE_CONTENT_BYTES are left out.
+    """
     try:
         return _parse_pdf(path, clock)
     except Exception:  # noqa: BLE001  (parsers raise anything on hostile input)
@@ -147,15 +152,23 @@ def _parse_pdf(path: Path, clock: Callable[[], float]) -> DocumentText | None:
     texts: list[str] = []
     collected = 0
     for page_number in range(min(page_count, MAX_PAGES)):
-        visitor = _chunk_collector(chunks) if page_number == 0 else None
-        page_text = reader.pages[page_number].extract_text(visitor_text=visitor)
-        texts.append(page_text)
-        collected += len(page_text) + 1
         if collected >= MAX_TEXT_CHARS or clock() >= deadline:
             break
+        page = reader.pages[page_number]
+        if _decoded_content_bytes(page) > MAX_PDF_PAGE_CONTENT_BYTES:
+            continue
+        visitor = _chunk_collector(chunks) if page_number == 0 else None
+        page_text = page.extract_text(visitor_text=visitor)
+        texts.append(page_text)
+        collected += len(page_text) + 1
     text = "\n".join(texts)[:MAX_TEXT_CHARS]
     heading = _largest_heading(chunks) or _metadata_heading(reader)
     return DocumentText(text=text, heading=heading, page_count=page_count)
+
+
+def _decoded_content_bytes(page: PageObject) -> int:
+    contents = page.get_contents()
+    return len(contents.get_data()) if contents is not None else 0
 
 
 def _chunk_collector(chunks: list[_Chunk]):

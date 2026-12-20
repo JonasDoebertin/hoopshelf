@@ -11,17 +11,22 @@ _LINE_GAP = 1.4
 
 def pdf_bytes(lines: list[tuple[str, float]], *, title: str | None = None, pages: int = 1) -> bytes:
     """Hand-written minimal PDF: Helvetica with WinAnsiEncoding, one font size per line."""
-    content = _content_stream(lines).encode("cp1252")
-    page_ids = [5 + 2 * index for index in range(pages)]
+    return pdf_pages_bytes([lines] * pages, title=title)
+
+
+def pdf_pages_bytes(pages: Sequence[list[tuple[str, float]]], *, title: str | None = None) -> bytes:
+    """Like pdf_bytes, with its own lines on every page."""
+    page_ids = [5 + 2 * index for index in range(len(pages))]
     objects: list[bytes] = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids ["
         + b" ".join(f"{page_id} 0 R".encode() for page_id in page_ids)
-        + f"] /Count {pages} >>".encode(),
+        + f"] /Count {len(pages)} >>".encode(),
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
         _info_object(title),
     ]
-    for page_id in page_ids:
+    for page_id, lines in zip(page_ids, pages, strict=True):
+        content = _content_stream(lines).encode("cp1252")
         objects.append(
             b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
             b"/Resources << /Font << /F1 3 0 R >> >> " + f"/Contents {page_id + 1} 0 R >>".encode()

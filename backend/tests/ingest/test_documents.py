@@ -4,7 +4,7 @@ import os
 import zipfile
 
 import pytest
-from builders.documents import docx_bytes, pdf_bytes
+from builders.documents import docx_bytes, pdf_bytes, pdf_pages_bytes
 
 from hoopshelf.ingest import documents
 from hoopshelf.ingest.documents import (
@@ -74,13 +74,31 @@ def test_pdf_text_is_capped(tmp_path, monkeypatch):
 
 def test_pdf_parsing_stops_after_the_time_budget_and_keeps_what_it_read(tmp_path):
     content = pdf_bytes([("Großer Titel", 24), ("Seite", 11)], pages=10)
-    ticks = itertools.count(0, MAX_PDF_SECONDS * 3 / 4)
+    ticks = itertools.count(0, MAX_PDF_SECONDS * 2 / 5)
 
     result = read_pdf(_write(tmp_path, "a.pdf", content), clock=lambda: next(ticks))
 
     assert result.page_count == 10
     assert result.text.count("Seite") == 2
     assert result.heading == "Großer Titel"
+
+
+def test_a_page_with_oversized_content_is_skipped(tmp_path, monkeypatch):
+    monkeypatch.setattr(documents, "MAX_PDF_PAGE_CONTENT_BYTES", 300)
+    content = pdf_pages_bytes(
+        [[("Kurze Seite eins", 11)], [("Riesig " * 60, 11)], [("Kurze Seite drei", 11)]]
+    )
+
+    result = read_pdf(_write(tmp_path, "a.pdf", content))
+
+    assert result.page_count == 3
+    assert "eins" in result.text
+    assert "Riesig" not in result.text
+    assert "drei" in result.text
+
+
+def test_page_content_is_capped_at_four_mebibytes():
+    assert documents.MAX_PDF_PAGE_CONTENT_BYTES == 4 * 1024**2
 
 
 def test_pdf_time_budget_is_twenty_seconds():
