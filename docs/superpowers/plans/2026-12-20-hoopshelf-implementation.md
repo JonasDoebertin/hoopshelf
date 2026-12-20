@@ -160,12 +160,12 @@ Versions and APIs were checked on 2026-12-20 with Context7 and the package regis
 
 ### Library and search
 
-- **D-39 Full-text search (builder point).** One FTS5 row per pattern with the columns `title`, `category`, `tags`, `design_names`, `notes`, `design_comments`, `pdf_text`, `docx_text`. Tokenizer `unicode61 remove_diacritics 2`, prefix indexes for 2 and 3 characters. The row is rebuilt in application code by `reindex_pattern` after every change to those fields. Queries turn each word into a quoted prefix term joined with `AND`. For hits outside the title the response says where the match was found and gives the matching name or a snippet.
+- **D-39 Full-text search (builder point).** One FTS5 row per pattern with the columns `title`, `category`, `tags`, `design_names`, `notes`, `design_comments`, `pdf_text`, `docx_text`. Tokenizer `trigram remove_diacritics 1`, so a term matches anywhere inside a word ("blatter" finds "Herbstblätter"), without regard to case and diacritics. The row is rebuilt in application code by `reindex_pattern` after every change to those fields. Queries turn each word of three or more characters into a quoted term joined with `AND`. Trigram queries cannot match terms shorter than three characters, so those are matched with `LIKE` over the same table; with `remove_diacritics` that is a scan of the table, which is fine at the size of a household library and is measured in Task 11.4. For hits outside the title the response says where the match was found and gives the matching name or a snippet. Snippets are cut in Python around the first hit, because `snippet()` counts trigram tokens, not words.
 - **D-40 Filters and order.** Status, one category, any number of tags (all must match). Sort: newest, oldest, title A to Z, title Z to A. Pages of 60, more loaded on scroll. The URL query string is the source of truth for the library view.
 - **D-41 Categories and tags.** Names are unique without regard to case. Deleting a category leaves its patterns without one. A tag that no pattern uses any more is deleted.
 - **D-57 Order of formats.** Wherever formats are listed, the preferred format comes first, then the order of the settings tiles (EXP, PES, JEF, DST, VP3, HUS, XXX, VIP), then the rest alphabetically. This reproduces the card texts of the mocks.
 - **D-61 Search results.** They follow the selected sort; there is no separate relevance order. With a search term and no chosen view the list view is used, because only rows have room for the line that says where the term was found.
-- **D-62 Hoop sizes.** The detail header names the hoops the designs fit ("in 10x10 and 13x18 cm"). Each design is assigned the smallest hoop of a fixed list that it fits in either orientation. See open question 7.
+- **D-62 Hoop sizes.** The detail header names the hoops the designs fit ("in 10x10 and 13x18 cm"). Each design is assigned the smallest hoop of a fixed list that it fits in either orientation. Research on the right list is tracked in issue #1.
 
 ### Downloads
 
@@ -377,8 +377,7 @@ CREATE TABLE jobs (
 
 CREATE VIRTUAL TABLE pattern_search USING fts5(
   title, category, tags, design_names, notes, design_comments, pdf_text, docx_text,
-  tokenize = "unicode61 remove_diacritics 2",
-  prefix = '2 3'
+  tokenize = "trigram remove_diacritics 1"
 );
 ```
 
@@ -936,7 +935,7 @@ jobs:
 - Produces: `connect(db_file: Path) -> sqlite3.Connection` (row factory `sqlite3.Row`, `isolation_level=None`, pragmas from D-03), `transaction(conn)` context manager (`BEGIN IMMEDIATE`, commit, rollback on exception), `migrate(conn) -> int` (returns the schema version after applying every pending file in name order).
 - Produces: fixture `conn` (migrated database in `tmp_path`), FastAPI dependency `get_db` in `api/deps.py` that opens and closes a connection per request.
 
-- [ ] **Step 1: Write failing tests.** `migrate` on an empty file returns 1 and a second call returns 1 without error; all tables from the DDL exist; `PRAGMA journal_mode` is `wal`; inserting a design for a missing pattern raises `sqlite3.IntegrityError`; an FTS round trip works: insert `rowid=1, title='Autumn Leaves'` into `pattern_search`, then `MATCH '"leav"*'` returns rowid 1 and `MATCH '"blatter"*'` finds a row whose title is `Blätter`.
+- [ ] **Step 1: Write failing tests.** `migrate` on an empty file returns 1 and a second call returns 1 without error; all tables from the DDL exist; `PRAGMA journal_mode` is `wal`; inserting a design for a missing pattern raises `sqlite3.IntegrityError`; an FTS round trip works: insert `rowid=1, title='Autumn Leaves'` into `pattern_search`, then `MATCH '"utumn"'` returns rowid 1 and `MATCH '"blatter"'` finds a row whose title is `Herbstblätter`.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.** The lifespan runs `migrate` once at startup and fails fast with a clear message if FTS5 is unavailable.
 - [ ] **Step 4: Run `uv run pytest`.** Expected: PASS.
@@ -2080,33 +2079,40 @@ class SearchMatch:
     text: str
 
 
-def build_match_expression(text: str) -> str | None: ...
-def find_matches(conn, expression: str, pattern_ids: Sequence[int]) -> dict[int, SearchMatch | None]: ...
+@dataclass(frozen=True)
+class SearchQuery:
+    match_expression: str | None
+    short_terms: tuple[str, ...]
+
+
+def build_search_query(text: str) -> SearchQuery | None: ...
+def find_matches(conn, query: SearchQuery, pattern_ids: Sequence[int]) -> dict[int, SearchMatch | None]: ...
 ```
 
-- `build_match_expression` splits at whitespace, removes every character that is not a letter or digit from each word, drops empty words, and joins `"word"*` terms with ` AND `. No usable word gives `None`, which callers treat as "no search".
-- `find_matches` decides what the result row says. A pattern whose title contains every term gets `None`. Otherwise the first column, in the order `design_names`, `tags`, `category`, `notes`, `design_comments`, `pdf_text`, `docx_text`, that contains any term supplies the match: for the name columns the full line with the hit, for the text columns `snippet()` with 12 tokens and `…` at cut ends.
+- `build_search_query` splits at whitespace, removes every character that is not a letter or digit from each word and drops empty words. Words of three or more characters become `"word"` terms joined with ` AND ` in `match_expression`; shorter words go to `short_terms` and are matched with `LIKE '%word%'`. No usable word gives `None`, which callers treat as "no search".
+- `find_matches` decides what the result row says. A pattern whose title contains every term gets `None`. Otherwise the first column, in the order `design_names`, `tags`, `category`, `notes`, `design_comments`, `pdf_text`, `docx_text`, that contains any term supplies the match: for the name columns the full line with the hit, for the text columns about 80 characters around the first hit, cut at word boundaries, with `…` at cut ends. Hits are located in Python with the same folding as the index (NFKD, combining marks removed, casefolded).
 
 - [ ] **Step 1: Write failing tests.**
 
 ```python
 @pytest.mark.parametrize(("text", "expected"), [
-    ("oak leaf", '"oak"* AND "leaf"*'),
-    ("  Blätter ", '"Blätter"*'),
-    ('"oak" OR x*', '"oak"* AND "OR"* AND "x"*'),
-    ("10x10", '"10x10"*'),
+    ("oak leaf", SearchQuery('"oak" AND "leaf"', ())),
+    ("  Blätter ", SearchQuery('"Blätter"', ())),
+    ('"oak" OR x*', SearchQuery('"oak"', ("OR", "x"))),
+    ("10x10", SearchQuery('"10x10"', ())),
+    ("ab", SearchQuery(None, ("ab",))),
     ('"*', None),
     ("", None),
 ])
-def test_build_match_expression(text, expected):
-    assert build_match_expression(text) == expected
+def test_build_search_query(text, expected):
+    assert build_search_query(text) == expected
 ```
 
-  With the autumn leaves pattern indexed: `eiche` gives `SearchMatch("design", "HB_eiche_100")`; `leinen` gives field `pdf` and a text that contains `Leinen` and has at most 14 words; `herbst` gives `None` because the title matches; a tag `leaf` gives `SearchMatch("tag", "leaf")`. Diacritics do not matter and terms match the beginning of words only: the expressions for `herbstblatter` and `herbstbl` both find the title `Herbstblätter – Autumn Leaves Set`, the one for `blatter` finds nothing (open question 8).
+  With the autumn leaves pattern indexed: `eiche` gives `SearchMatch("design", "HB_eiche_100")`; `leinen` gives field `pdf` and a text that contains `Leinen` and has at most 14 words; `herbst` gives `None` because the title matches; a tag `leaf` gives `SearchMatch("tag", "leaf")`. Diacritics and case do not matter and terms match anywhere inside a word: `herbstblatter`, `herbstbl` and `blatter` all find the title `Herbstblätter – Autumn Leaves Set`, and `ich` finds the design `HB_eiche_100`. The two-character term `hb` finds it too, through `short_terms`.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run.** Expected: PASS.
-- [ ] **Step 5: Commit.** `git commit -m "Search the library with prefix terms and match hints"`
+- [ ] **Step 5: Commit.** `git commit -m "Search the library inside words and show where a term matched"`
 
 ### Task 7.2: Listing with filters, sort and search
 
@@ -2727,7 +2733,7 @@ Points the design doc leaves to the builder and the decisions that answer them: 
 
 1. **Make the package public.** After the first push from `main` the package is private. On GitHub: profile, "Packages", `hoopshelf`, "Package settings", "Change visibility", "Public". Check with `docker logout ghcr.io && docker pull ghcr.io/jonasdoebertin/hoopshelf:edge`. This is needed once.
 2. **Protect `main`.** Require the checks `backend`, `frontend`, `api-types`, `e2e` and `image` before merging.
-3. **Choose a license** and add `LICENSE` before the release (open question 11).
+3. **Choose a license** and add `LICENSE` before the release ([issue #2](https://github.com/JonasDoebertin/hoopshelf/issues/2)).
 4. **Release** by pushing a tag `vX.Y.Z` (Task 12.3).
 5. **Unraid.** Until the app is listed in Community Applications, install by template URL. A listing needs a support thread and a license and is outside this plan.
 
@@ -2772,12 +2778,12 @@ None of these blocks M1 to M4. The milestone in brackets is where an answer is n
 4. **"Ask AI again" (M10).** The design doc asks for it, the design file does not show it. The plan puts a button with that label into the "Details" section of the editor. Confirm label and place.
 5. **Missing copy.** The design file has no text for: upload errors (wrong file type, too large, damaged or encrypted ZIP, limits, timeout); the notice that AI suggestions failed; a failed connection test; a discard prompt (the plan reuses the delete prompt); a doubled format on a design; the "Needs a look" banner beyond the one drawn sentence; "Oldest first" and "Title Z to A"; an empty search result; match lines for category, notes, design comment and DOCX; the password card when the password is not set by Docker; the sign-in hint for a password set in the app; too many sign-in attempts; the not-found page. The plan ships provisional English and German texts in the same tone. Should the texts be reviewed in one pass before M11?
 6. **More than one PDF (M6).** The mock lists a color chart PDF under "Other files". The plan lists every PDF, DOCX and DOC under instructions and makes all of them searchable. Which is wanted?
-7. **Hoop sizes (M8).** The detail header says "in 10x10 and 13x18 cm". The plan derives this from the design size with the hoops 10x10, 13x18, 16x26, 20x30 and 26x40 cm. Is that the right list, or should the line show the plain size range?
-8. **Search inside words (M7).** Search matches the beginning of words: "herbst" finds "Herbstblätter", "blätter" does not. Matching inside words is possible with a larger index. Wanted?
+7. **Hoop sizes (M8). Decided:** the MVP keeps the fixed list 10x10, 13x18, 16x26, 20x30 and 26x40 cm. Research on common hoop sizes is tracked in [issue #1](https://github.com/JonasDoebertin/hoopshelf/issues/1).
+8. **Search inside words (M7). Decided:** search matches anywhere inside a word from the MVP on. D-39 and Task 7.1 use the FTS5 trigram tokenizer.
 9. **Corrections that are not specified (M6).** There is no way to split a design or to turn a file into a new design, and a "Needs a look" flag cannot be dismissed when the set is fine as it is. The plan leaves both out.
 10. **Sign-out.** Not in the design. The plan has none; removing or changing the password ends sessions.
-11. **License (M12).** The repository has none. One is needed before the image is public and before an Unraid listing.
-12. **Previews (M5).** Stitch previews are drawn by the embroidery library and look plainer than the mock. Instruction previews show the heading on a page placeholder and no rendered PDF page. Is that enough for the first version? The time for drawing on the NAS is measured at the end of M5.
+11. **License (M12). Deferred:** to be weighed later, tracked in [issue #2](https://github.com/JonasDoebertin/hoopshelf/issues/2). Needed before the package is made public.
+12. **Previews (M5). Decided:** the plain previews are enough for the MVP. Improvements are tracked in [issue #3](https://github.com/JonasDoebertin/hoopshelf/issues/3).
 13. **Language of AI suggestions (M10).** The plan asks for the interface language. Should it follow the language of the instructions instead?
 14. **Limits (M5).** Uploads up to 512 MB, 2 GB unpacked, 10,000 files per ZIP. Are real shop ZIPs ever larger? A parser that hangs is abandoned after 15 minutes inside the one process; a short-lived child process would allow a hard stop. Is that allowed under the one-process rule?
 15. **DOCX headings (M4).** Only PDF headings feed the title. Should the first heading of a DOCX count too when there is no PDF?
