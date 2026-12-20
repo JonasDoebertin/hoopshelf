@@ -1,7 +1,7 @@
 import sqlite3
 from datetime import UTC, datetime
 
-from hoopshelf.ingest.grouping import natural_sort_key
+from hoopshelf.naturalsort import natural_sort_key
 
 
 def path_order_key(stored_path: str) -> tuple:

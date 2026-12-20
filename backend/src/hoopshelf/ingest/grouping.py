@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from hoopshelf.ingest.classify import EMBROIDERY_EXTENSIONS
+from hoopshelf.naturalsort import natural_sort_key
 
-_DIGIT_RUNS = re.compile(r"(\d+)")
 _FOLDER_TOKEN_SEPARATORS = re.compile(r"[\W_]+")
 
 
@@ -49,11 +49,6 @@ def _written_stem(path: PurePosixPath) -> str:
         unicodedata.normalize("NFC", path.stem).strip()
         or unicodedata.normalize("NFC", path.name).strip()
     )
-
-
-def natural_sort_key(name: str) -> tuple:
-    parts = _DIGIT_RUNS.split(name.casefold())
-    return tuple(int(part) if index % 2 else part for index, part in enumerate(parts))
 
 
 def group_designs(files: Sequence[EmbroideryFile]) -> list[DesignGroup]:

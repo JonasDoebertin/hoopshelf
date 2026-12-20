@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Literal
 
-from hoopshelf.ingest.grouping import natural_sort_key
+from hoopshelf.naturalsort import natural_sort_key
 
 _ZIP_EXTENSION = re.compile(r"\.zip$", re.IGNORECASE)
 _BROWSER_COPY_COUNTER = re.compile(r"\s*\(\d{1,2}\)$")

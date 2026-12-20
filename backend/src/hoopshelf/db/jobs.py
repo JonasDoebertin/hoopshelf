@@ -79,6 +79,9 @@ def create_job(
     zip_sha256: str | None = None,
     pattern_id: int | None = None,
 ) -> Job:
+    unknown_keys = set(done_step_keys) - set(step_keys)
+    if unknown_keys:
+        raise ValueError(f"Steps marked done are not steps of the job: {sorted(unknown_keys)}")
     steps = [Step(key, "done" if key in done_step_keys else "pending", {}) for key in step_keys]
     conn.execute(
         "INSERT INTO jobs (id, kind, state, filename, size_bytes, zip_sha256, steps,"

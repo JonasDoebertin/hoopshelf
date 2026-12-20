@@ -70,6 +70,32 @@ def ingest(paths, conn, zip_path, filename=None):
     return get_job(conn, job.id)
 
 
+def restart(paths, conn):
+    """Start up again as the app does: reconcile folders, requeue, then work."""
+    library.reconcile_folders(paths, conn)
+    with transaction(conn):
+        requeue_interrupted(conn)
+    run_worker(paths)
+
+
+def crash_handler_on_move(paths, conn, monkeypatch, moves_before_crash):
+    move = library._move_if_present
+    moves = []
+
+    def crash_after_moves(source, target):
+        if len(moves) == moves_before_crash:
+            raise SimulatedCrash
+        moves.append(source)
+        move(source, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(library, "_move_if_present", crash_after_moves)
+        with transaction(conn):
+            claimed = claim_next_job(conn)
+        with pytest.raises(SimulatedCrash):
+            make_handler(paths)(conn, claimed)
+
+
 def step_details(job):
     return {step.key: step.detail for step in job.steps}
 
@@ -222,9 +248,7 @@ def test_restart_before_the_pattern_exists(paths, conn, tmp_path):
     half_filled.mkdir()
     (half_filled / "HB_eiche_100.exp").write_bytes(b"partial")
 
-    with transaction(conn):
-        requeue_interrupted(conn)
-    run_worker(paths)
+    restart(paths, conn)
 
     job = get_job(conn, job.id)
     assert job.state == "done"
@@ -234,28 +258,14 @@ def test_restart_before_the_pattern_exists(paths, conn, tmp_path):
     assert list(paths.incoming_dir.iterdir()) == []
 
 
-def test_restart_after_the_pattern_exists(paths, conn, tmp_path, monkeypatch):
-    job = stage_upload(paths, conn, autumn_leaves_zip(tmp_path / "Herbstblaetter_2026.zip"))
-    move = library._move_if_present
-    moves = []
-
-    def crash_after_first_move(source, target):
-        if moves:
-            raise SimulatedCrash
-        moves.append(source)
-        move(source, target)
-
-    with monkeypatch.context() as patch:
-        patch.setattr(library, "_move_if_present", crash_after_first_move)
-        with transaction(conn):
-            claimed = claim_next_job(conn)
-        with pytest.raises(SimulatedCrash):
-            make_handler(paths)(conn, claimed)
+@pytest.mark.parametrize("moves_before_crash", [0, 1])
+def test_restart_after_the_pattern_exists(paths, conn, tmp_path, monkeypatch, moves_before_crash):
+    archive = autumn_leaves_zip(tmp_path / "Herbstblaetter_2026.zip")
+    job = stage_upload(paths, conn, archive)
+    crash_handler_on_move(paths, conn, monkeypatch, moves_before_crash)
     assert get_job(conn, job.id).pattern_id is not None
 
-    with transaction(conn):
-        requeue_interrupted(conn)
-    run_worker(paths)
+    restart(paths, conn)
 
     job = get_job(conn, job.id)
     assert job.state == "done"
@@ -265,6 +275,9 @@ def test_restart_after_the_pattern_exists(paths, conn, tmp_path, monkeypatch):
     assert len(files) == 27
     assert all((files_dir / file["stored_path"]).is_file() for file in files)
     assert len(list_images(conn, job.pattern_id)) == 7
+    pattern = get_pattern(conn, job.pattern_id)
+    original = paths.pattern_original_dir(pattern["folder_name"]) / pattern["zip_name"]
+    assert sha256_of(original) == sha256_of(archive)
     assert list(paths.incoming_dir.iterdir()) == []
 
 
@@ -287,9 +300,7 @@ def test_restart_while_drawing_previews_draws_them_again(paths, conn, tmp_path, 
             make_handler(paths)(conn, claimed)
     assert len(list_images(conn, get_job(conn, job.id).pattern_id)) == 3
 
-    with transaction(conn):
-        requeue_interrupted(conn)
-    run_worker(paths)
+    restart(paths, conn)
 
     job = get_job(conn, job.id)
     assert job.state == "done"
@@ -322,6 +333,7 @@ def test_unusable_upload_name_stores_the_zip_under_a_plain_name(paths, conn, tmp
     pattern = get_pattern(conn, job.pattern_id)
     assert pattern["zip_name"] == "pattern.zip"
     assert (paths.pattern_original_dir(pattern["folder_name"]) / "pattern.zip").is_file()
+    assert (pattern["title"], pattern["title_suggestion_detail"]) == ("Fox", ".fox.zip")
 
 
 def test_overlong_upload_name_stores_the_zip_under_a_plain_name(paths, conn, tmp_path):
@@ -333,6 +345,7 @@ def test_overlong_upload_name_stores_the_zip_under_a_plain_name(paths, conn, tmp
     pattern = get_pattern(conn, job.pattern_id)
     original = paths.pattern_original_dir(pattern["folder_name"]) / "pattern.zip"
     assert sha256_of(original) == sha256_of(archive)
+    assert pattern["title_suggestion_detail"] == "a" * 300 + ".zip"
 
 
 def test_staging_left_by_a_failed_move_is_completed_at_startup(paths, conn, tmp_path, monkeypatch):

@@ -57,6 +57,11 @@ def test_steps_already_finished_by_the_caller_start_done(conn):
     }
 
 
+def test_steps_marked_done_must_be_steps_of_the_job(conn):
+    with pytest.raises(ValueError, match="ai_suggestions"):
+        make_job(conn, done_step_keys=("ai_suggestions",))
+
+
 def test_jobs_are_claimed_oldest_first_and_never_twice(conn):
     first, second = make_job(conn), make_job(conn)
 

@@ -112,9 +112,14 @@ class _IngestRun:
         return self._paths.incoming_unpack_dir(self._job.id)
 
     @property
+    def _uploaded_name(self) -> str:
+        return self._job.filename or FALLBACK_ZIP_NAME
+
+    @property
     def _zip_name(self) -> str:
-        filename = self._job.filename or ""
-        return filename if is_plain_component(filename) else FALLBACK_ZIP_NAME
+        """The name the original ZIP is stored under."""
+        name = self._uploaded_name
+        return name if is_plain_component(name) else FALLBACK_ZIP_NAME
 
     def _create_pattern(self) -> int:
         shutil.rmtree(self._unpack_dir, ignore_errors=True)
@@ -149,7 +154,7 @@ class _IngestRun:
             path: read_document(self._unpack_dir / path) for path in instruction_paths(files)
         }
         title = suggest_title_from_files(
-            self._zip_name,
+            self._uploaded_name,
             list(documents),
             lambda path: documents[path].heading if documents[path] else None,
         )
