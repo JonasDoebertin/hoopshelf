@@ -9,6 +9,7 @@
 	"error.internal_error": "Bei uns ist etwas schiefgelaufen. Versuch es bitte noch einmal.",
 	"error.invalid_request": "Einige Angaben sind nicht gültig.",
 	"error.job_not_found": "Wir konnten diesen Upload nicht finden.",
+	"error.jobs_active": "Warte, bis der laufende Upload fertig ist.",
 	"error.method_not_allowed": "Diese Aktion wird nicht unterstützt.",
 	"error.missing_request_header": "Die Anfrage wurde abgelehnt. Lade die Seite neu und versuch es noch einmal.",
 	"error.not_a_zip": "Du kannst nur ZIP-Dateien hochladen.",

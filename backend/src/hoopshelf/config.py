@@ -12,6 +12,7 @@ class Config:
     frontend_dir: Path | None
     password: str | None
     max_upload_bytes: int
+    e2e: bool = False
 
 
 def load_config(env: Mapping[str, str]) -> Config:
@@ -23,4 +24,5 @@ def load_config(env: Mapping[str, str]) -> Config:
         frontend_dir=Path(frontend_dir) if frontend_dir else None,
         password=env.get("HOOPSHELF_PASSWORD") or None,
         max_upload_bytes=max_upload_mb * 1024 * 1024,
+        e2e=env.get("HOOPSHELF_E2E") == "1",
     )

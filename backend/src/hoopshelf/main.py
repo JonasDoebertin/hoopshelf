@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from starlette.routing import Match
 
-from hoopshelf.api import health, images, library, patterns, session, uploads
+from hoopshelf.api import health, images, library, patterns, session, testing, uploads
 from hoopshelf.api.caching import AddCacheHeaders
 from hoopshelf.api.errors import ApiError, register_error_handlers
 from hoopshelf.api.schemas import ERROR_RESPONSES
@@ -85,6 +85,8 @@ def create_app(config: Config, *, start_worker: bool = True) -> FastAPI:
     app.add_middleware(AddCacheHeaders)
     for router in API_ROUTERS:
         app.include_router(router, responses=ERROR_RESPONSES)
+    if config.e2e:
+        app.include_router(testing.router, responses=ERROR_RESPONSES)
     register_api_not_found(app)
     if config.frontend_dir and config.frontend_dir.is_dir():
         serve_frontend(app, config.frontend_dir)
