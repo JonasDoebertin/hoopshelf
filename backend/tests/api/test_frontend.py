@@ -35,3 +35,19 @@ def test_unknown_api_path_is_a_json_404(frontend_client):
     response = frontend_client.get("/api/nope", headers=HTML)
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"
+
+
+def test_unknown_api_path_answers_every_method(frontend_client):
+    response = frontend_client.post("/api/nope")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"
+
+
+def test_api_still_answers_with_the_frontend_mounted(frontend_client):
+    assert frontend_client.get("/api/health").status_code == 200
+
+
+def test_unknown_api_path_is_a_json_404_without_a_frontend(client):
+    response = client.get("/api/nope", headers=HTML)
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"

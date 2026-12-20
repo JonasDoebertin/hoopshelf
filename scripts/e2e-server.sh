@@ -4,6 +4,11 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 port="${1:-8099}"
 
+if [[ ! -f "$repo_root/frontend/build/index.html" ]]; then
+  echo "frontend/build/index.html is missing. Run 'npm run build' in frontend/ first." >&2
+  exit 1
+fi
+
 scratch_dir="$(mktemp -d)"
 trap 'rm -rf "$scratch_dir"' EXIT
 
