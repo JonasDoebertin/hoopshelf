@@ -1,0 +1,41 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toasts } from './toasts.svelte';
+
+describe('toasts', () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		toasts.clear();
+		vi.useRealTimers();
+	});
+
+	it('shows a toast and hides it after its duration', () => {
+		toasts.show('Pattern saved to your library.', { duration: 1000 });
+		expect(toasts.items.map((toast) => toast.text)).toEqual(['Pattern saved to your library.']);
+
+		vi.advanceTimersByTime(1000);
+
+		expect(toasts.items).toEqual([]);
+	});
+
+	it('keeps a toast without duration until it is dismissed', () => {
+		const id = toasts.show('Autumn-Leaves-Set_EXP.zip · 6 files', { duration: 0 });
+		vi.advanceTimersByTime(60_000);
+		expect(toasts.items).toHaveLength(1);
+
+		toasts.dismiss(id);
+
+		expect(toasts.items).toEqual([]);
+	});
+
+	it('keeps the action of a toast', () => {
+		const run = vi.fn();
+		toasts.show('Pattern deleted.', { action: { label: 'Undo', run } });
+
+		toasts.items[0].action?.run();
+
+		expect(run).toHaveBeenCalledOnce();
+	});
+});
