@@ -4,6 +4,7 @@ import pytest
 
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import (
+    MAX_JOB_ATTEMPTS,
     STEP_KEYS,
     JobAbandoned,
     attach_pattern,
@@ -134,6 +135,45 @@ def test_requeue_interrupted_resets_running_jobs(conn):
     requeued = get_job(conn, job.id)
     assert requeued.state == "queued"
     assert step_states(requeued)["uploading"] == "pending"
+
+
+def interrupt(conn, job_id):
+    """Leave the job running as a process that died in the middle of it would."""
+    with transaction(conn):
+        claimed = claim_next_job(conn)
+    assert claimed.id == job_id
+    with transaction(conn):
+        return requeue_interrupted(conn)
+
+
+def test_a_job_interrupted_on_its_last_attempt_fails_instead_of_running_again(conn):
+    job = make_job(conn)
+    for _ in range(MAX_JOB_ATTEMPTS - 1):
+        assert interrupt(conn, job.id) == 1
+        assert get_job(conn, job.id).state == "queued"
+
+    assert interrupt(conn, job.id) == 0
+
+    failed = get_job(conn, job.id)
+    assert failed.state == "failed"
+    assert failed.error == {"code": "internal_error", "params": {}}
+    assert step_states(failed)["uploading"] == "failed"
+
+
+def test_a_job_interrupted_on_its_last_attempt_keeps_its_pattern(conn):
+    job = make_job(conn)
+    with transaction(conn):
+        pattern_id = add_pattern(conn)
+    for _ in range(MAX_JOB_ATTEMPTS - 1):
+        interrupt(conn, job.id)
+    with transaction(conn):
+        claim_next_job(conn)
+        attach_pattern(conn, job.id, pattern_id)
+        requeue_interrupted(conn)
+
+    failed = get_job(conn, job.id)
+    assert failed.state == "failed"
+    assert failed.pattern_id == pattern_id
 
 
 def test_active_job_lookups(conn):

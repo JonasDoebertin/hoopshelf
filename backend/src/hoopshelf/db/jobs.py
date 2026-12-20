@@ -12,6 +12,7 @@ STEP_KEYS = (
     "drawing_previews",
     "ai_suggestions",
 )
+MAX_JOB_ATTEMPTS = 3
 
 
 @dataclass(frozen=True)
@@ -139,7 +140,8 @@ def claim_next_job(conn: sqlite3.Connection) -> Job | None:
         else _with_step_state(job.steps, first_pending, "active", None)
     )
     conn.execute(
-        "UPDATE jobs SET state = 'running', started_at = ?, steps = ? WHERE id = ?",
+        "UPDATE jobs SET state = 'running', attempts = attempts + 1, started_at = ?, steps = ?"
+        " WHERE id = ?",
         (_now(), _dump_steps(steps), job.id),
     )
     return replace(job, state="running", steps=steps)
@@ -193,15 +195,25 @@ def fail_job(conn: sqlite3.Connection, job_id: str, code: str, params: dict | No
 
 
 def requeue_interrupted(conn: sqlite3.Connection) -> int:
+    """Queue jobs a stopped process left running again; returns how many were queued.
+
+    A job interrupted on its last allowed attempt fails instead, so an upload that takes the
+    process down cannot crash it again on every start.
+    """
     rows = conn.execute("SELECT * FROM jobs WHERE state = 'running'").fetchall()
+    requeued = 0
     for row in rows:
         job = _to_job(row)
+        if row["attempts"] >= MAX_JOB_ATTEMPTS:
+            fail_job(conn, job.id, "internal_error")
+            continue
         steps = tuple(replace(s, state="pending") if s.state == "active" else s for s in job.steps)
         conn.execute(
             "UPDATE jobs SET state = 'queued', started_at = NULL, steps = ? WHERE id = ?",
             (_dump_steps(steps), job.id),
         )
-    return len(rows)
+        requeued += 1
+    return requeued
 
 
 def delete_finished_before(

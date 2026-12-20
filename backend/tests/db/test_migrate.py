@@ -5,6 +5,7 @@ import pytest
 from hoopshelf.db import migrate as migrate_module
 from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.migrate import migrate
+from tests.builders.rows import add_design, add_pattern
 
 EXPECTED_TABLES = {
     "settings",
@@ -21,10 +22,13 @@ EXPECTED_TABLES = {
 }
 
 
-def test_migrate_applies_initial_schema_and_is_idempotent(tmp_path):
+NEWEST_VERSION = 2
+
+
+def test_migrate_applies_every_migration_and_is_idempotent(tmp_path):
     conn = connect(tmp_path / "test.db")
-    assert migrate(conn) == 1
-    assert migrate(conn) == 1
+    assert migrate(conn) == NEWEST_VERSION
+    assert migrate(conn) == NEWEST_VERSION
 
 
 def test_all_tables_exist(conn):
@@ -98,5 +102,126 @@ def test_app_startup_migrates_database(client, config):
         pass
 
     conn = connect(config.data_dir / "hoopshelf.db")
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == NEWEST_VERSION
     conn.close()
+
+
+def test_foreign_keys_stay_enforced_after_migrating(tmp_path):
+    conn = connect(tmp_path / "test.db")
+    migrate(conn)
+
+    assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+
+
+def test_a_migration_that_breaks_references_is_rolled_back(tmp_path, monkeypatch):
+    initial = migrate_module.numbered_migrations()[:1]
+    breaking = "INSERT INTO designs (pattern_id, name) VALUES (999, 'Orphan');"
+    monkeypatch.setattr(migrate_module, "numbered_migrations", lambda: [*initial, (2, breaking)])
+    conn = connect(tmp_path / "test.db")
+
+    with pytest.raises(RuntimeError, match="broken references"):
+        migrate(conn)
+
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(*) FROM designs").fetchone()[0] == 0
+    assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+
+
+def migrated_to_version_1(tmp_path, monkeypatch):
+    initial = migrate_module.numbered_migrations()[:1]
+    with monkeypatch.context() as patch:
+        patch.setattr(migrate_module, "numbered_migrations", lambda: initial)
+        conn = connect(tmp_path / "test.db")
+        migrate(conn)
+    return conn
+
+
+def fill_version_1(conn):
+    with transaction(conn):
+        conn.execute(
+            "INSERT INTO patterns (id, title, status, folder_name, zip_name, zip_size_bytes,"
+            " zip_sha256, title_suggestion, title_suggestion_source, title_suggestion_detail,"
+            " cover_image_id, created_at, updated_at) VALUES (1, 'Fox', 'to_review', 'Fox (1)',"
+            " 'fox.zip', 10, 'abc', 'Fox', 'zip_name', 'fox.zip', 2, 'now', 'now')"
+        )
+        conn.execute("INSERT INTO designs (id, pattern_id, name) VALUES (1, 1, 'Fox')")
+        conn.execute(
+            "INSERT INTO files (id, pattern_id, kind, name, original_path, stored_path,"
+            " size_bytes, sha256) VALUES (1, 1, 'image', 'fox.jpg', 'fox.jpg', 'fox.jpg', 3, 'x')"
+        )
+        conn.execute(
+            "INSERT INTO images (id, pattern_id, kind, design_id, version)"
+            " VALUES (1, 1, 'stitch', 1, 1)"
+        )
+        conn.execute(
+            "INSERT INTO images (id, pattern_id, kind, file_id, version)"
+            " VALUES (2, 1, 'photo', 1, 3)"
+        )
+        for job_id, state in (("queued-job", "queued"), ("running-job", "running")):
+            conn.execute(
+                "INSERT INTO jobs (id, kind, state, steps, pattern_id, created_at)"
+                " VALUES (?, 'ingest', ?, '[]', 1, 'now')",
+                (job_id, state),
+            )
+
+
+def test_upgrading_from_version_1_keeps_every_row(tmp_path, monkeypatch):
+    conn = migrated_to_version_1(tmp_path, monkeypatch)
+    fill_version_1(conn)
+
+    assert migrate(conn) == NEWEST_VERSION
+
+    images = conn.execute("SELECT * FROM images ORDER BY id").fetchall()
+    assert [tuple(row) for row in images] == [
+        (1, 1, "stitch", None, 1, 1),
+        (2, 1, "photo", 1, None, 3),
+    ]
+    attempts = dict(conn.execute("SELECT id, attempts FROM jobs").fetchall())
+    assert attempts == {"queued-job": 0, "running-job": 1}
+    assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+
+
+def test_upgraded_images_keep_their_references_and_checks(tmp_path, monkeypatch):
+    conn = migrated_to_version_1(tmp_path, monkeypatch)
+    fill_version_1(conn)
+    migrate(conn)
+
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO images (pattern_id, kind, design_id) VALUES (999, 'stitch', 1)")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO images (pattern_id, kind) VALUES (1, 'photo')")
+    with transaction(conn):
+        conn.execute("DELETE FROM patterns WHERE id = 1")
+    assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 0
+
+
+def test_image_ids_are_not_reused_after_a_delete(tmp_path, monkeypatch):
+    conn = migrated_to_version_1(tmp_path, monkeypatch)
+    fill_version_1(conn)
+    migrate(conn)
+
+    with transaction(conn):
+        conn.execute("DELETE FROM images WHERE id = 2")
+        cursor = conn.execute(
+            "INSERT INTO images (pattern_id, kind, file_id) VALUES (1, 'photo', 1)"
+        )
+
+    assert cursor.lastrowid == 3
+
+
+def test_image_ids_of_a_new_database_are_not_reused_after_a_delete(conn):
+    with transaction(conn):
+        pattern_id = add_pattern(conn)
+        design_id = add_design(conn, pattern_id)
+        first = conn.execute(
+            "INSERT INTO images (pattern_id, kind, design_id) VALUES (?, 'stitch', ?)",
+            (pattern_id, design_id),
+        ).lastrowid
+        conn.execute("DELETE FROM images WHERE id = ?", (first,))
+        second = conn.execute(
+            "INSERT INTO images (pattern_id, kind, design_id) VALUES (?, 'stitch', ?)",
+            (pattern_id, design_id),
+        ).lastrowid
+
+    assert second > first
