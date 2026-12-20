@@ -1,0 +1,16 @@
+from fastapi import APIRouter
+from pydantic import BaseModel
+
+import hoopshelf
+
+router = APIRouter(prefix="/api")
+
+
+class HealthOut(BaseModel):
+    status: str
+    version: str
+
+
+@router.get("/health", operation_id="get_health", response_model=HealthOut)
+def get_health() -> HealthOut:
+    return HealthOut(status="ok", version=hoopshelf.__version__)

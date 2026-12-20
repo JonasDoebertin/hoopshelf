@@ -1,0 +1,25 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from hoopshelf.config import Config
+from hoopshelf.main import create_app
+
+
+@pytest.fixture
+def config(tmp_path):
+    data_dir = tmp_path / "data"
+    library_dir = tmp_path / "library"
+    data_dir.mkdir()
+    library_dir.mkdir()
+    return Config(
+        data_dir=data_dir,
+        library_dir=library_dir,
+        frontend_dir=None,
+        password=None,
+        max_upload_bytes=512 * 1024 * 1024,
+    )
+
+
+@pytest.fixture
+def client(config):
+    return TestClient(create_app(config))
