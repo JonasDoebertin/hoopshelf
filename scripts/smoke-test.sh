@@ -10,16 +10,16 @@ image="$1"
 app_uid=1234
 app_gid=2345
 startup_timeout_seconds=30
+request_timeout_seconds=5
 run_id="hoopshelf-smoke-$$-$RANDOM"
+root_start_container="$run_id-root-start"
+user_start_container="$run_id-user-start"
 data_volume="$run_id-data"
 library_volume="$run_id-library"
-containers=""
 current_container=""
 
 cleanup() {
-  for container in $containers; do
-    docker rm --force --volumes "$container" >/dev/null 2>&1 || true
-  done
+  docker rm --force --volumes "$root_start_container" "$user_start_container" >/dev/null 2>&1 || true
   docker volume rm --force "$data_volume" "$library_volume" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -37,14 +37,19 @@ pass() {
   echo "ok: $*"
 }
 
+http_get() {
+  curl --silent --max-time "$request_timeout_seconds" "$@"
+}
+
 start_container() {
-  current_container="$(docker run --detach \
+  current_container="$1"
+  shift
+  docker run --detach --name "$current_container" \
     --publish 127.0.0.1::8080 \
     --volume "$data_volume:/data" \
     --volume "$library_volume:/library" \
     "$@" \
-    "$image")"
-  containers="$containers $current_container"
+    "$image" >/dev/null || fail "docker run could not start $current_container"
   local mapping
   mapping="$(docker port "$current_container" 8080/tcp 2>/dev/null | head -n 1)" ||
     fail "container exited before publishing port 8080"
@@ -57,7 +62,7 @@ wait_for_health() {
     if [[ "$(docker inspect --format '{{.State.Running}}' "$current_container")" != "true" ]]; then
       fail "container exited before /api/health answered"
     fi
-    if health="$(curl --silent --fail "$base_url/api/health")"; then
+    if health="$(http_get --fail "$base_url/api/health")"; then
       return
     fi
     sleep 1
@@ -70,9 +75,10 @@ assert_health_ok() {
   pass "/api/health answers ok ($health)"
 }
 
-process_credential() {
+process_status_line() {
   local field="$1"
-  docker exec "$current_container" awk -v field="$field:" '$1 == field { print $2 }' /proc/1/status
+  docker exec "$current_container" \
+    awk -v field="$field:" '$1 == field { $1 = ""; sub(/^ +/, ""); print }' /proc/1/status
 }
 
 owner_of() {
@@ -80,41 +86,49 @@ owner_of() {
 }
 
 docker image inspect "$image" >/dev/null 2>&1 || fail "image '$image' does not exist"
-docker volume create "$data_volume" >/dev/null
-docker volume create "$library_volume" >/dev/null
+docker volume create "$data_volume" >/dev/null || fail "could not create volume $data_volume"
+docker volume create "$library_volume" >/dev/null || fail "could not create volume $library_volume"
 
 echo "Run 1: root start with PUID=$app_uid PGID=$app_gid"
-start_container --env "PUID=$app_uid" --env "PGID=$app_gid"
+start_container "$root_start_container" --env "PUID=$app_uid" --env "PGID=$app_gid"
 wait_for_health
 assert_health_ok
 
-root_page="$(curl --silent --fail "$base_url/")" || fail "GET / did not answer with success"
+root_page="$(http_get --fail "$base_url/")" || fail "GET / did not answer with success"
 [[ "$root_page" == *Hoopshelf* ]] || fail "GET / does not contain 'Hoopshelf'"
 pass "GET / returns HTML containing Hoopshelf"
 
-client_route_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
-  --header 'Accept: text/html' "$base_url/patterns/1")"
+client_route_status="$(http_get --output /dev/null --write-out '%{http_code}' \
+  --header 'Accept: text/html' "$base_url/patterns/1")" || fail "GET /patterns/1 did not answer"
 [[ "$client_route_status" == "200" ]] || fail "GET /patterns/1 answered $client_route_status, expected 200"
 pass "GET /patterns/1 with Accept: text/html answers 200"
 
-app_process_uid="$(process_credential Uid)"
-[[ "$app_process_uid" == "$app_uid" ]] || fail "app process runs as uid '$app_process_uid', expected $app_uid"
-pass "app process runs as uid $app_uid"
+expected_uids="$app_uid $app_uid $app_uid $app_uid"
+app_process_uids="$(process_status_line Uid)" || fail "could not read the app process uid"
+[[ "$app_process_uids" == "$expected_uids" ]] ||
+  fail "app process uids (real, effective, saved, filesystem) are '$app_process_uids', expected '$expected_uids'"
+pass "app process runs as uid $app_uid (real, effective, saved, filesystem)"
 
-app_process_gid="$(process_credential Gid)"
-[[ "$app_process_gid" == "$app_gid" ]] || fail "app process runs as gid '$app_process_gid', expected $app_gid"
-pass "app process runs as gid $app_gid"
+expected_gids="$app_gid $app_gid $app_gid $app_gid"
+app_process_gids="$(process_status_line Gid)" || fail "could not read the app process gid"
+[[ "$app_process_gids" == "$expected_gids" ]] ||
+  fail "app process gids (real, effective, saved, filesystem) are '$app_process_gids', expected '$expected_gids'"
+pass "app process runs as gid $app_gid (real, effective, saved, filesystem)"
+
+app_process_groups="$(process_status_line Groups)" || fail "could not read the app process groups"
+[[ -z "$app_process_groups" ]] || fail "app process has supplementary groups '$app_process_groups', expected none"
+pass "app process has no supplementary groups"
 
 for folder in /data /library; do
-  folder_owner="$(owner_of "$folder")"
+  folder_owner="$(owner_of "$folder")" || fail "could not read the owner of $folder"
   [[ "$folder_owner" == "$app_uid:$app_gid" ]] || fail "$folder is owned by $folder_owner, expected $app_uid:$app_gid"
   pass "$folder is owned by $app_uid:$app_gid"
 done
 
-docker rm --force "$current_container" >/dev/null
+docker rm --force "$root_start_container" >/dev/null || fail "could not remove $root_start_container"
 
 echo "Run 2: start with --user $app_uid:$app_gid"
-start_container --user "$app_uid:$app_gid"
+start_container "$user_start_container" --user "$app_uid:$app_gid"
 wait_for_health
 assert_health_ok
 

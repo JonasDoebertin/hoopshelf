@@ -35,6 +35,7 @@ ENV HOOPSHELF_DATA_DIR=/data \
     PUID=99 \
     PGID=100 \
     PYTHONUNBUFFERED=1 \
+    HOME=/tmp \
     PATH="/app/.venv/bin:$PATH"
 COPY --from=backend /app/.venv /app/.venv
 COPY --from=frontend /src/frontend/build /app/frontend
@@ -44,6 +45,6 @@ ENV HOOPSHELF_VERSION=$HOOPSHELF_VERSION
 VOLUME ["/data", "/library"]
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=4)"]
+    CMD ["python", "-c", "import urllib.request; urllib.request.build_opener(urllib.request.ProxyHandler({})).open('http://127.0.0.1:8080/api/health', timeout=4)"]
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["uvicorn", "hoopshelf.main:create_default_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]
