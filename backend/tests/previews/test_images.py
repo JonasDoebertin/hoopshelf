@@ -152,6 +152,36 @@ def test_every_accepted_format_gives_derivatives(tmp_path: Path, fmt: str):
     assert written is True
 
 
+def test_derivatives_go_into_missing_folders(tmp_path: Path):
+    source = tmp_path / "photo.jpg"
+    source.write_bytes(solid_image_bytes(64, 48))
+    thumb = tmp_path / "derived" / "1" / "thumb.webp"
+    full = tmp_path / "derived" / "1" / "full.webp"
+
+    assert write_derivatives(source, thumb, full) is True
+    assert thumb.exists()
+    assert full.exists()
+
+
+def test_a_failed_write_keeps_the_previous_derivatives(tmp_path: Path, monkeypatch):
+    _, thumb, full = _derive(tmp_path, solid_image_bytes(64, 48))
+    previous = (thumb.read_bytes(), full.read_bytes())
+    original_save = Image.Image.save
+
+    def save_failing_for_full(image, fp, *args, **kwargs):
+        if ".full.webp." in str(fp):
+            raise OSError("disk full")
+        return original_save(image, fp, *args, **kwargs)
+
+    monkeypatch.setattr(Image.Image, "save", save_failing_for_full)
+
+    with pytest.raises(OSError, match="disk full"):
+        _derive(tmp_path, solid_image_bytes(300, 200, color=(0, 0, 255)))
+
+    assert (thumb.read_bytes(), full.read_bytes()) == previous
+    assert sorted(path.name for path in thumb.parent.iterdir()) == ["full.webp", "thumb.webp"]
+
+
 def test_transparency_is_kept(tmp_path: Path):
     _, thumb, full = _derive(
         tmp_path, solid_image_bytes(100, 80, fmt="PNG", mode="RGBA", color=(10, 200, 30, 0))

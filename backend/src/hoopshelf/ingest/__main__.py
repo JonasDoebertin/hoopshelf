@@ -115,7 +115,6 @@ def _design_entries(
         source = choose_preview_source(design.files, files_root, preferred_format)
         info = describe(source[1]) if source else None
         if source and previews_dir is not None:
-            previews_dir.mkdir(parents=True, exist_ok=True)
             render_stitch_preview(source[1], previews_dir / preview_names[index])
         entries.append(
             {

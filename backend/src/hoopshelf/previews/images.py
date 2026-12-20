@@ -15,7 +15,8 @@ _WEBP_QUALITY = 82
 def write_derivatives(source: Path, thumb: Path, full: Path) -> bool:
     """Write WebP thumbnail and full-size derivatives; False if the source is unusable.
 
-    Nothing exists at the output paths when the result is False.
+    Nothing is written when the result is False. If writing fails, the files already at
+    the output paths stay as they were.
     """
     resized = _read_resized(source, (THUMB_MAX_PX, FULL_MAX_PX))
     if resized is None:
@@ -49,12 +50,8 @@ def _shrunk(image: Image.Image, max_side: int) -> Image.Image:
 
 
 def _write_both(outputs: tuple[tuple[Image.Image, Path], ...]) -> None:
-    try:
-        with ExitStack() as stack:
-            for image, target in outputs:
-                temporary = stack.enter_context(atomic_target(target))
-                image.save(temporary, "WEBP", quality=_WEBP_QUALITY)
-    except BaseException:
-        for _, target in outputs:
-            target.unlink(missing_ok=True)
-        raise
+    """Replace the targets only after every output has been written in full."""
+    with ExitStack() as stack:
+        for image, target in outputs:
+            temporary = stack.enter_context(atomic_target(target))
+            image.save(temporary, "WEBP", quality=_WEBP_QUALITY)

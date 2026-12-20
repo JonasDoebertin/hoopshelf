@@ -120,6 +120,7 @@ def choose_preview_source(
 
 
 def render_stitch_preview(pattern: EmbPattern, target_png: Path, max_side_px: int = 1200) -> None:
+    """Draw the pattern into a transparent PNG; missing parent folders are created."""
     min_x, min_y, max_x, max_y = pattern.bounds()
     longest_side = max(max_x - min_x, max_y - min_y, 1)
     scale = min(1.0, (max_side_px - 2 * _PNG_MARGIN_PX) / longest_side)

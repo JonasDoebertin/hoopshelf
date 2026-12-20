@@ -157,6 +157,16 @@ def test_render_writes_a_transparent_png_within_the_size_limit(tmp_path: Path):
     assert [p.name for p in tmp_path.iterdir() if p.name.endswith(".tmp")] == []
 
 
+def test_render_creates_missing_folders(tmp_path: Path):
+    _write(tmp_path, "a.pes")
+    pattern = load_pattern(tmp_path / "a.pes")
+    assert pattern is not None
+
+    render_stitch_preview(pattern, tmp_path / "previews" / "7" / "preview.png")
+
+    assert (tmp_path / "previews" / "7" / "preview.png").exists()
+
+
 def test_render_shrinks_large_designs_and_leaves_the_pattern_untouched(tmp_path: Path):
     _write(tmp_path, "a.pes", width_mm=400, height_mm=300)
     pattern = load_pattern(tmp_path / "a.pes")
