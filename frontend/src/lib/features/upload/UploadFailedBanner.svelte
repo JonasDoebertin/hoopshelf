@@ -21,7 +21,7 @@
 
 <style>
 	.failed {
-		width: 360px;
+		width: var(--upload-panel-width, 360px);
 		max-width: 100%;
 		border-radius: var(--radius-md);
 		background: var(--surface);

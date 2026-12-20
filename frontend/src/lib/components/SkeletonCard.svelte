@@ -9,6 +9,7 @@
 
 <style>
 	.skeleton-card {
+		container-type: inline-size;
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
@@ -54,6 +55,22 @@
 	.badge {
 		width: 60px;
 		height: 20px;
+	}
+
+	@container (max-width: 280px) {
+		.cover {
+			height: 180px;
+		}
+	}
+
+	@container (max-width: 220px) {
+		.cover {
+			height: 132px;
+		}
+
+		.body {
+			padding: 10px 12px 12px;
+		}
 	}
 
 	@keyframes pulse {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import CopyCheck from '@lucide/svelte/icons/copy-check';
 	import X from '@lucide/svelte/icons/x';
 	import type { components } from '#lib/api/schema.js';
@@ -14,31 +15,44 @@
 		existing: components['schemas']['PatternSummary'];
 		onopen: (event: MouseEvent) => void;
 		onclose: () => void;
+		variant?: 'corner' | 'phone';
 	};
 
-	let { filename, existing, onopen, onclose }: Props = $props();
+	let { filename, existing, onopen, onclose, variant = 'corner' }: Props = $props();
 
 	const id = $props.id();
 	const path = $derived(patternPath(existing));
 </script>
 
-<section class="panel" role="status" aria-labelledby="{id}-title" aria-describedby="{id}-text">
+<section
+	class="panel {variant}"
+	role="status"
+	aria-labelledby="{id}-title"
+	aria-describedby="{id}-text"
+>
 	<div class="head">
-		<span class="icon" aria-hidden="true">
-			<CopyCheck size={20} />
-		</span>
+		{#if variant === 'corner'}
+			<span class="icon" aria-hidden="true">
+				<CopyCheck size={20} />
+			</span>
+		{/if}
 		<span class="text">
 			<span class="title" id="{id}-title">{t('upload.duplicate.title')}</span>
 			<span class="body" id="{id}-text">
 				{t('upload.duplicate.text', { name: filename, date: formatDate(existing.created_at) })}
 			</span>
 		</span>
-		<IconButton icon={X} label={t('upload.close')} variant="plain" size={36} onclick={onclose} />
+		{#if variant === 'corner'}
+			<IconButton icon={X} label={t('upload.close')} variant="plain" size={36} onclick={onclose} />
+		{/if}
 	</div>
 	<PatternLink pattern={existing} href={path} onclick={onopen} />
-	<Button wide href={path} onclick={onopen}>
+	<Button wide href={path} icon={variant === 'phone' ? ArrowRight : undefined} onclick={onopen}>
 		{t('upload.duplicate.open')}
 	</Button>
+	{#if variant === 'phone'}
+		<Button type="secondary" wide onclick={onclose}>{t('upload.close')}</Button>
+	{/if}
 </section>
 
 <style>
@@ -53,6 +67,20 @@
 		border-radius: var(--radius-lg);
 		background: var(--surface);
 		box-shadow: var(--shadow-lg);
+	}
+
+	.phone {
+		width: 100%;
+		border-radius: var(--radius-xl);
+	}
+
+	.phone .title {
+		font: 700 20px/1.25 var(--font-heading);
+	}
+
+	.phone .body {
+		font-size: 15px;
+		line-height: 1.45;
 	}
 
 	.head {

@@ -2,11 +2,15 @@
 	import '../app.css';
 	import { onMount } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
 	import PhoneHeader from '#lib/components/PhoneHeader.svelte';
 	import PhoneTabBar from '#lib/components/PhoneTabBar.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
 	import ToastRegion from '#lib/features/ToastRegion.svelte';
+	import { announceFinishedUploads } from '#lib/features/upload/ready-toast.svelte.js';
 	import UploadCorner from '#lib/features/upload/UploadCorner.svelte';
 	import WindowDropTarget from '#lib/features/upload/WindowDropTarget.svelte';
 	import { upload } from '#lib/stores/upload.svelte.js';
@@ -16,6 +20,18 @@
 
 	const tabletOrLaptop = new MediaQuery('min-width: 640px');
 	const startUpload = (files: File[]) => void upload.start(files);
+	const withOwnPhoneHeader = $derived(
+		!page.error && (page.route.id?.startsWith('/patterns/') ?? false)
+	);
+
+	announceFinishedUploads(
+		upload,
+		() => tabletOrLaptop.current || page.url.pathname === resolve('/upload'),
+		(patternId) => {
+			upload.dismiss();
+			void goto(resolve('/patterns/[id]/review', { id: String(patternId) }));
+		}
+	);
 
 	onMount(() => {
 		void upload.resume();
@@ -26,13 +42,17 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-<div class="app">
+<div class="app" class:with-tab-bar={!withOwnPhoneHeader}>
 	<TopBar toReviewCount={data.summary?.to_review_count ?? 0} onupload={startUpload} />
-	<PhoneHeader />
+	{#if !withOwnPhoneHeader}
+		<PhoneHeader />
+	{/if}
 	<main>
 		{@render children()}
 	</main>
-	<PhoneTabBar />
+	{#if !withOwnPhoneHeader}
+		<PhoneTabBar />
+	{/if}
 </div>
 {#if tabletOrLaptop.current}
 	<UploadCorner />
@@ -54,7 +74,7 @@
 	}
 
 	@media (max-width: 639px) {
-		main {
+		.with-tab-bar main {
 			padding-bottom: calc(84px + env(safe-area-inset-bottom));
 		}
 	}

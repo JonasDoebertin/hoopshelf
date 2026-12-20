@@ -14,7 +14,7 @@
 
 	const designs = $derived(t('pattern.designs', { count: pattern.design_count }));
 	const meta = $derived(
-		pattern.category ? t('patternLink.meta', { category: pattern.category.name, designs }) : designs
+		pattern.category ? t('pattern.meta', { category: pattern.category.name, designs }) : designs
 	);
 </script>
 

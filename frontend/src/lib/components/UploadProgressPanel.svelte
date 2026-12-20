@@ -7,7 +7,12 @@
 	import { t } from '#lib/i18n/index.svelte.js';
 	import IconButton from './IconButton.svelte';
 	import ProgressStep from './ProgressStep.svelte';
-	import { overallFraction, transferText, uploadStepRows } from './upload-steps.js';
+	import {
+		overallFraction,
+		transferText,
+		uploadStepRows,
+		type UploadStepRow
+	} from './upload-steps.js';
 
 	type Props = {
 		filename: string;
@@ -15,18 +20,32 @@
 		sentBytes: number;
 		totalBytes: number;
 		secondsLeft: number | null;
+		steps?: UploadStepRow[];
+		summary?: string;
+		note?: string;
+		collapsible?: boolean;
 	};
 
-	let { filename, job, sentBytes, totalBytes, secondsLeft }: Props = $props();
+	let {
+		filename,
+		job,
+		sentBytes,
+		totalBytes,
+		secondsLeft,
+		steps,
+		summary,
+		note,
+		collapsible = true
+	}: Props = $props();
 
 	const id = $props.id();
 	let collapsed = $state(false);
 
 	const transfer = $derived({ sentBytes, totalBytes, secondsLeft });
-	const rows = $derived(uploadStepRows(job, transfer));
+	const rows = $derived(steps ?? uploadStepRows(job, transfer));
 	const percent = $derived(Math.round(overallFraction(rows) * 100));
-	const summary = $derived(
-		job ? formatBytes(job.size_bytes ?? totalBytes) : transferText(transfer)
+	const summaryText = $derived(
+		summary ?? (job ? formatBytes(job.size_bytes ?? totalBytes) : transferText(transfer))
 	);
 </script>
 
@@ -37,17 +56,19 @@
 		</span>
 		<span class="title">
 			<span class="name" id="{id}-name">{filename}</span>
-			<span class="summary">{summary}</span>
+			<span class="summary">{summaryText}</span>
 		</span>
-		<IconButton
-			icon={collapsed ? Plus : Minus}
-			label={collapsed ? t('upload.progress.showSteps') : t('upload.progress.hideSteps')}
-			variant="plain"
-			size={36}
-			aria-expanded={!collapsed}
-			aria-controls="{id}-steps"
-			onclick={() => (collapsed = !collapsed)}
-		/>
+		{#if collapsible}
+			<IconButton
+				icon={collapsed ? Plus : Minus}
+				label={collapsed ? t('upload.progress.showSteps') : t('upload.progress.hideSteps')}
+				variant="plain"
+				size={36}
+				aria-expanded={!collapsed}
+				aria-controls="{id}-steps"
+				onclick={() => (collapsed = !collapsed)}
+			/>
+		{/if}
 	</div>
 	<div
 		class="bar"
@@ -71,7 +92,7 @@
 					/>
 				{/each}
 			</ol>
-			<p class="note">{t('upload.progress.note')}</p>
+			<p class="note">{note ?? t('upload.progress.note')}</p>
 		{/if}
 	</div>
 </section>
@@ -81,7 +102,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
-		width: 360px;
+		width: var(--upload-panel-width, 360px);
 		max-width: 100%;
 		padding: 20px;
 		border: 1px solid var(--border);

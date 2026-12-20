@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { components } from '#lib/api/schema.js';
 import UploadProgressPanel from './UploadProgressPanel.svelte';
+import { duplicateZipRows } from './upload-steps.js';
 
 type JobOut = components['schemas']['JobOut'];
 
@@ -78,5 +79,21 @@ describe('UploadProgressPanel', () => {
 		await expect
 			.element(page.getByRole('button', { name: 'Show steps' }))
 			.toHaveAttribute('aria-expanded', 'false');
+	});
+
+	it('shows the duplicate check of a refused ZIP as the phone draws it', async () => {
+		await renderPanel({
+			job: null,
+			steps: duplicateZipRows(6.8 * MB),
+			summary: '6.8 MB · checked against your library',
+			note: 'You can leave this screen.',
+			collapsible: false
+		});
+
+		const check = page.getByRole('listitem').filter({ hasText: 'Checking for duplicates' });
+		await expect.element(check.getByText('Same ZIP found')).toBeVisible();
+		await expect.element(page.getByText('6.8 MB · checked against your library')).toBeVisible();
+		await expect.element(page.getByText('You can leave this screen.')).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Hide steps' })).not.toBeInTheDocument();
 	});
 });

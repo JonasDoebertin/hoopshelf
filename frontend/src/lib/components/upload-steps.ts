@@ -101,3 +101,22 @@ export function overallFraction(rows: UploadStepRow[]): number {
 	if (rows.length === 0) return 0;
 	return rows.reduce((sum, row) => sum + row.fraction, 0) / rows.length;
 }
+
+export function duplicateZipRows(totalBytes: number): UploadStepRow[] {
+	return [
+		{
+			key: 'uploading',
+			state: 'done',
+			label: t('upload.step.uploading'),
+			detail: formatBytes(totalBytes),
+			fraction: 1
+		},
+		{
+			key: 'checking_duplicates',
+			state: 'done',
+			label: t('upload.step.checking_duplicates'),
+			detail: t('upload.detail.sameZip'),
+			fraction: 1
+		}
+	];
+}

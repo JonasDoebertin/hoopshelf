@@ -19,14 +19,15 @@ const existing: components['schemas']['PatternSummary'] = {
 	tags: []
 };
 
-async function renderPanel() {
+async function renderPanel(variant: 'corner' | 'phone' = 'corner') {
 	const onopen = vi.fn<(event: MouseEvent) => void>((event) => event.preventDefault());
 	const onclose = vi.fn<() => void>();
 	await render(DuplicateZipPanel, {
 		filename: 'Herbstblaetter_2026.zip',
 		existing,
 		onopen,
-		onclose
+		onclose,
+		variant
 	});
 	return { onopen, onclose };
 }
@@ -61,6 +62,16 @@ describe('DuplicateZipPanel', () => {
 		const { onclose } = await renderPanel();
 
 		await page.getByRole('button', { name: 'Close' }).click();
+
+		expect(onclose).toHaveBeenCalledOnce();
+	});
+
+	it('closes with a button below the link on the phone', async () => {
+		const { onclose } = await renderPanel('phone');
+
+		const close = page.getByRole('button', { name: 'Close' });
+		await expect.element(close).toHaveTextContent('Close');
+		await close.click();
 
 		expect(onclose).toHaveBeenCalledOnce();
 	});
