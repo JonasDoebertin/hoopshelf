@@ -26,6 +26,8 @@ def pattern_folder_name(title: str, pattern_id: int) -> str:
 
 
 def finalize_pattern_folder(paths: Paths, job_id: str, folder_name: str, zip_name: str) -> None:
+    _require_plain_component(folder_name)
+    _require_plain_component(zip_name)
     original = paths.pattern_original_dir(folder_name) / zip_name
     _move_if_present(paths.incoming_zip(job_id), original)
     if original.exists():
@@ -34,6 +36,8 @@ def finalize_pattern_folder(paths: Paths, job_id: str, folder_name: str, zip_nam
 
 
 def rename_pattern_folder(paths: Paths, old_name: str, new_name: str) -> None:
+    _require_plain_component(old_name)
+    _require_plain_component(new_name)
     target = paths.pattern_dir(new_name)
     if target.exists():
         raise FileExistsError(f"Pattern folder already exists: {new_name}")
@@ -41,8 +45,7 @@ def rename_pattern_folder(paths: Paths, old_name: str, new_name: str) -> None:
 
 
 def delete_pattern_folder(paths: Paths, folder_name: str, pattern_id: int) -> None:
-    if not _is_plain_component(folder_name):
-        raise ValueError(f"Not a plain folder name: {folder_name!r}")
+    _require_plain_component(folder_name)
     for directory in (paths.pattern_dir(folder_name), paths.pattern_previews_dir(pattern_id)):
         if directory.is_dir():
             shutil.rmtree(directory)
@@ -56,12 +59,15 @@ def reconcile_folders(paths: Paths, conn: sqlite3.Connection) -> None:
 def _move_if_present(source: Path, target: Path) -> None:
     if not source.exists():
         return
+    if target.exists():
+        raise FileExistsError(f"Refusing to overwrite {target}")
     target.parent.mkdir(parents=True, exist_ok=True)
-    os.replace(source, target)
+    os.rename(source, target)
 
 
-def _is_plain_component(name: str) -> bool:
-    return name not in ("", ".", "..") and not re.search(r"[/\\\x00]", name)
+def _require_plain_component(name: str) -> None:
+    if not name or name.startswith(".") or re.search(r"[/\\\x00]", name):
+        raise ValueError(f"Not a plain name: {name!r}")
 
 
 def _relink_moved_folders(paths: Paths, conn: sqlite3.Connection) -> None:

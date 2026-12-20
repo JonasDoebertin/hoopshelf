@@ -127,12 +127,71 @@ def test_delete_skips_what_is_missing(paths):
     delete_pattern_folder(paths, "Gone (7)", 7)
 
 
-@pytest.mark.parametrize(
-    "folder_name", ["", ".", "..", "../x", "a/b", "a\\b", ".hoopshelf/incoming"]
-)
+UNSAFE_NAMES = [
+    "",
+    ".",
+    "..",
+    "../x",
+    "/abs",
+    "a/b",
+    "a\\b",
+    ".hoopshelf",
+    ".hoopshelf/incoming",
+    "a\x00b",
+]
+
+
+@pytest.mark.parametrize("folder_name", UNSAFE_NAMES)
 def test_delete_refuses_names_that_are_not_a_single_component(paths, folder_name):
-    with pytest.raises(ValueError, match="plain folder name"):
+    with pytest.raises(ValueError, match="plain name"):
         delete_pattern_folder(paths, folder_name, 7)
+
+
+@pytest.mark.parametrize("name", UNSAFE_NAMES)
+def test_finalize_refuses_unsafe_names(paths, name):
+    stage_upload(paths)
+
+    with pytest.raises(ValueError, match="plain name"):
+        finalize_pattern_folder(paths, "job1", name, "set.zip")
+    with pytest.raises(ValueError, match="plain name"):
+        finalize_pattern_folder(paths, "job1", "Set (1)", name)
+    assert paths.incoming_zip("job1").exists()
+
+
+@pytest.mark.parametrize("name", UNSAFE_NAMES)
+def test_rename_refuses_unsafe_names(paths, name):
+    paths.pattern_dir("Old (1)").mkdir()
+
+    with pytest.raises(ValueError, match="plain name"):
+        rename_pattern_folder(paths, "Old (1)", name)
+    with pytest.raises(ValueError, match="plain name"):
+        rename_pattern_folder(paths, name, "New (1)")
+    assert paths.pattern_dir("Old (1)").is_dir()
+
+
+def test_finalize_never_overwrites_an_existing_zip(paths):
+    stage_upload(paths, zip_bytes=b"staged")
+    original = paths.pattern_original_dir("Set (1)") / "set.zip"
+    original.parent.mkdir(parents=True)
+    original.write_bytes(b"existing")
+
+    with pytest.raises(FileExistsError):
+        finalize_pattern_folder(paths, "job1", "Set (1)", "set.zip")
+
+    assert original.read_bytes() == b"existing"
+    assert paths.incoming_zip("job1").read_bytes() == b"staged"
+
+
+def test_finalize_after_both_moves_only_fixes_the_mode(paths):
+    digest = stage_upload(paths)
+    finalize_pattern_folder(paths, "job1", "Set (1)", "set.zip")
+    original = paths.pattern_original_dir("Set (1)") / "set.zip"
+    original.chmod(0o644)
+
+    finalize_pattern_folder(paths, "job1", "Set (1)", "set.zip")
+
+    assert stat.S_IMODE(original.stat().st_mode) == 0o444
+    assert sha256(original) == digest
 
 
 def insert_pattern(conn, folder_name):
