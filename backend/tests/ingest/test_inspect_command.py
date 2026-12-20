@@ -103,3 +103,11 @@ def test_rejects_a_non_empty_out_folder(tmp_path, capsys):
     assert caught.value.code == 2
     assert "not empty" in capsys.readouterr().err
     assert (out / "keep.txt").exists()
+
+
+def test_rejects_a_missing_archive(tmp_path, capsys):
+    with pytest.raises(SystemExit) as caught:
+        main([str(tmp_path / "missing.zip")])
+
+    assert caught.value.code == 2
+    assert "does not exist" in capsys.readouterr().err

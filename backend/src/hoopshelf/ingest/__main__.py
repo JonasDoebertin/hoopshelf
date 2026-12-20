@@ -13,6 +13,8 @@ from hoopshelf.ingest.unpack import UnpackResult, unpack_zip
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
     arguments = parser.parse_args(argv)
+    if not arguments.zip_path.is_file():
+        parser.error(f"ZIP file does not exist: {arguments.zip_path}")
     if arguments.out is not None and arguments.out.exists() and any(arguments.out.iterdir()):
         parser.error(f"--out folder is not empty: {arguments.out}")
     try:
