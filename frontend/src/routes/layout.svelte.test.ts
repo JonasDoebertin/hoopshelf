@@ -12,8 +12,8 @@ function backendFetch(sessionResponse: () => Promise<Response>) {
 	);
 }
 
-function runLoad(fetch: ReturnType<typeof backendFetch>) {
-	return load({ fetch } as unknown as Parameters<typeof load>[0]);
+function runLoad(fetch: ReturnType<typeof backendFetch>, depends = vi.fn()) {
+	return load({ fetch, depends } as unknown as Parameters<typeof load>[0]);
 }
 
 describe('root load', () => {
@@ -38,6 +38,17 @@ describe('root load', () => {
 		expect(currentLocale()).toBe('de');
 		expect(data).toEqual({ summary });
 		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
+	it('can be rerun after the library changes', async () => {
+		const depends = vi.fn();
+
+		await runLoad(
+			backendFetch(() => Promise.reject(new TypeError('Failed to fetch'))),
+			depends
+		);
+
+		expect(depends).toHaveBeenCalledWith('app:summary');
 	});
 
 	it('keeps the default language when the session cannot be loaded', async () => {

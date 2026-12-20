@@ -1,16 +1,28 @@
 <script lang="ts">
 	import type { LucideIcon } from '@lucide/svelte';
-	import type { HTMLButtonAttributes } from 'svelte/elements';
+	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 
-	type Props = Omit<HTMLButtonAttributes, 'children'> & {
+	type CommonProps = {
 		icon: LucideIcon;
 		label: string;
 		variant?: 'outlined' | 'plain' | 'accent';
 		size?: 44 | 40 | 36;
 		tone?: 'default' | 'muted' | 'danger';
-		href?: string;
-		element?: HTMLButtonElement;
 	};
+
+	type ButtonProps = CommonProps &
+		Omit<HTMLButtonAttributes, 'children'> & {
+			href?: undefined;
+			element?: HTMLButtonElement;
+		};
+
+	type LinkProps = CommonProps &
+		Omit<HTMLAnchorAttributes, 'children'> & {
+			href: string;
+			element?: HTMLAnchorElement;
+		};
+
+	type Props = ButtonProps | LinkProps;
 
 	let {
 		icon: Icon,
@@ -18,19 +30,19 @@
 		variant = 'outlined',
 		size = 44,
 		tone = 'default',
-		href,
 		element = $bindable(),
 		...rest
 	}: Props = $props();
 </script>
 
-{#if href}
+{#if rest.href !== undefined}
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass resolved paths -->
 	<a
+		{...rest as HTMLAnchorAttributes}
+		bind:this={element}
 		class="icon-button {variant} {tone}"
 		class:touch-target={size < 44}
 		style:--size="{size}px"
-		{href}
 		aria-label={label}
 		title={label}
 	>
@@ -39,7 +51,7 @@
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {:else}
 	<button
-		{...rest}
+		{...rest as HTMLButtonAttributes}
 		bind:this={element}
 		type="button"
 		class="icon-button {variant} {tone}"
