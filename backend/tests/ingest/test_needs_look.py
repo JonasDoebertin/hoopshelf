@@ -68,3 +68,11 @@ def test_single_design_is_quiet():
 def test_two_designs_are_quiet():
     result = assess_designs({1: ("A", ["EXP", "PES"]), 2: ("B", ["PES"])})
     assert not any(a.needs_look for a in result.values())
+
+
+def test_designs_that_need_no_look_get_no_likely_match():
+    result = assess_designs({1: ("a", ["PES"]), 2: ("b", ["PES"]), 3: ("c", ["EXP", "DST"])})
+    assert not result[1].needs_look
+    assert not result[2].needs_look
+    assert result[1].likely_match is None
+    assert result[2].likely_match is None

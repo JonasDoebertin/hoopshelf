@@ -46,6 +46,8 @@ def _likely_match(
     missing: Mapping[int, tuple[str, ...]],
     flagged: set[int],
 ) -> int | None:
+    if design_id not in flagged:
+        return None
     name, formats = designs[design_id]
     own_formats = set(formats)
     candidates = [
