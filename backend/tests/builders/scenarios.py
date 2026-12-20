@@ -1,0 +1,85 @@
+from pathlib import Path
+
+from tests.builders.documents import docx_bytes, pdf_bytes
+from tests.builders.embroidery import embroidery_bytes
+from tests.builders.images import jpeg_bytes
+from tests.builders.zips import ZipBuilder
+
+_AUTUMN_DESIGNS = [
+    f"HB_{motif}_{size}" for motif in ("eiche", "ahorn", "eichel") for size in (100, 130)
+]
+_AUTUMN_FORMATS = ("exp", "pes", "jef", "dst")
+
+
+def autumn_leaves_zip(path: Path) -> Path:
+    archive = ZipBuilder()
+    for design in _AUTUMN_DESIGNS:
+        size = float(design.rsplit("_", 1)[1])
+        for fmt in _AUTUMN_FORMATS:
+            archive.add(
+                f"{design}.{fmt}",
+                embroidery_bytes(
+                    fmt, width_mm=size, height_mm=size, stitches=400, colors=3, seed=design
+                ),
+            )
+    archive.add(
+        "Herbst_Anleitung.pdf",
+        pdf_bytes(
+            [("Herbstblätter – Autumn Leaves Set", 24), ("Stickanleitung und Garnfarben", 11)],
+            title="Herbstblätter",
+        ),
+    )
+    archive.add("Herbst_Vorschau.jpg", jpeg_bytes(800, 600))
+    archive.add("Lizenz_Nutzungsbedingungen.txt", "Nur für den privaten Gebrauch.\n".encode())
+    archive.add("__MACOSX/._HB_eiche_100.exp", b"\x00\x05\x16\x07")
+    archive.add(".DS_Store", b"\x00\x00\x00\x01Bud1")
+    return archive.build(path)
+
+
+def school_alphabet_zip(path: Path, misnamed_o: bool = True) -> Path:
+    archive = ZipBuilder()
+    for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        for fmt in ("exp", "pes", "vp3"):
+            name = f"Schul_ABC_{letter}.{fmt}"
+            if misnamed_o and letter == "O" and fmt == "pes":
+                name = "ABC_O.pes"
+            archive.add(
+                name, embroidery_bytes(fmt, width_mm=60, height_mm=60, stitches=300, seed=letter)
+            )
+    archive.add("Schulalphabet_Vorschau.jpg", jpeg_bytes(800, 600))
+    archive.add("Lizenz.txt", b"Private use only.\n")
+    archive.add("Lies_mich.txt", b"Alphabet applique set.\n")
+    return archive.build(path)
+
+
+def fox_zip(path: Path) -> Path:
+    archive = ZipBuilder()
+    for fmt in ("exp", "pes"):
+        archive.add(
+            f"FX_0423_4x4.{fmt}", embroidery_bytes(fmt, width_mm=100, height_mm=100, seed="FX_0423")
+        )
+    return archive.build(path)
+
+
+def christmas_gnome_zip(path: Path) -> Path:
+    archive = ZipBuilder()
+    for fmt in ("pes", "jef", "hus"):
+        inner = ZipBuilder()
+        for design in ("Wichtel_gross", "Wichtel_klein"):
+            inner.add(f"{design}.{fmt}", embroidery_bytes(fmt, stitches=300, colors=3, seed=design))
+        archive.add_nested(f"{fmt.upper()}.zip", inner)
+    archive.add(
+        "Anleitung.docx",
+        docx_bytes(
+            [("Heading 1", "Weihnachtswichtel"), ("Normal", "Zuerst den Stoff einspannen.")]
+        ),
+    )
+    return archive.build(path)
+
+
+SCENARIOS = {
+    "autumn_leaves": autumn_leaves_zip,
+    "school_alphabet": school_alphabet_zip,
+    "fox": fox_zip,
+    "christmas_gnome": christmas_gnome_zip,
+}
