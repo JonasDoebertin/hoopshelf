@@ -1,3 +1,4 @@
+import { goto } from '$app/navigation';
 import createClient, { type Middleware } from 'openapi-fetch';
 import type { paths } from './schema';
 
@@ -5,14 +6,20 @@ const lateBoundFetch: typeof fetch = (input, init) => globalThis.fetch(input, in
 
 const SIGN_IN_PATH = '/sign-in';
 
+function isOnSignInPage(): boolean {
+	const pathname = globalThis.location?.pathname ?? '';
+	return pathname === SIGN_IN_PATH || pathname === `${SIGN_IN_PATH}/`;
+}
+
 const hoopshelfMiddleware: Middleware = {
 	onRequest({ request }) {
 		request.headers.set('X-Hoopshelf-Request', '1');
 		return request;
 	},
 	onResponse({ response }) {
-		if (response.status === 401 && globalThis.location?.pathname !== SIGN_IN_PATH) {
-			globalThis.location.assign(SIGN_IN_PATH);
+		if (response.status === 401 && globalThis.location && !isOnSignInPage()) {
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- the sign-in route does not exist yet, so resolve() cannot type it
+			void goto(SIGN_IN_PATH);
 		}
 		return response;
 	}

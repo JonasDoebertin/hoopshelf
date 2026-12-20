@@ -78,35 +78,76 @@ function sameMembers(a: Set<string>, b: Set<string>): boolean {
 	return a.size === b.size && [...a].every((member) => b.has(member));
 }
 
+type RawCatalog = Record<string, Entry>;
+
 export function catalogProblems(): string[] {
-	const reference = catalogs[FALLBACK_LOCALE];
+	return findCatalogProblems(rawCatalogs());
+}
+
+function rawCatalogs(): Record<string, RawCatalog> {
+	return Object.fromEntries(
+		Object.entries(files).map(([path, content]) => [
+			path.replace('./', '').replace('.json', ''),
+			content
+		])
+	);
+}
+
+export function findCatalogProblems(raw: Record<string, RawCatalog>): string[] {
 	const problems: string[] = [];
-	for (const [code, catalog] of Object.entries(catalogs)) {
-		if (code === FALLBACK_LOCALE) continue;
-		const requiredForms = new Intl.PluralRules(intlLocales[code]).resolvedOptions()
-			.pluralCategories;
-		for (const [key, referenceEntry] of Object.entries(reference)) {
-			const entry = catalog[key];
-			if (entry === undefined) {
-				problems.push(`${code}: missing key ${key}`);
-				continue;
-			}
-			if (typeof referenceEntry !== 'string') {
-				if (typeof entry === 'string') {
-					problems.push(`${code}: ${key} must be a plural entry`);
-					continue;
-				}
-				for (const form of requiredForms) {
-					if (!(form in entry)) problems.push(`${code}: ${key} is missing plural form ${form}`);
-				}
-			}
-			if (!sameMembers(placeholdersOf(referenceEntry), placeholdersOf(entry))) {
-				problems.push(`${code}: ${key} has different placeholders than ${FALLBACK_LOCALE}`);
+	const reference = withoutMetadata(raw[FALLBACK_LOCALE] ?? {});
+	for (const [code, content] of Object.entries(raw)) {
+		for (const field of ['$name', '$intl']) {
+			if (typeof content[field] !== 'string') problems.push(`${code}: missing ${field}`);
+		}
+		const catalog = withoutMetadata(content);
+		for (const [key, entry] of Object.entries(catalog)) {
+			if (typeof entry !== 'string' && typeof entry.other !== 'string') {
+				problems.push(`${code}: ${key} is missing plural form other`);
 			}
 		}
-		for (const key of Object.keys(catalog)) {
-			if (!(key in reference)) problems.push(`${code}: extra key ${key}`);
+		if (code !== FALLBACK_LOCALE) {
+			problems.push(...compareWithReference(code, catalog, reference, content['$intl']));
 		}
+	}
+	return problems;
+}
+
+function withoutMetadata(content: RawCatalog): Catalog {
+	return Object.fromEntries(Object.entries(content).filter(([key]) => !key.startsWith('$')));
+}
+
+function compareWithReference(
+	code: string,
+	catalog: Catalog,
+	reference: Catalog,
+	intl: Entry | undefined
+): string[] {
+	const problems: string[] = [];
+	const requiredForms =
+		typeof intl === 'string' ? new Intl.PluralRules(intl).resolvedOptions().pluralCategories : [];
+	for (const [key, referenceEntry] of Object.entries(reference)) {
+		const entry = catalog[key];
+		if (entry === undefined) {
+			problems.push(`${code}: missing key ${key}`);
+			continue;
+		}
+		if (typeof referenceEntry !== typeof entry) {
+			const expected = typeof referenceEntry === 'string' ? 'a plain string' : 'a plural entry';
+			problems.push(`${code}: ${key} must be ${expected}`);
+			continue;
+		}
+		if (typeof entry !== 'string') {
+			for (const form of requiredForms) {
+				if (!(form in entry)) problems.push(`${code}: ${key} is missing plural form ${form}`);
+			}
+		}
+		if (!sameMembers(placeholdersOf(referenceEntry), placeholdersOf(entry))) {
+			problems.push(`${code}: ${key} has different placeholders than ${FALLBACK_LOCALE}`);
+		}
+	}
+	for (const key of Object.keys(catalog)) {
+		if (!(key in reference)) problems.push(`${code}: extra key ${key}`);
 	}
 	return problems;
 }
