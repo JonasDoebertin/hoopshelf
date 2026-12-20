@@ -1,3 +1,4 @@
+import io
 import itertools
 import os
 import zipfile
@@ -115,11 +116,41 @@ def test_oversized_documents_are_not_read(tmp_path, monkeypatch):
     assert read_document(_write(tmp_path, "a.pdf", pdf_bytes([("Titel", 11)]))) is None
 
 
-def _docx_with_part(tmp_path, name, size):
-    path = tmp_path / "bomb.docx"
+_MAIN_DOCUMENT_TYPE = (
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+)
+_DEFAULT_TYPES = {
+    "xml": "application/xml",
+    "rels": "application/vnd.openxmlformats-package.relationships+xml",
+    "png": "image/png",
+    "bin": "application/octet-stream",
+}
+
+
+def _content_types_xml(*, padding: int = 0) -> bytes:
+    defaults = "".join(
+        f'<Default Extension="{extension}" ContentType="{content_type}"/>'
+        for extension, content_type in _DEFAULT_TYPES.items()
+    )
+    return (
+        '<?xml version="1.0"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        f"{defaults}{' ' * padding}</Types>"
+    ).encode()
+
+
+def _docx_archive(tmp_path, parts, content_types=None):
+    path = tmp_path / "crafted.docx"
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr(name, bytes(size))
+        if content_types is not None:
+            archive.writestr("[Content_Types].xml", content_types)
+        for name, size in parts.items():
+            archive.writestr(name, bytes(size))
     return path
+
+
+def _docx_with_part(tmp_path, name, size):
+    return _docx_archive(tmp_path, {name: size}, _content_types_xml())
 
 
 def test_docx_with_an_oversized_media_part_is_not_parsed(tmp_path):
@@ -137,6 +168,45 @@ def test_docx_with_an_oversized_xml_part_is_not_parsed(tmp_path, name):
     assert read_docx(path) is None
 
 
+def _real_docx_with_bin_part(tmp_path, content_type_of_bin_part):
+    source = zipfile.ZipFile(io.BytesIO(docx_bytes([("Normal", "Zuerst den Bart sticken.")])))
+    path = tmp_path / "a.docx"
+    with source, zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for member in source.infolist():
+            content = source.read(member)
+            if member.filename == "[Content_Types].xml":
+                content = content.replace(
+                    b"</Types>",
+                    b'<Default Extension="bin" ContentType="application/octet-stream"/>'
+                    + content_type_of_bin_part
+                    + b"</Types>",
+                )
+            archive.writestr(member, content)
+        archive.writestr("word/document.bin", b"<w:p/>" * (3 * 1024**2 // 6))
+    return path
+
+
+def test_an_xml_part_under_another_extension_is_capped_by_its_content_type(tmp_path):
+    override = f'<Override PartName="/word/document.bin" ContentType="{_MAIN_DOCUMENT_TYPE}"/>'
+    path = _real_docx_with_bin_part(tmp_path, override.encode())
+
+    assert read_docx(path) is None
+
+
+def test_a_large_part_with_a_binary_content_type_is_allowed(tmp_path):
+    path = _real_docx_with_bin_part(tmp_path, b"")
+
+    assert "Bart" in read_docx(path).text
+
+
+def test_a_part_without_a_known_content_type_is_capped_as_xml(tmp_path):
+    path = _write(tmp_path, "a.docx", docx_bytes([("Normal", "Zuerst den Bart sticken.")]))
+    with zipfile.ZipFile(path, "a", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("word/media/blob.xyz", bytes(MAX_DOCX_XML_PART_BYTES + 1))
+
+    assert read_docx(path) is None
+
+
 def test_xml_parts_are_capped_at_two_mebibytes():
     assert MAX_DOCX_XML_PART_BYTES == 2 * 1024**2
 
@@ -144,27 +214,60 @@ def test_xml_parts_are_capped_at_two_mebibytes():
 def test_a_docx_with_media_below_the_part_limit_is_read(tmp_path):
     path = _write(tmp_path, "a.docx", docx_bytes([("Normal", "Zuerst den Bart sticken.")]))
     with zipfile.ZipFile(path, "a", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("word/media/image1.png", bytes(MAX_DOCX_XML_PART_BYTES + 1))
+        archive.writestr("word/media/image1.jpeg", bytes(MAX_DOCX_XML_PART_BYTES + 1))
 
     assert "Bart" in read_docx(path).text
 
 
-def test_docx_with_too_many_members_is_not_parsed(tmp_path):
-    path = tmp_path / "many.docx"
-    with zipfile.ZipFile(path, "w") as archive:
-        for number in range(MAX_DOCX_ENTRIES + 1):
-            archive.writestr(f"part{number}.xml", b"")
+def test_docx_without_content_types_is_not_parsed(tmp_path):
+    assert read_docx(_docx_archive(tmp_path, {"word/document.xml": 10})) is None
+
+
+def test_docx_with_oversized_content_types_is_not_parsed(tmp_path, monkeypatch):
+    monkeypatch.setattr(documents, "MAX_DOCX_CONTENT_TYPES_BYTES", 2000)
+    path = _docx_archive(tmp_path, {"word/document.xml": 10}, _content_types_xml(padding=2000))
 
     assert read_docx(path) is None
+
+
+def test_content_types_are_capped_at_one_mebibyte():
+    assert documents.MAX_DOCX_CONTENT_TYPES_BYTES == 1024**2
+
+
+_LAUGHS = '<!ENTITY a "aaaaaaaaaa">' + "".join(
+    f'<!ENTITY {chr(98 + level)} "' + f"&{chr(97 + level)};" * 10 + '">' for level in range(9)
+)
+
+
+@pytest.mark.parametrize(
+    ("entities", "reference"),
+    [('<!ENTITY x SYSTEM "file:///etc/passwd">', "&x;"), (_LAUGHS, "&j;")],
+    ids=["external-entity", "entity-expansion"],
+)
+def test_entities_in_content_types_are_not_resolved(tmp_path, entities, reference):
+    content_types = (
+        f'<?xml version="1.0"?><!DOCTYPE Types [{entities}]>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        f'<Default Extension="xml" ContentType="{reference}"/></Types>'
+    ).encode()
+    path = _docx_archive(tmp_path, {"word/document.xml": 10}, content_types)
+
+    assert read_docx(path) is None
+
+
+def test_docx_with_too_many_members_is_not_parsed(tmp_path):
+    parts = {f"part{number}.xml": 0 for number in range(MAX_DOCX_ENTRIES + 1)}
+
+    assert read_docx(_docx_archive(tmp_path, parts, _content_types_xml())) is None
 
 
 def test_docx_with_a_large_unpacked_total_is_not_parsed(tmp_path):
-    path = tmp_path / "total.docx"
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        for number in range(MAX_DOCX_UNPACKED_BYTES // MAX_DOCX_PART_BYTES + 1):
-            archive.writestr(f"media{number}.bin", bytes(MAX_DOCX_PART_BYTES))
+    parts = {
+        f"media{number}.bin": MAX_DOCX_PART_BYTES
+        for number in range(MAX_DOCX_UNPACKED_BYTES // MAX_DOCX_PART_BYTES + 1)
+    }
 
-    assert read_docx(path) is None
+    assert read_docx(_docx_archive(tmp_path, parts, _content_types_xml())) is None
 
 
 def test_docx_text_is_capped(tmp_path, monkeypatch):

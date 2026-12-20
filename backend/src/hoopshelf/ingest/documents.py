@@ -5,9 +5,10 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from math import hypot
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from docx import Document
+from lxml import etree
 from pypdf import PdfReader
 
 MAX_DOCUMENT_BYTES = 50 * 1024**2
@@ -17,6 +18,7 @@ MAX_PDF_SECONDS = 20
 MAX_DOCX_ENTRIES = 1000
 MAX_DOCX_PART_BYTES = 20 * 1024**2
 MAX_DOCX_XML_PART_BYTES = 2 * 1024**2
+MAX_DOCX_CONTENT_TYPES_BYTES = 1024**2
 MAX_DOCX_UNPACKED_BYTES = 100 * 1024**2
 
 _MIN_HEADING_CHARS = 3
@@ -27,7 +29,8 @@ _GENERATED_TITLE = re.compile(
     r"(\.(doc|docx|pdf|indd)$)|(^microsoft word)|(^untitled$)", re.IGNORECASE
 )
 _DOCX_HEADING_STYLES = ("Title", "Heading")
-_DOCX_XML_SUFFIXES = (".xml", ".rels")
+_DOCX_CONTENT_TYPES_PART = "[Content_Types].xml"
+_DOCX_CONTENT_TYPES_NAMESPACE = "{http://schemas.openxmlformats.org/package/2006/content-types}"
 
 
 @dataclass(frozen=True)
@@ -35,6 +38,19 @@ class DocumentText:
     text: str
     heading: str | None
     page_count: int | None
+
+
+@dataclass(frozen=True)
+class _ContentTypes:
+    by_extension: dict[str, str]
+    by_part_name: dict[str, str]
+
+    def is_xml(self, member_name: str) -> bool:
+        """Whether python-docx would parse the part as XML; unknown types count as XML."""
+        content_type = self.by_part_name.get(f"/{member_name}".lower()) or self.by_extension.get(
+            PurePosixPath(member_name).suffix.removeprefix(".").lower()
+        )
+        return content_type is None or content_type.endswith("xml")
 
 
 @dataclass
@@ -76,19 +92,47 @@ def _is_plausibly_sized(path: Path) -> bool:
     """Reject archives whose declared sizes promise a decompression bomb or a slow parse.
 
     zipfile stops reading a member at its declared size, so the declared sizes bound the parse.
-    XML parts get a lower cap because parsing costs far more per byte than storing media.
+    Parts that python-docx parses as XML, judged by their content type as python-docx does,
+    get a lower cap because parsing costs far more per byte than storing media.
     """
     with zipfile.ZipFile(path) as archive:
         members = archive.infolist()
+        content_types = _read_content_types(archive)
+    if content_types is None:
+        return False
     return (
         len(members) <= MAX_DOCX_ENTRIES
-        and all(member.file_size <= _docx_part_limit(member.filename) for member in members)
+        and all(
+            member.file_size <= _docx_part_limit(member.filename, content_types)
+            for member in members
+        )
         and sum(member.file_size for member in members) <= MAX_DOCX_UNPACKED_BYTES
     )
 
 
-def _docx_part_limit(name: str) -> int:
-    if name.lower().endswith(_DOCX_XML_SUFFIXES):
+def _read_content_types(archive: zipfile.ZipFile) -> _ContentTypes | None:
+    try:
+        member = archive.getinfo(_DOCX_CONTENT_TYPES_PART)
+    except KeyError:
+        return None
+    if member.file_size > MAX_DOCX_CONTENT_TYPES_BYTES:
+        return None
+    no_entities = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False)
+    types = etree.fromstring(archive.read(member), no_entities)
+    return _ContentTypes(
+        by_extension={
+            default.get("Extension", "").lower(): default.get("ContentType", "")
+            for default in types.iter(f"{_DOCX_CONTENT_TYPES_NAMESPACE}Default")
+        },
+        by_part_name={
+            override.get("PartName", "").lower(): override.get("ContentType", "")
+            for override in types.iter(f"{_DOCX_CONTENT_TYPES_NAMESPACE}Override")
+        },
+    )
+
+
+def _docx_part_limit(member_name: str, content_types: _ContentTypes) -> int:
+    if content_types.is_xml(member_name):
         return MAX_DOCX_XML_PART_BYTES
     return MAX_DOCX_PART_BYTES
 
