@@ -18,14 +18,29 @@ def test_school_alphabet():
 
 
 def test_two_misnamed_files_find_their_own_partners():
-    designs = {i: (f"Letter_{c}", ["EXP", "PES"]) for i, c in enumerate(ascii_uppercase[:20])}
-    designs[100] = ("Schul_ABC_O", ["EXP"])
-    designs[101] = ("Schul_ABC_Q", ["EXP"])
+    designs = {
+        i: (f"Letter_{c}", ["EXP", "PES", "VP3"]) for i, c in enumerate(ascii_uppercase[:20])
+    }
+    designs[100] = ("Schul_ABC_O", ["EXP", "VP3"])
+    designs[101] = ("Schul_ABC_Q", ["EXP", "VP3"])
     designs[102] = ("ABC_O", ["PES"])
     designs[103] = ("ABC_Q", ["PES"])
     result = assess_designs(designs)
     assert result[102].likely_match == 100
     assert result[103].likely_match == 101
+    assert result[100].likely_match is None
+    assert result[101].likely_match is None
+
+
+def test_designs_with_equally_many_formats_do_not_point_at_each_other():
+    designs = {i: (f"Letter_{c}", ["EXP", "PES"]) for i, c in enumerate(ascii_uppercase[:20])}
+    designs[100] = ("A", ["PES"])
+    designs[101] = ("B", ["EXP"])
+    result = assess_designs(designs)
+    assert result[100].needs_look
+    assert result[101].needs_look
+    assert result[100].likely_match is None
+    assert result[101].likely_match is None
 
 
 def test_half_the_set_in_fewer_formats_is_quiet():

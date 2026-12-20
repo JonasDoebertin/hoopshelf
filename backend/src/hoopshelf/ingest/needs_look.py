@@ -49,10 +49,10 @@ def _likely_match(
     name, formats = designs[design_id]
     own_formats = set(formats)
     candidates = [
-        other_id
-        for other_id in flagged - {design_id}
-        if own_formats == set(missing[other_id])
-        and len(set(designs[other_id][1])) >= len(own_formats)
+        fuller_id
+        for fuller_id in flagged - {design_id}
+        if own_formats == set(missing[fuller_id])
+        and len(set(designs[fuller_id][1])) > len(own_formats)
     ]
     if not candidates:
         return None
