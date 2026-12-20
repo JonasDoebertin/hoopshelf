@@ -3,8 +3,8 @@
 	import UploadReadyPanel from '#lib/components/UploadReadyPanel.svelte';
 	import { patternReviewPath } from '#lib/navigation.js';
 	import { upload } from '#lib/stores/upload.svelte.js';
-	import DuplicateZipDialog from './DuplicateZipDialog.svelte';
-	import { leaveUploadFor } from './leave-for.js';
+	import DuplicateZipPanel from './DuplicateZipPanel.svelte';
+	import { dismissAfterFollowing } from './dismiss-after-following.js';
 	import UploadFailedBanner from './UploadFailedBanner.svelte';
 
 	const readyPatternId = $derived(
@@ -28,13 +28,19 @@
 			formatCount={upload.job?.result?.format_count ?? 0}
 			reviewHref={patternReviewPath(readyPatternId)}
 			onlater={() => upload.dismiss()}
-			onreview={(event: MouseEvent) => leaveUploadFor(patternReviewPath(readyPatternId), event)}
+			onreview={dismissAfterFollowing}
+		/>
+	{:else if upload.phase === 'duplicate' && upload.existing}
+		<DuplicateZipPanel
+			filename={upload.filename ?? ''}
+			existing={upload.existing}
+			onopen={dismissAfterFollowing}
+			onclose={() => upload.dismiss()}
 		/>
 	{:else if upload.phase === 'failed'}
 		<UploadFailedBanner />
 	{/if}
 </div>
-<DuplicateZipDialog />
 
 <style>
 	.upload-corner {
