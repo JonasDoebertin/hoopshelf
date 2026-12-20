@@ -136,3 +136,12 @@ def test_docx_text_is_capped(tmp_path, monkeypatch):
     result = read_docx(_write(tmp_path, "a.docx", content))
 
     assert len(result.text) <= 40
+
+
+def test_multi_line_heading_keeps_a_space_between_lines(tmp_path):
+    lines = [("Autumn Leaves", 24), ("Embroidery Set", 24), ("Material: Leinen", 11)]
+    lines += [("Zuerst sticken", 11), ("Dann waschen", 11)]
+
+    result = read_pdf(_write(tmp_path, "a.pdf", pdf_bytes(lines)))
+
+    assert result.heading == "Autumn Leaves Embroidery Set"

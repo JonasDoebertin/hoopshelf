@@ -103,7 +103,11 @@ def _parse_pdf(path: Path) -> DocumentText | None:
 
 def _chunk_collector(chunks: list[_Chunk]):
     def collect(text, cm, tm, font_dict, font_size) -> None:
-        if not text.strip() or font_size is None:
+        if font_size is None:
+            return
+        if not text.strip():
+            if chunks:
+                chunks[-1].text += " "
             return
         scale = hypot(tm[0], tm[1]) * hypot(cm[0], cm[1])
         size = round(font_size * scale * 2) / 2
