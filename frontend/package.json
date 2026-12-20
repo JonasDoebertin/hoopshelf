@@ -1,5 +1,5 @@
 {
-	"name": "frontend",
+	"name": "hoopshelf-frontend",
 	"version": "0.0.1",
 	"private": true,
 	"type": "module",
@@ -45,6 +45,9 @@
 		"vitest-browser-svelte": "^3.1.0"
 	},
 	"dependencies": {
+		"@fontsource-variable/hanken-grotesk": "^5.3.1",
+		"@fontsource/ibm-plex-mono": "^5.3.2",
+		"@lucide/svelte": "^1.91.0",
 		"openapi-fetch": "^0.17.0"
 	},
 	"overrides": {

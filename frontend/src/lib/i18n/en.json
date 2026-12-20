@@ -1,0 +1,33 @@
+{
+	"$name": "English",
+	"$intl": "en-GB",
+	"actionMenu.label": "More actions",
+	"common.cancel": "Cancel",
+	"common.confirm": "Confirm",
+	"error.internal_error": "Something went wrong on our side. Please try again.",
+	"error.invalid_request": "Some of the entered information is not valid.",
+	"error.method_not_allowed": "This action is not supported.",
+	"error.missing_request_header": "The request was rejected. Reload the page and try again.",
+	"error.not_found": "We could not find what you were looking for.",
+	"error.unknown": "Something went wrong. Please try again.",
+	"field.hidePassword": "Hide password",
+	"field.showPassword": "Show password",
+	"library.empty.action": "Upload your first pattern",
+	"library.empty.dropHint": "You can also drop a ZIP anywhere in this window.",
+	"library.empty.text": "Upload a pattern ZIP from a shop. Hoopshelf sorts the files and draws a preview of each design.",
+	"library.empty.title": "No patterns yet",
+	"library.title": "Library",
+	"nav.library": "Library",
+	"nav.main": "Main",
+	"nav.settings": "Settings",
+	"nav.toReview": "To review",
+	"nav.upload": "Upload",
+	"pattern.designs": {
+		"one": "{count} design",
+		"other": "{count} designs"
+	},
+	"search.label": "Search",
+	"search.placeholder": "Search patterns, tags, instructions…",
+	"tagChip.remove": "Remove {tag}",
+	"toast.region": "Notifications"
+}

@@ -1,0 +1,90 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import CircleX from '@lucide/svelte/icons/circle-x';
+	import Info from '@lucide/svelte/icons/info';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+
+	type Props = {
+		children: Snippet;
+		tone?: 'info' | 'warning' | 'danger' | 'success';
+		actionLabel?: string;
+		onaction?: () => void;
+	};
+
+	let { children, tone = 'info', actionLabel, onaction }: Props = $props();
+
+	const icons = { info: Info, warning: TriangleAlert, danger: CircleX, success: CircleCheck };
+	const Icon = $derived(icons[tone]);
+</script>
+
+<div class="banner {tone}" role={tone === 'danger' ? 'alert' : 'status'}>
+	<Icon class="icon" size={20} aria-hidden="true" />
+	<p class="text">{@render children()}</p>
+	{#if actionLabel && onaction}
+		<button type="button" class="action touch-target" onclick={onaction}>{actionLabel}</button>
+	{/if}
+</div>
+
+<style>
+	.banner {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 12px 12px 12px 14px;
+		border-radius: var(--radius-md);
+		color: var(--tone);
+		background: var(--tone-soft);
+	}
+
+	.info {
+		--tone: var(--info);
+		--tone-soft: var(--info-soft);
+	}
+
+	.warning {
+		--tone: var(--warning);
+		--tone-soft: var(--warning-soft);
+	}
+
+	.danger {
+		--tone: var(--danger);
+		--tone-soft: var(--danger-soft);
+	}
+
+	.success {
+		--tone: var(--success);
+		--tone-soft: var(--success-soft);
+	}
+
+	.banner :global(.icon) {
+		flex-shrink: 0;
+	}
+
+	.text {
+		flex: 1;
+		margin: 0;
+		color: var(--text);
+		font: 400 14px/1.4 var(--font-body);
+	}
+
+	.action {
+		flex-shrink: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--tone);
+		font: 700 14px/1.4 var(--font-body);
+		cursor: pointer;
+	}
+
+	.action:hover {
+		text-decoration: underline;
+	}
+
+	.action:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 2px;
+		border-radius: 2px;
+	}
+</style>
