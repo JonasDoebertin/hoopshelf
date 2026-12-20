@@ -34,6 +34,12 @@
 		pointer-events: none;
 	}
 
+	@media (max-width: 639px) {
+		.toast-region {
+			bottom: calc(96px + env(safe-area-inset-bottom));
+		}
+	}
+
 	.toast-region > :global(*) {
 		pointer-events: auto;
 	}

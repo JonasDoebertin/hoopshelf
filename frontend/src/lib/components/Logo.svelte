@@ -1,4 +1,12 @@
-<span class="logo">
+<script lang="ts">
+	type Props = {
+		size?: 'md' | 'sm';
+	};
+
+	let { size = 'md' }: Props = $props();
+</script>
+
+<span class="logo {size}">
 	<svg class="mark" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
 		<circle class="hoop" cx="16" cy="16" r="14.25" />
 		<circle class="stitch" cx="16" cy="16" r="8" />
@@ -33,5 +41,9 @@
 		color: var(--text);
 		font: 700 22px/1.2 var(--font-heading);
 		letter-spacing: -0.4px;
+	}
+
+	.sm .wordmark {
+		font-size: 20px;
 	}
 </style>

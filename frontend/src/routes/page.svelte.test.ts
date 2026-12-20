@@ -1,38 +1,30 @@
 import { page } from 'vitest/browser';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import Page from './+page.svelte';
 
-function stubHealth(response: Response | Error) {
-	const fetchStub = vi.fn<() => Promise<Response>>(() =>
-		response instanceof Error ? Promise.reject(response) : Promise.resolve(response)
-	);
-	vi.stubGlobal('fetch', fetchStub);
-	return fetchStub;
+type Summary = { pattern_count: number; design_count: number; to_review_count: number };
+
+function renderLibrary(summary: Summary | null) {
+	return render(Page, { data: { summary }, params: {} } as never);
 }
 
-describe('+page.svelte', () => {
-	afterEach(() => {
-		vi.unstubAllGlobals();
+describe('library page', () => {
+	it('invites the first upload when the library is empty', async () => {
+		await renderLibrary({ pattern_count: 0, design_count: 0, to_review_count: 0 });
+
+		await expect.element(page.getByRole('heading', { name: 'No patterns yet' })).toBeVisible();
+		await expect
+			.element(page.getByRole('link', { name: 'Upload your first pattern' }))
+			.toHaveAttribute('href', '/upload');
 	});
 
-	it('shows the backend version when the health check succeeds', async () => {
-		stubHealth(Response.json({ status: 'ok', version: '1.2.3' }));
-		await render(Page);
+	it('shows no empty state once patterns exist', async () => {
+		await renderLibrary({ pattern_count: 2, design_count: 5, to_review_count: 0 });
 
-		await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Hoopshelf');
-		await expect.element(page.getByText('Version 1.2.3')).toBeVisible();
-	});
-
-	it('shows the heading without a version when the request fails', async () => {
-		const fetchStub = stubHealth(new TypeError('Failed to fetch'));
-		await render(Page);
-		await vi.waitFor(() => expect(fetchStub).toHaveBeenCalled());
-		await Promise.allSettled(
-			fetchStub.mock.results.map((result) => result.value as Promise<Response>)
-		);
-
-		await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Hoopshelf');
-		await expect.element(page.getByText(/^Version/)).not.toBeInTheDocument();
+		await expect.element(page.getByRole('heading', { name: 'Library' })).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('heading', { name: 'No patterns yet' }))
+			.not.toBeInTheDocument();
 	});
 });

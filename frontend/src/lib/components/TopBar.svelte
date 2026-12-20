@@ -1,0 +1,136 @@
+<script lang="ts">
+	import Upload from '@lucide/svelte/icons/upload';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Logo from '#lib/components/Logo.svelte';
+	import { t } from '#lib/i18n/index.svelte.js';
+	import { isCurrentSection } from '#lib/navigation.js';
+
+	type Props = {
+		toReviewCount: number;
+	};
+
+	let { toReviewCount }: Props = $props();
+
+	const sections = $derived([
+		{ href: resolve('/'), label: t('nav.library'), count: 0 },
+		{ href: resolve('/to-review'), label: t('nav.toReview'), count: toReviewCount },
+		{ href: resolve('/settings/[[section]]', {}), label: t('nav.settings'), count: 0 }
+	]);
+</script>
+
+<header class="top-bar" data-testid="top-bar">
+	<span class="logo">
+		<Logo />
+	</span>
+	<nav class="sections" aria-label={t('nav.main')}>
+		{#each sections as section (section.href)}
+			<a
+				class="section touch-target"
+				href={section.href}
+				aria-current={isCurrentSection(section.href, page.url.pathname) ? 'page' : undefined}
+			>
+				{section.label}
+				{#if section.count > 0}
+					<span class="count">{section.count}</span>
+				{/if}
+			</a>
+		{/each}
+	</nav>
+	<div class="search">
+		<Field kind="search" label={t('search.label')} placeholder={t('search.placeholder')} />
+	</div>
+	<Button href={resolve('/upload')} icon={Upload}>{t('nav.upload')}</Button>
+</header>
+
+<style>
+	.top-bar {
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		height: 72px;
+		padding: 0 24px;
+		border-bottom: 1px solid var(--border);
+		background: var(--surface);
+	}
+
+	.logo {
+		display: flex;
+	}
+
+	.sections {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+	}
+
+	.section {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		height: 40px;
+		padding: 0 14px;
+		border-radius: 10px;
+		color: var(--text-muted);
+		font: 600 15px/1.2 var(--font-body);
+		text-decoration: none;
+		white-space: nowrap;
+		transition: background-color 120ms ease;
+	}
+
+	.section:hover {
+		background: var(--surface-sunken);
+	}
+
+	.section[aria-current='page'] {
+		background: var(--accent-soft);
+		color: var(--accent-ink);
+	}
+
+	.section:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
+	.count {
+		padding: 1px 7px;
+		border-radius: var(--radius-pill);
+		background: var(--secondary-ink);
+		color: var(--text-inverse);
+		font: 700 12px/1.3 var(--font-body);
+	}
+
+	.search {
+		display: none;
+	}
+
+	@media (max-width: 767px) {
+		.logo :global(.wordmark) {
+			display: none;
+		}
+	}
+
+	@media (min-width: 1200px) {
+		.top-bar {
+			gap: 28px;
+			padding: 0 32px;
+		}
+
+		.search {
+			display: block;
+			flex: 1;
+			min-width: 0;
+		}
+	}
+
+	@media (max-width: 639px) {
+		.top-bar {
+			display: none;
+		}
+	}
+</style>

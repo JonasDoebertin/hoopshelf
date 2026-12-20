@@ -6,11 +6,22 @@
 	"common.confirm": "Bestätigen",
 	"field.hidePassword": "Passwort verbergen",
 	"field.showPassword": "Passwort anzeigen",
+	"library.empty.action": "Erstes Muster hochladen",
+	"library.empty.dropHint": "Du kannst eine ZIP auch irgendwo in dieses Fenster ziehen.",
+	"library.empty.text": "Lade eine Muster-ZIP aus einem Shop hoch. Hoopshelf sortiert die Dateien und zeichnet eine Vorschau jedes Designs.",
+	"library.empty.title": "Noch keine Muster",
 	"library.title": "Bibliothek",
+	"nav.library": "Bibliothek",
+	"nav.main": "Hauptmenü",
+	"nav.settings": "Einstellungen",
+	"nav.toReview": "Zu prüfen",
+	"nav.upload": "Hochladen",
 	"pattern.designs": {
 		"one": "{count} Design",
 		"other": "{count} Designs"
 	},
+	"search.label": "Suchen",
+	"search.placeholder": "Muster, Tags, Anleitungen durchsuchen…",
 	"tagChip.remove": "{tag} entfernen",
 	"toast.region": "Benachrichtigungen"
 }

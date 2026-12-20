@@ -29,8 +29,9 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 12px;
-		max-width: 520px;
-		padding: 32px;
+		width: 100%;
+		max-width: var(--empty-state-width, 520px);
+		padding: var(--empty-state-padding, 32px);
 		text-align: center;
 	}
 
@@ -66,6 +67,7 @@
 
 	.action {
 		display: flex;
+		align-self: stretch;
 		justify-content: center;
 	}
 </style>

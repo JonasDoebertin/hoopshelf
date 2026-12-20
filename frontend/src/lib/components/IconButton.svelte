@@ -8,6 +8,7 @@
 		variant?: 'outlined' | 'plain' | 'accent';
 		size?: 44 | 40 | 36;
 		tone?: 'default' | 'muted' | 'danger';
+		href?: string;
 		element?: HTMLButtonElement;
 	};
 
@@ -17,23 +18,39 @@
 		variant = 'outlined',
 		size = 44,
 		tone = 'default',
+		href,
 		element = $bindable(),
 		...rest
 	}: Props = $props();
 </script>
 
-<button
-	{...rest}
-	bind:this={element}
-	type="button"
-	class="icon-button {variant} {tone}"
-	class:touch-target={size < 44}
-	style:--size="{size}px"
-	aria-label={label}
-	title={label}
->
-	<Icon size={20} aria-hidden="true" />
-</button>
+{#if href}
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass resolved paths -->
+	<a
+		class="icon-button {variant} {tone}"
+		class:touch-target={size < 44}
+		style:--size="{size}px"
+		{href}
+		aria-label={label}
+		title={label}
+	>
+		<Icon size={20} aria-hidden="true" />
+	</a>
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
+{:else}
+	<button
+		{...rest}
+		bind:this={element}
+		type="button"
+		class="icon-button {variant} {tone}"
+		class:touch-target={size < 44}
+		style:--size="{size}px"
+		aria-label={label}
+		title={label}
+	>
+		<Icon size={20} aria-hidden="true" />
+	</button>
+{/if}
 
 <style>
 	.icon-button {
