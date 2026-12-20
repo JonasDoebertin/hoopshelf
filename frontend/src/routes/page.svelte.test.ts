@@ -4,10 +4,11 @@ import { render } from 'vitest-browser-svelte';
 import Page from './+page.svelte';
 
 function stubHealth(response: Response | Error) {
-	vi.stubGlobal(
-		'fetch',
-		vi.fn(() => (response instanceof Error ? Promise.reject(response) : Promise.resolve(response)))
+	const fetchStub = vi.fn<() => Promise<Response>>(() =>
+		response instanceof Error ? Promise.reject(response) : Promise.resolve(response)
 	);
+	vi.stubGlobal('fetch', fetchStub);
+	return fetchStub;
 }
 
 describe('+page.svelte', () => {
@@ -24,8 +25,12 @@ describe('+page.svelte', () => {
 	});
 
 	it('shows the heading without a version when the request fails', async () => {
-		stubHealth(new TypeError('Failed to fetch'));
+		const fetchStub = stubHealth(new TypeError('Failed to fetch'));
 		await render(Page);
+		await vi.waitFor(() => expect(fetchStub).toHaveBeenCalled());
+		await Promise.allSettled(
+			fetchStub.mock.results.map((result) => result.value as Promise<Response>)
+		);
 
 		await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Hoopshelf');
 		await expect.element(page.getByText(/^Version/)).not.toBeInTheDocument();

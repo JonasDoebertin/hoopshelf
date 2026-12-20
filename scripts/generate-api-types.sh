@@ -8,5 +8,5 @@ trap 'rm -rf "$scratch_dir"' EXIT
 
 uv run --project "$repo_root/backend" python -m hoopshelf.api.openapi > "$scratch_dir/openapi.json"
 
-npm --prefix "$repo_root/frontend" exec -- openapi-typescript "$scratch_dir/openapi.json" \
+npm --prefix "$repo_root/frontend" exec --no -- openapi-typescript "$scratch_dir/openapi.json" \
   -o "$repo_root/frontend/src/lib/api/schema.d.ts" "$@"
