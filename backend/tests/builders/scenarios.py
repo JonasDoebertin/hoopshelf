@@ -18,7 +18,9 @@ def autumn_leaves_zip(path: Path) -> Path:
         for fmt in _AUTUMN_FORMATS:
             archive.add(
                 f"{design}.{fmt}",
-                embroidery_bytes(fmt, width_mm=size, height_mm=size, stitches=400, colors=3),
+                embroidery_bytes(
+                    fmt, width_mm=size, height_mm=size, stitches=400, colors=3, seed=design
+                ),
             )
     archive.add(
         "Herbst_Anleitung.pdf",
@@ -41,7 +43,9 @@ def school_alphabet_zip(path: Path, misnamed_o: bool = True) -> Path:
             name = f"Schul_ABC_{letter}.{fmt}"
             if misnamed_o and letter == "O" and fmt == "pes":
                 name = "ABC_O.pes"
-            archive.add(name, embroidery_bytes(fmt, width_mm=60, height_mm=60, stitches=300))
+            archive.add(
+                name, embroidery_bytes(fmt, width_mm=60, height_mm=60, stitches=300, seed=letter)
+            )
     archive.add("Schulalphabet_Vorschau.jpg", jpeg_bytes(800, 600))
     archive.add("Lizenz.txt", b"Private use only.\n")
     archive.add("Lies_mich.txt", b"Alphabet applique set.\n")
@@ -51,7 +55,9 @@ def school_alphabet_zip(path: Path, misnamed_o: bool = True) -> Path:
 def fox_zip(path: Path) -> Path:
     archive = ZipBuilder()
     for fmt in ("exp", "pes"):
-        archive.add(f"FX_0423_4x4.{fmt}", embroidery_bytes(fmt, width_mm=100, height_mm=100))
+        archive.add(
+            f"FX_0423_4x4.{fmt}", embroidery_bytes(fmt, width_mm=100, height_mm=100, seed="FX_0423")
+        )
     return archive.build(path)
 
 
@@ -60,7 +66,7 @@ def christmas_gnome_zip(path: Path) -> Path:
     for fmt in ("pes", "jef", "hus"):
         inner = ZipBuilder()
         for design in ("Wichtel_gross", "Wichtel_klein"):
-            inner.add(f"{design}.{fmt}", embroidery_bytes(fmt, stitches=300, colors=3))
+            inner.add(f"{design}.{fmt}", embroidery_bytes(fmt, stitches=300, colors=3, seed=design))
         archive.add_nested(f"{fmt.upper()}.zip", inner)
     archive.add(
         "Anleitung.docx",

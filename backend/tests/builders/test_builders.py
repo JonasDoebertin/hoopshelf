@@ -1,3 +1,4 @@
+import hashlib
 import io
 import zipfile
 from pathlib import Path
@@ -157,3 +158,45 @@ def test_christmas_gnome_delivers_formats_as_nested_zips(tmp_path: Path):
     archive = zipfile.ZipFile(christmas_gnome_zip(tmp_path / "a.zip"))
     assert sorted(archive.namelist()) == ["Anleitung.docx", "HUS.zip", "JEF.zip", "PES.zip"]
     assert len(zipfile.ZipFile(io.BytesIO(archive.read("PES.zip"))).namelist()) == 2
+
+
+def _sha256_by_name(archive_path: Path, suffix: str) -> dict[str, str]:
+    with zipfile.ZipFile(archive_path) as archive:
+        return {
+            name: hashlib.sha256(archive.read(name)).hexdigest()
+            for name in archive.namelist()
+            if name.endswith(suffix)
+        }
+
+
+def test_seed_varies_the_pattern_but_not_between_formats(tmp_path: Path):
+    plain = embroidery_bytes("pes")
+    assert embroidery_bytes("pes", seed="a") != plain
+    assert embroidery_bytes("pes", seed="a") != embroidery_bytes("pes", seed="b")
+    shapes = {
+        fmt: _read_pattern(tmp_path, fmt, embroidery_bytes(fmt, seed="a")).bounds()
+        for fmt in ("pes", "exp")
+    }
+    assert shapes["pes"] == shapes["exp"]
+
+
+def test_designs_of_autumn_leaves_differ_within_a_format(tmp_path: Path):
+    hashes = _sha256_by_name(autumn_leaves_zip(tmp_path / "autumn.zip"), ".pes")
+
+    assert len(hashes) == 6
+    assert len(set(hashes.values())) == 6
+
+
+def test_letters_of_school_alphabet_differ_within_a_format(tmp_path: Path):
+    hashes = _sha256_by_name(school_alphabet_zip(tmp_path / "abc.zip"), ".pes")
+
+    assert len(set(hashes.values())) == 26
+
+
+def test_sizes_of_christmas_gnome_differ_within_a_format(tmp_path: Path):
+    path = christmas_gnome_zip(tmp_path / "gnome.zip")
+    with zipfile.ZipFile(path) as archive:
+        inner = zipfile.ZipFile(io.BytesIO(archive.read("PES.zip")))
+        hashes = {name: hashlib.sha256(inner.read(name)).hexdigest() for name in inner.namelist()}
+
+    assert len(set(hashes.values())) == 2
