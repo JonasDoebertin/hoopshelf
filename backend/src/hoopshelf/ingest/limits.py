@@ -23,12 +23,16 @@ class UnpackBudget:
         self.nested_archives = 0
         self.bytes_on_disk = 0
 
+    @property
+    def remaining_entries(self) -> int:
+        return self.limits.max_entries - self.entries
+
     def count_entries(self, count: int) -> None:
-        self.check_declared_entries(count)
+        self.check_new_entries(count)
         self.entries += count
 
-    def check_declared_entries(self, count: int) -> None:
-        if self.entries + count > self.limits.max_entries:
+    def check_new_entries(self, count: int) -> None:
+        if count > self.remaining_entries:
             raise IngestError("too_many_files", {"limit": self.limits.max_entries})
 
     def check_declared_size(self, name: str, declared_size: int, compressed_size: int) -> None:

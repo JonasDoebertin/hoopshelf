@@ -11,7 +11,11 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
-from hoopshelf.ingest.directory import read_central_directory
+from hoopshelf.ingest.directory import (
+    MalformedDirectory,
+    count_directory_records,
+    read_central_directory,
+)
 from hoopshelf.ingest.errors import IngestError
 from hoopshelf.ingest.limits import IngestLimits, UnpackBudget
 from hoopshelf.ingest.zipnames import (
@@ -108,6 +112,7 @@ class _Unpacker:
         self._budget.count_entries(len(entries))
         _reject_encrypted(entries)
         _reject_unsupported_compression(entries)
+        _reject_offsets_before_the_archive(entries)
         for info in entries:
             self._unpack_entry(archive, info, scope)
 
@@ -261,11 +266,17 @@ def _open_archive(path: Path, budget: UnpackBudget) -> zipfile.ZipFile:
 def _check_central_directory(path: Path, budget: UnpackBudget) -> None:
     with path.open("rb") as file:
         directory = read_central_directory(file)
-    if directory is None:
-        return
-    budget.check_declared_entries(directory.entry_count)
-    if directory.is_oversized:
-        raise IngestError("damaged_zip")
+        if directory is None:
+            return
+        budget.check_new_entries(directory.entry_count)
+        if directory.is_oversized or directory.start_offset < 0:
+            raise IngestError("damaged_zip")
+        file.seek(directory.start_offset)
+        records = file.read(directory.size_bytes)
+    try:
+        budget.check_new_entries(count_directory_records(records, budget.remaining_entries))
+    except MalformedDirectory as error:
+        raise IngestError("damaged_zip") from error
 
 
 def _starts_like_zip(path: Path) -> bool:
@@ -282,6 +293,11 @@ def _reject_unsupported_compression(entries: list[zipfile.ZipInfo]) -> None:
     for info in entries:
         if info.compress_type not in _SUPPORTED_COMPRESSION:
             raise IngestError("unsupported_compression", {"method": info.compress_type})
+
+
+def _reject_offsets_before_the_archive(entries: list[zipfile.ZipInfo]) -> None:
+    if any(info.header_offset < 0 for info in entries):
+        raise IngestError("damaged_zip")
 
 
 def _entry_name(info: zipfile.ZipInfo) -> str:

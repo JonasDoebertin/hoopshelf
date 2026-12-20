@@ -1,6 +1,7 @@
 import hashlib
 import random
 import struct
+import tracemalloc
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -716,3 +717,92 @@ def test_empty_archive(tmp_path, target):
     assert result == UnpackResult(files=(), skipped_system_files=0)
     assert target.is_dir()
     assert not any(target.iterdir())
+
+
+_END_DIRECTORY_OFFSET_OFFSET = 16
+
+
+def _with_directory_offset_shifted(data: bytes, shift: int) -> bytes:
+    patched = bytearray(data)
+    position = data.rfind(_END_RECORD) + _END_DIRECTORY_OFFSET_OFFSET
+    struct.pack_into("<L", patched, position, struct.unpack_from("<L", data, position)[0] + shift)
+    return bytes(patched)
+
+
+def _minimal_records_archive(declared: int, records: int) -> bytes:
+    record = bytearray(46)
+    record[:4] = _CENTRAL_HEADER
+    struct.pack_into("<H", record, 28, 1)
+    directory = (bytes(record) + b"A") * records
+    end = struct.pack("<4s4H2LH", _END_RECORD, 0, 0, declared, declared, len(directory), 0, 0)
+    return directory + end
+
+
+def test_directory_offset_beyond_its_position_is_damaged(tmp_path, target):
+    data = _with_directory_offset_shifted(ZipBuilder().add("A.pes", b"a").to_bytes(), 100)
+
+    _rejects_bytes(tmp_path, data, target, "damaged_zip")
+
+
+def test_nested_archive_with_shifted_directory_offset_is_kept_as_a_file(tmp_path, target):
+    inner = _with_directory_offset_shifted(ZipBuilder().add("A.pes", b"a").to_bytes(), 100)
+    archive = ZipBuilder().add("PES.zip", inner).add("C.pes", b"c")
+
+    result = _unpack(tmp_path, archive, target)
+
+    assert _stored(result) == {"PES.zip": "PES.zip", "C.pes": "C.pes"}
+
+
+def test_counted_records_reject_before_parsing_with_little_memory(tmp_path, target, monkeypatch):
+    path = _write(tmp_path, _minimal_records_archive(declared=10_000, records=227_000))
+    _forbid_parsing_the_directory(monkeypatch)
+
+    tracemalloc.start()
+    try:
+        with pytest.raises(IngestError) as caught:
+            unpack_zip(path, target)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert caught.value.code == "too_many_files"
+    assert peak < 16 * 1024**2
+    assert not target.exists()
+
+
+def test_counted_records_beyond_the_declared_count_reject_before_parsing(
+    tmp_path, target, monkeypatch
+):
+    archive = ZipBuilder()
+    for number in range(8):
+        archive.add(f"{number}.pes", b"x")
+    path = _write(tmp_path, _with_declared_entries(archive.to_bytes(), 2))
+    _forbid_parsing_the_directory(monkeypatch)
+
+    with pytest.raises(IngestError) as caught:
+        unpack_zip(path, target, IngestLimits(max_entries=5))
+
+    assert caught.value.code == "too_many_files"
+
+
+def _malformed_directory() -> bytes:
+    data = bytearray(ZipBuilder().add("A.pes", b"a").add("B.pes", b"b").to_bytes())
+    second_record = data.rfind(_CENTRAL_HEADER)
+    data[second_record : second_record + 4] = b"XXXX"
+    return bytes(data)
+
+
+def test_malformed_directory_record_is_damaged_before_parsing(tmp_path, target, monkeypatch):
+    path = _write(tmp_path, _malformed_directory())
+    _forbid_parsing_the_directory(monkeypatch)
+
+    with pytest.raises(IngestError) as caught:
+        unpack_zip(path, target)
+
+    assert caught.value.code == "damaged_zip"
+
+
+def test_nested_archive_with_malformed_directory_record_is_kept_as_a_file(tmp_path, target):
+    result = _unpack(tmp_path, ZipBuilder().add("PES.zip", _malformed_directory()), target)
+
+    assert _stored(result) == {"PES.zip": "PES.zip"}
