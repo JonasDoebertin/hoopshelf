@@ -1,0 +1,142 @@
+from uuid import uuid4
+
+import pytest
+
+from hoopshelf.db.connection import transaction
+from hoopshelf.db.jobs import (
+    STEP_KEYS,
+    JobAbandoned,
+    claim_next_job,
+    create_job,
+    delete_finished_before,
+    ensure_running,
+    fail_job,
+    find_active_job_by_zip,
+    finish_job,
+    get_job,
+    list_active_jobs,
+    requeue_interrupted,
+    set_step,
+)
+
+
+def make_job(conn, **kwargs):
+    with transaction(conn):
+        return create_job(
+            conn, job_id=uuid4().hex, kind="ingest", step_keys=STEP_KEYS[:3], **kwargs
+        )
+
+
+def step_states(job):
+    return {step.key: step.state for step in job.steps}
+
+
+def test_create_job_starts_queued_with_pending_steps(conn):
+    job = make_job(conn, filename="rose.zip", size_bytes=10, zip_sha256="abc")
+
+    assert job.state == "queued"
+    assert step_states(job) == {
+        "uploading": "pending",
+        "unpacking": "pending",
+        "reading_designs": "pending",
+    }
+    assert (job.filename, job.size_bytes, job.zip_sha256) == ("rose.zip", 10, "abc")
+
+
+def test_jobs_are_claimed_oldest_first_and_never_twice(conn):
+    first, second = make_job(conn), make_job(conn)
+
+    with transaction(conn):
+        claimed_first = claim_next_job(conn)
+        claimed_second = claim_next_job(conn)
+        claimed_third = claim_next_job(conn)
+
+    assert (claimed_first.id, claimed_second.id, claimed_third) == (first.id, second.id, None)
+    assert claimed_first.state == "running"
+    assert step_states(claimed_first)["uploading"] == "active"
+    assert get_job(conn, first.id).state == "running"
+
+
+def test_set_step_changes_only_that_step(conn):
+    job = make_job(conn)
+    with transaction(conn):
+        claim_next_job(conn)
+        set_step(conn, job.id, "unpacking", "done", {"file_count": 27})
+
+    steps = {step.key: step for step in get_job(conn, job.id).steps}
+    assert steps["unpacking"].state == "done"
+    assert steps["unpacking"].detail == {"file_count": 27}
+    assert steps["uploading"].state == "active"
+    assert steps["reading_designs"].state == "pending"
+
+
+def test_writes_are_ignored_unless_job_is_running(conn):
+    job = make_job(conn)
+    with transaction(conn):
+        set_step(conn, job.id, "unpacking", "done")
+        finish_job(conn, job.id, {"pattern_id": 1})
+
+    assert get_job(conn, job.id).state == "queued"
+    with pytest.raises(JobAbandoned):
+        ensure_running(conn, job.id)
+
+
+def test_finish_job_stores_result(conn):
+    job = make_job(conn)
+    with transaction(conn):
+        claim_next_job(conn)
+        finish_job(conn, job.id, {"pattern_id": 7})
+
+    finished = get_job(conn, job.id)
+    assert (finished.state, finished.result) == ("done", {"pattern_id": 7})
+
+
+def test_fail_job_marks_active_step_failed_and_ignores_later_calls(conn):
+    job = make_job(conn)
+    with transaction(conn):
+        claim_next_job(conn)
+        fail_job(conn, job.id, "damaged_zip", {"name": "a"})
+        fail_job(conn, job.id, "timed_out")
+
+    failed = get_job(conn, job.id)
+    assert failed.state == "failed"
+    assert failed.error == {"code": "damaged_zip", "params": {"name": "a"}}
+    assert step_states(failed)["uploading"] == "failed"
+
+
+def test_requeue_interrupted_resets_running_jobs(conn):
+    job = make_job(conn)
+    with transaction(conn):
+        claim_next_job(conn)
+        assert requeue_interrupted(conn) == 1
+
+    requeued = get_job(conn, job.id)
+    assert requeued.state == "queued"
+    assert step_states(requeued)["uploading"] == "pending"
+
+
+def test_active_job_lookups(conn):
+    job = make_job(conn, zip_sha256="same")
+    other = make_job(conn)
+    with transaction(conn):
+        claim_next_job(conn)
+        claim_next_job(conn)
+        finish_job(conn, other.id, {})
+
+    assert [j.id for j in list_active_jobs(conn)] == [job.id]
+    assert find_active_job_by_zip(conn, "same").id == job.id
+    assert find_active_job_by_zip(conn, "other") is None
+
+
+def test_delete_finished_before_keeps_active_and_recent_jobs(conn):
+    finished, active = make_job(conn), make_job(conn)
+    with transaction(conn):
+        claim_next_job(conn)
+        finish_job(conn, finished.id, {})
+
+    with transaction(conn):
+        assert delete_finished_before(conn, "2000-01-01T00:00:00+00:00") == 0
+        assert delete_finished_before(conn, "9999-01-01T00:00:00+00:00") == 1
+
+    assert get_job(conn, finished.id) is None
+    assert get_job(conn, active.id) is not None

@@ -1,0 +1,203 @@
+import json
+import sqlite3
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+
+STEP_KEYS = (
+    "uploading",
+    "unpacking",
+    "reading_designs",
+    "checking_duplicates",
+    "drawing_previews",
+    "ai_suggestions",
+)
+
+
+@dataclass(frozen=True)
+class Step:
+    key: str
+    state: str
+    detail: dict
+
+
+@dataclass(frozen=True)
+class Job:
+    id: str
+    kind: str
+    state: str
+    filename: str | None
+    size_bytes: int | None
+    zip_sha256: str | None
+    steps: tuple[Step, ...]
+    pattern_id: int | None
+    result: dict | None
+    error: dict | None
+
+
+class JobAbandoned(Exception):
+    """Raised inside a handler when its job is no longer running, so it must stop writing."""
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="microseconds")
+
+
+def _load_json(text: str | None) -> dict | None:
+    return None if text is None else json.loads(text)
+
+
+def _dump_steps(steps: Sequence[Step]) -> str:
+    return json.dumps([{"key": s.key, "state": s.state, "detail": s.detail} for s in steps])
+
+
+def _to_job(row: sqlite3.Row) -> Job:
+    steps = tuple(Step(s["key"], s["state"], s["detail"]) for s in json.loads(row["steps"]))
+    return Job(
+        id=row["id"],
+        kind=row["kind"],
+        state=row["state"],
+        filename=row["filename"],
+        size_bytes=row["size_bytes"],
+        zip_sha256=row["zip_sha256"],
+        steps=steps,
+        pattern_id=row["pattern_id"],
+        result=_load_json(row["result"]),
+        error=_load_json(row["error"]),
+    )
+
+
+def create_job(
+    conn: sqlite3.Connection,
+    *,
+    job_id: str,
+    kind: str,
+    step_keys: Sequence[str],
+    filename: str | None = None,
+    size_bytes: int | None = None,
+    zip_sha256: str | None = None,
+    pattern_id: int | None = None,
+) -> Job:
+    steps = [Step(key, "pending", {}) for key in step_keys]
+    conn.execute(
+        "INSERT INTO jobs (id, kind, state, filename, size_bytes, zip_sha256, steps,"
+        " pattern_id, created_at) VALUES (?, ?, 'queued', ?, ?, ?, ?, ?, ?)",
+        (job_id, kind, filename, size_bytes, zip_sha256, _dump_steps(steps), pattern_id, _now()),
+    )
+    job = get_job(conn, job_id)
+    assert job is not None
+    return job
+
+
+def get_job(conn: sqlite3.Connection, job_id: str) -> Job | None:
+    row = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    return None if row is None else _to_job(row)
+
+
+def list_active_jobs(conn: sqlite3.Connection) -> list[Job]:
+    rows = conn.execute(
+        "SELECT * FROM jobs WHERE state IN ('queued', 'running') ORDER BY created_at, rowid"
+    ).fetchall()
+    return [_to_job(row) for row in rows]
+
+
+def find_active_job_by_zip(conn: sqlite3.Connection, zip_sha256: str) -> Job | None:
+    row = conn.execute(
+        "SELECT * FROM jobs WHERE zip_sha256 = ? AND state IN ('queued', 'running')"
+        " ORDER BY created_at, rowid LIMIT 1",
+        (zip_sha256,),
+    ).fetchone()
+    return None if row is None else _to_job(row)
+
+
+def _with_step_state(
+    steps: tuple[Step, ...], key: str, state: str, detail: dict | None
+) -> tuple[Step, ...]:
+    return tuple(
+        replace(step, state=state, detail=step.detail if detail is None else detail)
+        if step.key == key
+        else step
+        for step in steps
+    )
+
+
+def claim_next_job(conn: sqlite3.Connection) -> Job | None:
+    row = conn.execute(
+        "SELECT * FROM jobs WHERE state = 'queued' ORDER BY created_at, rowid LIMIT 1"
+    ).fetchone()
+    if row is None:
+        return None
+    job = _to_job(row)
+    first_pending = next((s.key for s in job.steps if s.state == "pending"), None)
+    steps = (
+        job.steps
+        if first_pending is None
+        else _with_step_state(job.steps, first_pending, "active", None)
+    )
+    conn.execute(
+        "UPDATE jobs SET state = 'running', started_at = ?, steps = ? WHERE id = ?",
+        (_now(), _dump_steps(steps), job.id),
+    )
+    return replace(job, state="running", steps=steps)
+
+
+def ensure_running(conn: sqlite3.Connection, job_id: str) -> None:
+    row = conn.execute("SELECT state FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    if row is None or row["state"] != "running":
+        raise JobAbandoned(job_id)
+
+
+def set_step(
+    conn: sqlite3.Connection, job_id: str, key: str, state: str, detail: dict | None = None
+) -> None:
+    job = get_job(conn, job_id)
+    if job is None or job.state != "running":
+        return
+    steps = _with_step_state(job.steps, key, state, detail)
+    conn.execute(
+        "UPDATE jobs SET steps = ? WHERE id = ? AND state = 'running'", (_dump_steps(steps), job_id)
+    )
+
+
+def attach_pattern(conn: sqlite3.Connection, job_id: str, pattern_id: int) -> None:
+    conn.execute(
+        "UPDATE jobs SET pattern_id = ? WHERE id = ? AND state = 'running'", (pattern_id, job_id)
+    )
+
+
+def finish_job(conn: sqlite3.Connection, job_id: str, result: dict) -> None:
+    conn.execute(
+        "UPDATE jobs SET state = 'done', result = ?, finished_at = ? WHERE id = ? AND state = 'running'",
+        (json.dumps(result), _now(), job_id),
+    )
+
+
+def fail_job(conn: sqlite3.Connection, job_id: str, code: str, params: dict | None = None) -> None:
+    job = get_job(conn, job_id)
+    if job is None or job.state not in ("queued", "running"):
+        return
+    steps = tuple(replace(s, state="failed") if s.state == "active" else s for s in job.steps)
+    conn.execute(
+        "UPDATE jobs SET state = 'failed', steps = ?, error = ?, finished_at = ?"
+        " WHERE id = ? AND state IN ('queued', 'running')",
+        (_dump_steps(steps), json.dumps({"code": code, "params": params or {}}), _now(), job_id),
+    )
+
+
+def requeue_interrupted(conn: sqlite3.Connection) -> int:
+    rows = conn.execute("SELECT * FROM jobs WHERE state = 'running'").fetchall()
+    for row in rows:
+        job = _to_job(row)
+        steps = tuple(replace(s, state="pending") if s.state == "active" else s for s in job.steps)
+        conn.execute(
+            "UPDATE jobs SET state = 'queued', started_at = NULL, steps = ? WHERE id = ?",
+            (_dump_steps(steps), job.id),
+        )
+    return len(rows)
+
+
+def delete_finished_before(conn: sqlite3.Connection, cutoff_iso: str) -> int:
+    cursor = conn.execute(
+        "DELETE FROM jobs WHERE state IN ('done', 'failed') AND finished_at < ?", (cutoff_iso,)
+    )
+    return cursor.rowcount
