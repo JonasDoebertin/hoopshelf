@@ -27,8 +27,11 @@ export interface components {
     schemas: {
         /** HealthOut */
         HealthOut: {
-            /** Status */
-            status: string;
+            /**
+             * Status
+             * @constant
+             */
+            status: "ok";
             /** Version */
             version: string;
         };

@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter
 from pydantic import BaseModel
 
@@ -7,7 +9,7 @@ router = APIRouter(prefix="/api")
 
 
 class HealthOut(BaseModel):
-    status: str
+    status: Literal["ok"]
     version: str
 
 
