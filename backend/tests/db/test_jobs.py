@@ -140,3 +140,11 @@ def test_delete_finished_before_keeps_active_and_recent_jobs(conn):
 
     assert get_job(conn, finished.id) is None
     assert get_job(conn, active.id) is not None
+
+
+def test_set_step_rejects_unknown_key(conn):
+    job = make_job(conn)
+    with transaction(conn):
+        claim_next_job(conn)
+        with pytest.raises(ValueError):
+            set_step(conn, job.id, "nonexistent", "done")

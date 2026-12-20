@@ -11,6 +11,7 @@ from hoopshelf.db.jobs import (
     claim_next_job,
     fail_job,
     finish_job,
+    get_job,
     requeue_interrupted,
 )
 from hoopshelf.ingest.errors import IngestError
@@ -18,6 +19,7 @@ from hoopshelf.ingest.errors import IngestError
 JobHandler = Callable[[sqlite3.Connection, Job], dict]
 
 _LOOP_STOP_JOIN_SECONDS = 2.0
+_ERROR_BACKOFF_SECONDS = 1.0
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +40,11 @@ class Worker:
         self._wake_event = threading.Event()
         self._stop_event = threading.Event()
         self._loop_thread: threading.Thread | None = None
+        self._unsettled: dict[str, str] = {}
 
     def start(self) -> None:
+        if self._loop_thread is not None and self._loop_thread.is_alive():
+            raise RuntimeError("Worker is already running")
         self._stop_event.clear()
         self._loop_thread = threading.Thread(
             target=self._loop, name="hoopshelf-worker", daemon=True
@@ -51,7 +56,8 @@ class Worker:
         self._wake_event.set()
         if self._loop_thread is not None:
             self._loop_thread.join(_LOOP_STOP_JOIN_SECONDS)
-            self._loop_thread = None
+            if not self._loop_thread.is_alive():
+                self._loop_thread = None
 
     def wake(self) -> None:
         self._wake_event.set()
@@ -66,18 +72,26 @@ class Worker:
     def _loop(self) -> None:
         conn = connect(self._db_file)
         try:
-            with transaction(conn):
-                requeue_interrupted(conn)
+            recovered = False
             while not self._stop_event.is_set():
-                self._wake_event.clear()
-                self._drain(conn)
-                self._wake_event.wait(self._poll_seconds)
+                try:
+                    if not recovered:
+                        with transaction(conn):
+                            requeue_interrupted(conn)
+                        recovered = True
+                    self._wake_event.clear()
+                    self._drain(conn)
+                    self._wake_event.wait(self._poll_seconds)
+                except Exception:
+                    logger.exception("Worker iteration failed, retrying")
+                    self._stop_event.wait(_ERROR_BACKOFF_SECONDS)
         finally:
             conn.close()
 
     def _drain(self, conn: sqlite3.Connection) -> int:
         ran = 0
         while not self._stop_event.is_set():
+            self._settle_unsettled(conn)
             with transaction(conn):
                 job = claim_next_job(conn)
             if job is None:
@@ -92,9 +106,18 @@ class Worker:
         )
         job_thread.start()
         job_thread.join(self._job_timeout_seconds)
-        if job_thread.is_alive():
+        code = "timed_out" if job_thread.is_alive() else "internal_error"
+        self._unsettled[job.id] = code
+        self._settle_unsettled(conn)
+
+    def _settle_unsettled(self, conn: sqlite3.Connection) -> None:
+        """Fail every job that is still running although its thread ended or timed out."""
+        for job_id, code in list(self._unsettled.items()):
             with transaction(conn):
-                fail_job(conn, job.id, "timed_out")
+                current = get_job(conn, job_id)
+                if current is not None and current.state == "running":
+                    fail_job(conn, job_id, code)
+            del self._unsettled[job_id]
 
     def _execute(self, job: Job) -> None:
         conn = connect(self._db_file)

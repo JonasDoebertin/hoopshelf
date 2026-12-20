@@ -1,10 +1,14 @@
+import sqlite3
 import threading
 import time
 from uuid import uuid4
 
+import pytest
+
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import STEP_KEYS, create_job, ensure_running, fail_job, get_job
 from hoopshelf.ingest.errors import IngestError
+from hoopshelf.jobs import worker as worker_module
 from hoopshelf.jobs.worker import Worker
 
 
@@ -128,3 +132,47 @@ def test_started_worker_recovers_interrupted_jobs_and_processes_woken_jobs(conn,
 
     assert get_job(conn, interrupted_id).state == "done"
     assert get_job(conn, woken_id).state == "done"
+
+
+def test_unserializable_result_fails_job_as_internal_error(conn, tmp_path):
+    job_id = enqueue(conn)
+
+    make_worker(tmp_path, lambda _conn, _job: {"bad": object()}).run_pending()
+
+    job = get_job(conn, job_id)
+    assert (job.state, job.error["code"]) == ("failed", "internal_error")
+
+
+def test_loop_survives_a_failing_iteration(conn, tmp_path, monkeypatch):
+    real_claim = worker_module.claim_next_job
+    calls = []
+
+    def flaky_claim(claim_conn):
+        calls.append(1)
+        if len(calls) == 1:
+            raise sqlite3.OperationalError("database is locked")
+        return real_claim(claim_conn)
+
+    monkeypatch.setattr(worker_module, "claim_next_job", flaky_claim)
+    monkeypatch.setattr(worker_module, "_ERROR_BACKOFF_SECONDS", 0.05)
+    job_id = enqueue(conn)
+    worker = make_worker(tmp_path, lambda _conn, _job: {"ok": True}, poll_seconds=0.05)
+    worker.start()
+    try:
+        deadline = time.monotonic() + 2
+        while get_job(conn, job_id).state != "done" and time.monotonic() < deadline:
+            time.sleep(0.01)
+    finally:
+        worker.stop()
+
+    assert get_job(conn, job_id).result == {"ok": True}
+
+
+def test_second_start_raises_while_loop_is_alive(tmp_path):
+    worker = make_worker(tmp_path, lambda _conn, _job: {}, poll_seconds=0.05)
+    worker.start()
+    try:
+        with pytest.raises(RuntimeError):
+            worker.start()
+    finally:
+        worker.stop()

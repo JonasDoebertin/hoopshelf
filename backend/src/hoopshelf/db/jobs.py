@@ -151,7 +151,11 @@ def set_step(
     conn: sqlite3.Connection, job_id: str, key: str, state: str, detail: dict | None = None
 ) -> None:
     job = get_job(conn, job_id)
-    if job is None or job.state != "running":
+    if job is None:
+        return
+    if key not in {step.key for step in job.steps}:
+        raise ValueError(f"Job {job_id} has no step {key!r}")
+    if job.state != "running":
         return
     steps = _with_step_state(job.steps, key, state, detail)
     conn.execute(
