@@ -1,8 +1,14 @@
 import pytest
 
-from hoopshelf.db.connection import connect
+from hoopshelf.db.connection import connect, transaction
 from hoopshelf.settings.formats import PREFERRED_FORMAT_CHOICES
-from hoopshelf.settings.store import Settings, load_settings, save_settings
+from hoopshelf.settings.store import Settings, load_settings
+from hoopshelf.settings.store import save_settings as store_settings
+
+
+def save_settings(conn, changes):
+    with transaction(conn):
+        return store_settings(conn, changes)
 
 
 def test_defaults_on_empty_table(conn):
@@ -69,3 +75,19 @@ def test_preferred_format_choices_follow_the_settings_screen():
 
 def test_exp_preferred_fixture_sets_the_format(conn, exp_preferred):
     assert load_settings(conn).preferred_format == "EXP"
+
+
+def test_save_composes_inside_a_caller_transaction(conn):
+    with transaction(conn):
+        store_settings(conn, {"language": "de"})
+        store_settings(conn, {"preferred_format": "EXP"})
+
+    assert load_settings(conn) == Settings(language="de", preferred_format="EXP")
+
+
+def test_save_is_rolled_back_when_the_surrounding_transaction_fails(conn):
+    with pytest.raises(RuntimeError), transaction(conn):
+        store_settings(conn, {"language": "de"})
+        raise RuntimeError("later step failed")
+
+    assert load_settings(conn) == Settings()

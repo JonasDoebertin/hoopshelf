@@ -17,6 +17,8 @@ def connect(db_file: Path) -> sqlite3.Connection:
 
 @contextmanager
 def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    """Run a block atomically. Routes and workers own the transaction; store and
+    repository functions never begin one, so they compose inside a single `transaction(conn)`."""
     conn.execute("BEGIN IMMEDIATE")
     try:
         yield conn

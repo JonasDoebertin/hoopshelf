@@ -1,4 +1,5 @@
 import hoopshelf
+from hoopshelf.db.connection import transaction
 from hoopshelf.settings.store import save_settings
 
 
@@ -18,5 +19,6 @@ def test_session_needs_no_request_header(bare_client):
 
 
 def test_session_reports_the_stored_language(client, conn_for_client):
-    save_settings(conn_for_client, {"language": "de"})
+    with transaction(conn_for_client):
+        save_settings(conn_for_client, {"language": "de"})
     assert client.get("/api/session").json()["language"] == "de"

@@ -3,7 +3,6 @@ import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
 
-from hoopshelf.db.connection import transaction
 from hoopshelf.settings.formats import PREFERRED_FORMAT_CHOICES
 
 
@@ -35,10 +34,9 @@ def save_settings(conn: sqlite3.Connection, changes: Mapping[str, object]) -> Se
     if changes.get("preferred_format", "PES") not in PREFERRED_FORMAT_CODES:
         raise ValueError(f"Unsupported preferred format: {changes['preferred_format']}")
 
-    with transaction(conn):
-        conn.executemany(
-            "INSERT INTO settings (key, value) VALUES (?, ?) "
-            "ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-            [(key, json.dumps(value)) for key, value in changes.items()],
-        )
+    conn.executemany(
+        "INSERT INTO settings (key, value) VALUES (?, ?) "
+        "ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        [(key, json.dumps(value)) for key, value in changes.items()],
+    )
     return load_settings(conn)

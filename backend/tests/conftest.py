@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from hoopshelf.config import Config
-from hoopshelf.db.connection import connect
+from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.migrate import migrate
 from hoopshelf.main import create_app
 from hoopshelf.settings.store import save_settings
@@ -52,4 +52,5 @@ def conn(tmp_path):
 
 @pytest.fixture
 def exp_preferred(conn):
-    save_settings(conn, {"preferred_format": "EXP"})
+    with transaction(conn):
+        save_settings(conn, {"preferred_format": "EXP"})
