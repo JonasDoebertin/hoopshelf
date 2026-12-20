@@ -1,0 +1,134 @@
+import os
+import tempfile
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import pyembroidery
+from pyembroidery import STITCH, EmbPattern, EmbThread
+
+from hoopshelf.ingest.classify import READABLE_EMBROIDERY_EXTENSIONS
+from hoopshelf.ingest.grouping import EmbroideryFile
+
+COLOR_FIRST_FORMATS = ("PES", "VP3", "JEF", "HUS", "XXX", "PEC", "SEW", "SHV", "PCS")
+FALLBACK_THREAD_COLORS = (
+    0x0F6B5C,
+    0xE3825A,
+    0x2457A6,
+    0x8A5A00,
+    0xB42318,
+    0x2E7D4F,
+    0x221E1A,
+    0x635A51,
+)
+
+_UNITS_PER_MM = 10
+_PNG_MARGIN_PX = 3
+_PNG_LINE_WIDTH_PX = 3
+
+
+@dataclass(frozen=True)
+class DesignInfo:
+    width_mm: float
+    height_mm: float
+    stitch_count: int
+    color_count: int
+    has_thread_colors: bool
+
+
+def preview_candidates(
+    files: Sequence[EmbroideryFile], preferred_format: str
+) -> list[EmbroideryFile]:
+    return sorted(files, key=lambda file: _candidate_rank(file, preferred_format))
+
+
+def _candidate_rank(file: EmbroideryFile, preferred_format: str) -> tuple[int, int | str, str]:
+    if file.format in COLOR_FIRST_FORMATS:
+        return (0, COLOR_FIRST_FORMATS.index(file.format), str(file.stored_path))
+    if file.format == preferred_format:
+        return (1, "", str(file.stored_path))
+    return (2, file.format, str(file.stored_path))
+
+
+def load_pattern(path: Path) -> EmbPattern | None:
+    """Read a file, or return None if it is unreadable or has no stitches.
+
+    Formats without real thread colors lose the threads pyembroidery makes up for them.
+    """
+    extension = path.suffix.removeprefix(".").lower()
+    if extension not in READABLE_EMBROIDERY_EXTENSIONS:
+        return None
+    try:
+        pattern = pyembroidery.read(str(path))
+    except Exception:  # noqa: BLE001  (readers raise anything on damaged input)
+        return None
+    if pattern is None or _stitch_count(pattern) == 0:
+        return None
+    if extension.upper() not in COLOR_FIRST_FORMATS:
+        pattern.threadlist = []
+    return pattern
+
+
+def describe(pattern: EmbPattern) -> DesignInfo:
+    min_x, min_y, max_x, max_y = pattern.bounds()
+    return DesignInfo(
+        width_mm=round((max_x - min_x) / _UNITS_PER_MM, 1),
+        height_mm=round((max_y - min_y) / _UNITS_PER_MM, 1),
+        stitch_count=_stitch_count(pattern),
+        color_count=pattern.count_color_changes() + 1,
+        has_thread_colors=bool(pattern.threadlist),
+    )
+
+
+def choose_preview_source(
+    files: Sequence[EmbroideryFile], files_root: Path, preferred_format: str
+) -> tuple[EmbroideryFile, EmbPattern] | None:
+    first_readable: tuple[EmbroideryFile, EmbPattern] | None = None
+    for candidate in preview_candidates(files, preferred_format):
+        pattern = load_pattern(files_root / candidate.stored_path)
+        if pattern is None:
+            continue
+        if pattern.threadlist:
+            return candidate, pattern
+        if first_readable is None:
+            first_readable = (candidate, pattern)
+    return first_readable
+
+
+def render_stitch_preview(pattern: EmbPattern, target_png: Path, max_side_px: int = 1200) -> None:
+    min_x, min_y, max_x, max_y = pattern.bounds()
+    longest_side = max(max_x - min_x, max_y - min_y, 1)
+    scale = min(1.0, (max_side_px - _PNG_MARGIN_PX) / longest_side)
+    drawable = _scaled_copy(pattern, scale)
+    temporary_png = _temporary_sibling(target_png)
+    try:
+        pyembroidery.write_png(drawable, str(temporary_png), {"linewidth": _PNG_LINE_WIDTH_PX})
+        temporary_png.replace(target_png)
+    finally:
+        temporary_png.unlink(missing_ok=True)
+
+
+def _scaled_copy(pattern: EmbPattern, scale: float) -> EmbPattern:
+    drawable = EmbPattern()
+    drawable.stitches = [[x * scale, y * scale, command] for x, y, command in pattern.stitches]
+    drawable.threadlist = _drawing_threads(pattern)
+    return drawable
+
+
+def _drawing_threads(pattern: EmbPattern) -> list[EmbThread]:
+    return [
+        pattern.threadlist[index]
+        if index < len(pattern.threadlist)
+        else EmbThread(FALLBACK_THREAD_COLORS[index % len(FALLBACK_THREAD_COLORS)])
+        for index in range(pattern.count_color_changes() + 1)
+    ]
+
+
+def _temporary_sibling(path: Path) -> Path:
+    descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    os.close(descriptor)
+    return Path(name)
+
+
+def _stitch_count(pattern: EmbPattern) -> int:
+    return pattern.count_stitch_commands(STITCH)

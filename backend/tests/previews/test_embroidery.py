@@ -1,0 +1,164 @@
+import io
+import time
+from pathlib import Path, PurePosixPath
+
+import pytest
+from PIL import Image
+
+from hoopshelf.ingest.grouping import EmbroideryFile
+from hoopshelf.previews.embroidery import (
+    choose_preview_source,
+    describe,
+    load_pattern,
+    preview_candidates,
+    render_stitch_preview,
+)
+from tests.builders.embroidery import embroidery_bytes
+
+
+def _file(name: str) -> EmbroideryFile:
+    return EmbroideryFile(
+        stored_path=PurePosixPath(name),
+        format=name.rsplit(".", 1)[1].upper(),
+        original_path=name,
+    )
+
+
+def _write(root: Path, name: str, content: bytes | None = None, **design) -> EmbroideryFile:
+    fmt = name.rsplit(".", 1)[1]
+    (root / name).write_bytes(content if content is not None else embroidery_bytes(fmt, **design))
+    return _file(name)
+
+
+def test_candidates_put_thread_color_formats_first_then_the_preferred_format():
+    files = [_file("a.exp"), _file("a.dst"), _file("a.pes")]
+
+    assert [f.format for f in preview_candidates(files, "EXP")] == ["PES", "EXP", "DST"]
+
+
+def test_candidates_sort_the_remaining_formats_alphabetically():
+    files = [_file("a.xxx"), _file("a.exp"), _file("a.dst"), _file("a.tbf")]
+
+    assert [f.format for f in preview_candidates(files, "TBF")] == ["XXX", "TBF", "DST", "EXP"]
+
+
+def test_a_readable_file_with_thread_colors_beats_the_preferred_format(tmp_path: Path):
+    files = [_write(tmp_path, "a.exp"), _write(tmp_path, "a.jef")]
+
+    source = choose_preview_source(files, tmp_path, "EXP")
+
+    assert source is not None
+    assert source[0].format == "JEF"
+
+
+def test_a_damaged_file_with_thread_colors_falls_back_to_the_next_candidate(tmp_path: Path):
+    files = [_write(tmp_path, "a.pes", b"random bytes" * 20), _write(tmp_path, "a.exp")]
+
+    source = choose_preview_source(files, tmp_path, "PES")
+
+    assert source is not None
+    assert source[0].format == "EXP"
+
+
+def test_a_colorless_format_is_used_when_nothing_carries_thread_colors(tmp_path: Path):
+    files = [_write(tmp_path, "a.dst"), _write(tmp_path, "a.exp")]
+
+    source = choose_preview_source(files, tmp_path, "EXP")
+
+    assert source is not None
+    assert source[0].format == "EXP"
+
+
+def test_unreadable_formats_and_damaged_files_have_no_preview_source(tmp_path: Path):
+    assert choose_preview_source([_write(tmp_path, "a.art", b"x" * 50)], tmp_path, "PES") is None
+    assert choose_preview_source([_write(tmp_path, "a.pes", b"x" * 50)], tmp_path, "PES") is None
+
+
+def test_a_file_without_stitches_is_not_loaded(tmp_path: Path):
+    _write(tmp_path, "a.exp", b"")
+
+    assert load_pattern(tmp_path / "a.exp") is None
+
+
+def test_describe_reports_size_stitches_and_colors_of_a_pes_file(tmp_path: Path):
+    _write(tmp_path, "a.pes", width_mm=40, height_mm=30, stitches=200, colors=2)
+    pattern = load_pattern(tmp_path / "a.pes")
+
+    assert pattern is not None
+    info = describe(pattern)
+    assert info.width_mm == 40.0
+    assert info.height_mm == pytest.approx(30, abs=0.3)
+    assert info.stitch_count == 200
+    assert info.color_count == 2
+    assert info.has_thread_colors is True
+
+
+def test_describe_rounds_the_size_to_a_tenth_of_a_millimetre(tmp_path: Path):
+    _write(tmp_path, "a.pes", width_mm=40, height_mm=30, stitches=200, colors=2)
+    pattern = load_pattern(tmp_path / "a.pes")
+
+    assert pattern is not None
+    assert describe(pattern).height_mm == 29.8
+
+
+@pytest.mark.parametrize("fmt", ["exp", "dst"])
+def test_colorless_formats_have_no_thread_colors_but_count_color_blocks(tmp_path: Path, fmt: str):
+    _write(tmp_path, f"a.{fmt}", colors=2)
+    pattern = load_pattern(tmp_path / f"a.{fmt}")
+
+    assert pattern is not None
+    info = describe(pattern)
+    assert info.has_thread_colors is False
+    assert info.color_count == 2
+
+
+def test_render_writes_a_transparent_png_within_the_size_limit(tmp_path: Path):
+    _write(tmp_path, "a.pes", width_mm=40, height_mm=30)
+    pattern = load_pattern(tmp_path / "a.pes")
+    assert pattern is not None
+
+    render_stitch_preview(pattern, tmp_path / "preview.png")
+
+    with Image.open(tmp_path / "preview.png") as image:
+        assert "A" in image.getbands()
+        assert max(image.size) <= 1200
+        assert image.getpixel((0, 0))[3] == 0
+    assert [p.name for p in tmp_path.iterdir() if p.name.endswith(".tmp")] == []
+
+
+def test_render_shrinks_large_designs_and_leaves_the_pattern_untouched(tmp_path: Path):
+    _write(tmp_path, "a.pes", width_mm=400, height_mm=300)
+    pattern = load_pattern(tmp_path / "a.pes")
+    assert pattern is not None
+    stitches_before = [list(stitch) for stitch in pattern.stitches]
+
+    render_stitch_preview(pattern, tmp_path / "preview.png")
+
+    with Image.open(io.BytesIO((tmp_path / "preview.png").read_bytes())) as image:
+        assert 1100 <= max(image.size) <= 1200
+    assert [list(stitch) for stitch in pattern.stitches] == stitches_before
+
+
+def test_renders_of_a_colorless_design_are_identical(tmp_path: Path):
+    _write(tmp_path, "a.exp", colors=3)
+    pattern = load_pattern(tmp_path / "a.exp")
+    assert pattern is not None
+
+    render_stitch_preview(pattern, tmp_path / "one.png")
+    render_stitch_preview(pattern, tmp_path / "two.png")
+
+    assert (tmp_path / "one.png").read_bytes() == (tmp_path / "two.png").read_bytes()
+
+
+@pytest.mark.slow
+def test_render_time_for_20000_stitches(tmp_path: Path):
+    _write(tmp_path, "big.pes", width_mm=150, height_mm=150, stitches=20_000, colors=6)
+    pattern = load_pattern(tmp_path / "big.pes")
+    assert pattern is not None
+
+    started = time.perf_counter()
+    render_stitch_preview(pattern, tmp_path / "big.png")
+    seconds = time.perf_counter() - started
+
+    print(f"render of 20000 stitches took {seconds:.2f} s")
+    assert seconds <= 5
