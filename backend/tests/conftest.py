@@ -5,6 +5,7 @@ from hoopshelf.config import Config
 from hoopshelf.db.connection import connect
 from hoopshelf.db.migrate import migrate
 from hoopshelf.main import create_app
+from hoopshelf.settings.store import save_settings
 
 
 @pytest.fixture
@@ -33,3 +34,8 @@ def conn(tmp_path):
     migrate(connection)
     yield connection
     connection.close()
+
+
+@pytest.fixture
+def exp_preferred(conn):
+    save_settings(conn, {"preferred_format": "EXP"})
