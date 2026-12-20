@@ -1,9 +1,10 @@
-import os
-import tempfile
 import warnings
+from contextlib import ExitStack
 from pathlib import Path
 
 from PIL import Image, ImageOps
+
+from hoopshelf.previews.atomic import atomic_target
 
 THUMB_MAX_PX = 480
 FULL_MAX_PX = 1600
@@ -50,24 +51,12 @@ def _shrunk(image: Image.Image, max_side: int) -> Image.Image:
 
 
 def _write_both(outputs: tuple[tuple[Image.Image, Path], ...]) -> None:
-    temporaries: list[tuple[Path, Path]] = []
     try:
-        for image, target in outputs:
-            temporary = _temporary_sibling(target)
-            temporaries.append((temporary, target))
-            image.save(temporary, "WEBP", quality=_WEBP_QUALITY)
-        for temporary, target in temporaries:
-            temporary.replace(target)
+        with ExitStack() as stack:
+            for image, target in outputs:
+                temporary = stack.enter_context(atomic_target(target))
+                image.save(temporary, "WEBP", quality=_WEBP_QUALITY)
     except BaseException:
-        for _, target in temporaries:
+        for _, target in outputs:
             target.unlink(missing_ok=True)
         raise
-    finally:
-        for temporary, _ in temporaries:
-            temporary.unlink(missing_ok=True)
-
-
-def _temporary_sibling(path: Path) -> Path:
-    descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    os.close(descriptor)
-    return Path(name)

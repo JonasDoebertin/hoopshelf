@@ -1,5 +1,3 @@
-import os
-import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,6 +7,7 @@ from pyembroidery import STITCH, EmbPattern, EmbThread
 
 from hoopshelf.ingest.classify import READABLE_EMBROIDERY_EXTENSIONS
 from hoopshelf.ingest.grouping import EmbroideryFile
+from hoopshelf.previews.atomic import atomic_target
 
 COLOR_FIRST_FORMATS = ("PES", "VP3", "JEF", "HUS", "XXX", "PEC", "SEW", "SHV", "PCS")
 FALLBACK_THREAD_COLORS = (
@@ -100,12 +99,8 @@ def render_stitch_preview(pattern: EmbPattern, target_png: Path, max_side_px: in
     longest_side = max(max_x - min_x, max_y - min_y, 1)
     scale = min(1.0, (max_side_px - _PNG_MARGIN_PX) / longest_side)
     drawable = _scaled_copy(pattern, scale)
-    temporary_png = _temporary_sibling(target_png)
-    try:
+    with atomic_target(target_png) as temporary_png:
         pyembroidery.write_png(drawable, str(temporary_png), {"linewidth": _PNG_LINE_WIDTH_PX})
-        temporary_png.replace(target_png)
-    finally:
-        temporary_png.unlink(missing_ok=True)
 
 
 def _scaled_copy(pattern: EmbPattern, scale: float) -> EmbPattern:
@@ -122,12 +117,6 @@ def _drawing_threads(pattern: EmbPattern) -> list[EmbThread]:
         else EmbThread(FALLBACK_THREAD_COLORS[index % len(FALLBACK_THREAD_COLORS)])
         for index in range(pattern.count_color_changes() + 1)
     ]
-
-
-def _temporary_sibling(path: Path) -> Path:
-    descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    os.close(descriptor)
-    return Path(name)
 
 
 def _stitch_count(pattern: EmbPattern) -> int:
