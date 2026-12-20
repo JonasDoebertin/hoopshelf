@@ -806,3 +806,29 @@ def test_nested_archive_with_malformed_directory_record_is_kept_as_a_file(tmp_pa
     result = _unpack(tmp_path, ZipBuilder().add("PES.zip", _malformed_directory()), target)
 
     assert _stored(result) == {"PES.zip": "PES.zip"}
+
+
+def _with_repeated_directory_record(data: bytes, copies: int) -> bytes:
+    record_start = data.rfind(_CENTRAL_HEADER)
+    end_start = data.rfind(_END_RECORD)
+    record = data[record_start:end_start]
+    end = bytearray(data[end_start:])
+    struct.pack_into("<HHL", end, _END_ENTRY_COUNTS_OFFSET, copies, copies, len(record) * copies)
+    return data[:record_start] + record * copies + bytes(end)
+
+
+def test_entries_sharing_a_local_header_are_damaged(tmp_path, target, monkeypatch):
+    data = _with_repeated_directory_record(ZipBuilder().add("A.pes", bytes(1000)).to_bytes(), 100)
+    _forbid_reading_entries(monkeypatch)
+
+    _rejects_bytes(tmp_path, data, target, "damaged_zip")
+
+
+def test_nested_archive_with_entries_sharing_a_local_header_is_kept_as_a_file(tmp_path, target):
+    inner = _with_repeated_directory_record(ZipBuilder().add("A.pes", bytes(1000)).to_bytes(), 3)
+    archive = ZipBuilder().add("PES.zip", inner).add("C.pes", b"c")
+
+    result = _unpack(tmp_path, archive, target)
+
+    assert _stored(result) == {"PES.zip": "PES.zip", "C.pes": "C.pes"}
+    assert _tree(target) == {"PES.zip", "C.pes"}

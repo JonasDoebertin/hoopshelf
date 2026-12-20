@@ -63,6 +63,7 @@ def count_directory_records(directory: bytes, stop_after: int) -> int:
             raise MalformedDirectory("Central directory record has no signature")
         lengths = _DIRECTORY_LENGTHS.unpack_from(header, _DIRECTORY_LENGTHS_OFFSET)
         position += _DIRECTORY_RECORD_BYTES + sum(lengths)
+        # Deliberately stricter than zipfile, which accepts a last record cut short.
         if position > len(directory):
             raise MalformedDirectory("Central directory record runs past the directory")
         count += 1

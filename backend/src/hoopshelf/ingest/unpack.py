@@ -113,6 +113,7 @@ class _Unpacker:
         _reject_encrypted(entries)
         _reject_unsupported_compression(entries)
         _reject_offsets_before_the_archive(entries)
+        _reject_shared_local_headers(entries)
         for info in entries:
             self._unpack_entry(archive, info, scope)
 
@@ -297,6 +298,11 @@ def _reject_unsupported_compression(entries: list[zipfile.ZipInfo]) -> None:
 
 def _reject_offsets_before_the_archive(entries: list[zipfile.ZipInfo]) -> None:
     if any(info.header_offset < 0 for info in entries):
+        raise IngestError("damaged_zip")
+
+
+def _reject_shared_local_headers(entries: list[zipfile.ZipInfo]) -> None:
+    if len({info.header_offset for info in entries}) != len(entries):
         raise IngestError("damaged_zip")
 
 
