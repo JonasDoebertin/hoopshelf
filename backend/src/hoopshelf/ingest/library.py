@@ -8,6 +8,7 @@ from pathlib import Path
 from hoopshelf.paths import Paths
 
 MAX_TITLE_PART_LENGTH = 80
+MAX_COMPONENT_BYTES = 200
 FALLBACK_TITLE = "Pattern"
 ORIGINAL_ZIP_MODE = 0o444
 
@@ -19,10 +20,18 @@ logger = logging.getLogger(__name__)
 
 
 def pattern_folder_name(title: str, pattern_id: int) -> str:
+    suffix = f" ({pattern_id})"
     spaced = _FORBIDDEN_CHARACTERS.sub(" ", title)
     collapsed = _WHITESPACE.sub(" ", spaced).strip(_PADDING)
-    title_part = collapsed[:MAX_TITLE_PART_LENGTH].rstrip(_PADDING) or FALLBACK_TITLE
-    return f"{title_part} ({pattern_id})"
+    shortened = _cut_to_bytes(
+        collapsed[:MAX_TITLE_PART_LENGTH], MAX_COMPONENT_BYTES - len(suffix.encode())
+    )
+    title_part = shortened.rstrip(_PADDING) or FALLBACK_TITLE
+    return f"{title_part}{suffix}"
+
+
+def _cut_to_bytes(text: str, max_bytes: int) -> str:
+    return text.encode()[:max_bytes].decode(errors="ignore")
 
 
 def finalize_pattern_folder(paths: Paths, job_id: str, folder_name: str, zip_name: str) -> None:
@@ -53,7 +62,8 @@ def delete_pattern_folder(paths: Paths, folder_name: str, pattern_id: int) -> No
 
 def reconcile_folders(paths: Paths, conn: sqlite3.Connection) -> None:
     _relink_moved_folders(paths, conn)
-    _remove_orphaned_staging(paths, conn)
+    unfinished = _finish_staging_of_patterns(paths, conn)
+    _remove_orphaned_staging(paths, conn, keep=unfinished)
 
 
 def _move_if_present(source: Path, target: Path) -> None:
@@ -67,7 +77,12 @@ def _move_if_present(source: Path, target: Path) -> None:
 
 def is_plain_component(name: str) -> bool:
     """Whether the name can be used as one file or folder name inside the library."""
-    return bool(name) and not name.startswith(".") and not re.search(r"[/\\\x00]", name)
+    return (
+        bool(name)
+        and not name.startswith(".")
+        and not re.search(r"[/\\\x00]", name)
+        and len(name.encode(errors="surrogatepass")) <= MAX_COMPONENT_BYTES
+    )
 
 
 def _require_plain_component(name: str) -> None:
@@ -99,15 +114,39 @@ def _relink_moved_folders(paths: Paths, conn: sqlite3.Connection) -> None:
         )
 
 
-def _remove_orphaned_staging(paths: Paths, conn: sqlite3.Connection) -> None:
-    active_jobs = {
+def _finish_staging_of_patterns(paths: Paths, conn: sqlite3.Connection) -> set[str]:
+    """Move staged uploads into the folders of the patterns that refer to them.
+
+    Returns the jobs whose staging could not be moved; it must not be deleted.
+    """
+    rows = conn.execute(
+        "SELECT jobs.id, patterns.folder_name, patterns.zip_name"
+        " FROM jobs JOIN patterns ON patterns.id = jobs.pattern_id"
+    ).fetchall()
+    unfinished = set()
+    for job_id, folder_name, zip_name in rows:
+        try:
+            finalize_pattern_folder(paths, job_id, folder_name, zip_name)
+        except OSError, ValueError:
+            logger.warning(
+                "Staged upload of job %s could not be moved into %r",
+                job_id,
+                folder_name,
+                exc_info=True,
+            )
+            unfinished.add(job_id)
+    return unfinished
+
+
+def _remove_orphaned_staging(paths: Paths, conn: sqlite3.Connection, keep: set[str]) -> None:
+    kept_jobs = keep | {
         job_id
         for (job_id,) in conn.execute("SELECT id FROM jobs WHERE state IN ('queued', 'running')")
     }
     if not paths.incoming_dir.is_dir():
         return
     for entry in paths.incoming_dir.iterdir():
-        if _job_id_of_staged_entry(entry.name) in active_jobs:
+        if _job_id_of_staged_entry(entry.name) in kept_jobs:
             continue
         if entry.is_dir() and not entry.is_symlink():
             shutil.rmtree(entry)

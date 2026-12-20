@@ -62,8 +62,11 @@ def exp_preferred(conn):
         save_settings(conn, {"preferred_format": "EXP"})
 
 
-def stage_upload(paths: Paths, conn, zip_path: Path) -> Job:
-    """Stage a ZIP and its job exactly as a finished upload leaves them."""
+def stage_upload(paths: Paths, conn, zip_path: Path, filename: str | None = None) -> Job:
+    """Stage a ZIP and its job exactly as a finished upload leaves them.
+
+    The filename defaults to the name of the ZIP file.
+    """
     job_id = uuid4().hex
     data = zip_path.read_bytes()
     paths.ensure_directories()
@@ -75,7 +78,7 @@ def stage_upload(paths: Paths, conn, zip_path: Path) -> Job:
             kind="ingest",
             step_keys=[key for key in STEP_KEYS if key != "ai_suggestions"],
             done_step_keys=("uploading",),
-            filename=zip_path.name,
+            filename=filename or zip_path.name,
             size_bytes=len(data),
             zip_sha256=hashlib.sha256(data).hexdigest(),
         )

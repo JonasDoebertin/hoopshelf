@@ -8,6 +8,7 @@ from hoopshelf.db.connection import transaction
 from hoopshelf.ingest.library import (
     delete_pattern_folder,
     finalize_pattern_folder,
+    is_plain_component,
     pattern_folder_name,
     reconcile_folders,
     rename_pattern_folder,
@@ -41,6 +42,13 @@ def paths(config):
 )
 def test_pattern_folder_name(title, expected):
     assert pattern_folder_name(title, 12) == expected
+
+
+def test_pattern_folder_name_fits_the_byte_limit_of_a_name():
+    name = pattern_folder_name("語" * 80, 12)
+
+    assert name == "語" * 65 + " (12)"
+    assert is_plain_component(name)
 
 
 def stage_upload(paths, job_id="job1", zip_bytes=b"zip content"):
@@ -138,7 +146,14 @@ UNSAFE_NAMES = [
     ".hoopshelf",
     ".hoopshelf/incoming",
     "a\x00b",
+    "a" * 197 + ".zip",
+    "ä" * 101,
 ]
+
+
+def test_names_up_to_the_byte_limit_are_plain():
+    assert is_plain_component("a" * 196 + ".zip")
+    assert is_plain_component("ä" * 100)
 
 
 @pytest.mark.parametrize("folder_name", UNSAFE_NAMES)
@@ -204,10 +219,11 @@ def insert_pattern(conn, folder_name):
     return cursor.lastrowid
 
 
-def insert_job(conn, job_id, state):
+def insert_job(conn, job_id, state, pattern_id=None):
     conn.execute(
-        "INSERT INTO jobs (id, kind, state, steps, created_at) VALUES (?, 'ingest', ?, '[]', 'now')",
-        (job_id, state),
+        "INSERT INTO jobs (id, kind, state, steps, pattern_id, created_at)"
+        " VALUES (?, 'ingest', ?, '[]', ?, 'now')",
+        (job_id, state, pattern_id),
     )
 
 
@@ -278,3 +294,33 @@ def test_reconcile_clears_staging_that_belongs_to_no_active_job(paths, conn):
         "running1.zip",
         "running1.zip.part",
     ]
+
+
+@pytest.mark.parametrize("state", ["failed", "done", "running"])
+def test_reconcile_moves_staging_a_pattern_refers_to_into_its_folder(paths, conn, state):
+    digest = stage_upload(paths)
+    with transaction(conn):
+        pattern_id = insert_pattern(conn, "Set (1)")
+        insert_job(conn, "job1", state, pattern_id)
+
+    reconcile_folders(paths, conn)
+
+    assert sha256(paths.pattern_original_dir("Set (1)") / "a.zip") == digest
+    assert (paths.pattern_files_dir("Set (1)") / "sub" / "a.pes").read_bytes() == b"pes"
+    assert list(paths.incoming_dir.iterdir()) == []
+
+
+def test_reconcile_keeps_staging_it_cannot_move_and_warns(paths, conn, caplog):
+    digest = stage_upload(paths)
+    with transaction(conn):
+        pattern_id = insert_pattern(conn, "Set (1)")
+        insert_job(conn, "job1", "failed", pattern_id)
+    blocking = paths.pattern_original_dir("Set (1)") / "a.zip"
+    blocking.parent.mkdir(parents=True)
+    blocking.write_bytes(b"something else")
+
+    reconcile_folders(paths, conn)
+
+    assert sha256(paths.incoming_zip("job1")) == digest
+    assert paths.incoming_unpack_dir("job1").is_dir()
+    assert "job1" in caplog.text

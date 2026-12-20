@@ -64,8 +64,8 @@ def run_worker(paths):
     Worker(paths.db_file, {"ingest": make_handler(paths)}).run_pending()
 
 
-def ingest(paths, conn, zip_path):
-    job = stage_upload(paths, conn, zip_path)
+def ingest(paths, conn, zip_path, filename=None):
+    job = stage_upload(paths, conn, zip_path, filename)
     run_worker(paths)
     return get_job(conn, job.id)
 
@@ -320,6 +320,39 @@ def test_unusable_upload_name_stores_the_zip_under_a_plain_name(paths, conn, tmp
     pattern = get_pattern(conn, job.pattern_id)
     assert pattern["zip_name"] == "pattern.zip"
     assert (paths.pattern_original_dir(pattern["folder_name"]) / "pattern.zip").is_file()
+
+
+def test_overlong_upload_name_stores_the_zip_under_a_plain_name(paths, conn, tmp_path):
+    archive = fox_zip(tmp_path / "fox.zip")
+
+    job = ingest(paths, conn, archive, filename="a" * 300 + ".zip")
+
+    assert job.state == "done"
+    pattern = get_pattern(conn, job.pattern_id)
+    original = paths.pattern_original_dir(pattern["folder_name"]) / "pattern.zip"
+    assert sha256_of(original) == sha256_of(archive)
+
+
+def test_staging_left_by_a_failed_move_is_completed_at_startup(paths, conn, tmp_path, monkeypatch):
+    archive = autumn_leaves_zip(tmp_path / "Herbstblaetter_2026.zip")
+
+    def failing_move(_source, _target):
+        raise OSError("disk unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(library, "_move_if_present", failing_move)
+        job = ingest(paths, conn, archive)
+    assert (job.state, job.error["code"]) == ("failed", "internal_error")
+
+    library.reconcile_folders(paths, conn)
+
+    pattern = get_pattern(conn, job.pattern_id)
+    original = paths.pattern_original_dir(pattern["folder_name"]) / pattern["zip_name"]
+    assert sha256_of(original) == sha256_of(archive)
+    files_dir = paths.pattern_files_dir(pattern["folder_name"])
+    files = list_files(conn, job.pattern_id)
+    assert all((files_dir / file["stored_path"]).is_file() for file in files)
+    assert list(paths.incoming_dir.iterdir()) == []
 
 
 def test_matching_files_are_found(paths, conn, tmp_path):
