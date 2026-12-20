@@ -212,3 +212,7 @@ def test_embroidery_spans_exactly_the_requested_size(tmp_path: Path, fmt: str, s
 
     min_x, min_y, max_x, max_y = pattern.bounds()
     assert ((max_x - min_x) / 10, (max_y - min_y) / 10) == (40.0, 30.0)
+
+
+def test_jef_carries_a_fixed_date_so_its_bytes_never_change():
+    assert b"20260101000000" in embroidery_bytes("jef")

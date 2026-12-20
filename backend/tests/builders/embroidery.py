@@ -11,6 +11,7 @@ WRITE_SUBSTITUTES = {"hus": "jef"}
 _PALETTE = [0xC0392B, 0x2980B9, 0x27AE60, 0xF1C40F, 0x8E44AD, 0xE67E22, 0x16A085, 0x34495E]
 _UNITS_PER_MM = 10
 _DEFAULT_ZIGZAG_CYCLES = 4
+_FIXED_WRITE_SETTINGS = {"date": "20260101000000"}
 
 
 def embroidery_bytes(
@@ -28,12 +29,13 @@ def embroidery_bytes(
     while all formats of one seed describe the same shape.
 
     Formats without a pyembroidery writer are written in their substitute format.
+    Writers that stamp the current date (JEF) get a fixed one, so equal inputs give equal bytes.
     """
     written_format = WRITE_SUBSTITUTES.get(fmt, fmt)
     pattern = _pattern(width_mm, height_mm, stitches, colors, _Rhythm.from_seed(seed))
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / f"pattern.{written_format}"
-        write(pattern, str(path))
+        write(pattern, str(path), dict(_FIXED_WRITE_SETTINGS))
         return path.read_bytes()
 
 
