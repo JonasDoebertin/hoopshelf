@@ -1,3 +1,4 @@
+import math
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +27,8 @@ _UNITS_PER_MM = 10
 _PNG_MARGIN_PX = 2
 _LINE_WIDTH_PX = 3
 MAX_STITCHES = 1_000_000
+MAX_EMBROIDERY_BYTES = 4 * 1024**2
+MAX_DESIGN_MM = 2000
 
 
 @dataclass(frozen=True)
@@ -52,24 +55,35 @@ def _candidate_rank(file: EmbroideryFile, preferred_format: str) -> tuple[int, i
 
 
 def load_pattern(path: Path) -> EmbPattern | None:
-    """Read a file, or return None if it is unreadable or has no stitches.
+    """Read a file, or return None if it is unreadable, implausible or has no stitches.
 
+    Files above MAX_EMBROIDERY_BYTES are not read at all: pyembroidery holds every stitch in
+    memory before any stitch limit could apply.
     Formats without real thread colors lose the threads pyembroidery makes up for them.
     """
     extension = path.suffix.removeprefix(".").lower()
     if extension not in READABLE_EMBROIDERY_EXTENSIONS:
         return None
     try:
+        if path.stat().st_size > MAX_EMBROIDERY_BYTES:
+            return None
         pattern = pyembroidery.read(str(path))
     except Exception:  # noqa: BLE001  (readers raise anything on damaged input)
         return None
     if pattern is None or not 0 < len(pattern.stitches) <= MAX_STITCHES:
         return None
-    if _stitch_count(pattern) == 0:
+    if _stitch_count(pattern) == 0 or not _has_plausible_bounds(pattern):
         return None
     if extension.upper() not in COLOR_FIRST_FORMATS:
         pattern.threadlist = []
     return pattern
+
+
+def _has_plausible_bounds(pattern: EmbPattern) -> bool:
+    min_x, min_y, max_x, max_y = pattern.bounds()
+    if not all(math.isfinite(bound) for bound in (min_x, min_y, max_x, max_y)):
+        return False
+    return max(max_x - min_x, max_y - min_y) <= MAX_DESIGN_MM * _UNITS_PER_MM
 
 
 def describe(pattern: EmbPattern) -> DesignInfo:

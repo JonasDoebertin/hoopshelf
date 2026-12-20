@@ -151,6 +151,48 @@ def test_a_pattern_above_the_stitch_limit_is_not_loaded(tmp_path: Path, monkeypa
     assert load_pattern(tmp_path / "a.pes") is None
 
 
+def test_a_file_above_the_byte_limit_is_not_read(tmp_path: Path, monkeypatch):
+    _write(tmp_path, "a.pes")
+    size = (tmp_path / "a.pes").stat().st_size
+    monkeypatch.setattr(embroidery, "MAX_EMBROIDERY_BYTES", size - 1)
+
+    def read_must_not_run(*_args, **_kwargs):
+        raise AssertionError("pyembroidery.read was called")
+
+    monkeypatch.setattr(embroidery.pyembroidery, "read", read_must_not_run)
+
+    assert load_pattern(tmp_path / "a.pes") is None
+
+
+def test_a_file_at_the_byte_limit_is_read(tmp_path: Path, monkeypatch):
+    _write(tmp_path, "a.pes")
+    monkeypatch.setattr(embroidery, "MAX_EMBROIDERY_BYTES", (tmp_path / "a.pes").stat().st_size)
+
+    assert load_pattern(tmp_path / "a.pes") is not None
+
+
+def test_the_byte_limit_is_four_mebibytes():
+    assert embroidery.MAX_EMBROIDERY_BYTES == 4 * 1024**2
+
+
+def _gcode(tmp_path: Path, x: str) -> Path:
+    path = tmp_path / "a.gcode"
+    path.write_text(f"G0 X0 Y0\nG1 X1 Y1\nG1 X{x} Y2\nG1 X3 Y3\n")
+    return path
+
+
+@pytest.mark.parametrize("x", ["9" * 400, "9" * 300, "2500"], ids=["infinite", "1e300", "2.5m"])
+def test_designs_with_absurd_coordinates_are_not_loaded(tmp_path: Path, x: str):
+    assert load_pattern(_gcode(tmp_path, x)) is None
+
+
+def test_a_design_just_inside_the_size_limit_is_loaded(tmp_path: Path):
+    pattern = load_pattern(_gcode(tmp_path, "1990"))
+
+    assert pattern is not None
+    assert describe(pattern).width_mm == 1990.0
+
+
 def test_jumps_break_the_drawn_lines(tmp_path: Path):
     pattern = EmbPattern()
     pattern.add_stitch_absolute(STITCH, 0, 0)
