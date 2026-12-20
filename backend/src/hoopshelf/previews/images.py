@@ -1,4 +1,3 @@
-import warnings
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -9,9 +8,8 @@ from hoopshelf.previews.atomic import atomic_target
 THUMB_MAX_PX = 480
 FULL_MAX_PX = 1600
 MAX_SOURCE_PIXELS = 60_000_000
+SOURCE_FORMATS = ("BMP", "GIF", "JPEG", "PNG", "WEBP")
 _WEBP_QUALITY = 82
-
-Image.MAX_IMAGE_PIXELS = MAX_SOURCE_PIXELS
 
 
 def write_derivatives(source: Path, thumb: Path, full: Path) -> bool:
@@ -28,16 +26,16 @@ def write_derivatives(source: Path, thumb: Path, full: Path) -> bool:
 
 
 def _read_resized(source: Path, max_sides: tuple[int, ...]) -> list[Image.Image] | None:
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", Image.DecompressionBombWarning)
-        try:
-            with Image.open(source) as opened:
-                upright = ImageOps.exif_transpose(opened)
-                upright.load()
-            upright = upright.convert("RGBA" if _has_alpha(upright) else "RGB")
-            return [_shrunk(upright, max_side) for max_side in max_sides]
-        except Exception:  # noqa: BLE001  (decoders raise anything on damaged input)
-            return None
+    try:
+        with Image.open(source, formats=SOURCE_FORMATS) as opened:
+            if opened.width * opened.height > MAX_SOURCE_PIXELS:
+                return None
+            upright = ImageOps.exif_transpose(opened)
+            upright.load()
+        upright = upright.convert("RGBA" if _has_alpha(upright) else "RGB")
+        return [_shrunk(upright, max_side) for max_side in max_sides]
+    except Exception:  # noqa: BLE001  (decoders raise anything; huge sizes raise DecompressionBombError)
+        return None
 
 
 def _has_alpha(image: Image.Image) -> bool:
