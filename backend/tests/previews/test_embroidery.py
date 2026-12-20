@@ -4,8 +4,10 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 from PIL import Image
+from pyembroidery import JUMP, STITCH, EmbPattern
 
 from hoopshelf.ingest.grouping import EmbroideryFile
+from hoopshelf.previews import embroidery
 from hoopshelf.previews.embroidery import (
     choose_preview_source,
     describe,
@@ -150,8 +152,46 @@ def test_renders_of_a_colorless_design_are_identical(tmp_path: Path):
     assert (tmp_path / "one.png").read_bytes() == (tmp_path / "two.png").read_bytes()
 
 
+def test_a_pattern_above_the_stitch_limit_is_not_loaded(tmp_path: Path, monkeypatch):
+    _write(tmp_path, "a.pes", stitches=200)
+    monkeypatch.setattr(embroidery, "MAX_STITCHES", 199)
+
+    assert load_pattern(tmp_path / "a.pes") is None
+
+
+def test_jumps_break_the_drawn_lines(tmp_path: Path):
+    pattern = EmbPattern()
+    pattern.add_stitch_absolute(STITCH, 0, 0)
+    pattern.add_stitch_absolute(STITCH, 1000, 0)
+    pattern.add_stitch_absolute(JUMP, 1000, 500)
+    pattern.add_stitch_absolute(STITCH, 1000, 1000)
+    pattern.add_stitch_absolute(STITCH, 0, 1000)
+
+    render_stitch_preview(pattern, tmp_path / "preview.png", max_side_px=102)
+
+    with Image.open(tmp_path / "preview.png") as image:
+        assert image.getpixel((51, 2))[3] == 255
+        assert image.getpixel((51, 99))[3] == 255
+        assert image.getpixel((99, 51))[3] == 0
+
+
 @pytest.mark.slow
-def test_render_time_for_20000_stitches(tmp_path: Path):
+def test_render_time_for_20000_full_canvas_diagonal_stitches(tmp_path: Path):
+    pattern = EmbPattern()
+    for index in range(20_000):
+        corner = 4000 if index % 2 else 0
+        pattern.add_stitch_absolute(STITCH, corner, 4000 - corner)
+
+    started = time.perf_counter()
+    render_stitch_preview(pattern, tmp_path / "hostile.png")
+    seconds = time.perf_counter() - started
+
+    print(f"render of 20000 full-canvas diagonal stitches took {seconds:.2f} s")
+    assert seconds <= 5
+
+
+@pytest.mark.slow
+def test_render_time_for_20000_benign_stitches(tmp_path: Path):
     _write(tmp_path, "big.pes", width_mm=150, height_mm=150, stitches=20_000, colors=6)
     pattern = load_pattern(tmp_path / "big.pes")
     assert pattern is not None
@@ -160,5 +200,5 @@ def test_render_time_for_20000_stitches(tmp_path: Path):
     render_stitch_preview(pattern, tmp_path / "big.png")
     seconds = time.perf_counter() - started
 
-    print(f"render of 20000 stitches took {seconds:.2f} s")
+    print(f"render of 20000 benign stitches took {seconds:.2f} s")
     assert seconds <= 5

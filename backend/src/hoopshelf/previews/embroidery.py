@@ -1,9 +1,10 @@
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import pyembroidery
-from pyembroidery import STITCH, EmbPattern, EmbThread
+from PIL import Image, ImageDraw
+from pyembroidery import COLOR_CHANGE, COMMAND_MASK, STITCH, EmbPattern, EmbThread
 
 from hoopshelf.ingest.classify import READABLE_EMBROIDERY_EXTENSIONS
 from hoopshelf.ingest.grouping import EmbroideryFile
@@ -22,8 +23,9 @@ FALLBACK_THREAD_COLORS = (
 )
 
 _UNITS_PER_MM = 10
-_PNG_MARGIN_PX = 3
-_PNG_LINE_WIDTH_PX = 3
+_PNG_MARGIN_PX = 2
+_LINE_WIDTH_PX = 3
+MAX_STITCHES = 1_000_000
 
 
 @dataclass(frozen=True)
@@ -61,7 +63,9 @@ def load_pattern(path: Path) -> EmbPattern | None:
         pattern = pyembroidery.read(str(path))
     except Exception:  # noqa: BLE001  (readers raise anything on damaged input)
         return None
-    if pattern is None or _stitch_count(pattern) == 0:
+    if pattern is None or not 0 < len(pattern.stitches) <= MAX_STITCHES:
+        return None
+    if _stitch_count(pattern) == 0:
         return None
     if extension.upper() not in COLOR_FIRST_FORMATS:
         pattern.threadlist = []
@@ -97,17 +101,48 @@ def choose_preview_source(
 def render_stitch_preview(pattern: EmbPattern, target_png: Path, max_side_px: int = 1200) -> None:
     min_x, min_y, max_x, max_y = pattern.bounds()
     longest_side = max(max_x - min_x, max_y - min_y, 1)
-    scale = min(1.0, (max_side_px - _PNG_MARGIN_PX) / longest_side)
-    drawable = _scaled_copy(pattern, scale)
+    scale = min(1.0, (max_side_px - 2 * _PNG_MARGIN_PX) / longest_side)
+    canvas = Image.new(
+        "RGBA",
+        (
+            round((max_x - min_x) * scale) + 2 * _PNG_MARGIN_PX,
+            round((max_y - min_y) * scale) + 2 * _PNG_MARGIN_PX,
+        ),
+    )
+    drawing = ImageDraw.Draw(canvas)
+    threads = _drawing_threads(pattern)
+    for points, thread_index in _stitch_runs(pattern):
+        thread = threads[thread_index]
+        color = (thread.get_red(), thread.get_green(), thread.get_blue(), 255)
+        scaled_points = [
+            ((x - min_x) * scale + _PNG_MARGIN_PX, (y - min_y) * scale + _PNG_MARGIN_PX)
+            for x, y in points
+        ]
+        drawing.line(scaled_points, fill=color, width=_LINE_WIDTH_PX)
     with atomic_target(target_png) as temporary_png:
-        pyembroidery.write_png(drawable, str(temporary_png), {"linewidth": _PNG_LINE_WIDTH_PX})
+        canvas.save(temporary_png, "PNG")
 
 
-def _scaled_copy(pattern: EmbPattern, scale: float) -> EmbPattern:
-    drawable = EmbPattern()
-    drawable.stitches = [[x * scale, y * scale, command] for x, y, command in pattern.stitches]
-    drawable.threadlist = _drawing_threads(pattern)
-    return drawable
+def _stitch_runs(pattern: EmbPattern) -> Iterator[tuple[list[tuple[float, float]], int]]:
+    """Yield connected stitch runs with their thread index; any other command ends a run."""
+    points: list[tuple[float, float]] = []
+    thread_index = 0
+    for x, y, command in pattern.stitches:
+        command &= COMMAND_MASK
+        if command == STITCH:
+            points.append((x, y))
+            continue
+        if points:
+            yield _drawable(points), thread_index
+            points = []
+        if command == COLOR_CHANGE:
+            thread_index += 1
+    if points:
+        yield _drawable(points), thread_index
+
+
+def _drawable(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    return points if len(points) > 1 else points * 2
 
 
 def _drawing_threads(pattern: EmbPattern) -> list[EmbThread]:
