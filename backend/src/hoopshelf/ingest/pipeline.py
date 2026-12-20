@@ -202,6 +202,7 @@ class _IngestRun:
             )
             if path in design_of_preview_source:
                 set_preview_source(conn, design_of_preview_source[path], file_id)
+        reindex_pattern(conn, pattern_id)
         attach_pattern(conn, self._job.id, pattern_id)
         self._set_step(
             "reading_designs",

@@ -312,6 +312,8 @@ def test_failure_after_the_pattern_exists_keeps_the_pattern(paths, conn, tmp_pat
     assert job.state == "failed"
     assert job.error["code"] == "internal_error"
     assert get_pattern(conn, job.pattern_id)["status"] == "to_review"
+    index_rows = conn.execute("SELECT rowid, title FROM pattern_search").fetchall()
+    assert [tuple(row) for row in index_rows] == [(job.pattern_id, "FX 0423 4x4")]
 
 
 def test_unusable_upload_name_stores_the_zip_under_a_plain_name(paths, conn, tmp_path):
