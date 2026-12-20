@@ -18,7 +18,7 @@ Status: walking skeleton. The backend (FastAPI), the frontend (SvelteKit), the D
 
 ## Self-hosting
 
-Hoopshelf will ship as a single container with two volumes that you can place independently:
+Hoopshelf ships as a single container with two volumes that you can place independently:
 
 | Volume | Holds | Good place for it |
 | --- | --- | --- |
