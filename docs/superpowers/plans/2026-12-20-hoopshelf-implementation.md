@@ -95,7 +95,7 @@ Versions and APIs were checked on 2026-12-20 with Context7 and the package regis
 | `@lucide/svelte` | 1.94 | The design file uses the lucide icon set. |
 | GitHub Actions | | `actions/checkout@v7`, `actions/setup-node@v7`, `astral-sh/setup-uv` v10.4.0 (pinned by commit as its README does), `docker/setup-qemu-action@v4`, `docker/setup-buildx-action@v4`, `docker/login-action@v4`, `docker/metadata-action@v6`, `docker/build-push-action@v7`. |
 
-**SvelteKit verdict.** The planned choice fits. Nothing is prerendered, so the adapter's fallback page can be named `index.html`, which is the one fallback name FastAPI's `app.frontend()` accepts besides `404.html`. Plain Svelte with Vite is not needed. The local Node on the development Mac is 22.15, which is too old for SvelteKit 3; the repository pins Node 24 in `frontend/.node-version`.
+**SvelteKit verdict.** The planned choice fits. Nothing is prerendered, so the adapter's fallback page can be named `index.html`, which is the one fallback name FastAPI's `app.frontend()` accepts besides `404.html`. Plain Svelte with Vite is not needed. The repository pins the current Node LTS, 26, in `frontend/.nvmrc`, which nvm on the development Mac and `actions/setup-node` both read. The image builds the frontend with `node:26-slim`.
 
 **Not verified against documentation.** Four things come from experience and are checked by the task that first uses them: `setpriv` being present in `python:3.14-slim` (the smoke test of Task 1.5 proves it), the variable `DOCKER_METADATA_ANNOTATIONS_LEVELS` for index annotations (Task 1.6, step 4 shows whether the annotations arrived), pyembroidery's PNG writer running without further packages (Task 4.3), and the format of the Unraid template (Task 12.1).
 
@@ -240,7 +240,7 @@ backend/
 frontend/
   package.json
   package-lock.json
-  .node-version
+  .nvmrc
   vite.config.ts
   playwright.config.ts
   src/
@@ -565,7 +565,7 @@ def test_health_reports_ok_and_version(client):
 ### Task 1.2: Frontend skeleton as a single-page app
 
 **Files:**
-- Create: `frontend/` via the Svelte CLI, then `frontend/.node-version` (`24`)
+- Create: `frontend/` via the Svelte CLI, then `frontend/.nvmrc` (`26`)
 - Modify: `frontend/vite.config.ts`, `frontend/package.json` (scripts)
 - Create: `frontend/src/routes/+layout.ts`, `frontend/src/routes/+layout.svelte`, `frontend/src/routes/+page.svelte`
 - Test: `frontend/src/routes/page.svelte.test.ts`
@@ -682,7 +682,7 @@ def test_schema_is_stable_and_lists_health():
 - Create: `Dockerfile`, `.dockerignore`, `docker/entrypoint.sh`, `docker-compose.yml`, `scripts/smoke-test.sh`
 
 **Interfaces:**
-- Produces: image stages `frontend` (`FROM --platform=$BUILDPLATFORM node:24-slim`, `npm ci`, `npm run build`), `backend` (`python:3.14-slim` with the uv binary copied from `ghcr.io/astral-sh/uv`, `UV_COMPILE_BYTECODE=1`, `UV_LINK_MODE=copy`, `UV_PYTHON_DOWNLOADS=0`, `UV_NO_DEV=1`, first `uv sync --locked --no-install-project`, then `uv sync --locked --no-editable`), `runtime` (`python:3.14-slim` with `/app/.venv` and `/app/frontend`).
+- Produces: image stages `frontend` (`FROM --platform=$BUILDPLATFORM node:26-slim`, `npm ci`, `npm run build`), `backend` (`python:3.14-slim` with the uv binary copied from `ghcr.io/astral-sh/uv`, `UV_COMPILE_BYTECODE=1`, `UV_LINK_MODE=copy`, `UV_PYTHON_DOWNLOADS=0`, `UV_NO_DEV=1`, first `uv sync --locked --no-install-project`, then `uv sync --locked --no-editable`), `runtime` (`python:3.14-slim` with `/app/.venv` and `/app/frontend`).
 - Produces: runtime environment `HOOPSHELF_DATA_DIR=/data`, `HOOPSHELF_LIBRARY_DIR=/library`, `HOOPSHELF_FRONTEND_DIR=/app/frontend`, `PUID=99`, `PGID=100`, `PYTHONUNBUFFERED=1`; build argument `HOOPSHELF_VERSION` (default `0.0.0-dev`) exported as an environment variable; `VOLUME ["/data", "/library"]`; `EXPOSE 8080`; `LABEL org.opencontainers.image.source="https://github.com/JonasDoebertin/hoopshelf"`; a `HEALTHCHECK` that requests `http://127.0.0.1:8080/api/health` with Python's `urllib`; `CMD ["uvicorn", "hoopshelf.main:create_default_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]`.
 - Produces: `scripts/smoke-test.sh IMAGE`, used locally and in CI.
 
@@ -787,7 +787,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version-file: frontend/.node-version
+          node-version-file: frontend/.nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
@@ -806,7 +806,7 @@ jobs:
           enable-cache: true
       - uses: actions/setup-node@v7
         with:
-          node-version-file: frontend/.node-version
+          node-version-file: frontend/.nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
@@ -822,7 +822,7 @@ jobs:
           enable-cache: true
       - uses: actions/setup-node@v7
         with:
-          node-version-file: frontend/.node-version
+          node-version-file: frontend/.nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: uv sync --locked
@@ -2679,7 +2679,7 @@ def dismiss_pending_tags(conn, pattern_id: int) -> None: ...
 **Interfaces:**
 - `README.md`: what Hoopshelf does in five lines, one screenshot of the library, the compose quick start, links to both guides. The status line changes from "planning" to the released version.
 - `docs/self-hosting.md` covers: the compose file; Unraid by template; the two volumes and that a backup is a copy of both, taken while the container is stopped or with the SQLite file copied together with its `-wal` file; `PUID` and `PGID`; the optional password and that the variable wins over the setting; running behind a reverse proxy (request body limit at least as large as `HOOPSHELF_MAX_UPLOAD_MB`, HTTPS so the session cookie is marked secure); the image tags `latest`, `<version>`, `edge` and `sha-<short>` and how to update; AI suggestions, what is sent to the endpoint, and the statement that nothing is sent anywhere while they are off; every environment variable in one table.
-- `docs/development.md` covers: Node 24 and uv as prerequisites; running `uvicorn` and `npm run dev` side by side with the `/api` proxy; the command table from this plan; regenerating API types; the test builders and `python -m hoopshelf.ingest`; building the image locally; adding a language by adding `<code>.json` next to `en.json`.
+- `docs/development.md` covers: Node 26 (LTS) and uv as prerequisites; running `uvicorn` and `npm run dev` side by side with the `/api` proxy; the command table from this plan; regenerating API types; the test builders and `python -m hoopshelf.ingest`; building the image locally; adding a language by adding `<code>.json` next to `en.json`.
 
 - [ ] **Step 1: Write the three documents.**
 - [ ] **Step 2: Follow `docs/self-hosting.md` on a clean machine** using only its text. Expected: a running instance without consulting the source.
