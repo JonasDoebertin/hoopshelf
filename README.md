@@ -2,7 +2,7 @@
 
 A self-hosted library for machine embroidery patterns. Upload the ZIP you downloaded from a shop, and Hoopshelf unpacks it, sorts the stitch files, images and instructions, suggests a title and adds the pattern to a catalogue you can browse by picture, category and tag.
 
-Status: planning. There is no code yet. The design (in German) is in [docs/superpowers/specs/2026-12-18-hoopshelf-design.md](docs/superpowers/specs/2026-12-18-hoopshelf-design.md).
+Status: walking skeleton. The backend (FastAPI), the frontend (SvelteKit), the Docker image and a compose file at the repository root exist and run together, but the pattern features below are not built yet. The design (in German) is in [docs/superpowers/specs/2026-12-18-hoopshelf-design.md](docs/superpowers/specs/2026-12-18-hoopshelf-design.md).
 
 ## Planned features
 
@@ -18,14 +18,14 @@ Status: planning. There is no code yet. The design (in German) is in [docs/super
 
 ## Self-hosting
 
-Hoopshelf will ship as a single container with two volumes that you can place independently:
+Hoopshelf ships as a single container with two volumes that you can place independently:
 
 | Volume | Holds | Good place for it |
 | --- | --- | --- |
 | `/data` | SQLite database, previews, settings | SSD |
 | `/library` | original ZIPs and extracted files | any disk |
 
-A `docker-compose.yml` example will follow with the first image.
+The `docker-compose.yml` at the repository root is a ready-to-use example.
 
 ## Built with
 

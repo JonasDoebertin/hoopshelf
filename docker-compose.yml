@@ -1,0 +1,14 @@
+services:
+  hoopshelf:
+    image: ghcr.io/jonasdoebertin/hoopshelf:latest
+    container_name: hoopshelf
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      PUID: "99"
+      PGID: "100"
+      HOOPSHELF_PASSWORD: ""
+    volumes:
+      - ./data:/data
+      - ./library:/library
