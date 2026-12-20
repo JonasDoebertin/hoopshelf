@@ -74,6 +74,17 @@ def test_failed_migration_leaves_no_partial_schema(tmp_path, monkeypatch):
     assert conn.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()[0] == 0
 
 
+def test_migrate_refuses_a_database_from_a_newer_release(tmp_path):
+    conn = connect(tmp_path / "test.db")
+    migrate(conn)
+    conn.execute("PRAGMA user_version = 999")
+
+    with pytest.raises(RuntimeError, match="newer than this Hoopshelf release"):
+        migrate(conn)
+
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 999
+
+
 def test_migrate_fails_with_clear_message_without_fts5(tmp_path, monkeypatch):
     monkeypatch.setattr(migrate_module, "FTS5_PROBE", "CREATE VIRTUAL TABLE temp.p USING nope(x)")
     conn = connect(tmp_path / "test.db")

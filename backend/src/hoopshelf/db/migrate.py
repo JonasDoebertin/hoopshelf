@@ -25,9 +25,20 @@ def schema_version(conn: sqlite3.Connection) -> int:
     return conn.execute("PRAGMA user_version").fetchone()[0]
 
 
+def require_known_schema(conn: sqlite3.Connection, newest_known: int) -> None:
+    found = schema_version(conn)
+    if found > newest_known:
+        raise RuntimeError(
+            f"The database schema (version {found}) is newer than this Hoopshelf release "
+            f"supports (version {newest_known}). Run a newer Hoopshelf image or restore a backup."
+        )
+
+
 def migrate(conn: sqlite3.Connection) -> int:
     require_fts5(conn)
-    for version, sql in numbered_migrations():
+    migrations = numbered_migrations()
+    require_known_schema(conn, newest_known=migrations[-1][0])
+    for version, sql in migrations:
         with transaction(conn):
             if version <= schema_version(conn):
                 continue
