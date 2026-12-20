@@ -7,11 +7,8 @@ from fastapi.testclient import TestClient
 
 from hoopshelf.config import Config
 from hoopshelf.db.connection import connect, transaction
-from hoopshelf.db.jobs import STEP_KEYS, Job, create_job, get_job
+from hoopshelf.db.jobs import STEP_KEYS, Job, create_job
 from hoopshelf.db.migrate import migrate
-from hoopshelf.ingest.limits import IngestLimits
-from hoopshelf.ingest.pipeline import make_ingest_handler
-from hoopshelf.jobs.worker import Worker
 from hoopshelf.main import create_app
 from hoopshelf.paths import Paths
 from hoopshelf.settings.store import save_settings
@@ -35,13 +32,14 @@ def config(tmp_path):
 
 @pytest.fixture
 def client(config):
-    with TestClient(create_app(config), headers={"X-Hoopshelf-Request": "1"}) as test_client:
+    app = create_app(config, start_worker=False)
+    with TestClient(app, headers={"X-Hoopshelf-Request": "1"}) as test_client:
         yield test_client
 
 
 @pytest.fixture
 def bare_client(config):
-    with TestClient(create_app(config)) as test_client:
+    with TestClient(create_app(config, start_worker=False)) as test_client:
         yield test_client
 
 
@@ -96,14 +94,17 @@ def stage_upload(paths: Paths, conn, zip_path: Path, filename: str | None = None
 
 
 @pytest.fixture
-def uploaded(client, conn_for_client, paths, tmp_path):
-    """Ingest a scenario into the library the `client` serves and return its pattern id."""
+def uploaded(client, tmp_path):
+    """Upload a scenario through the API, ingest it and return its pattern id."""
 
     def upload(scenario: str) -> int:
         (tmp_path / "zips").mkdir(exist_ok=True)
         zip_path = SCENARIOS[scenario](tmp_path / "zips" / f"{scenario}.zip")
-        job = stage_upload(paths, conn_for_client, zip_path)
-        Worker(paths.db_file, {"ingest": make_ingest_handler(paths, IngestLimits())}).run_pending()
-        return get_job(conn_for_client, job.id).pattern_id
+        response = client.post(
+            "/api/uploads", params={"filename": zip_path.name}, content=zip_path.read_bytes()
+        )
+        assert response.status_code == 202, response.json()
+        client.app.state.worker.run_pending()
+        return client.get(f"/api/uploads/{response.json()['job']['id']}").json()["pattern_id"]
 
     return upload

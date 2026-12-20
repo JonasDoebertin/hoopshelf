@@ -57,6 +57,55 @@ class ErrorBody(BaseModel):
     params: dict[str, Any]
 
 
+StepKey = Literal[
+    "uploading",
+    "unpacking",
+    "reading_designs",
+    "checking_duplicates",
+    "drawing_previews",
+    "ai_suggestions",
+]
+
+
+class JobStepOut(BaseModel):
+    key: StepKey
+    state: Literal["pending", "active", "done", "skipped", "failed"]
+    detail: dict[str, Any]
+
+
+class JobResult(BaseModel):
+    title: str
+    design_count: int
+    format_count: int
+    has_duplicate_files: bool
+
+
+class JobOut(BaseModel):
+    id: str
+    kind: Literal["ingest", "ai_suggest"]
+    state: Literal["queued", "running", "done", "failed"]
+    filename: str | None
+    size_bytes: int | None
+    steps: list[JobStepOut]
+    pattern_id: int | None
+    result: JobResult | None
+    error: ErrorBody | None
+
+
+class UploadAccepted(BaseModel):
+    outcome: Literal["accepted"]
+    job: JobOut
+
+
+class UploadDuplicate(BaseModel):
+    outcome: Literal["duplicate_zip"]
+    existing: PatternSummary
+
+
+class UploadList(BaseModel):
+    jobs: list[JobOut]
+
+
 class ErrorOut(BaseModel):
     error: ErrorBody
 

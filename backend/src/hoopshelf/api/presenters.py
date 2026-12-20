@@ -2,7 +2,16 @@ import sqlite3
 from collections import defaultdict
 from collections.abc import Sequence
 
-from hoopshelf.api.schemas import CategoryRef, CoverOut, PatternSummary
+from hoopshelf.api.schemas import (
+    CategoryRef,
+    CoverOut,
+    ErrorBody,
+    JobOut,
+    JobResult,
+    JobStepOut,
+    PatternSummary,
+)
+from hoopshelf.db.jobs import Job
 from hoopshelf.settings.formats import sort_formats
 from hoopshelf.settings.store import Settings
 
@@ -108,4 +117,20 @@ def _present(
         has_preferred_format=settings.preferred_format in sorted_formats,
         created_at=pattern["created_at"],
         match=None,
+    )
+
+
+def present_job(job: Job) -> JobOut:
+    return JobOut(
+        id=job.id,
+        kind=job.kind,
+        state=job.state,
+        filename=job.filename,
+        size_bytes=job.size_bytes,
+        steps=[
+            JobStepOut(key=step.key, state=step.state, detail=step.detail) for step in job.steps
+        ],
+        pattern_id=job.pattern_id,
+        result=JobResult.model_validate(job.result) if job.result is not None else None,
+        error=ErrorBody.model_validate(job.error) if job.error is not None else None,
     )

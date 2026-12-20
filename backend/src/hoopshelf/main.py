@@ -1,19 +1,25 @@
 import os
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from starlette.routing import Match
 
-from hoopshelf.api import health, images, library, patterns, session
+from hoopshelf.api import health, images, library, patterns, session, uploads
 from hoopshelf.api.caching import AddCacheHeaders
 from hoopshelf.api.errors import ApiError, register_error_handlers
 from hoopshelf.api.schemas import ERROR_RESPONSES
 from hoopshelf.api.security import AddSecurityHeaders, RequireRequestHeader
 from hoopshelf.config import Config, load_config
-from hoopshelf.db.connection import connect
+from hoopshelf.db.connection import connect, transaction
+from hoopshelf.db.jobs import delete_finished_before, requeue_interrupted
 from hoopshelf.db.migrate import migrate
+from hoopshelf.ingest.library import reconcile_folders, staged_job_ids
+from hoopshelf.ingest.limits import IngestLimits
+from hoopshelf.ingest.pipeline import make_ingest_handler
+from hoopshelf.jobs.worker import Worker
 from hoopshelf.paths import Paths
 
 ALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
@@ -25,21 +31,44 @@ API_ROUTERS = [
     library.router,
     patterns.router,
     images.router,
+    uploads.router,
 ]
+FINISHED_JOB_RETENTION = timedelta(days=7)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    app.state.paths.ensure_directories()
-    conn = connect(app.state.paths.db_file)
+    paths: Paths = app.state.paths
+    prepare_storage(paths)
+    worker = Worker(paths.db_file, {"ingest": make_ingest_handler(paths, IngestLimits())})
+    app.state.worker = worker
+    if app.state.start_worker:
+        worker.start()
     try:
-        migrate(conn)
+        yield
     finally:
-        conn.close()
-    yield
+        worker.stop()
 
 
-def create_app(config: Config) -> FastAPI:
+def prepare_storage(paths: Paths) -> None:
+    """Bring the database and the library folders into a consistent state before serving."""
+    paths.ensure_directories()
+    with closing(connect(paths.db_file)) as conn:
+        migrate(conn)
+        with transaction(conn):
+            reconcile_folders(paths, conn)
+        with transaction(conn):
+            requeue_interrupted(conn)
+        cutoff = datetime.now(UTC) - FINISHED_JOB_RETENTION
+        with transaction(conn):
+            delete_finished_before(
+                conn,
+                cutoff.isoformat(timespec="microseconds"),
+                staged_job_ids=staged_job_ids(paths),
+            )
+
+
+def create_app(config: Config, *, start_worker: bool = True) -> FastAPI:
     app = FastAPI(
         title="Hoopshelf",
         docs_url=None,
@@ -49,6 +78,7 @@ def create_app(config: Config) -> FastAPI:
     )
     app.state.config = config
     app.state.paths = Paths(config)
+    app.state.start_worker = start_worker
     register_error_handlers(app)
     app.add_middleware(RequireRequestHeader)
     app.add_middleware(AddSecurityHeaders)
