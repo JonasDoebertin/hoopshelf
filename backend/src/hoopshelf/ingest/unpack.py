@@ -130,7 +130,7 @@ class _Unpacker:
             self._skipped_system_files += 1
             return
         unpacked = self._write_entry(
-            archive, info, scope.original_path(relative), scope.folder / sanitized
+            archive, info, scope.original_path(relative), scope.folder, sanitized
         )
         if self._should_expand(unpacked, scope.depth + 1):
             self._expand_or_keep(unpacked, sanitized.stem, scope.depth + 1)
@@ -142,10 +142,11 @@ class _Unpacker:
         archive: zipfile.ZipFile,
         info: zipfile.ZipInfo,
         original_path: str,
-        wanted: PurePosixPath,
+        base: PurePosixPath,
+        relative: PurePosixPath,
     ) -> UnpackedFile:
         self._budget.check_declared_size(original_path, info.file_size, info.compress_size)
-        stored_path = self._names.claim_file(wanted)
+        stored_path = self._names.claim_file(base, relative)
         destination = self._destination(stored_path)
         size, sha256 = self._copy(archive, info, original_path, destination)
         self._budget.add_to_disk(size)
@@ -215,49 +216,48 @@ class _Unpacker:
         self._names.forget_folder(folder)
 
 
-@dataclass(frozen=True)
-class _TakenName:
-    name: str
-    is_folder: bool
-
-
 class _FolderNames:
-    """Names in use per stored folder, compared without case so no file overwrites another."""
+    """Names in use per stored folder, compared without case so no file overwrites another.
+
+    Folders of nested archives are never shared with plain entries of the same name.
+    """
 
     def __init__(self) -> None:
-        self._taken: defaultdict[PurePosixPath, dict[str, _TakenName]] = defaultdict(dict)
+        self._taken: defaultdict[PurePosixPath, set[str]] = defaultdict(set)
+        self._entry_folders: defaultdict[PurePosixPath, dict[str, str]] = defaultdict(dict)
 
-    def claim_file(self, wanted: PurePosixPath) -> PurePosixPath:
-        folder = PurePosixPath()
-        for part in wanted.parent.parts:
+    def claim_file(self, base: PurePosixPath, relative: PurePosixPath) -> PurePosixPath:
+        folder = base
+        for part in relative.parent.parts:
             folder = folder / self._enter_folder(folder, part)
-        return folder / self._claim(folder, wanted.name, is_folder=False)
+        return folder / self._claim(folder, relative.name)
 
     def claim_new_folder(self, parent: PurePosixPath, name: str) -> PurePosixPath:
-        return parent / self._claim(parent, name, is_folder=True)
+        return parent / self._claim(parent, name)
 
     def release(self, path: PurePosixPath) -> None:
-        del self._taken[path.parent][path.name.casefold()]
+        self._taken[path.parent].discard(path.name.casefold())
 
     def forget_folder(self, folder: PurePosixPath) -> None:
         self.release(folder)
-        for known in [known for known in self._taken if known.is_relative_to(folder)]:
-            del self._taken[known]
+        for registry in (self._taken, self._entry_folders):
+            for known in [known for known in registry if known.is_relative_to(folder)]:
+                del registry[known]
 
     def _enter_folder(self, parent: PurePosixPath, name: str) -> str:
-        taken = self._taken[parent].get(name.casefold())
-        if taken is not None and taken.is_folder:
-            return taken.name
-        return self._claim(parent, name, is_folder=True)
+        entry_folders = self._entry_folders[parent]
+        if name.casefold() not in entry_folders:
+            entry_folders[name.casefold()] = self._claim(parent, name)
+        return entry_folders[name.casefold()]
 
-    def _claim(self, parent: PurePosixPath, name: str, *, is_folder: bool) -> str:
+    def _claim(self, parent: PurePosixPath, name: str) -> str:
         taken = self._taken[parent]
         candidate = name
         number = 1
         while candidate.casefold() in taken:
             number += 1
             candidate = numbered_component(name, number)
-        taken[candidate.casefold()] = _TakenName(candidate, is_folder)
+        taken.add(candidate.casefold())
         return candidate
 
 

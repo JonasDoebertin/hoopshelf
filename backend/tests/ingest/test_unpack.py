@@ -850,3 +850,35 @@ def test_nested_archive_with_entries_sharing_a_local_header_is_kept_as_a_file(tm
 
     assert _stored(result) == {"PES.zip": "PES.zip", "C.pes": "C.pes"}
     assert _tree(target) == {"PES.zip", "C.pes"}
+
+
+def test_plain_folder_after_a_nested_archive_of_the_same_name_gets_its_own_folder(tmp_path, target):
+    archive = (
+        ZipBuilder()
+        .add_nested("PES.zip", ZipBuilder().add("A.pes", b"nested"))
+        .add("PES/A.pes", b"plain")
+        .add("PES/B.pes", b"plain too")
+    )
+
+    result = _unpack(tmp_path, archive, target)
+
+    assert _stored(result) == {
+        "PES.zip/A.pes": "PES/A.pes",
+        "PES/A.pes": "PES (2)/A.pes",
+        "PES/B.pes": "PES (2)/B.pes",
+    }
+
+
+def test_nested_archive_after_a_plain_folder_of_the_same_name_gets_its_own_folder(tmp_path, target):
+    archive = (
+        ZipBuilder()
+        .add("PES/A.pes", b"plain")
+        .add_nested("PES.zip", ZipBuilder().add("A.pes", b"nested"))
+    )
+
+    result = _unpack(tmp_path, archive, target)
+
+    assert _stored(result) == {
+        "PES/A.pes": "PES/A.pes",
+        "PES.zip/A.pes": "PES (2)/A.pes",
+    }
