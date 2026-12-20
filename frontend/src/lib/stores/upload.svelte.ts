@@ -1,0 +1,224 @@
+import { invalidate } from '$app/navigation';
+import { api } from '#lib/api/client.js';
+import { LIBRARY_SUMMARY_DEPENDENCY, PATTERN_LIST_DEPENDENCY } from '#lib/api/dependencies.js';
+import type { components } from '#lib/api/schema.js';
+import {
+	failureFromErrorBody,
+	UploadFailure,
+	uploadZip,
+	type UploadErrorBody
+} from '#lib/api/upload.js';
+import { t } from '#lib/i18n/index.svelte.js';
+import { toasts } from '#lib/stores/toasts.svelte.js';
+
+type JobOut = components['schemas']['JobOut'];
+type PatternSummary = components['schemas']['PatternSummary'];
+
+export type UploadPhase = 'idle' | 'uploading' | 'processing' | 'ready' | 'duplicate' | 'failed';
+
+export type ProgressSample = { at: number; sent: number };
+
+export type UploadDependencies = {
+	uploadZip: typeof uploadZip;
+	getJob: (jobId: string) => Promise<JobOut>;
+	listJobs: () => Promise<JobOut[]>;
+	refreshLibrary: () => Promise<unknown>;
+};
+
+const POLL_INTERVAL_MS = 500;
+const ESTIMATE_WINDOW_MS = 3000;
+const ZIP_SUFFIX = '.zip';
+
+export function estimateSecondsLeft(samples: ProgressSample[], total: number): number | null {
+	const latest = samples.at(-1);
+	if (!latest) return null;
+	const recent = samples.filter((sample) => sample.at >= latest.at - ESTIMATE_WINDOW_MS);
+	const [oldest] = recent;
+	const elapsedMs = latest.at - oldest.at;
+	const sent = latest.sent - oldest.sent;
+	if (recent.length < 2 || elapsedMs <= 0 || sent <= 0) return null;
+	const bytesPerMs = sent / elapsedMs;
+	return Math.ceil((total - latest.sent) / bytesPerMs / 1000);
+}
+
+function failure(code: string): UploadErrorBody {
+	return { code, params: {} };
+}
+
+function isFinished(job: JobOut): boolean {
+	return job.state === 'done' || job.state === 'failed';
+}
+
+const defaultDependencies: UploadDependencies = {
+	uploadZip,
+	async getJob(jobId) {
+		const { data, error } = await api.GET('/api/uploads/{job_id}', {
+			params: { path: { job_id: jobId } }
+		});
+		if (data) return data;
+		throw failureFromErrorBody(error);
+	},
+	async listJobs() {
+		const { data } = await api.GET('/api/uploads');
+		return data?.jobs ?? [];
+	},
+	refreshLibrary: () =>
+		Promise.all([invalidate(LIBRARY_SUMMARY_DEPENDENCY), invalidate(PATTERN_LIST_DEPENDENCY)])
+};
+
+export class UploadStore {
+	phase = $state<UploadPhase>('idle');
+	filename = $state<string | null>(null);
+	sentBytes = $state(0);
+	totalBytes = $state(0);
+	secondsLeft = $state<number | null>(null);
+	job = $state<JobOut | null>(null);
+	existing = $state<PatternSummary | null>(null);
+	error = $state<UploadErrorBody | null>(null);
+
+	#dependencies: UploadDependencies;
+	#run = 0;
+	#samples: ProgressSample[] = [];
+	#abort: AbortController | null = null;
+	#pollTimer: ReturnType<typeof setTimeout> | undefined;
+
+	constructor(dependencies: UploadDependencies = defaultDependencies) {
+		this.#dependencies = dependencies;
+	}
+
+	get busy(): boolean {
+		return this.phase === 'uploading' || this.phase === 'processing';
+	}
+
+	async start(files: File[]): Promise<void> {
+		if (files.length === 0) return;
+		if (this.busy) {
+			toasts.show(t('upload.failure.one_zip_at_a_time'));
+			return;
+		}
+		const run = this.#reset();
+		if (files.length > 1) {
+			this.#fail(failure('one_zip_at_a_time'));
+			return;
+		}
+		const [file] = files;
+		this.filename = file.name;
+		if (!file.name.toLowerCase().endsWith(ZIP_SUFFIX)) {
+			this.#fail(failure('not_a_zip'));
+			return;
+		}
+		this.phase = 'uploading';
+		this.totalBytes = file.size;
+		this.#samples = [{ at: Date.now(), sent: 0 }];
+		const abort = new AbortController();
+		this.#abort = abort;
+		try {
+			const answer = await this.#dependencies.uploadZip(
+				file,
+				(sent, total) => {
+					if (run === this.#run) this.#recordProgress(sent, total);
+				},
+				abort.signal
+			);
+			if (run !== this.#run) return;
+			this.#abort = null;
+			if (answer.outcome === 'duplicate_zip') {
+				this.existing = answer.existing;
+				this.phase = 'duplicate';
+			} else {
+				this.#follow(answer.job, run);
+			}
+		} catch (error) {
+			if (run !== this.#run) return;
+			this.#abort = null;
+			this.#fail(error instanceof UploadFailure ? error : failure('connection_lost'));
+		}
+	}
+
+	async resume(): Promise<void> {
+		if (this.phase !== 'idle') return;
+		const run = this.#run;
+		let jobs: JobOut[];
+		try {
+			jobs = await this.#dependencies.listJobs();
+		} catch {
+			return;
+		}
+		const newest = jobs.filter((job) => job.kind === 'ingest').at(-1);
+		if (!newest || run !== this.#run || this.phase !== 'idle') return;
+		this.filename = newest.filename;
+		this.totalBytes = newest.size_bytes ?? 0;
+		this.#follow(newest, run);
+	}
+
+	dismiss(): void {
+		this.#reset();
+	}
+
+	#reset(): number {
+		this.#run += 1;
+		clearTimeout(this.#pollTimer);
+		this.#abort?.abort();
+		this.#abort = null;
+		this.#samples = [];
+		this.phase = 'idle';
+		this.filename = null;
+		this.sentBytes = 0;
+		this.totalBytes = 0;
+		this.secondsLeft = null;
+		this.job = null;
+		this.existing = null;
+		this.error = null;
+		return this.#run;
+	}
+
+	#recordProgress(sent: number, total: number): void {
+		const now = Date.now();
+		this.sentBytes = sent;
+		this.totalBytes = total;
+		this.#samples = [
+			...this.#samples.filter((sample) => sample.at >= now - ESTIMATE_WINDOW_MS),
+			{ at: now, sent }
+		];
+		this.secondsLeft = estimateSecondsLeft(this.#samples, total);
+	}
+
+	#follow(job: JobOut, run: number): void {
+		this.job = job;
+		this.secondsLeft = null;
+		if (!isFinished(job)) {
+			this.phase = 'processing';
+			this.#pollTimer = setTimeout(() => void this.#poll(job.id, run), POLL_INTERVAL_MS);
+			return;
+		}
+		if (job.state === 'done') {
+			this.phase = 'ready';
+		} else {
+			this.#fail(job.error ?? failure('internal_error'));
+		}
+		void this.#dependencies.refreshLibrary().catch(() => undefined);
+	}
+
+	async #poll(jobId: string, run: number): Promise<void> {
+		let job: JobOut;
+		try {
+			job = await this.#dependencies.getJob(jobId);
+		} catch (error) {
+			if (run !== this.#run) return;
+			if (error instanceof UploadFailure) {
+				this.#fail(error);
+			} else {
+				this.#pollTimer = setTimeout(() => void this.#poll(jobId, run), POLL_INTERVAL_MS);
+			}
+			return;
+		}
+		if (run === this.#run) this.#follow(job, run);
+	}
+
+	#fail({ code, params }: UploadErrorBody): void {
+		this.error = { code, params };
+		this.phase = 'failed';
+	}
+}
+
+export const upload = new UploadStore();

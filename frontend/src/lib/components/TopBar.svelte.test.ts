@@ -1,5 +1,5 @@
 import { page } from 'vitest/browser';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import TopBar from './TopBar.svelte';
 
@@ -9,20 +9,20 @@ describe('TopBar', () => {
 	});
 
 	it('shows the number of patterns to review next to its entry', async () => {
-		await render(TopBar, { toReviewCount: 3 });
+		await render(TopBar, { toReviewCount: 3, onupload: () => {} });
 
 		await expect.element(page.getByRole('link', { name: 'To review 3' })).toBeVisible();
 	});
 
 	it('shows no count when nothing waits for review', async () => {
-		await render(TopBar, { toReviewCount: 0 });
+		await render(TopBar, { toReviewCount: 0, onupload: () => {} });
 
 		await expect.element(page.getByRole('link', { name: 'To review', exact: true })).toBeVisible();
 		await expect.element(page.getByText('0', { exact: true })).not.toBeInTheDocument();
 	});
 
-	it('links to the library, the review list, the settings and the upload', async () => {
-		await render(TopBar, { toReviewCount: 0 });
+	it('links to the library, the review list and the settings', async () => {
+		await render(TopBar, { toReviewCount: 0, onupload: () => {} });
 
 		await expect.element(page.getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/');
 		await expect
@@ -31,8 +31,20 @@ describe('TopBar', () => {
 		await expect
 			.element(page.getByRole('link', { name: 'Settings' }))
 			.toHaveAttribute('href', '/settings');
+	});
+
+	it('hands the chosen ZIP to the upload', async () => {
+		const onupload = vi.fn<(files: File[]) => void>();
+		const { container } = await render(TopBar, { toReviewCount: 0, onupload });
+		const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+		const zip = new File(['zip'], 'Herbstblaetter_2026.zip', { type: 'application/zip' });
+
+		await expect.element(page.getByRole('button', { name: 'Upload' })).toBeVisible();
+		expect(input?.accept).toBe('.zip,application/zip');
+		await page.elementLocator(input!).upload(zip);
+
 		await expect
-			.element(page.getByRole('link', { name: 'Upload' }))
-			.toHaveAttribute('href', '/upload');
+			.poll(() => onupload.mock.calls[0]?.[0].map((file) => file.name))
+			.toEqual(['Herbstblaetter_2026.zip']);
 	});
 });

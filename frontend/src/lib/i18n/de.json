@@ -31,8 +31,66 @@
 		"one": "{count} Design",
 		"other": "{count} Designs"
 	},
+	"patternLink.meta": "{category} · {designs}",
 	"search.label": "Suchen",
 	"search.placeholder": "Muster, Tags, Anleitungen durchsuchen…",
 	"tagChip.remove": "{tag} entfernen",
-	"toast.region": "Benachrichtigungen"
+	"toast.region": "Benachrichtigungen",
+	"upload.close": "Schließen",
+	"upload.detail.designsDrawn": {
+		"one": "{done} von {count} Design",
+		"other": "{done} von {count} Designs"
+	},
+	"upload.detail.designsInFormats": "{designs} in {formats}",
+	"upload.detail.filesFound": {
+		"one": "{count} Datei gefunden",
+		"other": "{count} Dateien gefunden"
+	},
+	"upload.detail.sameZip": "Gleiche ZIP gefunden",
+	"upload.detail.secondsLeft": {
+		"one": "{size} · noch etwa {count} Sekunde",
+		"other": "{size} · noch etwa {count} Sekunden"
+	},
+	"upload.detail.waiting": "Wartet",
+	"upload.dropzone.choose": "ZIP-Datei auswählen",
+	"upload.dropzone.hint": "Immer nur eine ZIP",
+	"upload.dropzone.title": "Muster-ZIP hier ablegen",
+	"upload.dropzone.window": "Loslassen, um es deiner Bibliothek hinzuzufügen",
+	"upload.duplicate.open": "Vorhandenes Muster öffnen",
+	"upload.duplicate.text": "{name} ist identisch mit einer ZIP, die du am {date} hochgeladen hast. Es wurde nichts Neues hinzugefügt.",
+	"upload.duplicate.title": "Dieses Muster hast du schon",
+	"upload.failure.connection_lost": "Der Upload wurde unterbrochen. Versuch es noch einmal.",
+	"upload.failure.damaged_zip": "Diese ZIP ist beschädigt und lässt sich nicht entpacken.",
+	"upload.failure.empty_upload": "Diese Datei ist leer.",
+	"upload.failure.encrypted_zip": "Diese ZIP ist passwortgeschützt. Hoopshelf kann sie nicht öffnen.",
+	"upload.failure.not_a_zip": "Diese Datei ist keine ZIP.",
+	"upload.failure.one_zip_at_a_time": "Immer nur eine ZIP",
+	"upload.failure.processing": "Beim Verarbeiten dieser ZIP ist etwas schiefgelaufen. Es wurde nichts hinzugefügt.",
+	"upload.failure.stoppedEarly": "Die Verarbeitung wurde vorzeitig beendet. Das Muster findest du unter Zu prüfen; einige Vorschauen fehlen eventuell.",
+	"upload.failure.tooLargeToUnpack": "Diese ZIP ist zu groß, um sie sicher zu entpacken. Es wurde nichts hinzugefügt.",
+	"upload.failure.unsafe_path": "Diese ZIP enthält Dateipfade, die aus dem Archiv herausführen. Es wurde nichts hinzugefügt.",
+	"upload.failure.unsupported_compression": "Diese ZIP nutzt ein Komprimierungsverfahren, das Hoopshelf nicht entpacken kann.",
+	"upload.failure.upload_too_large": "Diese ZIP ist größer als {max_mb} MB.",
+	"upload.formats": {
+		"one": "{count} Format",
+		"other": "{count} Formate"
+	},
+	"upload.progress.hideSteps": "Schritte ausblenden",
+	"upload.progress.note": "Du kannst einfach weiterstöbern.",
+	"upload.progress.showSteps": "Schritte einblenden",
+	"upload.ready.label": "Bereit zum Prüfen",
+	"upload.ready.later": "Später",
+	"upload.ready.note": "„Später“ behält es in der Bibliothek, markiert als Zu prüfen.",
+	"upload.ready.review": "Jetzt prüfen",
+	"upload.ready.summary": "{designs} · {formats}",
+	"upload.step.ai_suggestions": "KI-Vorschläge holen",
+	"upload.step.checking_duplicates": "Auf Duplikate prüfen",
+	"upload.step.drawing_previews": "Vorschauen zeichnen",
+	"upload.step.reading_designs": "Designs lesen",
+	"upload.step.unpacking": "Entpacken",
+	"upload.step.uploading": "Hochladen",
+	"upload.stepState.active": "Läuft",
+	"upload.stepState.done": "Erledigt",
+	"upload.stepState.failed": "Fehlgeschlagen",
+	"upload.stepState.skipped": "Übersprungen"
 }
