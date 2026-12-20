@@ -1,5 +1,7 @@
 import re
+import zipfile
 from collections import Counter
+from collections.abc import Iterator
 from dataclasses import dataclass
 from math import hypot
 from pathlib import Path
@@ -10,6 +12,9 @@ from pypdf import PdfReader
 MAX_DOCUMENT_BYTES = 50 * 1024**2
 MAX_PAGES = 50
 MAX_TEXT_CHARS = 200_000
+MAX_DOCX_ENTRIES = 1000
+MAX_DOCX_PART_BYTES = 20 * 1024**2
+MAX_DOCX_UNPACKED_BYTES = 100 * 1024**2
 
 _MIN_HEADING_CHARS = 3
 _MAX_HEADING_CHARS = 120
@@ -55,9 +60,25 @@ def read_pdf(path: Path) -> DocumentText | None:
 
 def read_docx(path: Path) -> DocumentText | None:
     try:
+        if not _is_plausibly_sized(path):
+            return None
         return _parse_docx(path)
     except Exception:  # noqa: BLE001  (parsers raise anything on hostile input)
         return None
+
+
+def _is_plausibly_sized(path: Path) -> bool:
+    """Reject archives whose declared sizes promise a decompression bomb.
+
+    zipfile stops reading a member at its declared size, so the declared sizes bound the parse.
+    """
+    with zipfile.ZipFile(path) as archive:
+        members = archive.infolist()
+    return (
+        len(members) <= MAX_DOCX_ENTRIES
+        and all(member.file_size <= MAX_DOCX_PART_BYTES for member in members)
+        and sum(member.file_size for member in members) <= MAX_DOCX_UNPACKED_BYTES
+    )
 
 
 def _parse_pdf(path: Path) -> DocumentText | None:
@@ -133,10 +154,6 @@ def _metadata_heading(reader: PdfReader) -> str | None:
 
 def _parse_docx(path: Path) -> DocumentText:
     document = Document(str(path))
-    lines = [paragraph.text for paragraph in document.paragraphs]
-    for table in document.tables:
-        for row in table.rows:
-            lines.extend(cell.text for cell in row.cells)
     heading = next(
         (
             paragraph.text.strip()
@@ -145,8 +162,29 @@ def _parse_docx(path: Path) -> DocumentText:
         ),
         None,
     )
-    text = "\n".join(line for line in lines if line.strip())[:MAX_TEXT_CHARS]
-    return DocumentText(text=text, heading=heading, page_count=None)
+    return DocumentText(text=_docx_text(document), heading=heading, page_count=None)
+
+
+def _docx_text(document) -> str:
+    kept: list[str] = []
+    length = 0
+    for line in _docx_lines(document):
+        if not line.strip():
+            continue
+        kept.append(line)
+        length += len(line) + 1
+        if length >= MAX_TEXT_CHARS:
+            break
+    return "\n".join(kept)[:MAX_TEXT_CHARS]
+
+
+def _docx_lines(document) -> Iterator[str]:
+    for paragraph in document.paragraphs:
+        yield paragraph.text
+    for table in document.tables:
+        for row in table.rows:
+            for cell in row.cells:
+                yield cell.text
 
 
 def _is_heading_style(style) -> bool:
