@@ -12,6 +12,7 @@ from hoopshelf.ingest.library import (
     pattern_folder_name,
     reconcile_folders,
     rename_pattern_folder,
+    staged_job_ids,
 )
 from hoopshelf.paths import Paths
 
@@ -324,3 +325,11 @@ def test_reconcile_keeps_staging_it_cannot_move_and_warns(paths, conn, caplog):
     assert sha256(paths.incoming_zip("job1")) == digest
     assert paths.incoming_unpack_dir("job1").is_dir()
     assert "job1" in caplog.text
+
+
+def test_staged_job_ids_name_jobs_with_a_staged_zip_or_unpacked_files(paths):
+    paths.incoming_zip("zipped").write_bytes(b"zip")
+    paths.incoming_unpack_dir("unpacked").mkdir()
+    paths.incoming_part("uploading").write_bytes(b"part")
+
+    assert staged_job_ids(paths) == {"zipped", "unpacked"}

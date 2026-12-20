@@ -15,6 +15,7 @@ ORIGINAL_ZIP_MODE = 0o444
 _FORBIDDEN_CHARACTERS = re.compile(r'[/\\:*?"<>|\x00-\x1f\x7f]')
 _WHITESPACE = re.compile(r"\s+")
 _PADDING = " ."
+_PART_SUFFIX = ".zip.part"
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +65,17 @@ def reconcile_folders(paths: Paths, conn: sqlite3.Connection) -> None:
     _relink_moved_folders(paths, conn)
     unfinished = _finish_staging_of_patterns(paths, conn)
     _remove_orphaned_staging(paths, conn, keep=unfinished)
+
+
+def staged_job_ids(paths: Paths) -> set[str]:
+    """Jobs whose ZIP or unpacked files wait in the incoming folder."""
+    if not paths.incoming_dir.is_dir():
+        return set()
+    return {
+        _job_id_of_staged_entry(entry.name)
+        for entry in paths.incoming_dir.iterdir()
+        if not entry.name.endswith(_PART_SUFFIX)
+    }
 
 
 def _move_if_present(source: Path, target: Path) -> None:
@@ -155,7 +167,7 @@ def _remove_orphaned_staging(paths: Paths, conn: sqlite3.Connection, keep: set[s
 
 
 def _job_id_of_staged_entry(name: str) -> str:
-    for suffix in (".zip.part", ".zip"):
+    for suffix in (_PART_SUFFIX, ".zip"):
         if name.endswith(suffix):
             return name.removesuffix(suffix)
     return name

@@ -204,8 +204,21 @@ def requeue_interrupted(conn: sqlite3.Connection) -> int:
     return len(rows)
 
 
-def delete_finished_before(conn: sqlite3.Connection, cutoff_iso: str) -> int:
-    cursor = conn.execute(
-        "DELETE FROM jobs WHERE state IN ('done', 'failed') AND finished_at < ?", (cutoff_iso,)
-    )
-    return cursor.rowcount
+def delete_finished_before(
+    conn: sqlite3.Connection, cutoff_iso: str, *, staged_job_ids: Collection[str] = ()
+) -> int:
+    """Delete jobs that finished before the cutoff.
+
+    A job whose pattern still waits for its staged upload stays: reconcile only moves the
+    staging into the pattern folder while the job row exists.
+    """
+    rows = conn.execute(
+        "SELECT id, pattern_id IN (SELECT id FROM patterns) AS has_pattern FROM jobs"
+        " WHERE state IN ('done', 'failed') AND finished_at < ?",
+        (cutoff_iso,),
+    ).fetchall()
+    expired = [
+        row["id"] for row in rows if not (row["has_pattern"] and row["id"] in staged_job_ids)
+    ]
+    conn.executemany("DELETE FROM jobs WHERE id = ?", [(job_id,) for job_id in expired])
+    return len(expired)

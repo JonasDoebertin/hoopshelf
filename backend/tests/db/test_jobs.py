@@ -6,6 +6,7 @@ from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import (
     STEP_KEYS,
     JobAbandoned,
+    attach_pattern,
     claim_next_job,
     create_job,
     delete_finished_before,
@@ -18,6 +19,7 @@ from hoopshelf.db.jobs import (
     requeue_interrupted,
     set_step,
 )
+from tests.builders.rows import add_pattern
 
 
 def make_job(conn, **kwargs):
@@ -159,6 +161,36 @@ def test_delete_finished_before_keeps_active_and_recent_jobs(conn):
 
     assert get_job(conn, finished.id) is None
     assert get_job(conn, active.id) is not None
+
+
+def finished_job(conn, pattern_id=None):
+    job = make_job(conn)
+    with transaction(conn):
+        claim_next_job(conn)
+        if pattern_id is not None:
+            attach_pattern(conn, job.id, pattern_id)
+        finish_job(conn, job.id, {})
+    return job
+
+
+def test_delete_finished_before_keeps_a_job_whose_pattern_waits_for_its_staging(conn):
+    with transaction(conn):
+        waiting_pattern, settled_pattern = add_pattern(conn), add_pattern(conn)
+    waiting = finished_job(conn, waiting_pattern)
+    settled = finished_job(conn, settled_pattern)
+    without_pattern = finished_job(conn)
+
+    with transaction(conn):
+        deleted = delete_finished_before(
+            conn,
+            "9999-01-01T00:00:00+00:00",
+            staged_job_ids={waiting.id, without_pattern.id},
+        )
+
+    assert deleted == 2
+    assert get_job(conn, waiting.id) is not None
+    assert get_job(conn, settled.id) is None
+    assert get_job(conn, without_pattern.id) is None
 
 
 def test_set_step_rejects_unknown_key(conn):
