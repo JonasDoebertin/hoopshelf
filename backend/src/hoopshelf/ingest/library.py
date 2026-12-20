@@ -65,8 +65,13 @@ def _move_if_present(source: Path, target: Path) -> None:
     os.rename(source, target)
 
 
+def is_plain_component(name: str) -> bool:
+    """Whether the name can be used as one file or folder name inside the library."""
+    return bool(name) and not name.startswith(".") and not re.search(r"[/\\\x00]", name)
+
+
 def _require_plain_component(name: str) -> None:
-    if not name or name.startswith(".") or re.search(r"[/\\\x00]", name):
+    if not is_plain_component(name):
         raise ValueError(f"Not a plain name: {name!r}")
 
 

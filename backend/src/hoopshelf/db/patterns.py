@@ -1,0 +1,194 @@
+import sqlite3
+from datetime import UTC, datetime
+
+from hoopshelf.ingest.grouping import natural_sort_key
+
+
+def path_order_key(stored_path: str) -> tuple:
+    """Natural, case-insensitive order of stored paths."""
+    return natural_sort_key(stored_path), stored_path
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="microseconds")
+
+
+def insert_pattern(
+    conn: sqlite3.Connection,
+    *,
+    title: str,
+    folder_name: str,
+    zip_name: str,
+    zip_size_bytes: int,
+    zip_sha256: str,
+    title_suggestion: str,
+    title_suggestion_source: str,
+    title_suggestion_detail: str,
+) -> int:
+    now = _now()
+    cursor = conn.execute(
+        "INSERT INTO patterns (title, status, folder_name, zip_name, zip_size_bytes, zip_sha256,"
+        " title_suggestion, title_suggestion_source, title_suggestion_detail,"
+        " created_at, updated_at) VALUES (?, 'to_review', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            title,
+            folder_name,
+            zip_name,
+            zip_size_bytes,
+            zip_sha256,
+            title_suggestion,
+            title_suggestion_source,
+            title_suggestion_detail,
+            now,
+            now,
+        ),
+    )
+    return cursor.lastrowid
+
+
+def set_folder_name(conn: sqlite3.Connection, pattern_id: int, folder_name: str) -> None:
+    conn.execute("UPDATE patterns SET folder_name = ? WHERE id = ?", (folder_name, pattern_id))
+
+
+def insert_design(
+    conn: sqlite3.Connection,
+    *,
+    pattern_id: int,
+    name: str,
+    width_mm: float | None = None,
+    height_mm: float | None = None,
+    stitch_count: int | None = None,
+    color_count: int | None = None,
+) -> int:
+    cursor = conn.execute(
+        "INSERT INTO designs (pattern_id, name, width_mm, height_mm, stitch_count, color_count)"
+        " VALUES (?, ?, ?, ?, ?, ?)",
+        (pattern_id, name, width_mm, height_mm, stitch_count, color_count),
+    )
+    return cursor.lastrowid
+
+
+def set_preview_source(conn: sqlite3.Connection, design_id: int, file_id: int | None) -> None:
+    conn.execute("UPDATE designs SET preview_source_file_id = ? WHERE id = ?", (file_id, design_id))
+
+
+def insert_file(
+    conn: sqlite3.Connection,
+    *,
+    pattern_id: int,
+    kind: str,
+    name: str,
+    original_path: str,
+    stored_path: str,
+    size_bytes: int,
+    sha256: str,
+    design_id: int | None = None,
+    file_format: str | None = None,
+    extracted_text: str | None = None,
+    heading: str | None = None,
+    page_count: int | None = None,
+) -> int:
+    cursor = conn.execute(
+        "INSERT INTO files (pattern_id, design_id, kind, format, name, original_path, stored_path,"
+        " size_bytes, sha256, extracted_text, heading, page_count)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            pattern_id,
+            design_id,
+            kind,
+            file_format,
+            name,
+            original_path,
+            stored_path,
+            size_bytes,
+            sha256,
+            extracted_text,
+            heading,
+            page_count,
+        ),
+    )
+    return cursor.lastrowid
+
+
+def insert_image(
+    conn: sqlite3.Connection,
+    *,
+    pattern_id: int,
+    kind: str,
+    file_id: int | None = None,
+    design_id: int | None = None,
+) -> int:
+    cursor = conn.execute(
+        "INSERT INTO images (pattern_id, kind, file_id, design_id) VALUES (?, ?, ?, ?)",
+        (pattern_id, kind, file_id, design_id),
+    )
+    return cursor.lastrowid
+
+
+def delete_image(conn: sqlite3.Connection, image_id: int) -> None:
+    conn.execute("DELETE FROM images WHERE id = ?", (image_id,))
+
+
+def delete_images(conn: sqlite3.Connection, pattern_id: int) -> None:
+    conn.execute("UPDATE patterns SET cover_image_id = NULL WHERE id = ?", (pattern_id,))
+    conn.execute("DELETE FROM images WHERE pattern_id = ?", (pattern_id,))
+
+
+def get_pattern(conn: sqlite3.Connection, pattern_id: int) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM patterns WHERE id = ?", (pattern_id,)).fetchone()
+
+
+def list_designs(conn: sqlite3.Connection, pattern_id: int) -> list[sqlite3.Row]:
+    rows = conn.execute("SELECT * FROM designs WHERE pattern_id = ?", (pattern_id,)).fetchall()
+    return sorted(rows, key=lambda row: (natural_sort_key(row["name"]), row["name"], row["id"]))
+
+
+def list_files(conn: sqlite3.Connection, pattern_id: int) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM files WHERE pattern_id = ? ORDER BY id", (pattern_id,)
+    ).fetchall()
+
+
+def list_images(conn: sqlite3.Connection, pattern_id: int) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM images WHERE pattern_id = ? ORDER BY id", (pattern_id,)
+    ).fetchall()
+
+
+def set_cover(conn: sqlite3.Connection, pattern_id: int, image_id: int | None) -> None:
+    conn.execute("UPDATE patterns SET cover_image_id = ? WHERE id = ?", (image_id, pattern_id))
+
+
+def touch_pattern(conn: sqlite3.Connection, pattern_id: int) -> None:
+    conn.execute("UPDATE patterns SET updated_at = ? WHERE id = ?", (_now(), pattern_id))
+
+
+def delete_pattern_rows(conn: sqlite3.Connection, pattern_id: int) -> None:
+    conn.execute("DELETE FROM patterns WHERE id = ?", (pattern_id,))
+
+
+def choose_default_cover(conn: sqlite3.Connection, pattern_id: int) -> int | None:
+    """The first photo in path order, else the first stitch preview in design order."""
+    photos = conn.execute(
+        "SELECT images.id, files.stored_path FROM images JOIN files ON files.id = images.file_id"
+        " WHERE images.pattern_id = ? AND images.kind = 'photo'",
+        (pattern_id,),
+    ).fetchall()
+    if photos:
+        return min(photos, key=lambda row: path_order_key(row["stored_path"]))["id"]
+    stitch_image_by_design = {
+        row["design_id"]: row["id"]
+        for row in conn.execute(
+            "SELECT id, design_id FROM images WHERE pattern_id = ? AND kind = 'stitch'"
+            " ORDER BY id DESC",
+            (pattern_id,),
+        )
+    }
+    return next(
+        (
+            stitch_image_by_design[design["id"]]
+            for design in list_designs(conn, pattern_id)
+            if design["id"] in stitch_image_by_design
+        ),
+        None,
+    )

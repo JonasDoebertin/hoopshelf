@@ -1,6 +1,6 @@
 import json
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
@@ -73,12 +73,13 @@ def create_job(
     job_id: str,
     kind: str,
     step_keys: Sequence[str],
+    done_step_keys: Collection[str] = (),
     filename: str | None = None,
     size_bytes: int | None = None,
     zip_sha256: str | None = None,
     pattern_id: int | None = None,
 ) -> Job:
-    steps = [Step(key, "pending", {}) for key in step_keys]
+    steps = [Step(key, "done" if key in done_step_keys else "pending", {}) for key in step_keys]
     conn.execute(
         "INSERT INTO jobs (id, kind, state, filename, size_bytes, zip_sha256, steps,"
         " pattern_id, created_at) VALUES (?, ?, 'queued', ?, ?, ?, ?, ?, ?)",

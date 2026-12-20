@@ -1,10 +1,16 @@
+import hashlib
+from pathlib import Path
+from uuid import uuid4
+
 import pytest
 from fastapi.testclient import TestClient
 
 from hoopshelf.config import Config
 from hoopshelf.db.connection import connect, transaction
+from hoopshelf.db.jobs import STEP_KEYS, Job, create_job
 from hoopshelf.db.migrate import migrate
 from hoopshelf.main import create_app
+from hoopshelf.paths import Paths
 from hoopshelf.settings.store import save_settings
 
 
@@ -54,3 +60,22 @@ def conn(tmp_path):
 def exp_preferred(conn):
     with transaction(conn):
         save_settings(conn, {"preferred_format": "EXP"})
+
+
+def stage_upload(paths: Paths, conn, zip_path: Path) -> Job:
+    """Stage a ZIP and its job exactly as a finished upload leaves them."""
+    job_id = uuid4().hex
+    data = zip_path.read_bytes()
+    paths.ensure_directories()
+    paths.incoming_zip(job_id).write_bytes(data)
+    with transaction(conn):
+        return create_job(
+            conn,
+            job_id=job_id,
+            kind="ingest",
+            step_keys=[key for key in STEP_KEYS if key != "ai_suggestions"],
+            done_step_keys=("uploading",),
+            filename=zip_path.name,
+            size_bytes=len(data),
+            zip_sha256=hashlib.sha256(data).hexdigest(),
+        )

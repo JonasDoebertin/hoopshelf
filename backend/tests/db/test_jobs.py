@@ -43,6 +43,20 @@ def test_create_job_starts_queued_with_pending_steps(conn):
     assert (job.filename, job.size_bytes, job.zip_sha256) == ("rose.zip", 10, "abc")
 
 
+def test_steps_already_finished_by_the_caller_start_done(conn):
+    job = make_job(conn, done_step_keys=("uploading",))
+
+    with transaction(conn):
+        claimed = claim_next_job(conn)
+
+    assert step_states(job)["uploading"] == "done"
+    assert step_states(claimed) == {
+        "uploading": "done",
+        "unpacking": "active",
+        "reading_designs": "pending",
+    }
+
+
 def test_jobs_are_claimed_oldest_first_and_never_twice(conn):
     first, second = make_job(conn), make_job(conn)
 
