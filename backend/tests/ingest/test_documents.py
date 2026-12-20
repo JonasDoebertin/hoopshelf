@@ -186,6 +186,24 @@ def test_docx_with_an_oversized_xml_part_is_not_parsed(tmp_path, name):
     assert read_docx(path) is None
 
 
+def test_a_relationships_part_is_capped_by_name_whatever_its_content_type(tmp_path):
+    name = "word/_rels/extra.xml.rels"
+    source = zipfile.ZipFile(io.BytesIO(docx_bytes([("Normal", "Zuerst den Bart sticken.")])))
+    path = tmp_path / "a.docx"
+    with source, zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for member in source.infolist():
+            content = source.read(member)
+            if member.filename == "[Content_Types].xml":
+                content = content.replace(
+                    b"</Types>",
+                    f'<Override PartName="/{name}" ContentType="image/png"/></Types>'.encode(),
+                )
+            archive.writestr(member, content)
+        archive.writestr(name, bytes(MAX_DOCX_XML_PART_BYTES + 1))
+
+    assert read_docx(path) is None
+
+
 def _real_docx_with_bin_part(tmp_path, content_type_of_bin_part):
     source = zipfile.ZipFile(io.BytesIO(docx_bytes([("Normal", "Zuerst den Bart sticken.")])))
     path = tmp_path / "a.docx"

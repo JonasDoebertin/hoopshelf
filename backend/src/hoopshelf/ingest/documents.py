@@ -48,6 +48,8 @@ class _ContentTypes:
 
     def is_xml(self, member_name: str) -> bool:
         """Whether python-docx would parse the part as XML; unknown types count as XML."""
+        if member_name.lower().endswith(".rels"):
+            return True
         content_type = self.by_part_name.get(f"/{member_name}".lower()) or self.by_extension.get(
             PurePosixPath(member_name).suffix.removeprefix(".").lower()
         )
