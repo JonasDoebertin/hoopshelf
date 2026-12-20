@@ -2,6 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from hoopshelf.config import Config
+from hoopshelf.db.connection import connect
+from hoopshelf.db.migrate import migrate
 from hoopshelf.main import create_app
 
 
@@ -23,3 +25,11 @@ def config(tmp_path):
 @pytest.fixture
 def client(config):
     return TestClient(create_app(config))
+
+
+@pytest.fixture
+def conn(tmp_path):
+    connection = connect(tmp_path / "test.db")
+    migrate(connection)
+    yield connection
+    connection.close()

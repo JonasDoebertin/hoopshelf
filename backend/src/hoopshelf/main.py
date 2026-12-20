@@ -8,6 +8,8 @@ from fastapi.responses import JSONResponse
 
 from hoopshelf.api import health
 from hoopshelf.config import Config, load_config
+from hoopshelf.db.connection import connect
+from hoopshelf.db.migrate import migrate
 from hoopshelf.paths import Paths
 
 ALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
@@ -16,6 +18,11 @@ ALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.paths.ensure_directories()
+    conn = connect(app.state.paths.db_file)
+    try:
+        migrate(conn)
+    finally:
+        conn.close()
     yield
 
 
