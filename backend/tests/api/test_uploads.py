@@ -1,5 +1,8 @@
 import dataclasses
+import hashlib
+import logging
 import sqlite3
+import threading
 import time
 import zipfile
 from datetime import UTC, datetime, timedelta
@@ -9,11 +12,10 @@ from uuid import uuid4
 import anyio
 import pytest
 from fastapi.testclient import TestClient
-from starlette.requests import ClientDisconnect
 
 from hoopshelf.api import uploads
 from hoopshelf.api.schemas import StepKey
-from hoopshelf.api.uploads import upload_filename
+from hoopshelf.api.uploads import _ReceivedUpload, _register_upload, upload_filename
 from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.jobs import STEP_KEYS, claim_next_job, create_job, finish_job, get_job
 from hoopshelf.db.migrate import migrate
@@ -214,21 +216,17 @@ def test_broken_upload_leaves_nothing(client, scenario_zip, paths, conn_for_clie
     assert job_count(conn_for_client) == 0
 
 
-def test_client_that_disconnects_mid_upload_leaves_nothing(client, paths, conn_for_client):
-    part_files_seen_mid_upload = set()
-    messages = iter(
-        [
-            {"type": "http.request", "body": b"PK\x03\x04 first chunk", "more_body": True},
-            {"type": "http.disconnect"},
-        ]
-    )
+def call_upload_directly(app, messages, *, headers=(), before_each_receive=lambda: None):
+    """Call the upload route through ASGI, so the test controls every message of the body."""
+    sent = []
+    pending = iter(messages)
 
     async def receive():
-        part_files_seen_mid_upload.update(paths.incoming_dir.glob("*.zip.part"))
-        return next(messages)
+        before_each_receive()
+        return next(pending)
 
     async def send(message):
-        pass
+        sent.append(message)
 
     scope = {
         "type": "http",
@@ -239,18 +237,97 @@ def test_client_that_disconnects_mid_upload_leaves_nothing(client, paths, conn_f
         "raw_path": b"/api/uploads",
         "root_path": "",
         "query_string": b"filename=fox.zip",
-        "headers": [(b"x-hoopshelf-request", b"1"), (b"transfer-encoding", b"chunked")],
+        "headers": [(b"x-hoopshelf-request", b"1"), *headers],
         "client": ("testclient", 50000),
         "server": ("testserver", 80),
         "state": {},
     }
+    anyio.run(app, scope, receive, send)
+    return sent[0]["status"]
 
-    with pytest.raises(ClientDisconnect):
-        anyio.run(client.app, scope, receive, send)
 
+def test_client_that_disconnects_mid_upload_leaves_nothing(client, paths, conn_for_client, caplog):
+    caplog.set_level(logging.INFO)
+    part_files_seen_mid_upload = set()
+
+    status = call_upload_directly(
+        client.app,
+        [
+            {"type": "http.request", "body": b"PK\x03\x04 first chunk", "more_body": True},
+            {"type": "http.disconnect"},
+        ],
+        headers=[(b"transfer-encoding", b"chunked")],
+        before_each_receive=lambda: part_files_seen_mid_upload.update(
+            paths.incoming_dir.glob("*.zip.part")
+        ),
+    )
+
+    assert status == 400
+    assert [record for record in caplog.records if record.levelno >= logging.ERROR] == []
+    assert "cancelled by the client" in caplog.text
     assert len(part_files_seen_mid_upload) == 1
     assert_nothing_staged(paths)
     assert job_count(conn_for_client) == 0
+
+
+def test_content_length_that_is_not_a_plain_number_is_ignored(client):
+    data = ZipBuilder().add("a.pes", b"x").to_bytes()
+
+    status = call_upload_directly(
+        client.app,
+        [{"type": "http.request", "body": data, "more_body": False}],
+        headers=[(b"content-length", "²".encode("latin-1"))],
+    )
+
+    assert status == 202
+
+
+class SleepingWorker:
+    def wake(self):
+        pass
+
+
+@pytest.fixture
+def library_conn(paths):
+    connection = connect(paths.db_file)
+    migrate(connection)
+    yield connection
+    connection.close()
+
+
+def test_concurrent_uploads_of_the_same_zip_create_one_job(paths, library_conn):
+    conn = library_conn
+    data = ZipBuilder().add("a.pes", b"x").to_bytes()
+    sha256 = hashlib.sha256(data).hexdigest()
+    barrier = threading.Barrier(2, timeout=10)
+    answers = []
+
+    def register():
+        job_id = uuid4().hex
+        part = paths.incoming_part(job_id)
+        part.write_bytes(data)
+        upload = _ReceivedUpload(job_id, "a.zip", part, len(data), sha256)
+        barrier.wait()
+        answers.append(_register_upload(paths, SleepingWorker(), upload))
+        part.unlink(missing_ok=True)
+
+    for _ in range(10):
+        answers.clear()
+        threads = [threading.Thread(target=register) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        assert len(answers) == 2
+        assert answers[0].job.id == answers[1].job.id
+        assert job_count(conn) == 1
+        assert [entry.name for entry in paths.incoming_dir.iterdir()] == [
+            f"{answers[0].job.id}.zip"
+        ]
+        with transaction(conn):
+            conn.execute("DELETE FROM jobs")
+        paths.incoming_zip(answers[0].job.id).unlink()
 
 
 def test_failed_job_creation_removes_the_staged_zip(

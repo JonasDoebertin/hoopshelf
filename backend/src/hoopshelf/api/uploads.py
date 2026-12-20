@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import sqlite3
 import zipfile
 from contextlib import closing
@@ -9,7 +10,8 @@ from uuid import uuid4
 
 import anyio.to_thread
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from starlette.requests import ClientDisconnect
 
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
@@ -32,6 +34,7 @@ from hoopshelf.paths import Paths
 from hoopshelf.settings.store import load_settings
 
 router = APIRouter(prefix="/api/uploads")
+logger = logging.getLogger(__name__)
 
 ZIP_SUFFIX = ".zip"
 BYTES_PER_MB = 1024 * 1024
@@ -73,11 +76,11 @@ def upload_filename(filename: str) -> str:
     responses={200: {"model": UploadDuplicate, "description": "The archive is already a pattern."}},
     openapi_extra=ZIP_REQUEST_BODY,
 )
-async def create_upload(request: Request, filename: str) -> UploadAccepted | JSONResponse:
+async def create_upload(request: Request, filename: str) -> UploadAccepted | Response:
     stored_name = upload_filename(filename)
     max_bytes: int = request.app.state.config.max_upload_bytes
     declared_length = request.headers.get("content-length", "")
-    if declared_length.isdigit() and int(declared_length) > max_bytes:
+    if declared_length.isascii() and declared_length.isdigit() and int(declared_length) > max_bytes:
         raise _upload_too_large(max_bytes)
     paths: Paths = request.app.state.paths
     job_id = uuid4().hex
@@ -88,6 +91,9 @@ async def create_upload(request: Request, filename: str) -> UploadAccepted | JSO
         outcome = await anyio.to_thread.run_sync(
             _register_upload, paths, request.app.state.worker, received
         )
+    except ClientDisconnect:
+        logger.info("Upload %s was cancelled by the client", job_id)
+        return Response(status_code=400)
     finally:
         part.unlink(missing_ok=True)
     if isinstance(outcome, UploadDuplicate):
