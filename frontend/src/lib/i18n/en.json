@@ -4,6 +4,7 @@
 	"actionMenu.label": "More actions",
 	"common.cancel": "Cancel",
 	"common.confirm": "Confirm",
+	"error.image_not_found": "We could not find this image.",
 	"error.internal_error": "Something went wrong on our side. Please try again.",
 	"error.invalid_request": "Some of the entered information is not valid.",
 	"error.method_not_allowed": "This action is not supported.",

@@ -4,6 +4,7 @@
 	"actionMenu.label": "Weitere Aktionen",
 	"common.cancel": "Abbrechen",
 	"common.confirm": "Bestätigen",
+	"error.image_not_found": "Wir konnten dieses Bild nicht finden.",
 	"error.internal_error": "Bei uns ist etwas schiefgelaufen. Versuch es bitte noch einmal.",
 	"error.invalid_request": "Einige Angaben sind nicht gültig.",
 	"error.method_not_allowed": "Diese Aktion wird nicht unterstützt.",

@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from starlette.routing import Match
 
-from hoopshelf.api import health, library, session
+from hoopshelf.api import health, images, library, patterns, session
 from hoopshelf.api.caching import AddCacheHeaders
 from hoopshelf.api.errors import ApiError, register_error_handlers
 from hoopshelf.api.schemas import ERROR_RESPONSES
@@ -19,7 +19,13 @@ from hoopshelf.paths import Paths
 ALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 API_ROOT_PATH = "/api"
 API_CATCH_ALL_PATH = "/api/{rest:path}"
-API_ROUTERS = [health.router, session.router, library.router]
+API_ROUTERS = [
+    health.router,
+    session.router,
+    library.router,
+    patterns.router,
+    images.router,
+]
 
 
 @asynccontextmanager
