@@ -106,6 +106,43 @@ def test_colorless_formats_have_no_thread_colors_but_count_color_blocks(tmp_path
     assert info.color_count == 2
 
 
+@pytest.mark.parametrize("fmt", ["u01", "tbf"])
+def test_needle_changes_of_multi_needle_formats_count_as_colors(tmp_path: Path, fmt: str):
+    _write(tmp_path, f"a.{fmt}", colors=3)
+    pattern = load_pattern(tmp_path / f"a.{fmt}")
+
+    assert pattern is not None
+    assert pattern.count_color_changes() == 0
+    assert describe(pattern).color_count == 3
+
+
+def _needle_set_pattern() -> EmbPattern:
+    pattern = EmbPattern()
+    pattern.needle_change(needle=1)
+    pattern.add_stitch_absolute(STITCH, 0, 0)
+    pattern.add_stitch_absolute(STITCH, 100, 0)
+    pattern.needle_change(needle=2)
+    pattern.add_stitch_absolute(STITCH, 100, 100)
+    pattern.add_stitch_absolute(STITCH, 0, 100)
+    pattern.needle_change(needle=3)
+    pattern.end()
+    return pattern
+
+
+def test_only_needle_changes_between_stitches_start_a_new_color():
+    assert describe(_needle_set_pattern()).color_count == 2
+
+
+def test_needle_changes_switch_the_drawing_color(tmp_path: Path):
+    render_stitch_preview(_needle_set_pattern(), tmp_path / "preview.png", max_side_px=104)
+
+    with Image.open(tmp_path / "preview.png") as image:
+        top = image.getpixel((50, 2))
+        bottom = image.getpixel((50, 101))
+    assert top[3] == bottom[3] == 255
+    assert top[:3] != bottom[:3]
+
+
 def test_render_writes_a_transparent_png_within_the_size_limit(tmp_path: Path):
     _write(tmp_path, "a.pes", width_mm=40, height_mm=30)
     pattern = load_pattern(tmp_path / "a.pes")

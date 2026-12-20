@@ -5,7 +5,14 @@ from pathlib import Path
 
 import pyembroidery
 from PIL import Image, ImageDraw
-from pyembroidery import COLOR_CHANGE, COMMAND_MASK, STITCH, EmbPattern, EmbThread
+from pyembroidery import (
+    COLOR_CHANGE,
+    COMMAND_MASK,
+    NEEDLE_SET,
+    STITCH,
+    EmbPattern,
+    EmbThread,
+)
 
 from hoopshelf.ingest.classify import READABLE_EMBROIDERY_EXTENSIONS
 from hoopshelf.ingest.grouping import EmbroideryFile
@@ -92,7 +99,7 @@ def describe(pattern: EmbPattern) -> DesignInfo:
         width_mm=round((max_x - min_x) / _UNITS_PER_MM, 1),
         height_mm=round((max_y - min_y) / _UNITS_PER_MM, 1),
         stitch_count=_stitch_count(pattern),
-        color_count=pattern.count_color_changes() + 1,
+        color_count=_thread_count(pattern),
         has_thread_colors=bool(pattern.threadlist),
     )
 
@@ -140,19 +147,51 @@ def render_stitch_preview(pattern: EmbPattern, target_png: Path, max_side_px: in
 def _stitch_runs(pattern: EmbPattern) -> Iterator[tuple[list[tuple[float, float]], int]]:
     """Yield connected stitch runs with their thread index; any other command ends a run."""
     points: list[tuple[float, float]] = []
+    run_thread_index = 0
+    for x, y, command, thread_index in _commands_with_thread_index(pattern):
+        if command == STITCH:
+            points.append((x, y))
+            run_thread_index = thread_index
+            continue
+        if points:
+            yield _drawable(points), run_thread_index
+            points = []
+    if points:
+        yield _drawable(points), run_thread_index
+
+
+def _commands_with_thread_index(
+    pattern: EmbPattern,
+) -> Iterator[tuple[float, float, int, int]]:
+    """Yield every command with the index of the thread sewn at that point.
+
+    A color change moves to the next thread. A needle set does so only between stitches,
+    because multi-needle readers also emit one before the first stitch.
+    """
     thread_index = 0
+    sewn_with_thread = False
+    needle_set_since_sewing = False
     for x, y, command in pattern.stitches:
         command &= COMMAND_MASK
         if command == STITCH:
-            points.append((x, y))
-            continue
-        if points:
-            yield _drawable(points), thread_index
-            points = []
-        if command == COLOR_CHANGE:
+            if needle_set_since_sewing and sewn_with_thread:
+                thread_index += 1
+            sewn_with_thread = True
+            needle_set_since_sewing = False
+        elif command == COLOR_CHANGE:
             thread_index += 1
-    if points:
-        yield _drawable(points), thread_index
+            sewn_with_thread = False
+            needle_set_since_sewing = False
+        elif command == NEEDLE_SET:
+            needle_set_since_sewing = True
+        yield x, y, command, thread_index
+
+
+def _thread_count(pattern: EmbPattern) -> int:
+    last_thread_index = 0
+    for *_, thread_index in _commands_with_thread_index(pattern):
+        last_thread_index = thread_index
+    return last_thread_index + 1
 
 
 def _drawable(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -164,7 +203,7 @@ def _drawing_threads(pattern: EmbPattern) -> list[EmbThread]:
         pattern.threadlist[index]
         if index < len(pattern.threadlist)
         else EmbThread(FALLBACK_THREAD_COLORS[index % len(FALLBACK_THREAD_COLORS)])
-        for index in range(pattern.count_color_changes() + 1)
+        for index in range(_thread_count(pattern))
     ]
 
 
