@@ -401,6 +401,24 @@ def test_nested_archive_with_damaged_entry_is_rolled_back_and_kept(tmp_path, tar
     assert _tree(target) == {"PES.zip", "C.pes"}
 
 
+def _with_bad_checksum_on_last_entry(archive: ZipBuilder) -> bytes:
+    data = bytearray(archive.to_bytes())
+    last_directory_record = data.rfind(b"PK\x01\x02")
+    data[last_directory_record + 16] ^= 0xFF
+    return bytes(data)
+
+
+def test_rolled_back_nested_archives_still_count_against_the_total(tmp_path, target):
+    failing = _with_bad_checksum_on_last_entry(
+        ZipBuilder().add("A.pes", bytes(1000)).add("B.pes", bytes(1000))
+    )
+    archive = ZipBuilder()
+    for number in range(10):
+        archive.add(f"Set{number}.zip", failing)
+
+    _rejects(tmp_path, archive, target, "unpacked_too_large", max_total_bytes=5000)
+
+
 def test_encrypted_nested_archive_is_kept_as_a_file(tmp_path, target):
     inner = ZipBuilder().add("A.pes", b"a").add_encrypted_flag("B.pes", b"b")
     result = _unpack(tmp_path, ZipBuilder().add_nested("PES.zip", inner), target)

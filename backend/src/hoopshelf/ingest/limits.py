@@ -22,6 +22,7 @@ class UnpackBudget:
         self.entries = 0
         self.nested_archives = 0
         self.bytes_on_disk = 0
+        self.discarded_bytes = 0
 
     @property
     def remaining_entries(self) -> int:
@@ -47,6 +48,10 @@ class UnpackBudget:
     def remove_from_disk(self, size: int) -> None:
         self.bytes_on_disk -= size
 
+    def discard_written(self, size: int) -> None:
+        """Count bytes of rolled-back work that was written once and is never refunded."""
+        self.discarded_bytes += size
+
     def admit_nested_archive(self, depth: int) -> bool:
         if depth > self.limits.max_nested_depth:
             return False
@@ -59,7 +64,7 @@ class UnpackBudget:
         limits = self.limits
         if size > limits.max_file_bytes:
             raise IngestError("file_too_large", {"name": name, "limit": limits.max_file_bytes})
-        if self.bytes_on_disk + size > limits.max_total_bytes:
+        if self.bytes_on_disk + self.discarded_bytes + size > limits.max_total_bytes:
             raise IngestError("unpacked_too_large", {"limit": limits.max_total_bytes})
         if self._exceeds_ratio(size, compressed_size):
             raise IngestError("suspicious_compression", {"name": name})

@@ -160,15 +160,19 @@ class _Unpacker:
     ) -> tuple[int, str]:
         digest = hashlib.sha256()
         written = 0
-        with (
-            _open_entry(archive, info, original_path) as source,
-            _create_file(destination, original_path) as sink,
-        ):
-            for chunk in _chunks(source, original_path):
-                written += len(chunk)
-                self._budget.check_written_size(original_path, written, info.compress_size)
-                sink.write(chunk)
-                digest.update(chunk)
+        try:
+            with (
+                _open_entry(archive, info, original_path) as source,
+                _create_file(destination, original_path) as sink,
+            ):
+                for chunk in _chunks(source, original_path):
+                    written += len(chunk)
+                    self._budget.check_written_size(original_path, written, info.compress_size)
+                    sink.write(chunk)
+                    digest.update(chunk)
+        except BaseException:
+            self._budget.discard_written(written)
+            raise
         return written, digest.hexdigest()
 
     def _destination(self, stored_path: PurePosixPath) -> Path:
@@ -204,7 +208,9 @@ class _Unpacker:
         removed = self._files[checkpoint.file_count :]
         del self._files[checkpoint.file_count :]
         self._skipped_system_files = checkpoint.skipped_system_files
-        self._budget.remove_from_disk(sum(file.size_bytes for file in removed))
+        rolled_back_bytes = sum(file.size_bytes for file in removed)
+        self._budget.remove_from_disk(rolled_back_bytes)
+        self._budget.discard_written(rolled_back_bytes)
         shutil.rmtree(self._destination(folder), ignore_errors=True)
         self._names.forget_folder(folder)
 
