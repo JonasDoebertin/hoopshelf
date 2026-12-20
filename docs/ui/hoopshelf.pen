@@ -3339,7 +3339,7 @@
                           "fontFamily": "$font-body",
                           "fontSize": 13,
                           "fontWeight": "normal",
-                          "content": "You can keep browsing. The review opens when it’s ready.",
+                          "content": "You can keep browsing.",
                           "textGrowth": "fixed-width"
                         }
                       ]
