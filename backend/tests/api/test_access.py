@@ -8,6 +8,7 @@ import pytest
 from fastapi import WebSocket
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from starlette.requests import HTTPConnection
 from starlette.websockets import WebSocketDisconnect
 
 from hoopshelf.api import deps, security, testing
@@ -15,6 +16,7 @@ from hoopshelf.api.security import OPEN_API_ROUTES, PasswordState, is_api_path
 from hoopshelf.api.session import SignInLimiter
 from hoopshelf.config import Config
 from hoopshelf.db.connection import connect, transaction
+from hoopshelf.db.sessions import SessionUse
 from hoopshelf.main import API_ROUTERS, create_app
 from hoopshelf.settings.password import FINGERPRINT_KEY
 
@@ -616,6 +618,26 @@ def test_password_set_after_the_app_was_open_closes_it(open_app):
     browser(open_app).put("/api/settings/password", json={"password": "hoop"})
 
     assert browser(open_app).get("/api/patterns").status_code == 401
+
+
+def test_open_answer_stored_by_a_parallel_request_lets_the_request_pass(open_app, config):
+    """The middleware found no answer yet, and a parallel request stored "open" before this
+    request's own check ran."""
+    state = open_app.state.password_state
+    state.forget()
+    state.remember(state.generation, False)
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/api/patterns",
+        "headers": [],
+        "app": open_app,
+    }
+    conn = connect(config.data_dir / "hoopshelf.db")
+    try:
+        assert security.check_access(conn, HTTPConnection(scope)) is SessionUse.VALID
+    finally:
+        conn.close()
 
 
 def test_password_state_keeps_no_answer_from_before_a_change():

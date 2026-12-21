@@ -153,12 +153,13 @@ class RequireSession:
 def check_access(conn: sqlite3.Connection, connection: HTTPConnection) -> SessionUse:
     """Whether the request may pass: always without a password, else with a valid session."""
     state: PasswordState = connection.app.state.password_state
-    if state.active is None:
+    active = state.active
+    if active is None:
         generation = state.generation
         active = password_source(connection.app.state.config, load_settings(conn)) is not None
         state.remember(generation, active)
-        if not active:
-            return SessionUse.VALID
+    if not active:
+        return SessionUse.VALID
     return session_use(conn, connection)
 
 
