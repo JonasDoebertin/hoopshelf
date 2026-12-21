@@ -1,7 +1,8 @@
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 import { LIBRARY_SUMMARY_DEPENDENCY, PATTERN_LIST_DEPENDENCY } from '#lib/api/dependencies.js';
-import { ApiFailure, deletePattern } from '#lib/api/editing.js';
+import { deletePattern } from '#lib/api/editing.js';
+import { ApiFailure } from '#lib/api/failure.js';
 import { errorMessage } from '#lib/api/errors.js';
 import { t } from '#lib/i18n/index.svelte.js';
 import { toasts } from '#lib/stores/toasts.svelte.js';

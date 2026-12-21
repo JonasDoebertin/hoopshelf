@@ -223,6 +223,33 @@ describe('upload store', () => {
 		expect(store.error).toEqual({ code: 'upload_too_large', params: { max_mb: 1 } });
 	});
 
+	it('dismisses an upload turned away for a sign-in, which the sign-in page explains', async () => {
+		const dependencies = fakeDependencies({
+			uploadZip: vi.fn(() => Promise.reject(new UploadFailure('sign_in_required', {})))
+		});
+		const store = new UploadStore(dependencies);
+
+		await store.start([zip()]);
+
+		expect(store.phase).toBe('idle');
+		expect(store.error).toBeNull();
+		expect(store.filename).toBeNull();
+	});
+
+	it('dismisses a processing upload whose polling needs a sign-in', async () => {
+		const dependencies = fakeDependencies({
+			uploadZip: vi.fn(() => Promise.resolve({ outcome: 'accepted', job: job() } as const)),
+			getJob: vi.fn(() => Promise.reject(new UploadFailure('sign_in_required', {})))
+		});
+		const store = new UploadStore(dependencies);
+
+		await store.start([zip()]);
+		await vi.advanceTimersByTimeAsync(500);
+
+		expect(store.phase).toBe('idle');
+		expect(store.error).toBeNull();
+	});
+
 	it('keeps polling after a request that did not reach the server', async () => {
 		const dependencies = fakeDependencies({
 			uploadZip: vi.fn(() => Promise.resolve({ outcome: 'accepted', job: job() } as const)),

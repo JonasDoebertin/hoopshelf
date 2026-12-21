@@ -18,7 +18,9 @@ def frontend_client(config, tmp_path):
     (frontend_dir / "_app" / "version.json").write_text('{"version": "1"}')
     (frontend_dir / "robots.txt").write_text("User-agent: *")
     (frontend_dir / "_app" / "app.js").write_text("console.log('app')")
-    return TestClient(create_app(replace(config, frontend_dir=frontend_dir)))
+    app = create_app(replace(config, frontend_dir=frontend_dir), start_worker=False)
+    with TestClient(app) as client:
+        yield client
 
 
 def test_root_serves_the_app(frontend_client):

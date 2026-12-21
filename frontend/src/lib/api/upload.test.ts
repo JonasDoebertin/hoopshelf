@@ -53,7 +53,7 @@ const file = new File(['zip'], 'Herbst & Blätter.zip');
 describe('uploadZip', () => {
 	beforeEach(() => {
 		vi.stubGlobal('XMLHttpRequest', FakeRequest);
-		vi.stubGlobal('location', { pathname: '/' });
+		vi.stubGlobal('location', { pathname: '/upload', search: '', hash: '' });
 		vi.mocked(goto).mockClear();
 	});
 
@@ -96,10 +96,13 @@ describe('uploadZip', () => {
 
 	it('sends the browser to the sign-in page on a 401', async () => {
 		const answer = uploadZip(file, () => {});
-		FakeRequest.last.answer(401, { error: { code: 'not_signed_in', params: {} } });
+		FakeRequest.last.answer(401, { error: { code: 'sign_in_required', params: {} } });
 
-		await expect(answer).rejects.toMatchObject({ code: 'not_signed_in', params: {} });
-		expect(goto).toHaveBeenCalledWith('/sign-in');
+		await expect(answer).rejects.toMatchObject({ code: 'sign_in_required', params: {} });
+		expect(goto).toHaveBeenCalledWith('/sign-in?next=/upload', {
+			replace: true,
+			refreshAll: true
+		});
 	});
 
 	it('rejects as a lost connection on a network error', async () => {

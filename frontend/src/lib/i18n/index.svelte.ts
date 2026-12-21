@@ -3,7 +3,7 @@ type Entry = string | PluralEntry;
 type Catalog = Record<string, Entry>;
 type Params = Record<string, string | number>;
 
-const FALLBACK_LOCALE = 'en';
+export const FALLBACK_LOCALE = 'en';
 
 const files = import.meta.glob<Record<string, Entry>>('./*.json', {
 	eager: true,

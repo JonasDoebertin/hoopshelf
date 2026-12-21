@@ -5,16 +5,46 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
 
 from hoopshelf.db.patterns import DESIGN_COMMENT_MAX_LENGTH, DESIGN_NAME_MAX_LENGTH
 from hoopshelf.db.taxonomy import TAG_NAME_MAX_LENGTH, normalize_name
+from hoopshelf.settings.formats import PREFERRED_FORMAT_CHOICES
 
 PATTERN_TITLE_MAX_LENGTH = 200
 PATTERN_NOTES_MAX_LENGTH = 20_000
+
+PreferredFormatCode = Literal[*(code for code, _ in PREFERRED_FORMAT_CHOICES)]
 
 
 class SessionOut(BaseModel):
     password_required: bool
     signed_in: bool
+    password_source: Literal["env", "settings"] | None
     language: str
     version: str
+
+
+class PreferredFormatChoice(BaseModel):
+    code: PreferredFormatCode
+    machines: str
+
+
+class PasswordStatus(BaseModel):
+    set: bool
+    locked_by_env: bool
+
+
+class AiSettingsOut(BaseModel):
+    enabled: bool
+    endpoint_url: str | None
+    api_key_set: bool
+    api_key_last4: str | None
+    extra_params: dict[str, Any] | None
+
+
+class SettingsOut(BaseModel):
+    preferred_format: PreferredFormatCode
+    preferred_format_choices: list[PreferredFormatChoice]
+    language: str
+    password: PasswordStatus
+    ai: AiSettingsOut
 
 
 class LibrarySummary(BaseModel):

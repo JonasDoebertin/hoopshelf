@@ -44,7 +44,16 @@ type Fixtures = {
 
 type UploadJob = { id: string; state: string; pattern_id: number | null };
 
-async function uploadThroughApi(request: APIRequestContext, zip: string, filename: string) {
+/** Builds the sample ZIP of a backend scenario at the given path. */
+export async function buildSampleZip(name: string, file: string): Promise<void> {
+	await mkdir(dirname(file), { recursive: true });
+	await run('uv', ['run', '--project', backendDir, 'python', '-m', 'tests.builders', name, file], {
+		cwd: backendDir
+	});
+}
+
+/** Uploads a ZIP through the API, waits until it is a pattern and answers its id. */
+export async function uploadThroughApi(request: APIRequestContext, zip: string, filename: string) {
 	const accepted = await request.post(`/api/uploads?filename=${encodeURIComponent(filename)}`, {
 		headers: REQUEST_HEADERS,
 		data: await readFile(zip)
@@ -70,14 +79,7 @@ export const test = base.extend<Fixtures>({
 	sampleZip: async ({}, use, testInfo) => {
 		await use(async (name, fileName = `${name}.zip`) => {
 			const file = testInfo.outputPath(name, fileName);
-			await mkdir(dirname(file), { recursive: true });
-			await run(
-				'uv',
-				['run', '--project', backendDir, 'python', '-m', 'tests.builders', name, file],
-				{
-					cwd: backendDir
-				}
-			);
+			await buildSampleZip(name, file);
 			return file;
 		});
 	},
@@ -126,11 +128,11 @@ export const test = base.extend<Fixtures>({
 	},
 	setPreferredFormat: async ({ request }, use) => {
 		await use(async (format) => {
-			const response = await request.post('/api/testing/settings', {
+			const response = await request.patch('/api/settings', {
 				headers: REQUEST_HEADERS,
 				data: { preferred_format: format }
 			});
-			expect(response.status(), await response.text()).toBe(204);
+			expect(response.status(), await response.text()).toBe(200);
 		});
 	},
 	seedLibrary: async ({ request, sampleZip }, use) => {

@@ -51,7 +51,7 @@
 		class:wide
 		class:touch-target={size === 'sm'}
 		{href}
-		download={download || undefined}
+		download={download ? '' : undefined}
 		{onclick}
 	>
 		{@render content()}
@@ -99,7 +99,7 @@
 	}
 
 	.md {
-		height: 44px;
+		height: var(--button-height, 44px);
 		padding: 0 18px;
 		font-size: 15px;
 	}

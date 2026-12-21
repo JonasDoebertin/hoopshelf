@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiFailure, type PatternUpdate } from '#lib/api/editing.js';
+import { type PatternUpdate } from '#lib/api/editing.js';
+import { ApiFailure } from '#lib/api/failure.js';
 import type { PatternDetail } from '#lib/api/patterns.js';
 import type { components } from '#lib/api/schema.js';
 import { createEditor, TEXT_PAUSE_MS, type EditorClient } from './editor.svelte.js';
@@ -108,6 +109,7 @@ function fakeClient(overrides: Partial<EditorClient> = {}) {
 }
 
 const busy = new ApiFailure({ error: { code: 'pattern_busy', params: {} } }, 409);
+const signInRequired = new ApiFailure({ error: { code: 'sign_in_required', params: {} } }, 401);
 
 describe('editor store', () => {
 	beforeEach(() => {
@@ -202,6 +204,57 @@ describe('editor store', () => {
 				tone: 'danger'
 			})
 		]);
+	});
+
+	it('leaves a change turned away for a sign-in to the sign-in page to explain', async () => {
+		const client = fakeClient({ updatePattern: vi.fn(() => Promise.reject(signInRequired)) });
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.setTitle('Autumn');
+		const flushed = await editor.flush();
+
+		expect(flushed).toBe(false);
+		expect(editor.title).toBe('Autumn');
+		expect(toasts.items).toEqual([]);
+		createEditor(autumnLeaves, fakeClient());
+	});
+
+	it('hands what is not stored over to the editor she opens after signing in', async () => {
+		const client = fakeClient({ updatePattern: vi.fn(() => Promise.reject(signInRequired)) });
+		const editor = createEditor(autumnLeaves, client);
+		editor.setTitle('Autumn');
+		await editor.flush();
+		editor.setNotes('Linen');
+		editor.setTags(['towel', 'gift']);
+
+		editor.handOverUnsavedChanges();
+		await vi.advanceTimersByTimeAsync(TEXT_PAUSE_MS);
+		expect(client.updatePattern).toHaveBeenCalledTimes(2);
+
+		const signedInClient = fakeClient();
+		const resumed = createEditor(autumnLeaves, signedInClient);
+		expect(resumed.title).toBe('Autumn');
+		expect(resumed.notes).toBe('Linen');
+		expect(resumed.tags).toEqual(['towel', 'gift']);
+		await resumed.flush();
+
+		expect(signedInClient.updatePattern).toHaveBeenCalledWith(1, { title: 'Autumn' });
+		expect(signedInClient.updatePattern).toHaveBeenCalledWith(1, { notes: 'Linen' });
+		expect(signedInClient.updatePattern).toHaveBeenCalledWith(1, { tags: ['towel', 'gift'] });
+		expect(resumed.hasUnsavedChanges).toBe(false);
+	});
+
+	it('hands changes over once and only to the same pattern', () => {
+		const editor = createEditor(autumnLeaves, fakeClient());
+		editor.setTitle('Autumn');
+		editor.handOverUnsavedChanges();
+
+		const otherPattern = createEditor({ ...autumnLeaves, id: 2 }, fakeClient());
+		const samePatternLater = createEditor(autumnLeaves, fakeClient());
+
+		expect(otherPattern.title).toBe('Autumn Leaves Set');
+		expect(samePatternLater.title).toBe('Autumn Leaves Set');
+		expect(samePatternLater.hasUnsavedChanges).toBe(false);
 	});
 
 	it('does not send a field again while its request is still on the way', async () => {
