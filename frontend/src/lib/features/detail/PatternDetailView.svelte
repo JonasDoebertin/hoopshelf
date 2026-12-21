@@ -74,14 +74,14 @@
 
 <article class="pattern-detail" aria-labelledby="{headingIds}-title">
 	<nav class="breadcrumb" aria-label={t('detail.breadcrumb')}>
-		<a class="crumb" href={resolve('/')} onclick={goBack}>
+		<a class="crumb touch-target" href={resolve('/')} onclick={goBack}>
 			<ArrowLeft size={16} aria-hidden="true" />
 			{t('nav.library')}
 		</a>
 		{#if pattern.category && categoryHref}
 			<span class="separator" aria-hidden="true">/</span>
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- libraryHref adds a query to a resolved path -->
-			<a class="crumb" href={categoryHref}>{pattern.category.name}</a>
+			<a class="crumb touch-target" href={categoryHref}>{pattern.category.name}</a>
 		{/if}
 	</nav>
 

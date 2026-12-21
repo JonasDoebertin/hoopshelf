@@ -79,7 +79,7 @@
 				{#each views as { value, label } (value)}
 					<button
 						type="button"
-						class="segment"
+						class="segment touch-target"
 						class:active={view === value}
 						aria-pressed={view === value}
 						onclick={() => choose(value)}
@@ -270,16 +270,22 @@
 		min-width: 0;
 	}
 
-	.name,
 	.size {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
+	/* Long design names often share a prefix, so the end of a name stays readable on two lines. */
 	.name {
+		display: -webkit-box;
+		overflow: hidden;
+		overflow-wrap: anywhere;
 		color: var(--text);
 		font: 600 14px/1.3 var(--font-body);
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
 	}
 
 	.size {
