@@ -12,9 +12,11 @@ from hoopshelf.api.schemas import PatternDetail, PatternList, PatternUpdate
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import fail_job, list_active_jobs_of_pattern
 from hoopshelf.db.patterns import (
+    add_folder_tombstone,
     delete_pattern_rows,
     get_pattern,
     image_belongs_to,
+    remove_folder_tombstone,
     update_pattern,
 )
 from hoopshelf.db.taxonomy import get_category, set_pattern_tags
@@ -106,10 +108,17 @@ def delete_pattern(
 ) -> Response:
     with transaction(conn):
         pattern = _existing_pattern(conn, pattern_id)
-        for job in list_active_jobs_of_pattern(conn, pattern_id):
+        folder_name = pattern["folder_name"]
+        active_jobs = list_active_jobs_of_pattern(conn, pattern_id)
+        for job in active_jobs:
             fail_job(conn, job.id, "discarded")
         delete_pattern_rows(conn, pattern_id)
-    _remove_from_disk(request.app.state.paths, pattern["folder_name"], pattern_id)
+        if is_plain_component(folder_name):
+            add_folder_tombstone(conn, folder_name)
+    removed = _remove_from_disk(request.app.state.paths, folder_name, pattern_id)
+    if removed and not active_jobs and is_plain_component(folder_name):
+        with transaction(conn):
+            remove_folder_tombstone(conn, folder_name)
     return Response(status_code=204)
 
 
@@ -165,7 +174,8 @@ def _set_tags(conn: sqlite3.Connection, pattern_id: int, tags: list[str]) -> Non
         ) from None
 
 
-def _remove_from_disk(paths: Paths, folder_name: str, pattern_id: int) -> None:
+def _remove_from_disk(paths: Paths, folder_name: str, pattern_id: int) -> bool:
+    """Remove the folder and previews of a deleted pattern; returns whether that worked."""
     try:
         if is_plain_component(folder_name):
             delete_pattern_folder(paths, folder_name, pattern_id)
@@ -177,3 +187,5 @@ def _remove_from_disk(paths: Paths, folder_name: str, pattern_id: int) -> None:
             pattern_id,
             exc_info=True,
         )
+        return False
+    return True

@@ -200,6 +200,19 @@ def delete_pattern_rows(conn: sqlite3.Connection, pattern_id: int) -> None:
     delete_unused_tags(conn)
 
 
+def add_folder_tombstone(conn: sqlite3.Connection, folder_name: str) -> None:
+    """Record that the library folder belongs to a deleted pattern and may be removed."""
+    conn.execute("INSERT OR IGNORE INTO deleted_folders (folder_name) VALUES (?)", (folder_name,))
+
+
+def remove_folder_tombstone(conn: sqlite3.Connection, folder_name: str) -> None:
+    conn.execute("DELETE FROM deleted_folders WHERE folder_name = ?", (folder_name,))
+
+
+def list_folder_tombstones(conn: sqlite3.Connection) -> list[str]:
+    return [row[0] for row in conn.execute("SELECT folder_name FROM deleted_folders")]
+
+
 def choose_default_cover(conn: sqlite3.Connection, pattern_id: int) -> int | None:
     """The first photo in path order, else the first stitch preview in design order."""
     photos = conn.execute(

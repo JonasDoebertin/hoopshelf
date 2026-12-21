@@ -15,7 +15,15 @@ from hoopshelf.paths import INTERNAL_DIR_NAME, Paths
 
 router = APIRouter(prefix="/api/testing")
 
-LIBRARY_TABLES = ("patterns", "categories", "tags", "jobs", "settings", "pattern_search")
+LIBRARY_TABLES = (
+    "patterns",
+    "categories",
+    "tags",
+    "jobs",
+    "settings",
+    "pattern_search",
+    "deleted_folders",
+)
 
 
 @router.post("/reset", status_code=204, include_in_schema=False)

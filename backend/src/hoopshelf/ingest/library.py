@@ -5,6 +5,7 @@ import shutil
 import sqlite3
 from pathlib import Path
 
+from hoopshelf.db.patterns import list_folder_tombstones, remove_folder_tombstone
 from hoopshelf.paths import Paths
 
 MAX_TITLE_PART_LENGTH = 80
@@ -16,9 +17,7 @@ _FORBIDDEN_CHARACTERS = re.compile(r'[/\\:*?"<>|\x00-\x1f\x7f]')
 _WHITESPACE = re.compile(r"\s+")
 _PADDING = " ."
 _PART_SUFFIX = ".zip.part"
-_PATTERN_ID_SUFFIX = re.compile(r" \(([0-9]+)\)\Z")
 _PREVIEWS_FOLDER_NAME = re.compile(r"[0-9]+")
-_PATTERN_FOLDER_ENTRIES = frozenset({"original", "files"})
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +68,7 @@ def reconcile_folders(paths: Paths, conn: sqlite3.Connection) -> None:
     _relink_moved_folders(paths, conn)
     unfinished = _finish_staging_of_patterns(paths, conn)
     _remove_orphaned_staging(paths, conn, keep=unfinished)
-    _remove_folders_of_deleted_patterns(paths, conn)
+    _remove_tombstoned_folders(paths, conn)
     _remove_previews_of_deleted_patterns(paths, conn)
 
 
@@ -172,24 +171,20 @@ def _remove_orphaned_staging(paths: Paths, conn: sqlite3.Connection, keep: set[s
             entry.unlink()
 
 
-def _remove_folders_of_deleted_patterns(paths: Paths, conn: sqlite3.Connection) -> None:
-    """Remove library folders a deletion left behind when it stopped after its commit.
-
-    A folder only counts as left behind when its name carries the id of a pattern that
-    existed and was deleted, and it holds nothing but what Hoopshelf put there.
-    """
-    existing_ids = _pattern_ids(conn)
-    highest_used_id = _highest_used_pattern_id(conn)
-    for entry in paths.library_dir.iterdir():
-        match = _PATTERN_ID_SUFFIX.search(entry.name)
-        if match is None or entry.name.startswith(".") or entry.is_symlink() or not entry.is_dir():
-            continue
-        pattern_id = int(match.group(1))
-        if pattern_id in existing_ids or pattern_id > highest_used_id:
-            continue
-        if {child.name for child in entry.iterdir()} <= _PATTERN_FOLDER_ENTRIES:
-            logger.info("Removing folder %r of deleted pattern %d", entry.name, pattern_id)
-            shutil.rmtree(entry)
+def _remove_tombstoned_folders(paths: Paths, conn: sqlite3.Connection) -> None:
+    """Remove the folders of deleted patterns that a deletion could not remove itself."""
+    named_by_patterns = {name for (name,) in conn.execute("SELECT folder_name FROM patterns")}
+    for folder_name in list_folder_tombstones(conn):
+        if (
+            folder_name in named_by_patterns
+            or not is_plain_component(folder_name)
+            or paths.pattern_dir(folder_name).is_symlink()
+        ):
+            logger.warning("Kept folder %r although it belongs to a deleted pattern", folder_name)
+        elif paths.pattern_dir(folder_name).is_dir():
+            logger.info("Removing folder %r of a deleted pattern", folder_name)
+            shutil.rmtree(paths.pattern_dir(folder_name))
+        remove_folder_tombstone(conn, folder_name)
 
 
 def _remove_previews_of_deleted_patterns(paths: Paths, conn: sqlite3.Connection) -> None:
@@ -208,11 +203,6 @@ def _remove_previews_of_deleted_patterns(paths: Paths, conn: sqlite3.Connection)
 
 def _pattern_ids(conn: sqlite3.Connection) -> set[int]:
     return {pattern_id for (pattern_id,) in conn.execute("SELECT id FROM patterns")}
-
-
-def _highest_used_pattern_id(conn: sqlite3.Connection) -> int:
-    row = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'patterns'").fetchone()
-    return 0 if row is None else row[0]
 
 
 def _job_id_of_staged_entry(name: str) -> str:

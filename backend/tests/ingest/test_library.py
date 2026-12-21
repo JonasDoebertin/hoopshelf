@@ -5,6 +5,7 @@ import stat
 import pytest
 
 from hoopshelf.db.connection import transaction
+from hoopshelf.db.patterns import add_folder_tombstone
 from hoopshelf.ingest.library import (
     delete_pattern_folder,
     finalize_pattern_folder,
@@ -345,18 +346,6 @@ def test_staged_job_ids_name_jobs_with_a_staged_zip_or_unpacked_files(paths):
     assert staged_job_ids(paths) == {"zipped", "unpacked"}
 
 
-def make_pattern_folder(paths, folder_name, entries=("original", "files")):
-    for entry in entries:
-        (paths.pattern_dir(folder_name) / entry).mkdir(parents=True)
-
-
-def deleted_pattern_id(conn):
-    with transaction(conn):
-        pattern_id = insert_pattern(conn, "Deleted (0)")
-        conn.execute("DELETE FROM patterns WHERE id = ?", (pattern_id,))
-    return pattern_id
-
-
 def test_reconcile_removes_previews_of_patterns_that_no_longer_exist(paths, conn):
     with transaction(conn):
         kept = insert_pattern(conn, "Set (1)")
@@ -371,37 +360,76 @@ def test_reconcile_removes_previews_of_patterns_that_no_longer_exist(paths, conn
     )
 
 
-def test_reconcile_removes_the_folder_of_a_deleted_pattern(paths, conn):
-    pattern_id = deleted_pattern_id(conn)
-    make_pattern_folder(paths, f"Deleted ({pattern_id})")
-
-    reconcile_folders(paths, conn)
-
-    assert not paths.pattern_dir(f"Deleted ({pattern_id})").exists()
+def make_pattern_folder(paths, folder_name):
+    for entry in ("original", "files"):
+        (paths.pattern_dir(folder_name) / entry).mkdir(parents=True)
 
 
-@pytest.mark.parametrize(
-    ("make_folder", "reason"),
-    [
-        (lambda paths, pid: make_pattern_folder(paths, f"Kept ({pid})"), "row exists"),
-        (lambda paths, pid: make_pattern_folder(paths, f"Kept ({pid + 1})"), "id never used"),
-        (lambda paths, pid: make_pattern_folder(paths, "Kept"), "no id suffix"),
-        (lambda paths, pid: make_pattern_folder(paths, f".Kept ({pid - 1})"), "hidden"),
-        (
-            lambda paths, pid: make_pattern_folder(
-                paths, f"Kept ({pid - 1})", ("original", "files", "mine")
-            ),
-            "foreign content",
-        ),
-    ],
-)
-def test_reconcile_keeps_folders_it_cannot_prove_orphaned(paths, conn, make_folder, reason):
-    deleted_pattern_id(conn)
+def tombstone(conn, folder_name):
     with transaction(conn):
-        pattern_id = insert_pattern(conn, "Kept (0)")
-    make_folder(paths, pattern_id)
-    before = sorted(entry.name for entry in paths.library_dir.iterdir())
+        add_folder_tombstone(conn, folder_name)
+
+
+def tombstones(conn):
+    return [row[0] for row in conn.execute("SELECT folder_name FROM deleted_folders")]
+
+
+def test_reconcile_removes_a_tombstoned_folder_and_its_tombstone(paths, conn):
+    make_pattern_folder(paths, "Deleted (4)")
+    tombstone(conn, "Deleted (4)")
 
     reconcile_folders(paths, conn)
 
-    assert sorted(entry.name for entry in paths.library_dir.iterdir()) == before, reason
+    assert not paths.pattern_dir("Deleted (4)").exists()
+    assert tombstones(conn) == []
+
+
+def test_reconcile_forgets_a_tombstone_whose_folder_is_gone(paths, conn):
+    tombstone(conn, "Deleted (4)")
+
+    reconcile_folders(paths, conn)
+
+    assert tombstones(conn) == []
+
+
+def test_reconcile_keeps_a_folder_without_tombstone_even_without_a_pattern(paths, conn):
+    make_pattern_folder(paths, "Old library (4)")
+
+    reconcile_folders(paths, conn)
+
+    assert paths.pattern_dir("Old library (4)").is_dir()
+
+
+def test_reconcile_keeps_a_tombstoned_folder_a_pattern_still_names(paths, conn, caplog):
+    with transaction(conn):
+        insert_pattern(conn, "Live (1)")
+    make_pattern_folder(paths, "Live (1)")
+    tombstone(conn, "Live (1)")
+
+    reconcile_folders(paths, conn)
+
+    assert paths.pattern_dir("Live (1)").is_dir()
+    assert tombstones(conn) == []
+    assert "Live (1)" in caplog.text
+
+
+@pytest.mark.parametrize("folder_name", [".hoopshelf", "a/b", ".."])
+def test_reconcile_refuses_tombstones_that_are_not_a_plain_name(paths, conn, folder_name):
+    tombstone(conn, folder_name)
+
+    reconcile_folders(paths, conn)
+
+    assert paths.incoming_dir.is_dir()
+    assert tombstones(conn) == []
+
+
+def test_reconcile_does_not_follow_a_tombstoned_symlink(paths, conn, tmp_path):
+    target = tmp_path / "elsewhere"
+    (target / "original").mkdir(parents=True)
+    paths.pattern_dir("Linked (4)").symlink_to(target, target_is_directory=True)
+    tombstone(conn, "Linked (4)")
+
+    reconcile_folders(paths, conn)
+
+    assert (target / "original").is_dir()
+    assert paths.pattern_dir("Linked (4)").is_symlink()

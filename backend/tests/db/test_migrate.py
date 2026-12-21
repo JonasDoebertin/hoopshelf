@@ -19,10 +19,11 @@ EXPECTED_TABLES = {
     "images",
     "jobs",
     "pattern_search",
+    "deleted_folders",
 }
 
 
-NEWEST_VERSION = 2
+NEWEST_VERSION = 3
 
 
 def test_migrate_applies_every_migration_and_is_idempotent(tmp_path):

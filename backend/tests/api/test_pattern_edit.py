@@ -438,16 +438,47 @@ def test_deleting_while_previews_are_drawn_stops_the_job_and_startup_clears_what
     assert not paths.pattern_previews_dir(pattern_id).exists()
 
 
-def test_startup_clears_the_folder_a_deletion_left_behind(client, conn_for_client, paths, fox):
-    folder_name = row_of(conn_for_client, fox)["folder_name"]
-    kept = paths.library_dir / "kept"
-    paths.pattern_dir(folder_name).rename(kept)
+def tombstones(conn):
+    return [row[0] for row in conn.execute("SELECT folder_name FROM deleted_folders")]
+
+
+def test_deleting_leaves_no_tombstone_once_the_folder_is_gone(client, conn_for_client, fox):
     client.delete(f"/api/patterns/{fox}")
-    kept.rename(paths.pattern_dir(folder_name))
 
+    assert tombstones(conn_for_client) == []
+
+
+def test_startup_clears_the_folder_a_failed_removal_left_behind(
+    client, conn_for_client, paths, fox, monkeypatch
+):
+    folder_name = row_of(conn_for_client, fox)["folder_name"]
+
+    def fail(*args):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr("hoopshelf.api.patterns.delete_pattern_folder", fail)
+
+    assert client.delete(f"/api/patterns/{fox}").status_code == 204
+    assert tombstones(conn_for_client) == [folder_name]
+    assert paths.pattern_dir(folder_name).is_dir()
     prepare_storage(paths)
-
     assert not paths.pattern_dir(folder_name).exists()
+    assert tombstones(conn_for_client) == []
+
+
+def test_deleting_during_a_job_keeps_the_tombstone_for_files_the_job_still_moves(
+    client, conn_for_client, paths, fox
+):
+    start_job_for(conn_for_client, fox)
+    folder_name = row_of(conn_for_client, fox)["folder_name"]
+
+    client.delete(f"/api/patterns/{fox}")
+    paths.pattern_original_dir(folder_name).mkdir(parents=True)
+
+    assert tombstones(conn_for_client) == [folder_name]
+    prepare_storage(paths)
+    assert not paths.pattern_dir(folder_name).exists()
+    assert tombstones(conn_for_client) == []
 
 
 def test_cover_chosen_while_previews_are_drawn_stays_after_the_job(
