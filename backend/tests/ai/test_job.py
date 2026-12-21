@@ -1,6 +1,9 @@
 import io
 import json
 import sqlite3
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from uuid import uuid4
 
 import httpx2
@@ -15,6 +18,7 @@ from hoopshelf.db.jobs import create_job, get_job
 from hoopshelf.db.patterns import list_designs, list_images, path_order_key
 from hoopshelf.settings.store import Settings, save_settings
 from tests.ai.fake_service import DEFAULT_SUGGESTION, chat_completion, closed_port_url
+from tests.builders.scenarios import SCENARIOS
 
 ENDPOINT = "https://ai.example.test/v1/chat/completions"
 AI_SETTINGS = {
@@ -68,6 +72,29 @@ def running_job(conn_for_client, autumn):
     return get_job(conn_for_client, queue_suggestion_job(conn_for_client, autumn))
 
 
+def upload_zip(client, tmp_path, scenario: str = "autumn_leaves") -> dict:
+    zip_path = SCENARIOS[scenario](tmp_path / f"{scenario}.zip")
+    response = client.post(
+        "/api/uploads", params={"filename": zip_path.name}, content=zip_path.read_bytes()
+    )
+    assert response.status_code == 202, response.json()
+    return response.json()["job"]
+
+
+@contextmanager
+def service_holding_its_answer(client, ai_service) -> Iterator[None]:
+    """Run the queued jobs while the AI service keeps its answer back inside the block."""
+    ai_service.hold()
+    worker = threading.Thread(target=client.app.state.worker.run_pending)
+    worker.start()
+    assert ai_service.received.wait(10), "the AI service was not asked"
+    try:
+        yield
+    finally:
+        ai_service.release()
+        worker.join(30)
+
+
 def run_step(conn, paths, settings, job, pattern_id, transport) -> None:
     run_suggestion_step(conn, paths, settings, job, pattern_id, transport=transport)
 
@@ -106,6 +133,24 @@ class TestCollectRequest:
         assert request.categories == ("Flowers",)
         assert request.tags == ("leaf",)
         assert request.language == "de"
+
+    def test_the_most_used_tags_and_categories_come_first(
+        self, client, conn_for_client, paths, autumn, uploaded
+    ):
+        fox = uploaded("fox")
+        animals = client.post("/api/categories", json={"name": "Animals"}).json()["id"]
+        seasons = client.post("/api/categories", json={"name": "Seasons"}).json()["id"]
+        client.post("/api/categories", json={"name": "Aardvarks"})
+        client.patch(f"/api/patterns/{autumn}", json={"tags": ["zebra"], "category_id": seasons})
+        client.patch(
+            f"/api/patterns/{fox}", json={"tags": ["zebra", "apple"], "category_id": seasons}
+        )
+        client.patch(f"/api/patterns/{autumn}", json={"category_id": animals})
+
+        request = collect_request(conn_for_client, paths, Settings(), autumn)
+
+        assert request.tags == ("zebra", "apple")
+        assert request.categories == ("Animals", "Seasons", "Aardvarks")
 
     def test_takes_the_photo_first_then_stitch_previews_in_design_order(
         self, conn_for_client, paths, autumn
@@ -226,6 +271,40 @@ class TestRunSuggestionStep:
 
         assert step_states(conn_for_client, running_job.id) == {"ai_suggestions": "skipped"}
         assert stored_ai(conn_for_client, autumn) is None
+
+    @pytest.mark.parametrize("configured", [True, False])
+    def test_a_failing_step_update_is_logged_and_never_raised(
+        self,
+        conn_for_client,
+        paths,
+        ai_settings,
+        running_job,
+        autumn,
+        monkeypatch,
+        caplog,
+        configured,
+    ):
+        def locked(*args, **kwargs):
+            raise sqlite3.OperationalError("database is locked")
+
+        monkeypatch.setattr(ai_job, "set_step", locked)
+        settings = ai_settings if configured else Settings()
+
+        run_step(conn_for_client, paths, settings, running_job, autumn, answer())
+
+        assert "database is locked" in caplog.text
+
+    def test_a_job_discarded_before_the_step_keeps_no_active_step(
+        self, client, conn_for_client, paths, ai_settings, running_job, autumn
+    ):
+        assert client.delete(f"/api/patterns/{autumn}").status_code == 204
+
+        run_step(conn_for_client, paths, ai_settings, running_job, autumn, answer())
+
+        job = get_job(conn_for_client, running_job.id)
+        assert job.state == "failed"
+        assert job.error["code"] == "discarded"
+        assert "active" not in step_states(conn_for_client, running_job.id).values()
 
     def test_holds_no_write_lock_while_the_service_answers(
         self, conn_for_client, paths, config, ai_settings, running_job, autumn
@@ -376,6 +455,82 @@ class TestIngestWithAi:
         assert ai_service.requests == []
 
 
+class TestEditingWhileTheServiceAnswers:
+    """Waiting for suggestions does not make the pattern busy."""
+
+    def pattern_of(self, client, job: dict) -> int:
+        return client.get(f"/api/uploads/{job['id']}").json()["pattern_id"]
+
+    def test_a_title_edit_succeeds_and_drops_the_suggestion_it_equals(
+        self, client, ai_service, enable_ai, tmp_path
+    ):
+        ai_service.suggestion = {"title": "Fox in the forest", "category": "Animals", "tags": []}
+        enable_ai(ai_service.url)
+        job = upload_zip(client, tmp_path, "fox")
+
+        with service_holding_its_answer(client, ai_service):
+            pattern_id = self.pattern_of(client, job)
+            response = client.patch(
+                f"/api/patterns/{pattern_id}", json={"title": "Fox in the forest"}
+            )
+            assert response.status_code == 200, response.json()
+
+        assert client.get(f"/api/uploads/{job['id']}").json()["state"] == "done"
+        detail = client.get(f"/api/patterns/{pattern_id}").json()
+        assert detail["title"] == "Fox in the forest"
+        assert detail["ai"]["title"] is None
+        assert detail["ai"]["category"] == {"value": "Animals", "state": "pending"}
+
+    def test_saving_and_corrections_succeed(self, client, ai_service, enable_ai, tmp_path):
+        enable_ai(ai_service.url)
+        job = upload_zip(client, tmp_path, "fox")
+
+        with service_holding_its_answer(client, ai_service):
+            pattern_id = self.pattern_of(client, job)
+            [design] = client.get(f"/api/patterns/{pattern_id}").json()["designs"]
+            renamed = client.patch(f"/api/designs/{design['id']}", json={"name": "Fox"})
+            saved = client.patch(f"/api/patterns/{pattern_id}", json={"status": "saved"})
+            assert renamed.status_code == 200, renamed.json()
+            assert saved.status_code == 200, saved.json()
+
+        detail = client.get(f"/api/patterns/{pattern_id}").json()
+        assert detail["status"] == "saved"
+        assert detail["ai"]["status"] == "ready"
+
+    def test_accepting_a_title_suggestion_succeeds_while_asking_again(
+        self, client, ai_service, enable_ai, uploaded
+    ):
+        fox = uploaded("fox")
+        enable_ai(ai_service.url)
+        client.post(f"/api/patterns/{fox}/suggestions")
+        client.app.state.worker.run_pending()
+        client.post(f"/api/patterns/{fox}/suggestions")
+
+        with service_holding_its_answer(client, ai_service):
+            accepted = client.put(
+                f"/api/patterns/{fox}/suggestions/title", json={"state": "accepted"}
+            )
+            assert accepted.status_code == 200, accepted.json()
+
+        detail = client.get(f"/api/patterns/{fox}").json()
+        assert detail["title"] == DEFAULT_SUGGESTION["title"]
+        assert detail["ai"]["title"] is None
+
+    def test_deleting_the_pattern_discards_the_job(self, client, ai_service, enable_ai, tmp_path):
+        enable_ai(ai_service.url)
+        job = upload_zip(client, tmp_path, "fox")
+
+        with service_holding_its_answer(client, ai_service):
+            pattern_id = self.pattern_of(client, job)
+            assert client.delete(f"/api/patterns/{pattern_id}").status_code == 204
+
+        job = client.get(f"/api/uploads/{job['id']}").json()
+        assert job["state"] == "failed"
+        assert job["error"]["code"] == "discarded"
+        assert "active" not in {step["state"] for step in job["steps"]}
+        assert client.get(f"/api/patterns/{pattern_id}").status_code == 404
+
+
 class TestAskAgain:
     @pytest.fixture
     def fox(self, uploaded):
@@ -453,6 +608,32 @@ class TestAskAgain:
 
         assert second.status_code == 202
         assert second.json()["id"] == first["id"]
+
+    def test_an_ingest_still_waiting_for_suggestions_counts_as_the_request(
+        self, client, tmp_path, ai_service, enable_ai
+    ):
+        enable_ai(ai_service.url)
+        ingest = upload_zip(client, tmp_path, "fox")
+        with service_holding_its_answer(client, ai_service):
+            pattern_id = client.get(f"/api/uploads/{ingest['id']}").json()["pattern_id"]
+            response = self.ask(client, pattern_id)
+
+        assert response.status_code == 202
+        assert response.json()["id"] == ingest["id"]
+        assert len(ai_service.requests) == 1
+
+    def test_after_the_ingest_a_new_request_is_queued(
+        self, client, tmp_path, ai_service, enable_ai
+    ):
+        enable_ai(ai_service.url)
+        ingest = upload_zip(client, tmp_path, "fox")
+        client.app.state.worker.run_pending()
+        pattern_id = client.get(f"/api/uploads/{ingest['id']}").json()["pattern_id"]
+
+        response = self.ask(client, pattern_id)
+
+        assert response.json()["id"] != ingest["id"]
+        assert response.json()["kind"] == "ai_suggest"
 
     def test_without_a_configuration_it_is_refused(self, client, fox):
         response = self.ask(client, fox)

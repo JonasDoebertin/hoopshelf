@@ -11,6 +11,7 @@ from hoopshelf.db.jobs import (
     claim_next_job,
     fail_job,
     get_job,
+    is_pattern_busy,
     requeue_interrupted,
 )
 from hoopshelf.db.migrate import migrate
@@ -22,6 +23,7 @@ from hoopshelf.ingest.pipeline import make_ingest_handler
 from hoopshelf.jobs.worker import Worker
 from hoopshelf.paths import Paths
 from hoopshelf.search.index import reindex_pattern
+from hoopshelf.settings.store import save_settings
 from tests.builders.documents import pdf_bytes
 from tests.builders.embroidery import embroidery_bytes
 from tests.builders.scenarios import (
@@ -502,3 +504,43 @@ def test_abandoned_job_stops_before_its_next_write(paths, conn, tmp_path, monkey
 
     assert len(rendered) == 1
     assert list_images(conn, get_job(conn, job.id).pattern_id) == []
+
+
+def test_a_resumed_ingest_waiting_only_for_suggestions_is_busy_before_it_touches_files(
+    paths, conn, tmp_path, monkeypatch
+):
+    with transaction(conn):
+        save_settings(conn, {"ai_enabled": True, "ai_endpoint_url": "http://127.0.0.1:9/v1"})
+    staged = stage_upload(paths, conn, fox_zip(tmp_path / "fox.zip"))
+    with transaction(conn):
+        conn.execute(
+            "UPDATE jobs SET steps = json_insert(steps, '$[#]', json(?)) WHERE id = ?",
+            ('{"key": "ai_suggestions", "state": "pending", "detail": {}}', staged.id),
+        )
+
+    def crash(*args, **kwargs):
+        raise SimulatedCrash
+
+    with monkeypatch.context() as patch:
+        patch.setattr(pipeline, "run_suggestion_step", crash)
+        with transaction(conn):
+            claimed = claim_next_job(conn)
+        with pytest.raises(SimulatedCrash):
+            make_handler(paths)(conn, claimed)
+    pattern_id = get_job(conn, staged.id).pattern_id
+    busy_when_finalizing = []
+    finalize = pipeline.finalize_pattern_folder
+
+    def finalize_and_record(*args):
+        busy_when_finalizing.append(is_pattern_busy(conn, pattern_id))
+        finalize(*args)
+
+    monkeypatch.setattr(pipeline, "finalize_pattern_folder", finalize_and_record)
+    with transaction(conn):
+        requeue_interrupted(conn)
+        claimed = claim_next_job(conn)
+    assert not is_pattern_busy(conn, pattern_id)
+
+    make_handler(paths)(conn, claimed)
+
+    assert busy_when_finalizing == [True]

@@ -10,7 +10,7 @@ from hoopshelf.api.errors import ApiError
 from hoopshelf.api.presenters import present_pattern_detail, present_pattern_summaries
 from hoopshelf.api.schemas import PatternDetail, PatternList, PatternUpdate
 from hoopshelf.db.connection import transaction
-from hoopshelf.db.jobs import fail_job, list_active_jobs_of_pattern
+from hoopshelf.db.jobs import fail_job, is_pattern_busy, list_active_jobs_of_pattern
 from hoopshelf.db.patterns import (
     add_folder_tombstone,
     delete_pattern_rows,
@@ -156,7 +156,7 @@ def _check_update(
     conn: sqlite3.Connection, paths: Paths, pattern: sqlite3.Row, changes: dict
 ) -> None:
     pattern_id = pattern["id"]
-    if "status" in changes and list_active_jobs_of_pattern(conn, pattern_id):
+    if "status" in changes and is_pattern_busy(conn, pattern_id):
         raise ApiError(409, "pattern_busy")
     if "title" in changes and not can_rename_pattern_folder(
         conn, paths, pattern_id, pattern["folder_name"]

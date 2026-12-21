@@ -7,17 +7,16 @@ import httpx2
 from PIL import Image
 
 from hoopshelf.ai.client import AiConfig, AiError, request_suggestions
-from hoopshelf.ai.prompt import MAX_IMAGES, SuggestionRequest
+from hoopshelf.ai.prompt import MAX_CATEGORIES, MAX_IMAGES, MAX_TAGS, SuggestionRequest
 from hoopshelf.ai.suggestions import store_failure, store_suggestion
-from hoopshelf.db.connection import transaction
-from hoopshelf.db.jobs import Job, set_step
+from hoopshelf.db.connection import read_snapshot, transaction
+from hoopshelf.db.jobs import AI_STEP, Job, set_step
 from hoopshelf.db.patterns import get_pattern, list_designs, list_files, list_images, path_order_key
-from hoopshelf.db.taxonomy import list_categories, list_tag_names
+from hoopshelf.db.taxonomy import list_categories, suggest_tags
 from hoopshelf.jobs.worker import JobHandler
 from hoopshelf.paths import Paths
 from hoopshelf.settings.store import Settings, load_settings
 
-AI_STEP = "ai_suggestions"
 PROMPT_IMAGE_MAX_PX = 768
 PROMPT_JPEG_QUALITY = 85
 INSTRUCTION_SEPARATOR = "\n\n"
@@ -42,6 +41,11 @@ def ai_config_from(settings: Settings) -> AiConfig | None:
 def collect_request(
     conn: sqlite3.Connection, paths: Paths, settings: Settings, pattern_id: int
 ) -> SuggestionRequest:
+    """Everything the AI service is told about the pattern and the library.
+
+    The caller reads it inside one `read_snapshot`, so the rows fit together.
+    Categories and tags come most used first, so the least used ones are left out.
+    """
     pattern = get_pattern(conn, pattern_id)
     if pattern is None:
         raise PatternGone(pattern_id)
@@ -57,9 +61,9 @@ def collect_request(
             for file in files
             if file["kind"] == "instruction" and file["extracted_text"]
         ),
-        categories=tuple(row["name"] for row in list_categories(conn)),
-        tags=tuple(list_tag_names(conn)),
-        images_jpeg=_prompt_images(conn, paths, pattern_id),
+        categories=_most_used_categories(conn),
+        tags=tuple(row["name"] for row in suggest_tags(conn, "", MAX_TAGS)),
+        images_jpeg=_prompt_images(conn, paths, pattern_id, files),
         language=settings.language,
     )
 
@@ -76,14 +80,16 @@ def run_suggestion_step(
     """Ask the AI service and store its answer; a failure is recorded, never raised.
 
     No transaction is open while the service answers, so the library stays writable.
+    A step of a job that is no longer running is left as it is.
     """
-    config = ai_config_from(settings)
-    if config is None:
-        _set_step(conn, job, "skipped")
-        return
-    _set_step(conn, job, "active")
     try:
-        request = collect_request(conn, paths, settings, pattern_id)
+        config = ai_config_from(settings)
+        if config is None:
+            _set_step(conn, job, "skipped")
+            return
+        _set_step(conn, job, "active")
+        with read_snapshot(conn):
+            request = collect_request(conn, paths, settings, pattern_id)
         suggestion = request_suggestions(config, request, transport=transport)
         with transaction(conn):
             store_suggestion(conn, pattern_id, suggestion)
@@ -119,10 +125,17 @@ def _record_failure(conn: sqlite3.Connection, job: Job, pattern_id: int, code: s
         logger.exception("The failed suggestions for pattern %s could not be recorded", pattern_id)
 
 
-def _prompt_images(conn: sqlite3.Connection, paths: Paths, pattern_id: int) -> tuple[bytes, ...]:
+def _most_used_categories(conn: sqlite3.Connection) -> tuple[str, ...]:
+    by_use = sorted(list_categories(conn), key=lambda row: -row["pattern_count"])
+    return tuple(row["name"] for row in by_use[:MAX_CATEGORIES])
+
+
+def _prompt_images(
+    conn: sqlite3.Connection, paths: Paths, pattern_id: int, files: list[sqlite3.Row]
+) -> tuple[bytes, ...]:
     """Photos in path order, then stitch previews in design order, as small JPEGs."""
     images = list_images(conn, pattern_id)
-    stored_path_of_file = {file["id"]: file["stored_path"] for file in list_files(conn, pattern_id)}
+    stored_path_of_file = {file["id"]: file["stored_path"] for file in files}
     photos = sorted(
         (image for image in images if image["kind"] == "photo"),
         key=lambda image: path_order_key(stored_path_of_file[image["file_id"]]),

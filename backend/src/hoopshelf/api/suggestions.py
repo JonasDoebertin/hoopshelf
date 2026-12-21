@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request
 
-from hoopshelf.ai.job import AI_STEP, ai_config_from
+from hoopshelf.ai.job import ai_config_from
 from hoopshelf.ai.suggestions import (
     InvalidSuggestion,
     PatternBusy,
@@ -22,7 +22,7 @@ from hoopshelf.api.patterns import existing_pattern
 from hoopshelf.api.presenters import present_job, present_pattern_detail
 from hoopshelf.api.schemas import JobOut, PatternDetail, SuggestionUpdate, TagSuggestionsDismissal
 from hoopshelf.db.connection import transaction
-from hoopshelf.db.jobs import Job, create_job, list_active_jobs_of_pattern
+from hoopshelf.db.jobs import AI_STEP, Job, create_job, list_active_jobs_of_pattern
 from hoopshelf.db.patterns import get_pattern
 from hoopshelf.ingest.library import FolderNameTaken, rename_pattern_folder
 from hoopshelf.paths import Paths
@@ -37,9 +37,10 @@ router = APIRouter(prefix="/api/patterns/{pattern_id}/suggestions")
 def ask_for_suggestions(
     pattern_id: int, request: Request, conn: Annotated[sqlite3.Connection, Depends(get_db)]
 ) -> JobOut:
-    """Queues a job that asks the AI service again; one already waiting is returned instead.
+    """Queues a job that asks the AI service again.
 
-    The worker runs one job at a time, so the job waits for any other job of the pattern.
+    A job of the pattern that will still ask, an ingest included, is returned instead. The
+    worker runs one job at a time, so a new job waits for any other job of the pattern.
     """
     with transaction(conn):
         existing_pattern(conn, pattern_id)
@@ -58,9 +59,13 @@ def ask_for_suggestions(
 
 def _active_suggestion_job(conn: sqlite3.Connection, pattern_id: int) -> Job | None:
     return next(
-        (job for job in list_active_jobs_of_pattern(conn, pattern_id) if job.kind == AI_JOB_KIND),
+        (job for job in list_active_jobs_of_pattern(conn, pattern_id) if _will_ask(job)),
         None,
     )
+
+
+def _will_ask(job: Job) -> bool:
+    return any(step.key == AI_STEP and step.state in ("pending", "active") for step in job.steps)
 
 
 @router.put("/title", operation_id="set_title_suggestion_state", response_model=PatternDetail)

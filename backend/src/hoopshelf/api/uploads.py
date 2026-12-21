@@ -15,13 +15,14 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.requests import ClientDisconnect
 
-from hoopshelf.ai.job import AI_STEP, ai_config_from
+from hoopshelf.ai.job import ai_config_from
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
 from hoopshelf.api.presenters import present_job, present_pattern_summaries
 from hoopshelf.api.schemas import JobOut, UploadAccepted, UploadDuplicate, UploadList
 from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.jobs import (
+    AI_STEP,
     STEP_KEYS,
     create_job,
     find_active_job_by_zip,

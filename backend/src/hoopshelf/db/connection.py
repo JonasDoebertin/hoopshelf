@@ -23,6 +23,17 @@ def connect(db_file: Path) -> sqlite3.Connection:
 
 
 @contextmanager
+def read_snapshot(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    """Read several statements from one consistent state without taking the write lock."""
+    conn.execute("BEGIN DEFERRED")
+    try:
+        yield conn
+    finally:
+        with suppress(sqlite3.Error):
+            conn.execute("COMMIT")
+
+
+@contextmanager
 def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     """Run a block atomically. Routes and workers own the transaction; store and
     repository functions never begin one, so they compose inside a single `transaction(conn)`."""

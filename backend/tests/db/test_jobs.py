@@ -16,6 +16,7 @@ from hoopshelf.db.jobs import (
     find_active_job_by_zip,
     finish_job,
     get_job,
+    is_pattern_busy,
     list_active_jobs,
     requeue_interrupted,
     set_step,
@@ -239,3 +240,53 @@ def test_set_step_rejects_unknown_key(conn):
         claim_next_job(conn)
         with pytest.raises(ValueError):
             set_step(conn, job.id, "nonexistent", "done")
+
+
+class TestPatternBusy:
+    def job_of(self, conn, *, kind="ingest", steps=STEP_KEYS, done=(), claim=True):
+        with transaction(conn):
+            pattern_id = add_pattern(conn)
+            job = create_job(
+                conn,
+                job_id=uuid4().hex,
+                kind=kind,
+                step_keys=steps,
+                done_step_keys=done,
+                pattern_id=pattern_id,
+            )
+            if claim:
+                claim_next_job(conn)
+        return pattern_id, job
+
+    def test_an_idle_pattern_is_not_busy(self, conn):
+        with transaction(conn):
+            pattern_id = add_pattern(conn)
+
+        assert not is_pattern_busy(conn, pattern_id)
+
+    def test_an_ingest_that_still_draws_previews_is_busy(self, conn):
+        pattern_id, _ = self.job_of(conn, done=STEP_KEYS[:4])
+
+        assert is_pattern_busy(conn, pattern_id)
+
+    def test_an_ingest_waiting_only_for_suggestions_is_not_busy(self, conn):
+        pattern_id, _ = self.job_of(conn, done=STEP_KEYS[:5])
+
+        assert not is_pattern_busy(conn, pattern_id)
+
+    def test_a_queued_ingest_is_busy_because_a_resumed_run_redraws_previews(self, conn):
+        pattern_id, _ = self.job_of(conn, done=STEP_KEYS[:5], claim=False)
+
+        assert is_pattern_busy(conn, pattern_id)
+
+    def test_asking_for_suggestions_is_not_busy(self, conn):
+        pattern_id, _ = self.job_of(conn, kind="ai_suggest", steps=("ai_suggestions",))
+
+        assert not is_pattern_busy(conn, pattern_id)
+
+    def test_a_finished_ingest_is_not_busy(self, conn):
+        pattern_id, job = self.job_of(conn, done=STEP_KEYS[:5])
+        with transaction(conn):
+            finish_job(conn, job.id, {})
+
+        assert not is_pattern_busy(conn, pattern_id)

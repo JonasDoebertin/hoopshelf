@@ -14,6 +14,9 @@ def chat_completion(payload: dict) -> dict:
     return {"choices": [{"message": {"content": json.dumps(payload)}, "finish_reason": "stop"}]}
 
 
+HOLD_SECONDS = 10
+
+
 class FakeAiService:
     """An OpenAI-compatible endpoint on localhost that answers with a fixed suggestion."""
 
@@ -21,7 +24,9 @@ class FakeAiService:
         self.suggestion: dict = DEFAULT_SUGGESTION
         self.status = 200
         self.requests: list[dict] = []
-        self.on_request = lambda: None
+        self.holding = False
+        self.received = threading.Event()
+        self.released = threading.Event()
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler_class())
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
 
@@ -33,7 +38,15 @@ class FakeAiService:
     def start(self) -> None:
         self._thread.start()
 
+    def hold(self) -> None:
+        """Keep the next answers back until `release` is called."""
+        self.holding = True
+
+    def release(self) -> None:
+        self.released.set()
+
     def stop(self) -> None:
+        self.released.set()
         self._server.shutdown()
         self._server.server_close()
 
@@ -49,7 +62,9 @@ class FakeAiService:
                         "body": json.loads(self.rfile.read(length)),
                     }
                 )
-                service.on_request()
+                if service.holding:
+                    service.received.set()
+                    service.released.wait(HOLD_SECONDS)
                 body = json.dumps(chat_completion(service.suggestion)).encode()
                 self.send_response(service.status)
                 self.send_header("Content-Type", "application/json")

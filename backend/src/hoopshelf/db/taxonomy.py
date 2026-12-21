@@ -101,11 +101,6 @@ def list_pattern_tag_names(conn: sqlite3.Connection, pattern_id: int) -> list[st
     return [row["name"] for row in rows]
 
 
-def list_tag_names(conn: sqlite3.Connection) -> list[str]:
-    names = [row["name"] for row in conn.execute("SELECT name FROM tags")]
-    return sorted(names, key=_sort_key)
-
-
 def set_pattern_tags(conn: sqlite3.Connection, pattern_id: int, names: Sequence[str]) -> None:
     conn.execute("DELETE FROM pattern_tags WHERE pattern_id = ?", (pattern_id,))
     tag_ids: dict[str, int] = {}

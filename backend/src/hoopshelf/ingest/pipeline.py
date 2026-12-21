@@ -6,9 +6,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from hoopshelf.ai.job import AI_STEP, run_suggestion_step
+from hoopshelf.ai.job import run_suggestion_step
 from hoopshelf.db.connection import transaction
-from hoopshelf.db.jobs import Job, attach_pattern, ensure_running, set_step
+from hoopshelf.db.jobs import AI_STEP, Job, attach_pattern, ensure_running, set_step
 from hoopshelf.db.patterns import (
     choose_default_cover,
     delete_image,
@@ -233,6 +233,9 @@ class _IngestRun:
         return pattern_id, folder_name
 
     def _resume(self, pattern_id: int) -> None:
+        """Draw the previews again; the pattern counts as busy from the first write on."""
+        with self._writing():
+            self._set_step("drawing_previews", "pending")
         pattern = get_pattern(self._conn, pattern_id)
         finalize_pattern_folder(
             self._paths, self._job.id, pattern["folder_name"], pattern["zip_name"]

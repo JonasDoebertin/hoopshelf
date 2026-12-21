@@ -5,7 +5,7 @@ import shutil
 import sqlite3
 from pathlib import Path
 
-from hoopshelf.db.jobs import list_active_jobs_of_pattern
+from hoopshelf.db.jobs import is_pattern_busy
 from hoopshelf.db.patterns import list_folder_tombstones, remove_folder_tombstone
 from hoopshelf.paths import Paths
 
@@ -129,9 +129,7 @@ def can_rename_pattern_folder(
     conn: sqlite3.Connection, paths: Paths, pattern_id: int, folder_name: str
 ) -> bool:
     """A job of the pattern may still move its files, and an unfinished pattern has no folder."""
-    return not list_active_jobs_of_pattern(conn, pattern_id) and has_pattern_folder(
-        paths, folder_name
-    )
+    return not is_pattern_busy(conn, pattern_id) and has_pattern_folder(paths, folder_name)
 
 
 def _require_plain_component(name: str) -> None:

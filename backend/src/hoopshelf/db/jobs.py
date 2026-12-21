@@ -12,6 +12,8 @@ STEP_KEYS = (
     "drawing_previews",
     "ai_suggestions",
 )
+AI_STEP = "ai_suggestions"
+FINISHED_STEP_STATES = frozenset({"done", "skipped", "failed"})
 MAX_JOB_ATTEMPTS = 3
 
 
@@ -112,6 +114,24 @@ def list_active_jobs_of_pattern(conn: sqlite3.Connection, pattern_id: int) -> li
         (pattern_id,),
     ).fetchall()
     return [_to_job(row) for row in rows]
+
+
+def is_pattern_busy(conn: sqlite3.Connection, pattern_id: int) -> bool:
+    """Whether a job still works on the files, designs or previews of the pattern.
+
+    Waiting for AI suggestions does not count: that step only reads, and its answer is
+    compared with the values current when it is stored. A queued ingest counts, because a
+    resumed run draws the previews again.
+    """
+    return any(_holds_pattern(job) for job in list_active_jobs_of_pattern(conn, pattern_id))
+
+
+def _holds_pattern(job: Job) -> bool:
+    if job.kind == "ai_suggest":
+        return False
+    return job.state == "queued" or any(
+        step.state not in FINISHED_STEP_STATES for step in job.steps if step.key != AI_STEP
+    )
 
 
 def find_active_job_by_zip(conn: sqlite3.Connection, zip_sha256: str) -> Job | None:
