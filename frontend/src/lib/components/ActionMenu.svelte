@@ -6,6 +6,7 @@
 	import { tick, type Snippet } from 'svelte';
 	import { createAttachmentKey } from 'svelte/attachments';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
+	import Check from '@lucide/svelte/icons/check';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { ActionMenuItem } from './action-menu.js';
@@ -16,6 +17,8 @@
 		label?: string;
 		triggerVariant?: 'outlined' | 'plain';
 		align?: 'start' | 'end';
+		/** A menu that picks values marks the picked ones: one of them, or any number. */
+		selection?: 'single' | 'multiple';
 		/** Draws its own trigger: spread `props` on a button. */
 		trigger?: Snippet<[{ props: HTMLButtonAttributes; open: boolean }]>;
 	};
@@ -25,6 +28,7 @@
 		label,
 		triggerVariant = 'plain',
 		align = 'end',
+		selection,
 		trigger: customTrigger
 	}: Props = $props();
 
@@ -35,6 +39,9 @@
 	let itemElements = $state<HTMLElement[]>([]);
 
 	const accessibleLabel = $derived(label ?? t('actionMenu.label'));
+	const itemRole = $derived(
+		{ single: 'menuitemradio', multiple: 'menuitemcheckbox', none: 'menuitem' }[selection ?? 'none']
+	);
 
 	async function openAt(index: number) {
 		open = true;
@@ -137,7 +144,10 @@
 					{#if item.icon}
 						<item.icon class="icon" size={18} aria-hidden="true" />
 					{/if}
-					{item.label}
+					<span class="label">{item.label}</span>
+					{#if item.checked}
+						<Check class="check" size={18} aria-hidden="true" />
+					{/if}
 				{/snippet}
 				{#if item.href}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- download links point at the API, not at a route -->
@@ -160,7 +170,8 @@
 						type="button"
 						class="item"
 						class:danger={item.tone === 'danger'}
-						role="menuitem"
+						role={itemRole}
+						aria-checked={selection ? (item.checked ?? false) : undefined}
 						tabindex="-1"
 						onclick={() => select(item)}
 					>
@@ -185,7 +196,9 @@
 		display: flex;
 		flex-direction: column;
 		width: 240px;
+		max-height: min(420px, 60dvh);
 		padding: 6px;
+		overflow-y: auto;
 		border: 1px solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface);
@@ -202,6 +215,7 @@
 
 	.item {
 		display: flex;
+		flex-shrink: 0;
 		align-items: center;
 		gap: 10px;
 		height: 44px;
@@ -219,6 +233,18 @@
 	.item :global(.icon) {
 		flex-shrink: 0;
 		color: var(--text-muted);
+	}
+
+	.label {
+		flex: 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.item :global(.check) {
+		flex-shrink: 0;
+		color: var(--accent);
 	}
 
 	.item:hover,

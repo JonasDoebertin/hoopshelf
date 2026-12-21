@@ -4,6 +4,7 @@
 	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Search from '@lucide/svelte/icons/search';
+	import X from '@lucide/svelte/icons/x';
 	import { t } from '#lib/i18n/index.svelte.js';
 
 	type Props = Omit<HTMLInputAttributes, 'type' | 'value' | 'id' | 'readonly'> & {
@@ -13,6 +14,9 @@
 		hint?: string;
 		error?: string;
 		locked?: boolean;
+		element?: HTMLInputElement;
+		/** Offers a button that empties a search field. */
+		onclear?: () => void;
 	};
 
 	let {
@@ -22,6 +26,8 @@
 		hint,
 		error,
 		locked = false,
+		element = $bindable(),
+		onclear,
 		...rest
 	}: Props = $props();
 
@@ -46,6 +52,7 @@
 		{/if}
 		<input
 			{...rest}
+			bind:this={element}
 			id="{id}-input"
 			type={inputType}
 			bind:value
@@ -65,6 +72,18 @@
 				{:else}
 					<Eye size={18} aria-hidden="true" />
 				{/if}
+			</button>
+		{:else if kind === 'search' && onclear && value}
+			<button
+				type="button"
+				class="reveal touch-target"
+				aria-label={t('search.clear')}
+				onclick={() => {
+					onclear();
+					element?.focus();
+				}}
+			>
+				<X size={18} aria-hidden="true" />
 			</button>
 		{:else if locked}
 			<Lock class="trailing" size={18} aria-hidden="true" />

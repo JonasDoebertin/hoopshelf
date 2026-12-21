@@ -1,0 +1,117 @@
+import type { Page, TestInfo } from '@playwright/test';
+import { expect, test } from './fixtures';
+
+test.describe.configure({ mode: 'serial', timeout: 180_000 });
+
+const isPhone = (testInfo: TestInfo) => testInfo.project.name === 'phone';
+const isLaptop = (testInfo: TestInfo) => testInfo.project.name === 'laptop';
+
+const SEARCH_DEBOUNCE_MARGIN_MS = 50;
+
+async function markDocument(page: Page) {
+	await page.evaluate(() => {
+		(window as unknown as { sameDocument: boolean }).sameDocument = true;
+	});
+}
+
+async function expectSameDocument(page: Page) {
+	expect(
+		await page.evaluate(() => (window as unknown as { sameDocument?: boolean }).sameDocument)
+	).toBe(true);
+}
+
+const cards = (page: Page) => page.getByTestId('pattern-grid').getByRole('link');
+const rows = (page: Page) => page.getByTestId('pattern-list').getByRole('link');
+const filterBar = (page: Page) => page.getByRole('group', { name: 'Filters' });
+
+async function cardTitles(page: Page) {
+	return cards(page).locator('.title').allTextContents();
+}
+
+async function chooseFromMenu(page: Page, testInfo: TestInfo, chip: RegExp, option: string) {
+	await filterBar(page).getByRole('button', { name: chip }).click();
+	if (isPhone(testInfo)) {
+		await page.getByRole('dialog').getByRole('button', { name: option, exact: true }).click();
+	} else {
+		await page.getByRole('menuitemradio', { name: option, exact: true }).click();
+	}
+}
+
+test('she searches, filters and sorts the library and the URL keeps the view', async ({
+	page,
+	seedLibrary
+}, testInfo) => {
+	await seedLibrary();
+	await page.goto('/');
+	await markDocument(page);
+
+	await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeAttached();
+	if (isLaptop(testInfo)) await expect(page.getByText('5 patterns · 38 designs')).toBeVisible();
+	await expect(filterBar(page).getByRole('button', { name: 'To review · 2' })).toBeVisible();
+	await expect(cards(page)).toHaveCount(5);
+	const newestFirst = await cardTitles(page);
+
+	const search = page.getByRole('searchbox', { name: 'Search' });
+	await search.pressSequentially('eiche', { delay: SEARCH_DEBOUNCE_MARGIN_MS });
+	await expect(page.getByRole('heading', { level: 1, name: 'Results for “eiche”' })).toBeVisible();
+	await expect(
+		rows(page).filter({ hasText: 'found in design “HB_eiche_100”' }).first()
+	).toBeVisible();
+	await expect(page).toHaveURL(/\/\?q=eiche$/);
+	await expect(search).toBeFocused();
+
+	await page.goBack();
+	await expect(page).toHaveURL(/\/$/);
+	await expect(page.getByRole('searchbox', { name: 'Search' })).toHaveValue('');
+	await expect(cards(page)).toHaveCount(5);
+
+	await chooseFromMenu(
+		page,
+		testInfo,
+		isPhone(testInfo) ? /^Sort/ : /Newest first/,
+		'Title A to Z'
+	);
+	await expect(page).toHaveURL(/\?sort=title_asc$/);
+	await expect
+		.poll(() => cardTitles(page))
+		.toEqual([...newestFirst].sort((a, b) => a.localeCompare(b, 'en')));
+	expect(await cardTitles(page)).not.toEqual(newestFirst);
+
+	await chooseFromMenu(page, testInfo, /^Category/, 'Fonts');
+	await expect(cards(page)).toHaveCount(1);
+	await expect(page).toHaveURL(/category=\d+/);
+	await expectSameDocument(page);
+
+	await page.reload();
+	await markDocument(page);
+	await expect(cards(page)).toHaveCount(1);
+	await expect(filterBar(page).getByRole('button', { name: 'Fonts' })).toBeVisible();
+	await expect(page).toHaveURL(/sort=title_asc/);
+
+	await page.goBack();
+	await expect(cards(page)).toHaveCount(5);
+	await page.goBack();
+	await expect(page).toHaveURL(/\/$/);
+	await expect.poll(() => cardTitles(page)).toEqual(newestFirst);
+	await expectSameDocument(page);
+});
+
+test('the review list shows only patterns still to review', async ({
+	page,
+	seedLibrary
+}, testInfo) => {
+	await seedLibrary();
+	await page.goto('/');
+	await markDocument(page);
+
+	const navigation = isPhone(testInfo)
+		? page.getByTestId('phone-tab-bar')
+		: page.getByTestId('top-bar');
+	await navigation.getByRole('link', { name: /To review/ }).click();
+	await expect(page).toHaveURL(/\/to-review$/);
+	await expect(page.getByRole('heading', { level: 1, name: 'To review' })).toBeAttached();
+
+	await expect(cards(page)).toHaveCount(2);
+	for (const card of await cards(page).all()) await expect(card).toContainText('To review');
+	await expectSameDocument(page);
+});

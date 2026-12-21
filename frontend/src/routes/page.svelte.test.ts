@@ -22,7 +22,10 @@ const foxInTheWoods: PatternSummary = {
 };
 
 function renderLibrary(summary: Summary | null, firstPage: Promise<PatternPage | null>) {
-	return render(Page, { data: { summary, firstPage }, params: {} } as never);
+	return render(Page, {
+		data: { summary, firstPage, listParams: { sort: 'newest' } },
+		params: {}
+	} as never);
 }
 
 describe('library page', () => {

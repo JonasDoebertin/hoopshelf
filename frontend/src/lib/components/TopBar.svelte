@@ -1,9 +1,9 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Upload from '@lucide/svelte/icons/upload';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Button from '#lib/components/Button.svelte';
-	import Field from '#lib/components/Field.svelte';
 	import Logo from '#lib/components/Logo.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { isCurrentSection } from '#lib/navigation.js';
@@ -12,9 +12,11 @@
 	type Props = {
 		toReviewCount: number;
 		onupload: (files: File[]) => void;
+		/** The search field, shown on the laptop. */
+		search?: Snippet;
 	};
 
-	let { toReviewCount, onupload }: Props = $props();
+	let { toReviewCount, onupload, search }: Props = $props();
 
 	let fileInput = $state<HTMLInputElement>();
 
@@ -44,7 +46,7 @@
 		{/each}
 	</nav>
 	<div class="search">
-		<Field kind="search" label={t('search.label')} placeholder={t('search.placeholder')} />
+		{@render search?.()}
 	</div>
 	<Button icon={Upload} onclick={() => fileInput?.click()}>{t('nav.upload')}</Button>
 	<input
