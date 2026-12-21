@@ -1,6 +1,6 @@
 import sqlite3
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from hoopshelf.api.errors import ApiError
 from hoopshelf.api.schemas import (
@@ -18,6 +18,7 @@ from hoopshelf.api.schemas import (
     JobResult,
     JobStepOut,
     PatternDetail,
+    PatternMatch,
     PatternSummary,
     TitleSuggestion,
 )
@@ -27,6 +28,7 @@ from hoopshelf.ingest.duplicates import find_matching_files
 from hoopshelf.ingest.needs_look import Assessment, assess_designs
 from hoopshelf.naturalsort import natural_sort_key
 from hoopshelf.previews.hoops import HOOP_LABELS, hoop_for
+from hoopshelf.search.query import SearchMatch
 from hoopshelf.settings.formats import sort_formats
 from hoopshelf.settings.store import Settings
 
@@ -40,7 +42,10 @@ def _placeholders(ids: Sequence[int]) -> str:
 
 
 def present_pattern_summaries(
-    conn: sqlite3.Connection, pattern_ids: Sequence[int], settings: Settings
+    conn: sqlite3.Connection,
+    pattern_ids: Sequence[int],
+    settings: Settings,
+    matches: Mapping[int, SearchMatch | None] | None = None,
 ) -> list[PatternSummary]:
     if not pattern_ids:
         return []
@@ -92,6 +97,7 @@ def present_pattern_summaries(
             formats[pattern_id],
             covers.get(pattern_id),
             settings,
+            _present_match((matches or {}).get(pattern_id)),
         )
         for pattern_id in pattern_ids
     ]
@@ -104,6 +110,7 @@ def _present(
     format_codes: list[str],
     cover: sqlite3.Row | None,
     settings: Settings,
+    match: PatternMatch | None,
 ) -> PatternSummary:
     sorted_formats = sort_formats(format_codes, settings.preferred_format)
     category = (
@@ -131,8 +138,12 @@ def _present(
         preferred_format=settings.preferred_format,
         has_preferred_format=settings.preferred_format in sorted_formats,
         created_at=pattern["created_at"],
-        match=None,
+        match=match,
     )
+
+
+def _present_match(match: SearchMatch | None) -> PatternMatch | None:
+    return PatternMatch(field=match.field, text=match.text) if match else None
 
 
 def present_job(job: Job) -> JobOut:

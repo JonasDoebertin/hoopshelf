@@ -16,6 +16,7 @@ from hoopshelf.db.patterns import (
     delete_pattern_rows,
     get_pattern,
     image_belongs_to,
+    list_pattern_ids,
     remove_folder_tombstone,
     update_pattern,
 )
@@ -29,8 +30,11 @@ from hoopshelf.ingest.library import (
 )
 from hoopshelf.paths import Paths
 from hoopshelf.search.index import reindex_pattern
+from hoopshelf.search.query import build_search_query, find_matches
 from hoopshelf.settings.store import load_settings
 
+SEARCH_TEXT_MAX_LENGTH = 200
+TAG_FILTER_MAX_COUNT = 20
 INDEXED_COLUMNS = {"title", "category_id", "notes"}
 
 router = APIRouter(prefix="/api/patterns")
@@ -40,22 +44,27 @@ logger = logging.getLogger(__name__)
 @router.get("", operation_id="list_patterns", response_model=PatternList)
 def list_patterns(
     conn: Annotated[sqlite3.Connection, Depends(get_db)],
+    q: Annotated[str | None, Query(max_length=SEARCH_TEXT_MAX_LENGTH)] = None,
     status: Literal["to_review", "saved"] | None = None,
+    category_id: int | None = None,
+    tag: Annotated[list[str] | None, Query(max_length=TAG_FILTER_MAX_COUNT)] = None,
+    sort: Literal["newest", "oldest", "title_asc", "title_desc"] = "newest",
     limit: Annotated[int, Query(ge=1, le=200)] = 60,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PatternList:
-    total = conn.execute(
-        "SELECT COUNT(*) FROM patterns WHERE ?1 IS NULL OR status = ?1", (status,)
-    ).fetchone()[0]
-    pattern_ids = [
-        row["id"]
-        for row in conn.execute(
-            "SELECT id FROM patterns WHERE ?1 IS NULL OR status = ?1"
-            " ORDER BY created_at DESC, id DESC LIMIT ?2 OFFSET ?3",
-            (status, limit, offset),
-        )
-    ]
-    items = present_pattern_summaries(conn, pattern_ids, load_settings(conn))
+    search = build_search_query(q) if q else None
+    pattern_ids, total = list_pattern_ids(
+        conn,
+        sort=sort,
+        limit=limit,
+        offset=offset,
+        status=status,
+        category_id=category_id,
+        tags=tag or [],
+        search=search,
+    )
+    matches = find_matches(conn, search, pattern_ids) if search else None
+    items = present_pattern_summaries(conn, pattern_ids, load_settings(conn), matches)
     return PatternList(items=items, total=total)
 
 

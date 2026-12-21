@@ -49,7 +49,9 @@ _INDEX_COLUMNS = (
     "pdf_text",
     "docx_text",
 )
-_ALL_COLUMNS_FOLDED = "hoopshelf_fold(" + " || char(10) || ".join(_INDEX_COLUMNS) + ")"
+_ALL_COLUMNS_FOLDED = (
+    "hoopshelf_fold(" + " || char(10) || ".join(f"coalesce({c}, '')" for c in _INDEX_COLUMNS) + ")"
+)
 
 
 def build_search_query(text: str) -> SearchQuery | None:

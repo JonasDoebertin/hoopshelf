@@ -84,7 +84,11 @@ def christmas_gnome_zip(path: Path) -> Path:
     archive.add(
         "Anleitung.docx",
         docx_bytes(
-            [("Heading 1", "Weihnachtswichtel"), ("Normal", "Zuerst den Stoff einspannen.")]
+            [
+                ("Heading 1", "Weihnachtswichtel"),
+                ("Normal", "Zuerst den Stoff einspannen."),
+                ("Normal", "Der Wichtel bekommt zuletzt seinen langen Bart."),
+            ]
         ),
     )
     return archive.build(path)
