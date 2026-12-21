@@ -194,9 +194,19 @@ def _valid_or_none(adapter: TypeAdapter, value: str | None) -> str | None:
     if value is None:
         return None
     try:
-        return adapter.validate_python(value) or None
+        return adapter.validate_python(_visible_text(value)) or None
     except ValidationError:
         return None
+
+
+def _visible_text(text: str) -> str:
+    """Control characters become spaces and format characters such as U+200B disappear."""
+    characters = (
+        " " if unicodedata.category(character) == "Cc" else character
+        for character in text
+        if unicodedata.category(character) != "Cf"
+    )
+    return " ".join("".join(characters).split())
 
 
 def _validated(adapter: TypeAdapter, field: str, value: object) -> str:

@@ -523,3 +523,18 @@ def test_storing_for_a_deleted_pattern_does_nothing(conn, fox):
         store_failure(conn, fox, "timeout")
 
     assert row_of(conn, fox) is None
+
+
+def test_invisible_characters_from_the_ai_are_removed(conn, fox):
+    store(
+        conn,
+        fox,
+        title="Fox\nin the\u200b forest\u202e",
+        category="Forest\tanimals",
+        tags=["fo\u200bx", "\u200b", "leaf\x07"],
+    )
+
+    state = ai_state(conn, fox)
+    assert state["title"]["value"] == "Fox in the forest"
+    assert state["category"]["value"] == "Forest animals"
+    assert states(conn, fox, "tags") == [("fox", "pending"), ("leaf", "pending")]
