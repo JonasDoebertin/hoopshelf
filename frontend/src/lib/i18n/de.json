@@ -21,7 +21,10 @@
 	"designList.doubled": "{formats} doppelt",
 	"designList.editComment": "Kommentar bearbeiten",
 	"designList.hideFiles": "Dateien ausblenden",
-	"designList.missing": "{formats} fehlt",
+	"designList.missing": {
+		"one": "{formats} fehlt",
+		"other": "{formats} fehlen"
+	},
 	"designList.only": "Nur {format}",
 	"designList.sameFiles": "Gleiche Dateien wie in {pattern}",
 	"designList.showFiles": "Dateien zeigen",

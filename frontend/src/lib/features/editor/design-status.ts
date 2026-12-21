@@ -51,7 +51,10 @@ export function designIssue(design: DesignOut, duplicateOf: string | null = null
 		return t('designList.only', { format: formats[0] });
 	}
 	if (design.missing_formats.length > 0) {
-		return t('designList.missing', { formats: design.missing_formats.join(', ') });
+		return t('designList.missing', {
+			count: design.missing_formats.length,
+			formats: design.missing_formats.join(', ')
+		});
 	}
 	if (design.duplicate_formats.length > 0) {
 		return t('designList.doubled', { formats: design.duplicate_formats.join(', ') });
