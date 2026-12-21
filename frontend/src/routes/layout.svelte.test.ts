@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { currentLocale, setLocale } from '#lib/i18n/index.svelte.js';
+import { session } from '#lib/stores/session.svelte.js';
 import { load } from './+layout';
+
+vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }));
 
 const summary = { pattern_count: 0, design_count: 0, to_review_count: 2 };
 
@@ -37,6 +40,7 @@ function sessionAnswer(changes: { password_required: boolean; signed_in: boolean
 describe('root load', () => {
 	afterEach(() => {
 		setLocale('en');
+		session.data = null;
 	});
 
 	it('applies the stored language and returns the library summary', async () => {
@@ -117,5 +121,35 @@ describe('root load', () => {
 		const data = await runLoad(fetch);
 
 		expect(data).toEqual({ summary });
+	});
+
+	it('asks for the summary alongside the session once the browser is known to be in', async () => {
+		await runLoad(backendFetch(sessionAnswer({ password_required: true, signed_in: true })));
+		let answerSession!: () => void;
+		const sessionAnswered = new Promise<void>((settled) => (answerSession = settled));
+		const fetch = backendFetch(async () => {
+			await sessionAnswered;
+			return sessionAnswer({ password_required: true, signed_in: true })();
+		});
+
+		const data = runLoad(fetch);
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+		answerSession();
+
+		await expect(data).resolves.toEqual({ summary });
+	});
+
+	it('still sends the browser to sign in when its session ended meanwhile', async () => {
+		await runLoad(backendFetch(sessionAnswer({ password_required: true, signed_in: true })));
+		const fetch = backendFetch(sessionAnswer({ password_required: true, signed_in: false }), () =>
+			Promise.resolve(
+				Response.json({ error: { code: 'sign_in_required', params: {} } }, { status: 401 })
+			)
+		);
+
+		await expect(runLoad(fetch)).rejects.toMatchObject({
+			status: 307,
+			location: '/sign-in?next=/'
+		});
 	});
 });
