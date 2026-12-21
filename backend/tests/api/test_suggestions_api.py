@@ -260,3 +260,19 @@ def test_a_stored_value_a_user_could_not_enter_is_rejected(
     assert_error(response, 422, "invalid_request")
     assert response.json()["error"]["params"]["fields"][0]["location"] == ["suggestion", field]
     assert dict(row_of(conn_for_client, fox)) == dict(before)
+
+
+def test_undo_after_an_edit_in_the_editor_keeps_the_edit(client, suggested):
+    url = f"/api/patterns/{suggested}/suggestions"
+    client.put(f"{url}/title", json={"state": "accepted"})
+    client.put(f"{url}/category", json={"state": "accepted"})
+    birds = client.post("/api/categories", json={"name": "Birds"}).json()["id"]
+    client.patch(f"/api/patterns/{suggested}", json={"title": "Red fox", "category_id": birds})
+
+    client.put(f"{url}/title", json={"state": "pending"})
+    response = client.put(f"{url}/category", json={"state": "pending"})
+
+    assert response.json()["title"] == "Red fox"
+    assert response.json()["category"] == {"id": birds, "name": "Birds"}
+    assert response.json()["ai"]["title"]["state"] == "pending"
+    assert response.json()["ai"]["category"]["state"] == "pending"

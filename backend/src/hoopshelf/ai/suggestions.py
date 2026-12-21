@@ -75,7 +75,13 @@ def store_suggestion(conn: sqlite3.Connection, pattern_id: int, suggestion: Sugg
                 else None
             ),
             "category": (
-                {"value": category_name, "state": PENDING, "previous": None, "created_id": None}
+                {
+                    "value": category_name,
+                    "state": PENDING,
+                    "previous": None,
+                    "applied_id": None,
+                    "created_id": None,
+                }
                 if category_name
                 and not (category and _folded(category_name) == _folded(category["name"]))
                 else None
@@ -102,7 +108,8 @@ def set_title_state(conn: sqlite3.Connection, paths: Paths, pattern_id: int, sta
             title = _validated(_TITLE, "title", item["value"])
             item["previous"] = pattern["title"]
         elif item["state"] == ACCEPTED:
-            title = item.get("previous") or pattern["title"]
+            if _composed(pattern["title"]) == _composed(item["value"]):
+                title = item.get("previous") or pattern["title"]
             item["previous"] = None
         item["state"] = state
     _write(conn, pattern_id, ai)
@@ -117,16 +124,14 @@ def set_category_state(conn: sqlite3.Connection, pattern_id: int, state: str) ->
             name = _validated(_CATEGORY, "category", item["value"])
             category_id, created = get_or_create_category(conn, name)
             item["previous"] = pattern["category_id"]
+            item["applied_id"] = category_id
             item["created_id"] = category_id if created else None
             _set_category(conn, pattern_id, category_id)
         elif item["state"] == ACCEPTED:
-            previous_id = item.get("previous")
-            if previous_id is not None and get_category(conn, previous_id) is None:
-                previous_id = None
-            _set_category(conn, pattern_id, previous_id)
-            if item.get("created_id") is not None:
-                delete_category_if_unused(conn, item["created_id"])
-            item["previous"] = item["created_id"] = None
+            applied_id = item.get("applied_id")
+            if applied_id is not None and pattern["category_id"] == applied_id:
+                _restore_category(conn, pattern_id, item.get("previous"), item.get("created_id"))
+            item["previous"] = item["applied_id"] = item["created_id"] = None
         item["state"] = state
     _write(conn, pattern_id, ai)
 
@@ -171,8 +176,12 @@ def _write(conn: sqlite3.Connection, pattern_id: int, ai: dict) -> None:
     conn.execute("UPDATE patterns SET ai_state = ? WHERE id = ?", (json.dumps(ai), pattern_id))
 
 
+def _composed(text: str) -> str:
+    return unicodedata.normalize("NFC", text)
+
+
 def _folded(text: str) -> str:
-    return unicodedata.normalize("NFC", text).casefold()
+    return _composed(text).casefold()
 
 
 def _valid_or_none(adapter: TypeAdapter, value: str | None) -> str | None:
@@ -209,6 +218,16 @@ def _retitle(conn: sqlite3.Connection, paths: Paths, pattern: sqlite3.Row, title
         if folder_name != old_folder_name:
             rename_pattern_folder(paths, folder_name, old_folder_name)
         raise
+
+
+def _restore_category(
+    conn: sqlite3.Connection, pattern_id: int, previous_id: int | None, created_id: int | None
+) -> None:
+    if previous_id is not None and get_category(conn, previous_id) is None:
+        previous_id = None
+    _set_category(conn, pattern_id, previous_id)
+    if created_id is not None:
+        delete_category_if_unused(conn, created_id)
 
 
 def _set_category(conn: sqlite3.Connection, pattern_id: int, category_id: int | None) -> None:

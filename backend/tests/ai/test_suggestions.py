@@ -380,3 +380,135 @@ def test_an_unknown_tag_is_not_found(conn, fox):
 
     with pytest.raises(SuggestionNotFound), transaction(conn):
         set_tag_state(conn, fox, "Autumn", "accepted")
+
+
+def accept_title(conn, paths, pattern_id):
+    with transaction(conn):
+        set_title_state(conn, paths, pattern_id, "accepted")
+
+
+def rename_by_hand(conn, paths, pattern_id, title):
+    old_folder_name = row_of(conn, pattern_id)["folder_name"]
+    new_folder_name = pattern_folder_name(title, pattern_id)
+    paths.pattern_dir(old_folder_name).rename(paths.pattern_dir(new_folder_name))
+    with transaction(conn):
+        conn.execute(
+            "UPDATE patterns SET title = ?, folder_name = ? WHERE id = ?",
+            (title, new_folder_name, pattern_id),
+        )
+
+
+@pytest.mark.parametrize("state", ["pending", "dismissed"])
+def test_leaving_an_accepted_title_keeps_a_later_edit(conn, paths, fox, state):
+    store(conn, fox, title="Fox in the forest")
+    accept_title(conn, paths, fox)
+    rename_by_hand(conn, paths, fox, "Red fox")
+
+    with transaction(conn):
+        set_title_state(conn, paths, fox, state)
+
+    pattern = row_of(conn, fox)
+    assert pattern["title"] == "Red fox"
+    assert paths.pattern_dir(pattern["folder_name"]).is_dir()
+    assert ai_state(conn, fox)["title"] == {
+        "value": "Fox in the forest",
+        "state": state,
+        "previous": None,
+    }
+
+
+def test_a_title_edited_only_in_case_after_accepting_is_kept(conn, paths, fox):
+    store(conn, fox, title="Fox in the forest")
+    accept_title(conn, paths, fox)
+    rename_by_hand(conn, paths, fox, "Fox In The Forest")
+
+    with transaction(conn):
+        set_title_state(conn, paths, fox, "pending")
+
+    assert row_of(conn, fox)["title"] == "Fox In The Forest"
+
+
+def test_dismissing_an_accepted_title_restores_the_previous_one(conn, paths, fox):
+    before = row_of(conn, fox)
+    store(conn, fox, title="Fox in the forest")
+    accept_title(conn, paths, fox)
+
+    with transaction(conn):
+        set_title_state(conn, paths, fox, "dismissed")
+
+    undone = row_of(conn, fox)
+    assert (undone["title"], undone["folder_name"]) == (before["title"], before["folder_name"])
+    assert ai_state(conn, fox)["title"]["state"] == "dismissed"
+
+
+def test_undoing_the_title_waits_for_an_active_job(conn, paths, fox):
+    store(conn, fox, title="Fox in the forest")
+    accept_title(conn, paths, fox)
+    with transaction(conn):
+        create_job(
+            conn,
+            job_id=uuid4().hex,
+            kind="ingest",
+            step_keys=[key for key in STEP_KEYS if key != "ai_suggestions"],
+            done_step_keys=("uploading",),
+            pattern_id=fox,
+        )
+
+    with pytest.raises(PatternBusy), transaction(conn):
+        set_title_state(conn, paths, fox, "pending")
+
+    assert row_of(conn, fox)["title"] == "Fox in the forest"
+    assert ai_state(conn, fox)["title"]["state"] == "accepted"
+
+
+def test_undoing_the_title_keeps_it_when_the_old_folder_name_is_taken(conn, paths, fox):
+    before = row_of(conn, fox)
+    store(conn, fox, title="Fox in the forest")
+    accept_title(conn, paths, fox)
+    paths.pattern_dir(before["folder_name"]).mkdir()
+
+    with pytest.raises(FolderNameTaken), transaction(conn):
+        set_title_state(conn, paths, fox, "pending")
+
+    assert row_of(conn, fox)["title"] == "Fox in the forest"
+    assert ai_state(conn, fox)["title"]["state"] == "accepted"
+
+
+@pytest.mark.parametrize("state", ["pending", "dismissed"])
+def test_leaving_an_accepted_category_keeps_a_later_choice(conn, fox, state):
+    store(conn, fox, category="Forest animals")
+    with transaction(conn):
+        set_category_state(conn, fox, "accepted")
+        birds_id, _ = get_or_create_category(conn, "Birds")
+        conn.execute("UPDATE patterns SET category_id = ? WHERE id = ?", (birds_id, fox))
+
+    with transaction(conn):
+        set_category_state(conn, fox, state)
+
+    assert row_of(conn, fox)["category_id"] == birds_id
+    assert category_names(conn) == ["Birds", "Forest animals"]
+    assert ai_state(conn, fox)["category"]["state"] == state
+
+
+def test_dismissing_an_accepted_category_restores_the_previous_one(conn, fox):
+    store(conn, fox, category="Forest animals")
+    with transaction(conn):
+        set_category_state(conn, fox, "accepted")
+
+    with transaction(conn):
+        set_category_state(conn, fox, "dismissed")
+
+    assert row_of(conn, fox)["category_id"] is None
+    assert category_names(conn) == []
+
+
+def test_undoing_a_tag_the_user_removed_meanwhile_leaves_the_tags_alone(conn, fox):
+    store(conn, fox, tags=["Forest"])
+    with transaction(conn):
+        set_tag_state(conn, fox, "Forest", "accepted")
+        set_pattern_tags(conn, fox, ["Autumn"])
+
+    with transaction(conn):
+        set_tag_state(conn, fox, "Forest", "pending")
+
+    assert tag_names(conn, fox) == ["Autumn"]
