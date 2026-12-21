@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { type Snippet, untrack } from 'svelte';
+	import { type Snippet, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { snapshot } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { listPatterns, type PatternPage } from '#lib/api/patterns.js';
@@ -61,18 +62,41 @@
 		searching || hasFilters(fixedStatus ? { ...query, status: null } : query)
 	);
 
-	$effect(() => {
+	/** Where she was in the list, kept with the history entry so going back returns there. */
+	type Place = { listParams: string; count: number; scrollY: number };
+
+	function startPages(keep: number): Promise<boolean> {
 		const params = listParams;
-		const paramsKey = JSON.stringify(params);
-		const refreshed = paramsKey === shownListParams;
-		shownListParams = paramsKey;
-		const keep = refreshed ? untrack(() => pages.items?.length ?? 0) : 0;
-		if (refreshed) taxonomy.reload();
-		void pages.start(
+		return pages.start(
 			firstPage,
 			(offset, limit, signal) => listPatterns(fetch, { ...params, offset, limit }, { signal }),
 			{ keep, cancelFirstPage }
 		);
+	}
+
+	async function returnTo({ listParams: placeParams, count, scrollY }: Place): Promise<void> {
+		if (placeParams !== shownListParams || !(await startPages(count))) return;
+		await tick();
+		window.scrollTo({ top: scrollY });
+	}
+
+	$effect(() => {
+		const paramsKey = JSON.stringify(listParams);
+		const refreshed = paramsKey === shownListParams;
+		shownListParams = paramsKey;
+		const keep = refreshed ? untrack(() => pages.items?.length ?? 0) : 0;
+		if (refreshed) taxonomy.reload();
+		void startPages(keep);
+	});
+
+	snapshot<Place>({
+		id: 'library-place',
+		capture: () => ({
+			listParams: shownListParams,
+			count: pages.items?.length ?? 0,
+			scrollY: window.scrollY
+		}),
+		restore: (place) => void returnTo(place)
 	});
 
 	$effect(() => () => pages.stop());

@@ -80,9 +80,9 @@ describe('PatternPages', () => {
 		const pages = new PatternPages();
 		const starting = pages.start(outdated.promise, vi.fn());
 
-		await pages.start(Promise.resolve(page([5], 1)), vi.fn());
+		expect(await pages.start(Promise.resolve(page([5], 1)), vi.fn())).toBe(true);
 		outdated.resolve(page([1, 2], 2));
-		await starting;
+		expect(await starting).toBe(false);
 
 		expect(ids(pages)).toEqual([5]);
 		expect(pages.loading).toBe(false);

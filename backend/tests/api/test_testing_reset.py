@@ -81,3 +81,20 @@ def test_reset_needs_the_request_header(config):
         response = bare.post(RESET_PATH)
 
     assert response.status_code == 403
+
+
+def test_bare_patterns_fill_a_long_library(e2e_client):
+    response = e2e_client.post("/api/testing/bare-patterns", json={"count": 70})
+
+    assert response.status_code == 204
+    listing = e2e_client.get("/api/patterns", params={"limit": 200}).json()
+    assert listing["total"] == 70
+    assert {item["title"] for item in listing["items"]} == {
+        f"Pattern {number:03d}" for number in range(1, 71)
+    }
+    assert {item["status"] for item in listing["items"]} == {"saved"}
+    assert e2e_client.get("/api/patterns", params={"q": "Pattern 007"}).json()["total"] == 1
+
+
+def test_bare_patterns_do_not_exist_without_end_to_end_mode(client):
+    assert client.post("/api/testing/bare-patterns", json={"count": 1}).status_code == 404

@@ -27,6 +27,8 @@ type Fixtures = {
 	resetLibrary: () => Promise<void>;
 	/** Uploads, categorizes and tags the seeded patterns through the API. */
 	seedLibrary: () => Promise<void>;
+	/** Adds saved patterns without files, titled `Pattern 001` and up. */
+	seedBarePatterns: (count: number) => Promise<void>;
 };
 
 type UploadJob = { id: string; state: string; pattern_id: number | null };
@@ -84,6 +86,15 @@ export const test = base.extend<Fixtures>({
 		},
 		{ auto: true }
 	],
+	seedBarePatterns: async ({ request }, use) => {
+		await use(async (count) => {
+			const response = await request.post('/api/testing/bare-patterns', {
+				headers: REQUEST_HEADERS,
+				data: { count }
+			});
+			expect(response.status(), await response.text()).toBe(204);
+		});
+	},
 	seedLibrary: async ({ request, sampleZip }, use) => {
 		await use(async () => {
 			const categoryIds = new Map<string, number>();

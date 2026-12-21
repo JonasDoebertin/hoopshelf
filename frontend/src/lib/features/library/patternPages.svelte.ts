@@ -48,13 +48,14 @@ export class PatternPages {
 	/**
 	 * Shows the first page of a query. With `keep`, as when the same query is refreshed, it also
 	 * loads the patterns up to that count before it replaces the list, so the pages she already
-	 * scrolled through stay.
+	 * scrolled through stay. Answers whether the list shows this query, which it does not when a
+	 * newer query replaced it in the meantime.
 	 */
 	async start(
 		firstPage: Promise<PatternPage | null>,
 		loadPage: PageLoader,
 		{ keep = 0, cancelFirstPage }: StartOptions = {}
-	): Promise<void> {
+	): Promise<boolean> {
 		const generation = ++this.#generation;
 		this.#abortRequests({ keepingFirstPage: cancelFirstPage });
 		this.#cancelFirstPage = cancelFirstPage;
@@ -63,11 +64,11 @@ export class PatternPages {
 		this.loadingMore = false;
 		this.moreFailed = false;
 		let page = await firstPage;
-		if (generation !== this.#generation) return;
+		if (generation !== this.#generation) return false;
 		if (page && keep > page.items.length && page.total > page.items.length) {
 			const to = Math.min(keep, page.total);
 			const rest = await this.#loadRange(loadPage, page.items.length, to);
-			if (generation !== this.#generation) return;
+			if (generation !== this.#generation) return false;
 			page = { items: withoutRepeats([...page.items, ...rest]), total: page.total };
 		}
 		this.loading = false;
@@ -76,6 +77,7 @@ export class PatternPages {
 			this.items = page.items;
 			this.total = page.total;
 		}
+		return true;
 	}
 
 	/** Aborts the requests of the query shown now, when she leaves the list. */
