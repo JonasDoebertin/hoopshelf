@@ -96,8 +96,16 @@ export function libraryHref(pathname: string, query: LibraryQuery): string {
 	return search ? `${pathname}?${search}` : pathname;
 }
 
+/**
+ * Whether the search text holds a letter or digit. The pattern list splits words at every other
+ * character, so a text without one searches for nothing and the library shows unsearched.
+ */
+export function isSearching(filters: Pick<LibraryFilters, 'q'>): boolean {
+	return /[\p{L}\p{N}]/u.test(filters.q);
+}
+
 function defaultView(query: LibraryQuery): LibraryViewMode {
-	return query.q ? 'list' : 'grid';
+	return isSearching(query) ? 'list' : 'grid';
 }
 
 /** Search results use the list unless she chose a view, because only rows have room for the match. */
@@ -115,7 +123,7 @@ export function hasFilters(query: LibraryFilters): boolean {
 
 export function toListParams(filters: LibraryFilters): PatternListParams {
 	return {
-		...(filters.q && { q: filters.q }),
+		...(isSearching(filters) && { q: filters.q }),
 		...(filters.status && { status: filters.status }),
 		...(filters.category !== null && { category_id: filters.category }),
 		...(filters.tags.length > 0 && { tag: filters.tags }),

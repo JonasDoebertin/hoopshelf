@@ -4,6 +4,7 @@ import {
 	chooseView,
 	DEFAULT_LIBRARY_QUERY,
 	effectiveView,
+	isSearching,
 	parseLibraryQuery,
 	toListParams,
 	toSearchParams
@@ -99,6 +100,22 @@ describe('the view', () => {
 		expect(chooseView(DEFAULT_LIBRARY_QUERY, 'list').view).toBe('list');
 		expect(chooseView({ ...DEFAULT_LIBRARY_QUERY, q: 'leaf' }, 'list').view).toBeNull();
 		expect(chooseView({ ...DEFAULT_LIBRARY_QUERY, q: 'leaf' }, 'grid').view).toBe('grid');
+	});
+});
+
+describe('a search text without a letter or digit', () => {
+	const query = parseLibraryQuery(url('?q=%22*%20-'));
+
+	it('stays in the URL but is no search', () => {
+		expect(query.q).toBe('"* -');
+		expect(isSearching(query)).toBe(false);
+		expect(isSearching({ q: 'Æ' })).toBe(true);
+		expect(isSearching({ q: '7' })).toBe(true);
+	});
+
+	it('keeps the grid and is not sent to the pattern list', () => {
+		expect(effectiveView(query)).toBe('grid');
+		expect(toListParams(query)).toEqual({ sort: 'newest' });
 	});
 });
 

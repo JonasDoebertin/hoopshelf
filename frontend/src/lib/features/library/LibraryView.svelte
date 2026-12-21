@@ -16,6 +16,7 @@
 		chooseView,
 		effectiveView,
 		hasFilters,
+		isSearching,
 		LIBRARY_SORTS,
 		type LibraryQuery,
 		parseLibraryQuery,
@@ -51,10 +52,11 @@
 	const query = $derived(parseLibraryQuery(page.url));
 	const status = $derived(fixedStatus ?? query.status);
 	const view = $derived(effectiveView(query));
+	const searching = $derived(isSearching(query));
 	const ownPath = $derived(fixedStatus ? resolve('/to-review') : resolve('/'));
 	/** Only what she chose counts, not the status the review list always shows. */
 	const filtered = $derived(
-		Boolean(query.q) || hasFilters(fixedStatus ? { ...query, status: null } : query)
+		searching || hasFilters(fixedStatus ? { ...query, status: null } : query)
 	);
 
 	$effect(() => {
@@ -106,7 +108,7 @@
 	}
 
 	const title = $derived.by(() => {
-		if (query.q) return t('library.results', { query: query.q });
+		if (searching) return t('library.results', { query: query.q });
 		return fixedStatus ? t('nav.toReview') : t('library.title');
 	});
 
@@ -224,7 +226,7 @@
 	{@render firstRun()}
 {:else}
 	<div class="library-view">
-		<header class="page-head" class:searching={Boolean(query.q)}>
+		<header class="page-head" class:searching>
 			<h1 class="page-title">{title}</h1>
 			{#if subline}
 				<p class="page-sub">{subline}</p>
