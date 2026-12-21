@@ -1,6 +1,6 @@
 import pytest
 
-from tests.ai.fake_service import closed_port_url
+from tests.ai.fake_service import FakeAiService, closed_port_url
 
 ENDPOINT = "https://inference.example.test/v1/chat/completions"
 
@@ -48,9 +48,9 @@ def test_a_short_key_shows_no_last_four(client):
 
 
 def test_a_key_left_out_stays_and_an_empty_one_clears_it(client):
-    patch_ai(client, api_key="sk-test-0123456789abcd")
+    patch_ai(client, endpoint_url=ENDPOINT, api_key="sk-test-0123456789abcd")
 
-    patch_ai(client, endpoint_url=ENDPOINT)
+    patch_ai(client, enabled=True, extra_params={"model": "m"})
     assert ai_of(client)["api_key_last4"] == "abcd"
 
     patch_ai(client, api_key="")
@@ -229,3 +229,129 @@ class TestConnectionTest:
         assert_error(
             self.check(client, endpoint_url=ENDPOINT, api_key="schlüssel"), 422, "invalid_api_key"
         )
+
+
+class TestKeyBoundToItsEndpoint:
+    """A stored key only ever goes to the origin it was saved for."""
+
+    STORED_KEY = "sk-stored-0123456789"
+
+    @pytest.fixture
+    def other_service(self):
+        service = FakeAiService()
+        service.start()
+        yield service
+        service.stop()
+
+    @pytest.fixture
+    def stored(self, client, ai_service):
+        response = patch_ai(
+            client, enabled=True, endpoint_url=ai_service.url, api_key=self.STORED_KEY
+        )
+        assert response.status_code == 200, response.json()
+
+    def authorizations(self, service: FakeAiService) -> list[str | None]:
+        return [request["headers"].get("Authorization") for request in service.requests]
+
+    def test_moving_the_endpoint_to_another_origin_clears_the_key(
+        self, client, stored, other_service
+    ):
+        response = patch_ai(client, endpoint_url=other_service.url)
+
+        assert response.status_code == 200, response.json()
+        assert response.json()["ai"]["api_key_set"] is False
+        assert ai_of(client)["api_key_last4"] is None
+
+    def test_the_other_origin_never_receives_the_stored_key_after_saving(
+        self, client, stored, other_service, uploaded
+    ):
+        patch_ai(client, endpoint_url=other_service.url)
+        pattern_id = uploaded("fox")
+        client.post(f"/api/patterns/{pattern_id}/suggestions")
+        client.app.state.worker.run_pending()
+        client.post("/api/settings/ai/test", json={})
+
+        assert len(other_service.requests) == 3
+        assert self.authorizations(other_service) == [None, None, None]
+
+    def test_the_connection_test_sends_no_key_to_another_origin(
+        self, client, stored, ai_service, other_service
+    ):
+        response = client.post("/api/settings/ai/test", json={"endpoint_url": other_service.url})
+
+        assert response.json()["ok"] is True
+        assert self.authorizations(other_service) == [None]
+        assert ai_of(client)["api_key_set"] is True
+        assert ai_of(client)["endpoint_url"] == ai_service.url
+
+    def test_a_new_path_on_the_same_origin_keeps_the_key(self, client, stored, ai_service):
+        same_origin = ai_service.url.replace("/v1/chat/completions", "/other/path")
+
+        patch_ai(client, endpoint_url=same_origin)
+        client.post("/api/settings/ai/test", json={})
+
+        assert ai_of(client)["api_key_last4"] == "6789"
+        assert self.authorizations(ai_service) == [f"Bearer {self.STORED_KEY}"]
+
+    def test_the_connection_test_on_a_new_path_of_the_same_origin_sends_the_key(
+        self, client, stored, ai_service
+    ):
+        same_origin = ai_service.url.replace("/v1/chat/completions", "/other/path")
+
+        client.post("/api/settings/ai/test", json={"endpoint_url": same_origin})
+
+        assert self.authorizations(ai_service) == [f"Bearer {self.STORED_KEY}"]
+
+    def test_a_key_sent_with_the_new_endpoint_is_used(self, client, stored, other_service):
+        patch_ai(client, endpoint_url=other_service.url, api_key="sk-other-abcdefghij")
+        client.post("/api/settings/ai/test", json={})
+        client.post(
+            "/api/settings/ai/test",
+            json={"endpoint_url": other_service.url, "api_key": "sk-unsaved-key"},
+        )
+
+        assert ai_of(client)["api_key_last4"] == "ghij"
+        assert self.authorizations(other_service) == [
+            "Bearer sk-other-abcdefghij",
+            "Bearer sk-unsaved-key",
+        ]
+
+    @pytest.mark.parametrize(
+        ("before", "after"),
+        [
+            ("https://ai.example.test/v1", "https://AI.Example.test:443/v2"),
+            ("http://ai.example.test:80/v1", "HTTP://ai.example.test/v2"),
+        ],
+    )
+    def test_default_ports_and_case_name_the_same_origin(self, client, before, after):
+        patch_ai(client, endpoint_url=before, api_key=self.STORED_KEY)
+
+        patch_ai(client, endpoint_url=after)
+
+        assert ai_of(client)["api_key_set"] is True
+
+    @pytest.mark.parametrize(
+        "after",
+        [
+            "http://ai.example.test/v1",
+            "https://ai.example.test:8443/v1",
+            "https://evil.example.test/v1",
+            "https://ai.example.test.evil.test/v1",
+            "",
+        ],
+    )
+    def test_scheme_port_or_host_changes_clear_the_key(self, client, after):
+        patch_ai(client, endpoint_url="https://ai.example.test/v1", api_key=self.STORED_KEY)
+
+        patch_ai(client, endpoint_url=after)
+
+        assert ai_of(client)["api_key_set"] is False
+
+    def test_a_key_stored_without_an_endpoint_is_not_sent_to_a_new_one(self, client, other_service):
+        patch_ai(client, api_key=self.STORED_KEY)
+
+        client.post("/api/settings/ai/test", json={"endpoint_url": other_service.url})
+        patch_ai(client, endpoint_url=other_service.url)
+
+        assert self.authorizations(other_service) == [None]
+        assert ai_of(client)["api_key_set"] is False

@@ -31,7 +31,7 @@ API_KEY_HINT_LENGTH = 4
 API_KEY_MIN_LENGTH_FOR_HINT = 9
 API_KEY_MAX_LENGTH = 4096
 ENDPOINT_URL_MAX_LENGTH = 2048
-ENDPOINT_URL_SCHEMES = {"http", "https"}
+DEFAULT_PORTS = {"http": 80, "https": 443}
 PASSWORD_MAX_LENGTH = 200
 
 router = APIRouter(prefix="/api")
@@ -165,7 +165,12 @@ def remove_password(
 
 
 def _ai_changes(settings: Settings, fields: AiSettingsPatch) -> dict[str, object]:
-    """Checked settings changes for the given fields; AI switched on needs an endpoint."""
+    """Checked settings changes for the given fields; AI switched on needs an endpoint.
+
+    The stored key belongs to the origin of the stored endpoint. Moving the endpoint to
+    another origin without sending a key drops it, so it never reaches a host it was not
+    entered for.
+    """
     changes: dict[str, object] = {}
     if fields.enabled is not None:
         changes["ai_enabled"] = fields.enabled
@@ -175,10 +180,30 @@ def _ai_changes(settings: Settings, fields: AiSettingsPatch) -> dict[str, object
         changes["ai_api_key"] = _api_key(fields.api_key)
     if fields.extra_params is not None:
         changes["ai_extra_params"] = _extra_params(fields.extra_params)
+    if _moves_stored_key(settings, changes):
+        changes["ai_api_key"] = ""
     merged = replace(settings, **changes)
     if merged.ai_enabled and not merged.ai_endpoint_url:
         raise ApiError(422, "ai_endpoint_required")
     return changes
+
+
+def _moves_stored_key(settings: Settings, changes: dict[str, object]) -> bool:
+    return (
+        bool(settings.ai_api_key)
+        and "ai_api_key" not in changes
+        and "ai_endpoint_url" in changes
+        and _origin(changes["ai_endpoint_url"]) != _origin(settings.ai_endpoint_url)
+    )
+
+
+def _origin(url: str) -> tuple[str, str, int] | None:
+    """Scheme, host and port of a checked endpoint URL; None when there is none."""
+    if not url:
+        return None
+    parts = urlsplit(url)
+    scheme = parts.scheme.lower()
+    return scheme, parts.hostname, parts.port or DEFAULT_PORTS[scheme]
 
 
 def _endpoint_url(text: str) -> str:
@@ -191,7 +216,7 @@ def _endpoint_url(text: str) -> str:
     try:
         parts = urlsplit(url)
         valid = (
-            parts.scheme.lower() in ENDPOINT_URL_SCHEMES
+            parts.scheme.lower() in DEFAULT_PORTS
             and bool(parts.hostname)
             and (parts.port is None or parts.port > 0)
         )
