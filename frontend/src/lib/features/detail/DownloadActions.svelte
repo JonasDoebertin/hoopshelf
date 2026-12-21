@@ -22,9 +22,6 @@
 	let { patternId, title, preferredFormat, downloads }: Props = $props();
 
 	const { preferred, primary, others } = $derived(splitDownloads(downloads));
-
-	const files = downloadFileCount;
-	const announce = (entry: DownloadOut) => announceDownload(title, entry);
 </script>
 
 <section class="download-actions">
@@ -35,7 +32,7 @@
 				wide
 				href={formatDownloadHref(patternId, primary.format)}
 				download
-				onclick={() => announce(primary)}
+				onclick={() => announceDownload(title, primary)}
 			>
 				{t('detail.downloadAll', { format: primary.format })}
 			</Button>
@@ -47,11 +44,11 @@
 					items={others.map((entry) => ({
 						label: t('detail.otherFormatItem', {
 							format: entry.format,
-							files: files(entry),
+							files: downloadFileCount(entry),
 							size: formatBytes(entry.total_bytes)
 						}),
 						href: formatDownloadHref(patternId, entry.format),
-						onselect: () => announce(entry)
+						onselect: () => announceDownload(title, entry)
 					}))}
 				>
 					{#snippet trigger({ props })}
@@ -67,7 +64,10 @@
 		{#if !preferred}
 			<Badge>{t('patternCard.noPreferred', { format: preferredFormat })}</Badge>
 		{/if}
-		{t('detail.downloadDetail', { files: files(primary), size: formatBytes(primary.total_bytes) })}
+		{t('detail.downloadDetail', {
+			files: downloadFileCount(primary),
+			size: formatBytes(primary.total_bytes)
+		})}
 	</p>
 </section>
 
