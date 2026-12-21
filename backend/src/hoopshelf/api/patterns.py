@@ -22,8 +22,8 @@ from hoopshelf.db.patterns import (
 )
 from hoopshelf.db.taxonomy import find_tag_id, get_category, set_pattern_tags
 from hoopshelf.ingest.library import (
+    can_rename_pattern_folder,
     delete_pattern_folder,
-    has_pattern_folder,
     is_plain_component,
     pattern_folder_name,
     rename_pattern_folder,
@@ -154,9 +154,11 @@ def _check_update(
     conn: sqlite3.Connection, paths: Paths, pattern: sqlite3.Row, changes: dict
 ) -> None:
     pattern_id = pattern["id"]
-    if changes.keys() & {"title", "status"} and list_active_jobs_of_pattern(conn, pattern_id):
+    if "status" in changes and list_active_jobs_of_pattern(conn, pattern_id):
         raise ApiError(409, "pattern_busy")
-    if "title" in changes and not has_pattern_folder(paths, pattern["folder_name"]):
+    if "title" in changes and not can_rename_pattern_folder(
+        conn, paths, pattern_id, pattern["folder_name"]
+    ):
         raise ApiError(409, "pattern_busy")
     category_id = changes.get("category_id")
     if category_id is not None and get_category(conn, category_id) is None:

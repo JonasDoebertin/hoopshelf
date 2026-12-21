@@ -5,6 +5,7 @@ import shutil
 import sqlite3
 from pathlib import Path
 
+from hoopshelf.db.jobs import list_active_jobs_of_pattern
 from hoopshelf.db.patterns import list_folder_tombstones, remove_folder_tombstone
 from hoopshelf.paths import Paths
 
@@ -105,6 +106,15 @@ def is_plain_component(name: str) -> bool:
 def has_pattern_folder(paths: Paths, folder_name: str) -> bool:
     """Whether the files of the pattern are in place; staging and failed moves have none yet."""
     return is_plain_component(folder_name) and paths.pattern_dir(folder_name).is_dir()
+
+
+def can_rename_pattern_folder(
+    conn: sqlite3.Connection, paths: Paths, pattern_id: int, folder_name: str
+) -> bool:
+    """A job of the pattern may still move its files, and an unfinished pattern has no folder."""
+    return not list_active_jobs_of_pattern(conn, pattern_id) and has_pattern_folder(
+        paths, folder_name
+    )
 
 
 def _require_plain_component(name: str) -> None:
