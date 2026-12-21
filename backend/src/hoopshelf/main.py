@@ -44,7 +44,10 @@ from hoopshelf.ingest.pipeline import make_ingest_handler
 from hoopshelf.jobs.worker import Worker
 from hoopshelf.paths import Paths
 from hoopshelf.search.index import rebuild_outdated_search_index
-from hoopshelf.settings.password import end_sessions_if_password_changed
+from hoopshelf.settings.password import (
+    end_sessions_if_password_changed,
+    forget_stored_password_if_env_set,
+)
 
 ALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 API_ROOT_PATH = "/api"
@@ -104,6 +107,7 @@ def prepare_storage(paths: Paths) -> None:
 
 def prepare_sessions(paths: Paths, config: Config, now: datetime) -> None:
     with closing(connect(paths.db_file)) as conn, transaction(conn):
+        forget_stored_password_if_env_set(conn, config)
         end_sessions_if_password_changed(conn, config)
         delete_expired_sessions(conn, now)
 

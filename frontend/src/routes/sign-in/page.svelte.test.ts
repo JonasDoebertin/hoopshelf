@@ -53,14 +53,14 @@ describe('sign-in page', () => {
 			.toBeVisible();
 	});
 
-	it('does not point to Docker for a password set in the settings', async () => {
+	it('tells how to replace a lost password set in the settings', async () => {
 		await render(Page, pageData('settings'));
 
 		await expect.element(page.getByText(/Forgot it\?/)).not.toBeInTheDocument();
 		await expect
 			.element(
 				page.getByText(
-					'The password was set in the settings. To replace a lost one, set HOOPSHELF_PASSWORD in your Docker setup.'
+					'Lost it? Set HOOPSHELF_PASSWORD in your Docker setup and restart. It replaces this password.'
 				)
 			)
 			.toBeVisible();

@@ -318,7 +318,7 @@
 	"settings.subtitle": "Settings",
 	"settings.title": "Settings",
 	"signIn.forgotEnv": "Forgot it? The password is set in your Docker setup (HOOPSHELF_PASSWORD).",
-	"signIn.forgotSettings": "The password was set in the settings. To replace a lost one, set HOOPSHELF_PASSWORD in your Docker setup.",
+	"signIn.forgotSettings": "Lost it? Set HOOPSHELF_PASSWORD in your Docker setup and restart. It replaces this password.",
 	"signIn.password": "Password",
 	"signIn.submit": "Open library",
 	"signIn.text": "Enter the password.",

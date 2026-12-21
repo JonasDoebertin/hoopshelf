@@ -365,6 +365,35 @@ def test_password_set_in_the_settings_survives_a_restart(config, clock):
         assert client.get("/api/patterns").status_code == 401
 
 
+def stored_password_hash(config) -> object:
+    conn = connect(config.data_dir / "hoopshelf.db")
+    try:
+        row = conn.execute("SELECT value FROM settings WHERE key = 'password_hash'").fetchone()
+        return json.loads(row["value"]) if row else None
+    finally:
+        conn.close()
+
+
+def test_environment_password_replaces_the_one_set_in_the_settings(config, clock):
+    with TestClient(create_app(config, start_worker=False, clock=clock)) as first:
+        cookie = first.put(
+            "/api/settings/password", json={"password": "lost"}, headers=REQUEST_HEADERS
+        ).cookies[SESSION_COOKIE]
+
+    rescued = create_app(replace(config, password="rescue"), start_worker=False, clock=clock)
+    with TestClient(rescued, cookies={SESSION_COOKIE: cookie}) as client:
+        assert client.get("/api/patterns").status_code == 401
+    with TestClient(rescued, headers=REQUEST_HEADERS) as client:
+        assert sign_in(client, "lost").status_code == 401
+        assert sign_in(client, "rescue").status_code == 204
+    assert stored_password_hash(config) is None
+
+    reopened = create_app(config, start_worker=False, clock=clock)
+    with TestClient(reopened) as client:
+        assert client.get("/api/session").json()["password_required"] is False
+        assert client.get("/api/patterns").status_code == 200
+
+
 def test_reset_ends_all_sessions_and_keeps_the_password_fingerprint(env_config, clock):
     e2e_config = replace(env_config, e2e=True)
     with TestClient(create_app(e2e_config, start_worker=False, clock=clock)) as first:

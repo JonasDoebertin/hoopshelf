@@ -8,7 +8,7 @@ from typing import Literal
 
 from hoopshelf.config import Config
 from hoopshelf.db.sessions import delete_other_sessions
-from hoopshelf.settings.store import Settings, load_settings
+from hoopshelf.settings.store import Settings, load_settings, save_settings
 
 PasswordSource = Literal["env", "settings"]
 
@@ -115,6 +115,13 @@ def store_password_fingerprint(conn: sqlite3.Connection, config: Config) -> None
         "ON CONFLICT (key) DO UPDATE SET value = excluded.value",
         (FINGERPRINT_KEY, json.dumps(password_fingerprint(config, load_settings(conn)))),
     )
+
+
+def forget_stored_password_if_env_set(conn: sqlite3.Connection, config: Config) -> None:
+    """The environment password replaces one set in the settings, so a lost one cannot return
+    once the variable is removed again."""
+    if config.password and load_settings(conn).password_hash is not None:
+        save_settings(conn, {"password_hash": None})
 
 
 def end_sessions_if_password_changed(conn: sqlite3.Connection, config: Config) -> None:
