@@ -146,16 +146,20 @@
 
 	/** Edits are stored as she makes them; "Done" waits for the last one and shows the pattern. */
 	async function finishEditing() {
+		if (busy !== null) return;
 		busy = 'done';
-		try {
-			if (!(await editor.flush())) return;
-			await leavePage(patternHref, {
-				pageBehind: page.state.patternBehind,
-				refresh: [LIBRARY_SUMMARY_DEPENDENCY]
-			});
-		} finally {
+		if (!(await editor.flush())) {
 			busy = null;
+			return;
 		}
+		// "Done" stays busy until the pattern page replaces this one: a second tap must not go back twice.
+		await leavePage(patternHref, {
+			pageBehind: page.state.patternBehind,
+			refresh: [LIBRARY_SUMMARY_DEPENDENCY]
+		}).catch((error: unknown) => {
+			busy = null;
+			throw error;
+		});
 	}
 
 	function backToPattern(event: MouseEvent) {
