@@ -8,6 +8,6 @@ type ActionMenuItemBase = {
 	checked?: boolean;
 };
 
-/** An item runs `onselect`, or downloads `href` when it is a download link. */
+/** An item runs `onselect`, or downloads `href` when it is a download link and then runs `onselect`. */
 export type ActionMenuItem = ActionMenuItemBase &
-	({ onselect: () => void; href?: never } | { href: string; onselect?: never });
+	({ onselect: () => void; href?: never } | { href: string; onselect?: () => void });

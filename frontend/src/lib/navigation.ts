@@ -1,5 +1,10 @@
+const SAVED_PATTERN_PAGE = /^\/patterns\/\d+(\/edit)?$/;
+const REVIEW_PAGE = /^\/patterns\/\d+\/review$/;
+
+/** A saved pattern belongs to the library, a pattern in review to "To review". */
 export function isCurrentSection(sectionPath: string, pathname: string): boolean {
-	if (sectionPath === '/') return pathname === '/';
+	if (sectionPath === '/') return pathname === '/' || SAVED_PATTERN_PAGE.test(pathname);
+	if (sectionPath === '/to-review' && REVIEW_PAGE.test(pathname)) return true;
 	return pathname === sectionPath || pathname.startsWith(`${sectionPath}/`);
 }
 

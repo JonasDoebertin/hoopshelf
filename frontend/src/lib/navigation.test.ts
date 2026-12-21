@@ -2,9 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { isCurrentSection, patternPath } from './navigation';
 
 describe('isCurrentSection', () => {
-	it('treats the library as current only on the start page', () => {
+	it('treats the library as current on the start page and on saved patterns', () => {
 		expect(isCurrentSection('/', '/')).toBe(true);
+		expect(isCurrentSection('/', '/patterns/3')).toBe(true);
+		expect(isCurrentSection('/', '/patterns/3/edit')).toBe(true);
 		expect(isCurrentSection('/', '/settings')).toBe(false);
+		expect(isCurrentSection('/', '/to-review')).toBe(false);
+		expect(isCurrentSection('/', '/patterns/3/review')).toBe(false);
+	});
+
+	it('treats To review as current on its list and on the review of a pattern', () => {
+		expect(isCurrentSection('/to-review', '/to-review')).toBe(true);
+		expect(isCurrentSection('/to-review', '/patterns/3/review')).toBe(true);
+		expect(isCurrentSection('/to-review', '/patterns/3')).toBe(false);
 	});
 
 	it('treats a section as current on its own page and its subpages', () => {

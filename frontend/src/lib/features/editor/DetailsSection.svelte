@@ -13,9 +13,11 @@
 	type Props = {
 		editor: Editor;
 		categories: CategoryRef[];
+		/** Under the title, where the suggested title came from: it matters only in review. */
+		showTitleOrigin?: boolean;
 	};
 
-	let { editor, categories }: Props = $props();
+	let { editor, categories, showTitleOrigin = true }: Props = $props();
 
 	const TAG_QUERY_PAUSE_MS = 200;
 	const MAX_TAG_SUGGESTIONS = 5;
@@ -85,7 +87,7 @@
 			<Field
 				label={t('editor.details.titleLabel')}
 				value={editor.title}
-				hint={titleHint}
+				hint={showTitleOrigin ? titleHint : undefined}
 				maxlength={200}
 				oninput={typeTitle}
 				onfocus={() => editor.focusField('title')}

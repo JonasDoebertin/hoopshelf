@@ -16,7 +16,8 @@
 		items: ActionMenuItem[];
 		label?: string;
 		triggerVariant?: 'outlined' | 'plain';
-		align?: 'start' | 'end';
+		/** `auto` opens toward the side with room for the menu. */
+		align?: 'start' | 'end' | 'auto';
 		/** A menu that picks values marks the picked ones: one of them, or any number. */
 		selection?: 'single' | 'multiple';
 		/** Draws its own trigger: spread `props` on a button. */
@@ -40,8 +41,12 @@
 		onclose
 	}: Props = $props();
 
+	const POPOVER_WIDTH = 240;
+	const WINDOW_MARGIN = 8;
+
 	const id = $props.id();
 	let open = $state(false);
+	let placement = $state<'start' | 'end'>('end');
 	let root = $state<HTMLElement>();
 	let trigger = $state<HTMLButtonElement>();
 	let headerElement = $state<HTMLElement>();
@@ -52,7 +57,15 @@
 		{ single: 'menuitemradio', multiple: 'menuitemcheckbox', none: 'menuitem' }[selection ?? 'none']
 	);
 
+	/** Opens to the left of the trigger's end unless that leaves the window. */
+	function placementFor(): 'start' | 'end' {
+		if (align !== 'auto') return align;
+		const right = trigger?.getBoundingClientRect().right ?? Infinity;
+		return right - POPOVER_WIDTH < WINDOW_MARGIN ? 'start' : 'end';
+	}
+
 	async function openAt(index: number) {
+		placement = placementFor();
 		open = true;
 		await tick();
 		const headerField = headerElement?.querySelector<HTMLElement>('input, button');
@@ -154,7 +167,7 @@
 		/>
 	{/if}
 	{#if open}
-		<div class="popover {align}">
+		<div class="popover {placement}" style:width="{POPOVER_WIDTH}px">
 			{#if header}
 				<div
 					class="header"
@@ -233,7 +246,6 @@
 		z-index: 20;
 		display: flex;
 		flex-direction: column;
-		width: 240px;
 		max-height: min(420px, 60dvh);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-md);

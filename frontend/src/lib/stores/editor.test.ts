@@ -252,6 +252,25 @@ describe('editor store', () => {
 		expect(editor.pattern.designs[0].files.map((entry) => entry.id)).toEqual([21, 11]);
 	});
 
+	it('refreshes the library counts after a file was moved or deleted', async () => {
+		const client = fakeClient();
+		const editor = createEditor(autumnLeaves, client);
+
+		await editor.moveFile(11, null);
+		expect(client.refreshLibrary).toHaveBeenCalledOnce();
+
+		await editor.deleteFile(11);
+		expect(client.refreshLibrary).toHaveBeenCalledTimes(2);
+	});
+
+	it('leaves the library counts alone when a file could not be moved', async () => {
+		const client = fakeClient({ moveFile: vi.fn(() => Promise.reject(busy)) });
+		const editor = createEditor(autumnLeaves, client);
+
+		expect(await editor.moveFile(11, null)).toBe(false);
+		expect(client.refreshLibrary).not.toHaveBeenCalled();
+	});
+
 	it('does not overwrite a title she is still typing with an answer', async () => {
 		const answer = deferred<PatternDetail>();
 		const client = fakeClient({ updatePattern: vi.fn(() => answer.promise) });

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Download from '@lucide/svelte/icons/download';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import type { components } from '#lib/api/schema.js';
@@ -20,7 +21,8 @@
 					pages: t('documentPreview.pages', { count: instruction.page_count })
 				})
 	);
-	const openUrl = $derived(instruction.view_url ?? instruction.download_url);
+	/** A PDF opens in the browser's viewer; other documents download. */
+	const viewUrl = $derived(instruction.view_url);
 </script>
 
 <article class="document-preview" aria-label={instruction.name}>
@@ -41,14 +43,24 @@
 			<span class="name" title={instruction.name}>{instruction.name}</span>
 			<span class="sub">{meta}</span>
 		</span>
-		<IconButton
-			icon={ExternalLink}
-			label={t('documentPreview.open', { file: instruction.name })}
-			variant="plain"
-			href={openUrl}
-			target="_blank"
-			rel="noopener"
-		/>
+		{#if viewUrl}
+			<IconButton
+				icon={ExternalLink}
+				label={t('documentPreview.open', { file: instruction.name })}
+				variant="plain"
+				href={viewUrl}
+				target="_blank"
+				rel="noopener"
+			/>
+		{:else}
+			<IconButton
+				icon={Download}
+				label={t('fileRow.download', { file: instruction.name })}
+				variant="plain"
+				href={instruction.download_url}
+				download
+			/>
+		{/if}
 	</div>
 </article>
 

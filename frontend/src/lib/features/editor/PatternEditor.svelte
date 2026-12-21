@@ -4,6 +4,8 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { LIBRARY_SUMMARY_DEPENDENCY } from '#lib/api/dependencies.js';
 	import type { CategoryRef } from '#lib/api/editing.js';
 	import type { components } from '#lib/api/schema.js';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
@@ -14,17 +16,20 @@
 	import type { PickTarget } from '#lib/components/design-picker.js';
 	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
 	import StickyActionBar from '#lib/components/StickyActionBar.svelte';
+	import ActionSheet from '#lib/features/ActionSheet.svelte';
 	import ConfirmPrompt from '#lib/features/ConfirmPrompt.svelte';
+	import DeletePatternPrompt from '#lib/features/DeletePatternPrompt.svelte';
+	import { isPlainClick, leavePage } from '#lib/features/detail/page-behind.svelte.js';
 	import { formatBytes } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
+	import type { EditorMode } from './editor-mode.js';
 	import CoverSection from './CoverSection.svelte';
 	import { designIssue, isOnlyFile } from './design-status.js';
 	import DesignsSection from './DesignsSection.svelte';
 	import DetailsSection from './DetailsSection.svelte';
 	import DuplicateFilesBanner from './DuplicateFilesBanner.svelte';
 	import { fileActions } from './file-actions.js';
-	import FileSheet from './FileSheet.svelte';
 	import FilesSection from './FilesSection.svelte';
 	import MoveFileDialog from './MoveFileDialog.svelte';
 	import MoveFileSheet from './MoveFileSheet.svelte';
@@ -35,13 +40,13 @@
 	type Props = {
 		editor: Editor;
 		categories: CategoryRef[];
+		mode?: EditorMode;
 	};
 
-	let { editor, categories }: Props = $props();
+	let { editor, categories, mode = 'review' }: Props = $props();
 
-	let busy = $state<'save' | 'later' | null>(null);
+	let busy = $state<'save' | 'later' | 'done' | null>(null);
 	let confirmingDiscard = $state(false);
-	let discarding = $state(false);
 	let moving = $state<{ file: FileOut; design: DesignOut | null; anchor: Element | null } | null>(
 		null
 	);
@@ -56,8 +61,11 @@
 
 	const phone = new MediaQuery('max-width: 639px');
 	const pattern = $derived(editor.pattern);
-	const hasDuplicates = $derived(pattern.duplicate_matches.length > 0);
-	const designCount = $derived(t('pattern.designs', { count: pattern.design_count }));
+	const editing = $derived(mode === 'edit');
+	const heading = $derived(editing ? t('edit.title') : t('review.title'));
+	const patternHref = $derived(resolve('/patterns/[id]', { id: String(pattern.id) }));
+	/** Duplicates matter while she decides about an upload, not once the pattern is saved. */
+	const hasDuplicates = $derived(!editing && pattern.duplicate_matches.length > 0);
 	const fileCount = $derived(t('editor.fileCount', { count: pattern.file_count }));
 
 	const nameOf = (design: DesignOut) => editor.designName(design.id);
@@ -121,9 +129,7 @@
 	async function saveToLibrary() {
 		busy = 'save';
 		try {
-			if (await editor.save()) {
-				await goto(resolve('/patterns/[id]', { id: String(pattern.id) }));
-			}
+			if (await editor.save()) await leavePage(patternHref);
 		} finally {
 			busy = null;
 		}
@@ -138,46 +144,66 @@
 		}
 	}
 
-	async function discard() {
-		discarding = true;
-		try {
-			if (await editor.discard()) {
-				confirmingDiscard = false;
-				await goto(resolve('/'));
-			}
-		} finally {
-			discarding = false;
+	/** Edits are stored as she makes them; "Done" waits for the last one and shows the pattern. */
+	async function finishEditing() {
+		if (busy !== null) return;
+		busy = 'done';
+		if (!(await editor.flush())) {
+			busy = null;
+			return;
 		}
+		// "Done" stays busy until the pattern page replaces this one: a second tap must not go back twice.
+		await leavePage(patternHref, {
+			pageBehind: page.state.patternBehind,
+			refresh: [LIBRARY_SUMMARY_DEPENDENCY]
+		}).catch((error: unknown) => {
+			busy = null;
+			throw error;
+		});
+	}
+
+	function backToPattern(event: MouseEvent) {
+		if (!isPlainClick(event)) return;
+		event.preventDefault();
+		void finishEditing();
+	}
+
+	async function discard(): Promise<boolean> {
+		if (!(await editor.discard())) return false;
+		await goto(resolve('/'));
+		return true;
 	}
 </script>
 
+{#snippet reviewMenu()}
+	<ActionMenu
+		label={t('editor.moreActions')}
+		items={hasDuplicates
+			? [{ label: t('editor.later'), onselect: () => void finishLater() }]
+			: [
+					{
+						label: t('editor.discard'),
+						icon: Trash2,
+						tone: 'danger',
+						onselect: () => (confirmingDiscard = true)
+					}
+				]}
+	/>
+{/snippet}
+
 <PhonePageHeader
-	title={t('review.title')}
-	subtitle={t('editor.phoneSubtitle', { zip: pattern.zip_name })}
-	backHref={resolve('/')}
->
-	{#snippet actions()}
-		<ActionMenu
-			label={t('editor.moreActions')}
-			items={hasDuplicates
-				? [{ label: t('editor.later'), onselect: () => void finishLater() }]
-				: [
-						{
-							label: t('editor.discard'),
-							icon: Trash2,
-							tone: 'danger',
-							onselect: () => (confirmingDiscard = true)
-						}
-					]}
-		/>
-	{/snippet}
-</PhonePageHeader>
+	title={heading}
+	subtitle={editing ? pattern.zip_name : t('editor.phoneSubtitle', { zip: pattern.zip_name })}
+	backHref={editing ? patternHref : resolve('/')}
+	onback={editing ? backToPattern : undefined}
+	actions={editing ? undefined : reviewMenu}
+/>
 
 <div class="pattern-editor">
 	<header class="header">
 		<div class="head-text">
 			<div class="head-row">
-				<h1 class="title">{t('review.title')}</h1>
+				<h1 class="title">{heading}</h1>
 				{#if pattern.status === 'to_review'}
 					<Badge tone="review">{t('pattern.toReview')}</Badge>
 				{/if}
@@ -187,28 +213,32 @@
 			</p>
 		</div>
 		<div class="actions">
-			<span class="discard">
+			{#if editing}
+				<Button loading={busy === 'done'} onclick={finishEditing}>{t('edit.done')}</Button>
+			{:else}
+				<span class="discard">
+					<Button
+						type="ghost"
+						icon={Trash2}
+						disabled={busy !== null}
+						aria-label={t('editor.discard')}
+						onclick={() => (confirmingDiscard = true)}
+					>
+						<span class="discard-label">{t('editor.discard')}</span>
+					</Button>
+				</span>
 				<Button
-					type="ghost"
-					icon={Trash2}
-					disabled={busy !== null}
-					aria-label={t('editor.discard')}
-					onclick={() => (confirmingDiscard = true)}
+					type="secondary"
+					loading={busy === 'later'}
+					disabled={busy === 'save'}
+					onclick={finishLater}
 				>
-					<span class="discard-label">{t('editor.discard')}</span>
+					{t('editor.later')}
 				</Button>
-			</span>
-			<Button
-				type="secondary"
-				loading={busy === 'later'}
-				disabled={busy === 'save'}
-				onclick={finishLater}
-			>
-				{t('editor.later')}
-			</Button>
-			<Button loading={busy === 'save'} disabled={busy === 'later'} onclick={saveToLibrary}>
-				{hasDuplicates ? t('editor.saveAnyway') : t('editor.save')}
-			</Button>
+				<Button loading={busy === 'save'} disabled={busy === 'later'} onclick={saveToLibrary}>
+					{hasDuplicates ? t('editor.saveAnyway') : t('editor.save')}
+				</Button>
+			{/if}
 		</div>
 	</header>
 
@@ -219,15 +249,20 @@
 	{/if}
 
 	<div class="columns">
-		<div class="details"><DetailsSection {editor} {categories} /></div>
+		<div class="details">
+			<DetailsSection {editor} {categories} showTitleOrigin={!editing} />
+		</div>
 		<div class="side">
 			<CoverSection {editor} />
-			<span class="later-note"><Banner tone="info">{t('editor.laterNote')}</Banner></span>
+			{#if !editing}
+				<span class="later-note"><Banner tone="info">{t('editor.laterNote')}</Banner></span>
+			{/if}
 		</div>
 		<div class="designs">
 			<DesignsSection
 				{editor}
 				phone={phone.current}
+				showDuplicates={!editing}
 				headingId={designHeadingId}
 				fileActions={actionsFor}
 				onfileactions={phone.current
@@ -249,7 +284,9 @@
 
 	{#if phone.current}
 		<StickyActionBar>
-			{#if hasDuplicates}
+			{#if editing}
+				<Button wide loading={busy === 'done'} onclick={finishEditing}>{t('edit.done')}</Button>
+			{:else if hasDuplicates}
 				<span class="discard">
 					<Button
 						type="secondary"
@@ -275,17 +312,20 @@
 					<span class="later-caption">{t('editor.laterNoteShort')}</span>
 				</span>
 			{/if}
-			<Button wide loading={busy === 'save'} disabled={busy === 'later'} onclick={saveToLibrary}>
-				{hasDuplicates ? t('editor.saveAnyway') : t('editor.phoneSave')}
-			</Button>
+			{#if !editing}
+				<Button wide loading={busy === 'save'} disabled={busy === 'later'} onclick={saveToLibrary}>
+					{hasDuplicates ? t('editor.saveAnyway') : t('editor.phoneSave')}
+				</Button>
+			{/if}
 		</StickyActionBar>
 	{/if}
 </div>
 
 {#if sheetFile}
 	{@const { file, design } = sheetFile}
-	<FileSheet
-		fileName={file.name}
+	<ActionSheet
+		title={file.name}
+		fileTitle
 		text={sheetText(file, design)}
 		actions={actionsFor(file, design)}
 		suggestFirst={likelyMatchOf(design) !== null && isOnlyFile(design ?? undefined, file.id)}
@@ -314,15 +354,12 @@
 	{/if}
 {/if}
 
-<ConfirmPrompt
+<DeletePatternPrompt
 	bind:open={confirmingDiscard}
-	tone="danger"
-	title={t('editor.discardPrompt.title', { title: editor.title })}
-	text={t('editor.discardPrompt.text', { designs: designCount, files: fileCount })}
-	confirmLabel={t('editor.discardPrompt.confirm')}
-	cancelLabel={t('common.cancel')}
-	confirming={discarding}
-	onconfirm={discard}
+	title={editor.title}
+	designCount={pattern.design_count}
+	fileCount={pattern.file_count}
+	ondelete={discard}
 />
 
 <ConfirmPrompt

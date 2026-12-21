@@ -409,6 +409,7 @@ def test_upload_needs_the_request_header(bare_client, scenario_zip, paths):
     ("filename", "expected"),
     [
         ("Herbstblätter.zip", "Herbstblätter.zip"),
+        ("Herbstbla\u0308tter.zip", "Herbstblätter.zip"),
         ("Rose: <Set>.ZIP", "Rose_ _Set_.ZIP"),
         ("..hidden.zip", "hidden.zip"),
         (" . spaced.zip", "spaced.zip"),

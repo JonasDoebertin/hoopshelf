@@ -1,3 +1,4 @@
+import unicodedata
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
@@ -160,8 +161,12 @@ class PatternDetail(PatternSummary):
     downloads: list[DownloadOut]
 
 
-def _strip_if_text(value):
-    return value.strip() if isinstance(value, str) else value
+def _compose_if_text(value):
+    return unicodedata.normalize("NFC", value) if isinstance(value, str) else value
+
+
+def _compose_and_strip_if_text(value):
+    return unicodedata.normalize("NFC", value).strip() if isinstance(value, str) else value
 
 
 def _normalize_if_text(value):
@@ -170,10 +175,12 @@ def _normalize_if_text(value):
 
 PatternTitle = Annotated[
     str,
-    BeforeValidator(_strip_if_text),
+    BeforeValidator(_compose_and_strip_if_text),
     StringConstraints(min_length=1, max_length=PATTERN_TITLE_MAX_LENGTH),
 ]
-PatternNotes = Annotated[str, StringConstraints(max_length=PATTERN_NOTES_MAX_LENGTH)]
+PatternNotes = Annotated[
+    str, BeforeValidator(_compose_if_text), StringConstraints(max_length=PATTERN_NOTES_MAX_LENGTH)
+]
 TagName = Annotated[
     str, BeforeValidator(_normalize_if_text), StringConstraints(max_length=TAG_NAME_MAX_LENGTH)
 ]
@@ -197,7 +204,9 @@ DesignName = Annotated[
     BeforeValidator(_normalize_if_text),
     StringConstraints(min_length=1, max_length=DESIGN_NAME_MAX_LENGTH),
 ]
-DesignComment = Annotated[str, StringConstraints(max_length=DESIGN_COMMENT_MAX_LENGTH)]
+DesignComment = Annotated[
+    str, BeforeValidator(_compose_if_text), StringConstraints(max_length=DESIGN_COMMENT_MAX_LENGTH)
+]
 
 
 class DesignUpdate(BaseModel):

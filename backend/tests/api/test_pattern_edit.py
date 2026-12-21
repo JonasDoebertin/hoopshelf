@@ -83,6 +83,19 @@ def test_new_title_renames_the_folder_and_keeps_the_original_zip(
     assert search_hits(conn_for_client, '"forest"') == [fox]
 
 
+def test_decomposed_title_and_notes_are_stored_composed(client, conn_for_client, fox):
+    response = client.patch(
+        f"/api/patterns/{fox}",
+        json={"title": "Herbstbla\u0308tter", "notes": "Mit Vlies versta\u0308rken."},
+    )
+
+    assert response.status_code == 200
+    row = row_of(conn_for_client, fox)
+    assert row["title"] == "Herbstblätter"
+    assert row["notes"] == "Mit Vlies verstärken."
+    assert row["folder_name"] == f"Herbstblätter ({fox})"
+
+
 def test_title_that_differs_only_in_case_renames_the_folder(client, conn_for_client, paths, fox):
     client.patch(f"/api/patterns/{fox}", json={"title": "fox"})
 

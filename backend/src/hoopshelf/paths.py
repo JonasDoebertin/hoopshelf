@@ -28,6 +28,10 @@ class Paths:
     def incoming_dir(self) -> Path:
         return self._library_dir / INTERNAL_DIR_NAME / "incoming"
 
+    @property
+    def outgoing_dir(self) -> Path:
+        return self._library_dir / INTERNAL_DIR_NAME / "outgoing"
+
     def pattern_dir(self, folder_name: str) -> Path:
         return self._library_dir / folder_name
 
@@ -57,3 +61,4 @@ class Paths:
     def ensure_directories(self) -> None:
         self.previews_dir.mkdir(parents=True, exist_ok=True)
         self.incoming_dir.mkdir(parents=True, exist_ok=True)
+        self.outgoing_dir.mkdir(parents=True, exist_ok=True)

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { type APIRequestContext, expect, test as base } from '@playwright/test';
@@ -22,13 +23,23 @@ export const SEEDED_PATTERNS = [
 	{ scenario: 'christmas_gnome', category: 'Christmas', tags: ['gift'], saved: false }
 ] as const;
 
+type PatternChanges = Record<string, unknown>;
+
 type Fixtures = {
-	sampleZip: (name: string) => Promise<string>;
+	/** Builds a sample ZIP; `fileName` is the name the browser sees, `<name>.zip` by default. */
+	sampleZip: (name: string, fileName?: string) => Promise<string>;
 	resetLibrary: () => Promise<void>;
 	/** Uploads, categorizes and tags the seeded patterns through the API. */
 	seedLibrary: () => Promise<void>;
 	/** Adds saved patterns without files, titled `Pattern 001` and up. */
 	seedBarePatterns: (count: number) => Promise<void>;
+	/** Uploads a sample through the API, applies the changes and answers the pattern id. */
+	seedPattern: (
+		scenario: string,
+		options?: { fileName?: string; changes?: PatternChanges }
+	) => Promise<number>;
+	/** Picks the machine format, as the settings page will. */
+	setPreferredFormat: (format: string) => Promise<void>;
 };
 
 type UploadJob = { id: string; state: string; pattern_id: number | null };
@@ -57,8 +68,9 @@ async function uploadThroughApi(request: APIRequestContext, zip: string, filenam
 export const test = base.extend<Fixtures>({
 	// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern
 	sampleZip: async ({}, use, testInfo) => {
-		await use(async (name) => {
-			const file = testInfo.outputPath(`${name}.zip`);
+		await use(async (name, fileName = `${name}.zip`) => {
+			const file = testInfo.outputPath(name, fileName);
+			await mkdir(dirname(file), { recursive: true });
 			await run(
 				'uv',
 				['run', '--project', backendDir, 'python', '-m', 'tests.builders', name, file],
@@ -91,6 +103,32 @@ export const test = base.extend<Fixtures>({
 			const response = await request.post('/api/testing/bare-patterns', {
 				headers: REQUEST_HEADERS,
 				data: { count }
+			});
+			expect(response.status(), await response.text()).toBe(204);
+		});
+	},
+	seedPattern: async ({ request, sampleZip }, use) => {
+		await use(async (scenario, { fileName = `${scenario}.zip`, changes } = {}) => {
+			const patternId = await uploadThroughApi(
+				request,
+				await sampleZip(scenario, fileName),
+				fileName
+			);
+			if (changes) {
+				const changed = await request.patch(`/api/patterns/${patternId}`, {
+					headers: REQUEST_HEADERS,
+					data: changes
+				});
+				expect(changed.status(), await changed.text()).toBe(200);
+			}
+			return patternId;
+		});
+	},
+	setPreferredFormat: async ({ request }, use) => {
+		await use(async (format) => {
+			const response = await request.post('/api/testing/settings', {
+				headers: REQUEST_HEADERS,
+				data: { preferred_format: format }
 			});
 			expect(response.status(), await response.text()).toBe(204);
 		});
