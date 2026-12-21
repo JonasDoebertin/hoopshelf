@@ -28,6 +28,7 @@
 - Everything written is English: code, comments, docs, commit messages, error codes. Inclusive language (allowlist/blocklist, primary/replica, main branch).
 - Readable code over comments. Plain prose in docs and UI copy, no em dashes, no filler. UI copy that exists in the `.pen` file is used verbatim.
 - Component names in `frontend/src/lib/components` match the component names in the `.pen` file.
+- Previews and photos are never cropped: every preview frame shows the whole image (`object-fit: contain`) on its frame background, even where the design file draws a cropped fill.
 
 ## Review Focus
 
