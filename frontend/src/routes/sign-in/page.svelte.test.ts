@@ -31,6 +31,8 @@ function failure(status: number, code: string, params: Record<string, unknown> =
 describe('sign-in page', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		vi.mocked(goto).mockReset();
+		vi.mocked(goto).mockResolvedValue(undefined);
 	});
 
 	it('focuses the password field', async () => {
@@ -75,6 +77,32 @@ describe('sign-in page', () => {
 			replace: true,
 			refreshAll: true
 		});
+	});
+
+	it('opens the library when the page she asked for cannot be opened', async () => {
+		vi.mocked(signIn).mockResolvedValue();
+		vi.mocked(goto).mockRejectedValueOnce(new Error('Not found: /settings/bogus'));
+		await render(Page, pageData('env', '/settings/bogus'));
+
+		await submit('secret');
+
+		await vi.waitFor(() => expect(goto).toHaveBeenCalledTimes(2));
+		expect(goto).toHaveBeenLastCalledWith('/', { replace: true, refreshAll: true });
+		await expect.element(page.getByRole('button', { name: 'Open library' })).toBeEnabled();
+	});
+
+	it('lets her try again when no page can be opened', async () => {
+		vi.mocked(signIn).mockResolvedValue();
+		vi.mocked(goto).mockRejectedValue(new Error('offline'));
+		await render(Page, pageData('env', '/settings'));
+
+		await submit('secret');
+
+		await vi.waitFor(() => expect(goto).toHaveBeenCalledTimes(2));
+		await expect.element(page.getByRole('button', { name: 'Open library' })).toBeEnabled();
+		await expect
+			.element(page.getByRole('button', { name: 'Open library' }))
+			.not.toHaveAttribute('aria-busy');
 	});
 
 	it('says a wrong password did not match and focuses the field again', async () => {

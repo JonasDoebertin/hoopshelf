@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { errorMessage } from '#lib/api/errors.js';
 	import { ApiFailure } from '#lib/api/failure.js';
 	import { signIn } from '#lib/api/session.js';
@@ -42,8 +43,16 @@
 			field?.focus();
 			return;
 		}
+		const letHerTryAgain = () => undefined;
+		await openPage(data.next)
+			.catch(() => openPage(resolve('/')))
+			.catch(letHerTryAgain);
+		pending = false;
+	}
+
+	function openPage(path: string): Promise<void> {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- data.next is a path of this app, checked by destinationAfterSignIn
-		await goto(data.next, { replace: true, refreshAll: true });
+		return goto(path, { replace: true, refreshAll: true });
 	}
 </script>
 

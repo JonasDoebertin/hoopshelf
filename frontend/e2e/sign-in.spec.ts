@@ -79,6 +79,16 @@ test('signing in never leaves the app', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'No patterns yet' })).toBeVisible();
 });
 
+test('a page that does not exist opens the library after signing in', async ({ page }) => {
+	await page.goto('/settings/bogus');
+	await expect(page).toHaveURL('/sign-in?next=/settings/bogus');
+
+	await signIn(page, PASSWORD);
+
+	await expect(page).toHaveURL('/');
+	await expect(page.getByRole('heading', { name: 'No patterns yet' })).toBeVisible();
+});
+
 test('the sign-in page sends a signed-in browser on', async ({ page }) => {
 	await page.goto('/');
 	await signIn(page, PASSWORD);
