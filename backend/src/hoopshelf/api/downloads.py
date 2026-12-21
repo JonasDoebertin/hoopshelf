@@ -50,6 +50,9 @@ def download_format(
     archive = paths.outgoing_dir / f"{uuid.uuid4().hex}.zip"
     try:
         write_format_archive(entries, archive)
+    except FileNotFoundError as error:
+        archive.unlink(missing_ok=True)
+        raise ApiError(404, "file_not_found") from error
     except BaseException:
         archive.unlink(missing_ok=True)
         raise

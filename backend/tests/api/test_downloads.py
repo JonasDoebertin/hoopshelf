@@ -4,6 +4,7 @@ import zipfile
 
 import pytest
 
+from hoopshelf.api import downloads
 from hoopshelf.db.connection import transaction
 
 
@@ -143,6 +144,24 @@ def test_missing_stored_file_fails_without_leaving_an_archive(
     response = client.get(f"/api/patterns/{pattern_id}/download", params={"format": "EXP"})
 
     assert response.status_code == 404
+    assert list(paths.outgoing_dir.iterdir()) == []
+
+
+def test_file_removed_while_the_archive_is_built_is_not_found(
+    client, pattern_id, paths, monkeypatch
+):
+    write = downloads.write_format_archive
+
+    def remove_first_then_write(entries, target):
+        entries[0][1].unlink()
+        return write(entries, target)
+
+    monkeypatch.setattr(downloads, "write_format_archive", remove_first_then_write)
+
+    response = client.get(f"/api/patterns/{pattern_id}/download", params={"format": "EXP"})
+
+    assert response.status_code == 404
+    assert response.json() == {"error": {"code": "file_not_found", "params": {}}}
     assert list(paths.outgoing_dir.iterdir()) == []
 
 

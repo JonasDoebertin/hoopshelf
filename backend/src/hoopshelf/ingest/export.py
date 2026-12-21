@@ -33,7 +33,10 @@ def unique_archive_names(names: Iterable[str]) -> list[str]:
 
 
 def write_format_archive(files: Sequence[tuple[str, Path]], target: Path) -> int:
-    with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+    """Files dated before 1980, which ZIP cannot hold, get its earliest date."""
+    with zipfile.ZipFile(
+        target, "w", compression=zipfile.ZIP_DEFLATED, strict_timestamps=False
+    ) as archive:
         for name, source in files:
             archive.write(source, arcname=name)
     return len(files)

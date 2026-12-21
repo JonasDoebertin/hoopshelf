@@ -1,3 +1,4 @@
+import os
 import zipfile
 
 import pytest
@@ -59,6 +60,19 @@ def test_archive_holds_the_files_flat_under_their_names(tmp_path):
         assert archive.read("Blätter.exp") == b"stitches"
         assert info.compress_type == zipfile.ZIP_DEFLATED
         assert info.flag_bits & 0x800
+
+
+def test_file_dated_before_1980_is_written_with_the_earliest_zip_date(tmp_path):
+    source = tmp_path / "old.exp"
+    source.write_bytes(b"stitches")
+    os.utime(source, (0, 0))
+    target = tmp_path / "out.zip"
+
+    write_format_archive([("old.exp", source)], target)
+
+    with zipfile.ZipFile(target) as archive:
+        assert archive.read("old.exp") == b"stitches"
+        assert archive.getinfo("old.exp").date_time == (1980, 1, 1, 0, 0, 0)
 
 
 def test_leftover_archives_are_removed(paths):
