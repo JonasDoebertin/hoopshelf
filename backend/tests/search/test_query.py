@@ -220,7 +220,7 @@ def long_document(words, length):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("text", ["nadelohr", "muster nadelohr"])
-def test_match_lines_of_a_page_of_long_documents_take_under_50_ms(conn, text):
+def test_match_lines_of_a_page_of_long_documents_stay_fast(conn, text):
     words = ["Blätter", "Stickdatei", "Größe", "Rahmen", "Garn", "für", "Vlies", "Straße"]
     half = long_document(words, 15_000)
     document = f"{half} Nadelöhr {half}"
@@ -245,7 +245,9 @@ def test_match_lines_of_a_page_of_long_documents_take_under_50_ms(conn, text):
 
     fastest = min(timed() for _ in range(3))
     print(f"match lines for 60 documents of 30,000 characters ({text!r}): {fastest * 1000:.1f} ms")
-    assert fastest < 0.05
+    # About 10 ms on a developer laptop; folding whole documents took about 900 ms.
+    # The bound leaves room for slow shared CI runners and still catches that regression.
+    assert fastest < 0.25
 
 
 def test_hit_at_the_start_of_a_text_has_no_leading_ellipsis(conn):
