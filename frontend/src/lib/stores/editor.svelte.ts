@@ -13,6 +13,7 @@ import { errorMessage } from '#lib/api/errors.js';
 import type { PatternDetail } from '#lib/api/patterns.js';
 import { t } from '#lib/i18n/index.svelte.js';
 import { toasts } from '#lib/stores/toasts.svelte.js';
+import { upload } from '#lib/stores/upload.svelte.js';
 
 export type EditorClient = {
 	updatePattern: (patternId: number, body: PatternUpdate) => Promise<PatternDetail>;
@@ -22,6 +23,7 @@ export type EditorClient = {
 	deletePattern: (patternId: number) => Promise<void>;
 	createCategory: (name: string) => Promise<CategoryOut>;
 	refreshLibrary: () => Promise<unknown>;
+	forgetUploadOf: (patternId: number) => void;
 };
 
 export const TEXT_PAUSE_MS = 600;
@@ -48,7 +50,8 @@ const defaultClient: EditorClient = {
 	deletePattern: editing.deletePattern,
 	createCategory: editing.createCategory,
 	refreshLibrary: () =>
-		Promise.all([invalidate(LIBRARY_SUMMARY_DEPENDENCY), invalidate(PATTERN_LIST_DEPENDENCY)])
+		Promise.all([invalidate(LIBRARY_SUMMARY_DEPENDENCY), invalidate(PATTERN_LIST_DEPENDENCY)]),
+	forgetUploadOf: (patternId) => upload.forgetPattern(patternId)
 };
 
 function sameValue(a: unknown, b: unknown): boolean {
@@ -237,6 +240,7 @@ export class Editor {
 			this.#report(error);
 			return false;
 		}
+		this.#client.forgetUploadOf(this.pattern.id);
 		void this.#client.refreshLibrary().catch(() => undefined);
 		return true;
 	}

@@ -102,6 +102,7 @@ function fakeClient(overrides: Partial<EditorClient> = {}) {
 			Promise.resolve({ id: 5, name, pattern_count: 0 })
 		),
 		refreshLibrary: vi.fn<EditorClient['refreshLibrary']>(() => Promise.resolve()),
+		forgetUploadOf: vi.fn<EditorClient['forgetUploadOf']>(),
 		...overrides
 	};
 }
@@ -453,6 +454,7 @@ describe('editor store', () => {
 		expect(client.deletePattern).toHaveBeenCalledExactlyOnceWith(1);
 		expect(client.updatePattern).not.toHaveBeenCalled();
 		expect(client.refreshLibrary).toHaveBeenCalledOnce();
+		expect(client.forgetUploadOf).toHaveBeenCalledExactlyOnceWith(1);
 	});
 
 	it('reports a failed discard', async () => {
@@ -462,6 +464,7 @@ describe('editor store', () => {
 		const editor = createEditor(autumnLeaves, client);
 
 		expect(await editor.discard()).toBe(false);
+		expect(client.forgetUploadOf).not.toHaveBeenCalled();
 		expect(toasts.items).toEqual([
 			expect.objectContaining({ text: 'Something went wrong. Please try again.' })
 		]);

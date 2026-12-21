@@ -161,6 +161,11 @@ export class UploadStore {
 		this.#reset();
 	}
 
+	/** She deleted the pattern elsewhere, so "Review now" would lead nowhere. */
+	forgetPattern(patternId: number): void {
+		if (this.phase === 'ready' && this.job?.pattern_id === patternId) this.#reset();
+	}
+
 	#reset(): number {
 		this.#run += 1;
 		clearTimeout(this.#pollTimer);

@@ -259,6 +259,22 @@ describe('upload store', () => {
 		store.dismiss();
 	});
 
+	it('forgets a ready upload once its pattern is deleted', async () => {
+		const ready = job({ state: 'done', pattern_id: 3 });
+		const store = new UploadStore(
+			fakeDependencies({ listJobs: vi.fn(() => Promise.resolve([ready])) })
+		);
+		await store.resume();
+		expect(store.phase).toBe('ready');
+
+		store.forgetPattern(4);
+		expect(store.phase).toBe('ready');
+
+		store.forgetPattern(3);
+		expect(store.phase).toBe('idle');
+		expect(store.job).toBeNull();
+	});
+
 	it('keeps the last time estimate while too few recent samples exist', () => {
 		let report: (sent: number, total: number) => void = () => {};
 		const store = new UploadStore(
