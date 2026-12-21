@@ -1,0 +1,101 @@
+import { page, userEvent } from 'vitest/browser';
+import { describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import type { components } from '#lib/api/schema.js';
+import DesignItem from './DesignItem.svelte';
+
+type DesignOut = components['schemas']['DesignOut'];
+type FileOut = components['schemas']['FileOut'];
+
+function file(id: number, format: string, preferred = false): FileOut {
+	return {
+		id,
+		name: `HB_eiche_100.${format.toLowerCase()}`,
+		format,
+		kind: 'embroidery',
+		is_preferred: preferred,
+		size_bytes: 42 * 1024,
+		download_url: `/api/files/${id}/download`
+	};
+}
+
+const oakLeaf: DesignOut = {
+	id: 1,
+	name: 'Oak leaf 10x10',
+	comment: '',
+	width_mm: 94,
+	height_mm: 98,
+	stitch_count: 11204,
+	color_count: 4,
+	formats: ['EXP', 'PES', 'JEF', 'DST'],
+	missing_formats: [],
+	duplicate_formats: [],
+	needs_look: false,
+	likely_match_design_id: null,
+	image_id: 3,
+	thumb_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+	files: [file(12, 'PES'), file(13, 'JEF'), file(11, 'EXP', true), file(14, 'DST')]
+};
+
+describe('DesignItem', () => {
+	it('shows the measurements on one line and the stitches on the next', async () => {
+		await render(DesignItem, { design: oakLeaf });
+
+		await expect.element(page.getByRole('heading', { name: 'Oak leaf 10x10' })).toBeVisible();
+		await expect.element(page.getByText('9.4 x 9.8 cm · 4 colors')).toBeVisible();
+		await expect.element(page.getByText('11,204 stitches')).toBeVisible();
+	});
+
+	it('lists the preferred file first', async () => {
+		await render(DesignItem, { design: oakLeaf });
+		await expect.element(page.getByRole('listitem')).toHaveLength(4);
+
+		const names = page
+			.getByRole('listitem')
+			.elements()
+			.map((item) => item.textContent ?? '');
+		expect(names.map((name) => /HB_eiche_100\.(\w+)/.exec(name)?.[1])).toEqual([
+			'exp',
+			'pes',
+			'jef',
+			'dst'
+		]);
+	});
+
+	it('leaves out measurements it does not know', async () => {
+		await render(DesignItem, {
+			design: { ...oakLeaf, width_mm: null, height_mm: null, color_count: 1, stitch_count: null }
+		});
+
+		await expect.element(page.getByText('1 color', { exact: true })).toBeVisible();
+		await expect.element(page.getByText(/stitch/)).not.toBeInTheDocument();
+	});
+
+	it('renames the design in place', async () => {
+		const onrename = vi.fn();
+		const onrenameend = vi.fn();
+		await render(DesignItem, { design: oakLeaf, onrename, onrenameend });
+
+		await page.getByRole('button', { name: 'Rename design' }).click();
+		const field = page.getByRole('textbox', { name: 'Rename design' });
+		await expect.element(field).toHaveFocus();
+		await userEvent.keyboard('Oak small{Enter}');
+
+		expect(onrename).toHaveBeenLastCalledWith('Oak small');
+		expect(onrenameend).toHaveBeenCalledOnce();
+		await expect.element(field).not.toBeInTheDocument();
+	});
+
+	it('offers the actions of each file', async () => {
+		const onselect = vi.fn();
+		await render(DesignItem, {
+			design: oakLeaf,
+			fileActions: (entry: FileOut) => [{ label: `Delete ${entry.name}`, onselect }]
+		});
+
+		await page.getByRole('button', { name: 'Actions for HB_eiche_100.pes' }).click();
+		await page.getByRole('menuitem', { name: 'Delete HB_eiche_100.pes' }).click();
+
+		expect(onselect).toHaveBeenCalledOnce();
+	});
+});

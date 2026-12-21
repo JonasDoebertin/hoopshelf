@@ -39,6 +39,13 @@ async function expectProgressThenReady(page: Page, testInfo: TestInfo) {
 	await expect(page.getByText('6 designs · 4 formats')).toBeVisible();
 }
 
+async function expectReviewOf(page: Page, title: string) {
+	await expect(page.getByRole('heading', { level: 1, name: 'Review new pattern' })).toBeVisible();
+	const titleField = page.getByRole('textbox', { name: 'Title' });
+	await expect(titleField).toBeVisible();
+	await expect(titleField).toHaveValue(title);
+}
+
 async function markDocument(page: Page) {
 	await page.evaluate(() => {
 		(window as unknown as { sameDocument: boolean }).sameDocument = true;
@@ -87,7 +94,7 @@ test('an uploaded ZIP waits in the library and a second upload is refused', asyn
 	await page.getByRole('link', { name: 'Open existing pattern' }).click();
 
 	await expect(page).toHaveURL(/\/patterns\/1\/review$/);
-	await expect(page.getByRole('heading', { level: 1, name: PATTERN_TITLE })).toBeVisible();
+	await expectReviewOf(page, PATTERN_TITLE);
 	await expectSameDocument(page);
 });
 
@@ -105,7 +112,7 @@ test('Review now opens the review without loading the page again', async ({
 	await page.getByRole('link', { name: 'Review now' }).click();
 
 	await expect(page).toHaveURL(/\/patterns\/1\/review$/);
-	await expect(page.getByRole('heading', { level: 1, name: PATTERN_TITLE })).toBeVisible();
+	await expectReviewOf(page, PATTERN_TITLE);
 	await expectSameDocument(page);
 	await expect(page.getByText('Ready to review')).toBeHidden();
 });

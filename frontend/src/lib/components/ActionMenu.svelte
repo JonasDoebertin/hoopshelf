@@ -1,18 +1,12 @@
 <script lang="ts" module>
-	import type { LucideIcon } from '@lucide/svelte';
-
-	export type ActionMenuItem = {
-		label: string;
-		icon?: LucideIcon;
-		tone?: 'default' | 'danger';
-		onselect: () => void;
-	};
+	export type { ActionMenuItem } from './action-menu.js';
 </script>
 
 <script lang="ts">
 	import { tick } from 'svelte';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import { t } from '#lib/i18n/index.svelte.js';
+	import type { ActionMenuItem } from './action-menu.js';
 	import IconButton from './IconButton.svelte';
 
 	type Props = {
@@ -28,7 +22,7 @@
 	let open = $state(false);
 	let root = $state<HTMLElement>();
 	let trigger = $state<HTMLButtonElement>();
-	let itemElements = $state<HTMLButtonElement[]>([]);
+	let itemElements = $state<HTMLElement[]>([]);
 
 	const accessibleLabel = $derived(label ?? t('actionMenu.label'));
 
@@ -54,7 +48,7 @@
 
 	function select(item: ActionMenuItem) {
 		close({ restoreFocus: true });
-		item.onselect();
+		item.onselect?.();
 	}
 
 	function onTriggerClick() {
@@ -114,20 +108,40 @@
 			onkeydown={onMenuKeydown}
 		>
 			{#each items as item, index (index)}
-				<button
-					bind:this={itemElements[index]}
-					type="button"
-					class="item"
-					class:danger={item.tone === 'danger'}
-					role="menuitem"
-					tabindex="-1"
-					onclick={() => select(item)}
-				>
+				{#snippet content()}
 					{#if item.icon}
 						<item.icon class="icon" size={18} aria-hidden="true" />
 					{/if}
 					{item.label}
-				</button>
+				{/snippet}
+				{#if item.href}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- download links point at the API, not at a route -->
+					<a
+						bind:this={itemElements[index]}
+						class="item"
+						class:danger={item.tone === 'danger'}
+						role="menuitem"
+						tabindex="-1"
+						href={item.href}
+						download
+						onclick={() => select(item)}
+					>
+						{@render content()}
+					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{:else}
+					<button
+						bind:this={itemElements[index]}
+						type="button"
+						class="item"
+						class:danger={item.tone === 'danger'}
+						role="menuitem"
+						tabindex="-1"
+						onclick={() => select(item)}
+					>
+						{@render content()}
+					</button>
+				{/if}
 			{/each}
 		</div>
 	{/if}
@@ -173,6 +187,7 @@
 		color: var(--text);
 		font: 400 15px/1.3 var(--font-body);
 		text-align: left;
+		text-decoration: none;
 		cursor: pointer;
 	}
 

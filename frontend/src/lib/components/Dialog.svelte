@@ -21,7 +21,7 @@
 	const id = $props.id();
 
 	function cancel() {
-		if (!open) return;
+		if (!open || confirming) return;
 		open = false;
 		oncancel?.();
 	}

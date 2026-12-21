@@ -1,0 +1,126 @@
+<script lang="ts">
+	import type { components } from '#lib/api/schema.js';
+	import DocumentPreview from '#lib/components/DocumentPreview.svelte';
+	import FileRow from '#lib/components/FileRow.svelte';
+	import { t } from '#lib/i18n/index.svelte.js';
+	import type { Editor } from '#lib/stores/editor.svelte.js';
+	import EditorSection from './EditorSection.svelte';
+	import { fileActions } from './file-actions.js';
+
+	type FileOut = components['schemas']['FileOut'];
+
+	type Props = {
+		editor: Editor;
+		onmovetodesign: (file: FileOut, currentDesignId: number | null) => void;
+	};
+
+	let { editor, onmovetodesign }: Props = $props();
+
+	const otherLabelId = $props.id();
+	const instructions = $derived(editor.pattern.instructions);
+	const otherFiles = $derived(editor.pattern.other_files);
+	const canMoveToDesign = $derived(editor.pattern.designs.length > 0);
+</script>
+
+<EditorSection title={t('editor.files.title')}>
+	<div class="row">
+		<div class="instructions">
+			{#each instructions as instruction (instruction.id)}
+				<DocumentPreview {instruction} />
+			{:else}
+				<p class="no-instructions">{t('editor.files.noInstructions')}</p>
+			{/each}
+		</div>
+		<div class="other">
+			<h3 class="other-label" id={otherLabelId}>{t('editor.files.other')}</h3>
+			{#if otherFiles.length > 0}
+				<ul class="other-files" aria-labelledby={otherLabelId}>
+					{#each otherFiles as file (file.id)}
+						<li>
+							<FileRow
+								{file}
+								actions={fileActions(file, {
+									canMoveToDesign,
+									inDesign: false,
+									onmovetodesign: () => onmovetodesign(file, null),
+									onmovetoother: () => undefined,
+									ondelete: () => void editor.deleteFile(file.id)
+								})}
+							/>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			<p class="hint">{t('editor.files.otherHint')}</p>
+		</div>
+	</div>
+</EditorSection>
+
+<style>
+	.row {
+		display: grid;
+		grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+		gap: 20px;
+		align-items: start;
+	}
+
+	.instructions {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+	}
+
+	.no-instructions {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 120px;
+		margin: 0;
+		padding: 16px;
+		border: 1px dashed var(--border-strong);
+		border-radius: 14px;
+		background: var(--surface-sunken);
+		color: var(--text-muted);
+		font: 400 14px/1.4 var(--font-body);
+		text-align: center;
+	}
+
+	.other {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
+	}
+
+	.other-label {
+		margin: 0;
+		color: var(--text);
+		font: 600 14px/1.4 var(--font-body);
+	}
+
+	.other-files {
+		display: flex;
+		flex-direction: column;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.other-files :global(.file-row) {
+		min-height: 48px;
+		padding-left: 8px;
+	}
+
+	.hint {
+		margin: 0;
+		color: var(--text-muted);
+		font: 400 13px/1.4 var(--font-body);
+	}
+
+	@media (max-width: 639px) {
+		.row {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>

@@ -3,9 +3,10 @@ import type { components } from './schema.js';
 
 export type PatternSummary = components['schemas']['PatternSummary'];
 export type PatternPage = components['schemas']['PatternList'];
+export type PatternDetail = components['schemas']['PatternDetail'];
 
 export const PATTERN_PAGE_SIZE = 60;
-const LOOKUP_PAGE_SIZE = 200;
+const NOT_FOUND = 404;
 
 export async function listPatterns(
 	fetch: typeof globalThis.fetch,
@@ -19,15 +20,16 @@ export async function listPatterns(
 	return data;
 }
 
-/** Looks a pattern up in the list, since there is no endpoint for a single pattern yet. */
-export async function findPatternSummary(
+/** Answers null when there is no pattern with this id. */
+export async function getPatternDetail(
 	fetch: typeof globalThis.fetch,
 	patternId: number
-): Promise<PatternSummary | null> {
-	for (let offset = 0; ; offset += LOOKUP_PAGE_SIZE) {
-		const page = await listPatterns(fetch, { offset, limit: LOOKUP_PAGE_SIZE });
-		const found = page.items.find((pattern) => pattern.id === patternId);
-		if (found) return found;
-		if (page.items.length < LOOKUP_PAGE_SIZE) return null;
-	}
+): Promise<PatternDetail | null> {
+	const { data, response } = await api.GET('/api/patterns/{pattern_id}', {
+		fetch,
+		params: { path: { pattern_id: patternId } }
+	});
+	if (data) return data;
+	if (response.status === NOT_FOUND) return null;
+	throw new Error(`Reading pattern ${patternId} answered ${response.status}`);
 }

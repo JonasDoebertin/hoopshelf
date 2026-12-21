@@ -1,0 +1,361 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiFailure, type PatternUpdate } from '#lib/api/editing.js';
+import type { PatternDetail } from '#lib/api/patterns.js';
+import type { components } from '#lib/api/schema.js';
+import { createEditor, TEXT_PAUSE_MS, type EditorClient } from './editor.svelte.js';
+import { toasts } from './toasts.svelte.js';
+
+vi.mock('$app/navigation', () => ({
+	goto: vi.fn(() => Promise.resolve()),
+	invalidate: vi.fn(() => Promise.resolve())
+}));
+
+type DesignOut = components['schemas']['DesignOut'];
+type FileOut = components['schemas']['FileOut'];
+
+function file(id: number, name: string, format: string): FileOut {
+	return {
+		id,
+		name,
+		format,
+		kind: 'embroidery',
+		is_preferred: format === 'EXP',
+		size_bytes: 42 * 1024,
+		download_url: `/api/files/${id}/download`
+	};
+}
+
+function design(id: number, name: string, files: FileOut[]): DesignOut {
+	return {
+		id,
+		name,
+		comment: '',
+		width_mm: 94,
+		height_mm: 98,
+		stitch_count: 11204,
+		color_count: 4,
+		formats: files.map((entry) => entry.format ?? ''),
+		missing_formats: [],
+		duplicate_formats: [],
+		needs_look: false,
+		likely_match_design_id: null,
+		image_id: null,
+		thumb_url: null,
+		files
+	};
+}
+
+const oakFile = file(11, 'HB_eiche_100.exp', 'EXP');
+const mapleFile = file(21, 'HB_ahorn_100.exp', 'EXP');
+
+const autumnLeaves: PatternDetail = {
+	id: 1,
+	title: 'Autumn Leaves Set',
+	status: 'to_review',
+	category: null,
+	tags: ['towel'],
+	notes: '',
+	cover: null,
+	created_at: '2026-12-18T10:00:00Z',
+	design_count: 2,
+	file_count: 2,
+	formats: ['EXP'],
+	preferred_format: 'EXP',
+	has_preferred_format: true,
+	hoop_sizes: ['10x10'],
+	match: null,
+	zip_name: 'Herbstblaetter_2026.zip',
+	title_suggestion: {
+		value: 'Autumn Leaves Set',
+		source: 'pdf_heading',
+		detail: 'Herbstblätter – Autumn Leaves Set'
+	},
+	images: [],
+	designs: [design(1, 'Oak leaf 10x10', [oakFile]), design(2, 'Maple leaf 10x10', [mapleFile])],
+	instructions: [],
+	other_files: [],
+	needs_look_count: 0,
+	duplicate_matches: [],
+	downloads: []
+};
+
+function deferred<T>() {
+	let resolve!: (value: T) => void;
+	let reject!: (reason: unknown) => void;
+	const promise = new Promise<T>((done, fail) => {
+		resolve = done;
+		reject = fail;
+	});
+	return { promise, resolve, reject };
+}
+
+function fakeClient(overrides: Partial<EditorClient> = {}) {
+	return {
+		updatePattern: vi.fn<EditorClient['updatePattern']>((_, body) =>
+			Promise.resolve({ ...autumnLeaves, ...body } as PatternDetail)
+		),
+		updateDesign: vi.fn<EditorClient['updateDesign']>(() => Promise.resolve(autumnLeaves)),
+		moveFile: vi.fn<EditorClient['moveFile']>(() => Promise.resolve(autumnLeaves)),
+		deleteFile: vi.fn<EditorClient['deleteFile']>(() => Promise.resolve(autumnLeaves)),
+		deletePattern: vi.fn<EditorClient['deletePattern']>(() => Promise.resolve()),
+		createCategory: vi.fn<EditorClient['createCategory']>((name) =>
+			Promise.resolve({ id: 5, name, pattern_count: 0 })
+		),
+		refreshLibrary: vi.fn<EditorClient['refreshLibrary']>(() => Promise.resolve()),
+		...overrides
+	};
+}
+
+const busy = new ApiFailure({ error: { code: 'pattern_busy', params: {} } }, 409);
+
+describe('editor store', () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		toasts.clear();
+		vi.useRealTimers();
+	});
+
+	it('sends one PATCH with the last title after a pause of 600 ms', async () => {
+		const client = fakeClient();
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.setTitle('Autumn');
+		await vi.advanceTimersByTimeAsync(200);
+		editor.setTitle('Autumn Leaves');
+		await vi.advanceTimersByTimeAsync(200);
+		editor.setTitle('Autumn Leaves Mini');
+		await vi.advanceTimersByTimeAsync(TEXT_PAUSE_MS - 1);
+		expect(client.updatePattern).not.toHaveBeenCalled();
+
+		await vi.advanceTimersByTimeAsync(1);
+
+		expect(client.updatePattern).toHaveBeenCalledExactlyOnceWith(1, {
+			title: 'Autumn Leaves Mini'
+		});
+		expect(editor.pattern.title).toBe('Autumn Leaves Mini');
+	});
+
+	it('sends what is pending at once on flush', async () => {
+		const client = fakeClient();
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.setNotes('Use tear-away stabiliser.');
+		expect(editor.hasUnsavedChanges).toBe(true);
+		const flushed = await editor.flush();
+
+		expect(flushed).toBe(true);
+		expect(client.updatePattern).toHaveBeenCalledExactlyOnceWith(1, {
+			notes: 'Use tear-away stabiliser.'
+		});
+		expect(editor.hasUnsavedChanges).toBe(false);
+		await vi.advanceTimersByTimeAsync(TEXT_PAUSE_MS);
+		expect(client.updatePattern).toHaveBeenCalledOnce();
+	});
+
+	it('sends a title at once when she leaves the field', async () => {
+		const client = fakeClient();
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.focusField('title');
+		editor.setTitle('Autumn');
+		await editor.blurField('title');
+
+		expect(client.updatePattern).toHaveBeenCalledExactlyOnceWith(1, { title: 'Autumn' });
+	});
+
+	it('keeps the typed value and reports a failed PATCH', async () => {
+		const client = fakeClient({ updatePattern: vi.fn(() => Promise.reject(busy)) });
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.setTitle('Autumn');
+		const flushed = await editor.flush();
+
+		expect(flushed).toBe(false);
+		expect(editor.title).toBe('Autumn');
+		expect(editor.pattern.title).toBe('Autumn Leaves Set');
+		expect(toasts.items).toEqual([
+			expect.objectContaining({
+				text: 'Wait until this pattern has finished processing.',
+				tone: 'danger'
+			})
+		]);
+		expect(editor.hasUnsavedChanges).toBe(true);
+	});
+
+	it('replaces the designs with the answer of a move', async () => {
+		const moved: PatternDetail = {
+			...autumnLeaves,
+			designs: [design(2, 'Maple leaf 10x10', [mapleFile, oakFile])],
+			design_count: 1
+		};
+		const client = fakeClient({ moveFile: vi.fn(() => Promise.resolve(moved)) });
+		const editor = createEditor(autumnLeaves, client);
+
+		const done = await editor.moveFile(11, 2);
+
+		expect(done).toBe(true);
+		expect(client.moveFile).toHaveBeenCalledExactlyOnceWith(11, 2);
+		expect(editor.pattern.designs.map((entry) => entry.name)).toEqual(['Maple leaf 10x10']);
+		expect(editor.pattern.designs[0].files.map((entry) => entry.id)).toEqual([21, 11]);
+	});
+
+	it('does not overwrite a title she is still typing with an answer', async () => {
+		const answer = deferred<PatternDetail>();
+		const client = fakeClient({ updatePattern: vi.fn(() => answer.promise) });
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.focusField('title');
+		editor.setTitle('Autumn');
+		await vi.advanceTimersByTimeAsync(TEXT_PAUSE_MS);
+		expect(client.updatePattern).toHaveBeenCalledOnce();
+		editor.setTitle('Autumn Le');
+		answer.resolve({ ...autumnLeaves, title: 'Autumn' });
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(editor.pattern.title).toBe('Autumn');
+		expect(editor.title).toBe('Autumn Le');
+	});
+
+	it('keeps a title with focus while other answers arrive', async () => {
+		const client = fakeClient({
+			moveFile: vi.fn(() => Promise.resolve({ ...autumnLeaves, title: 'Server title' }))
+		});
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.focusField('title');
+		editor.setTitle('Autumn ');
+		await editor.moveFile(11, null);
+
+		expect(editor.title).toBe('Autumn ');
+	});
+
+	it('takes the stored title once she leaves the field', async () => {
+		const client = fakeClient({
+			updatePattern: vi.fn((_: number, body: PatternUpdate) =>
+				Promise.resolve({ ...autumnLeaves, title: (body.title ?? '').trim() })
+			)
+		});
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.focusField('title');
+		editor.setTitle('Autumn ');
+		await vi.advanceTimersByTimeAsync(TEXT_PAUSE_MS);
+		expect(editor.title).toBe('Autumn ');
+
+		await editor.blurField('title');
+
+		expect(client.updatePattern).toHaveBeenCalledOnce();
+		expect(editor.title).toBe('Autumn');
+	});
+
+	it('runs requests one after the other', async () => {
+		const first = deferred<PatternDetail>();
+		const client = fakeClient({ moveFile: vi.fn(() => first.promise) });
+		const editor = createEditor(autumnLeaves, client);
+
+		const moving = editor.moveFile(11, 2);
+		editor.setTags(['towel', 'gift']);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(client.updatePattern).not.toHaveBeenCalled();
+		expect(editor.tags).toEqual(['towel', 'gift']);
+		expect(editor.saving).toBe(true);
+
+		first.resolve(autumnLeaves);
+		await moving;
+		await editor.flush();
+
+		expect(client.updatePattern).toHaveBeenCalledExactlyOnceWith(1, { tags: ['towel', 'gift'] });
+		expect(editor.saving).toBe(false);
+	});
+
+	it('creates a category and sets it on the pattern', async () => {
+		const client = fakeClient({
+			updatePattern: vi.fn(() =>
+				Promise.resolve({ ...autumnLeaves, category: { id: 5, name: 'Christmas' } })
+			)
+		});
+		const editor = createEditor(autumnLeaves, client);
+
+		const category = await editor.createCategory('Christmas');
+		await editor.flush();
+
+		expect(category).toEqual({ id: 5, name: 'Christmas', pattern_count: 0 });
+		expect(client.updatePattern).toHaveBeenCalledExactlyOnceWith(1, { category_id: 5 });
+		expect(editor.category).toEqual({ id: 5, name: 'Christmas' });
+	});
+
+	it('renames a design after the pause', async () => {
+		const client = fakeClient({
+			updateDesign: vi.fn(() =>
+				Promise.resolve({
+					...autumnLeaves,
+					designs: [design(1, 'Oak leaf small', [oakFile]), autumnLeaves.designs[1]]
+				})
+			)
+		});
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.renameDesign(1, 'Oak leaf small');
+		expect(editor.designName(1)).toBe('Oak leaf small');
+		await vi.advanceTimersByTimeAsync(TEXT_PAUSE_MS);
+
+		expect(client.updateDesign).toHaveBeenCalledExactlyOnceWith(1, { name: 'Oak leaf small' });
+		expect(editor.pattern.designs[0].name).toBe('Oak leaf small');
+	});
+
+	it('saves the pattern after sending what is pending and refreshes the library', async () => {
+		const client = fakeClient();
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.setTitle('Autumn');
+		const saved = await editor.save();
+
+		expect(saved).toBe(true);
+		expect(vi.mocked(client.updatePattern).mock.calls).toEqual([
+			[1, { title: 'Autumn' }],
+			[1, { status: 'saved' }]
+		]);
+		expect(client.refreshLibrary).toHaveBeenCalledOnce();
+	});
+
+	it('does not save when a pending change fails', async () => {
+		const client = fakeClient({ updatePattern: vi.fn(() => Promise.reject(busy)) });
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.setTitle('Autumn');
+		const saved = await editor.save();
+
+		expect(saved).toBe(false);
+		expect(client.updatePattern).toHaveBeenCalledOnce();
+		expect(client.refreshLibrary).not.toHaveBeenCalled();
+	});
+
+	it('discards the pattern without sending what is pending', async () => {
+		const client = fakeClient();
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.setTitle('Autumn');
+		const discarded = await editor.discard();
+		await vi.advanceTimersByTimeAsync(TEXT_PAUSE_MS);
+
+		expect(discarded).toBe(true);
+		expect(client.deletePattern).toHaveBeenCalledExactlyOnceWith(1);
+		expect(client.updatePattern).not.toHaveBeenCalled();
+		expect(client.refreshLibrary).toHaveBeenCalledOnce();
+	});
+
+	it('reports a failed discard', async () => {
+		const client = fakeClient({
+			deletePattern: vi.fn(() => Promise.reject(new ApiFailure(undefined, null)))
+		});
+		const editor = createEditor(autumnLeaves, client);
+
+		expect(await editor.discard()).toBe(false);
+		expect(toasts.items).toEqual([
+			expect.objectContaining({ text: 'Something went wrong. Please try again.' })
+		]);
+	});
+});

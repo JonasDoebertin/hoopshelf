@@ -8,6 +8,7 @@
 	{#each toasts.items as toast (toast.id)}
 		<Toast
 			text={toast.text}
+			tone={toast.tone}
 			actionLabel={toast.action?.label}
 			onaction={toast.action &&
 				(() => {

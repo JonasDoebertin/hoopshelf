@@ -29,6 +29,8 @@ export type UploadDependencies = {
 const POLL_INTERVAL_MS = 500;
 const ESTIMATE_WINDOW_MS = 3000;
 const ZIP_SUFFIX = '.zip';
+/** She deleted the pattern herself while its job ran; nothing failed. */
+const DISCARDED = 'discarded';
 
 export function estimateSecondsLeft(samples: ProgressSample[], total: number): number | null {
 	const latest = samples.at(-1);
@@ -197,6 +199,8 @@ export class UploadStore {
 		}
 		if (job.state === 'done' && job.pattern_id !== null) {
 			this.phase = 'ready';
+		} else if (job.error?.code === DISCARDED) {
+			this.#reset();
 		} else {
 			this.#fail(job.error ?? failure('internal_error'));
 		}
