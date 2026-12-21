@@ -3,6 +3,7 @@
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import type { CategoryRef } from '#lib/api/editing.js';
 	import type { PatternDetail } from '#lib/api/patterns.js';
+	import { isSignInPath } from '#lib/sign-in.js';
 	import { createEditor } from '#lib/stores/editor.svelte.js';
 	import type { EditorMode } from './editor-mode.js';
 	import PatternEditor from './PatternEditor.svelte';
@@ -22,6 +23,11 @@
 
 	beforeNavigate((navigation) => {
 		if (resuming || !editor.hasUnsavedChanges) return;
+		if (navigation.to && isSignInPath(navigation.to.url.pathname)) {
+			// Her session ended, so nothing can be stored; the sign-in page leads back here.
+			editor.handOverUnsavedChanges();
+			return;
+		}
 		const flushed = editor.flush();
 		if (navigation.willUnload) {
 			if (navigation.type === 'leave') navigation.cancel();

@@ -40,6 +40,12 @@ type FieldValues = {
 };
 
 type DraftValue = FieldValues[keyof FieldValues];
+type Drafts = Partial<Record<Field, DraftValue>>;
+
+const SIGN_IN_REQUIRED = 'sign_in_required';
+
+/** Changes she made before her session ended, waiting for the editor she opens after signing in. */
+let handedOver: { patternId: number; drafts: Drafts } | null = null;
 
 const defaultClient: EditorClient = {
 	updatePattern: editing.updatePattern,
@@ -67,6 +73,14 @@ function isMissingName(field: Field, value: DraftValue | undefined): boolean {
 	return named && typeof value === 'string' && value.trim() === '';
 }
 
+function isSignInRequired(error: unknown): boolean {
+	return error instanceof ApiFailure && error.body?.error.code === SIGN_IN_REQUIRED;
+}
+
+function isTextField(field: Field): field is TextField {
+	return field === 'title' || field === 'notes' || designField(field) !== null;
+}
+
 function failureText(error: unknown): string {
 	return error instanceof ApiFailure ? errorMessage(error.body) : t('error.unknown');
 }
@@ -81,8 +95,8 @@ export class Editor {
 	pattern = $state() as PatternDetail;
 
 	#client: EditorClient;
-	#drafts = $state<Partial<Record<Field, DraftValue>>>({});
-	#accepted: Partial<Record<Field, DraftValue>> = {};
+	#drafts = $state<Drafts>({});
+	#accepted: Drafts = {};
 	#inFlight = $state(0);
 	#focused = new SvelteSet<Field>();
 	#timers = new SvelteMap<Field, ReturnType<typeof setTimeout>>();
@@ -237,6 +251,31 @@ export class Editor {
 		this.#client.forgetUploadOf(this.pattern.id);
 		void this.#client.refreshLibrary().catch(() => undefined);
 		return true;
+	}
+
+	/**
+	 * Her session ended: what is not stored waits for the editor she opens after signing in,
+	 * and nothing more is sent from here.
+	 */
+	handOverUnsavedChanges(): void {
+		for (const timer of this.#timers.values()) clearTimeout(timer);
+		this.#timers.clear();
+		const drafts = Object.fromEntries(
+			(Object.entries(this.#drafts) as [Field, DraftValue][]).filter(
+				([field, value]) => !isMissingName(field, value) && !this.#isStored(field, value)
+			)
+		);
+		handedOver = { patternId: this.pattern.id, drafts };
+	}
+
+	/** Takes up changes handed over by an earlier editor of this pattern. */
+	takeOverChanges(drafts: Drafts): void {
+		for (const [field, value] of Object.entries(drafts) as [Field, DraftValue][]) {
+			const target = designField(field);
+			if (target && !this.pattern.designs.some((design) => design.id === target.designId)) continue;
+			if (isTextField(field)) this.#type(field, value as string);
+			else this.#choose(field, value);
+		}
 	}
 
 	/** A file that leaves its design can empty it, which changes the library counts. */
@@ -401,6 +440,7 @@ export class Editor {
 
 	#report(error: unknown): void {
 		this.#failures += 1;
+		if (isSignInRequired(error)) return;
 		const text = failureText(error);
 		toasts.show(this.#flushing > 0 ? t('editor.notStored', { error: text }) : text, {
 			tone: 'danger'
@@ -415,5 +455,9 @@ export class Editor {
 }
 
 export function createEditor(detail: PatternDetail, client?: EditorClient): Editor {
-	return new Editor(detail, client);
+	const editor = new Editor(detail, client);
+	const changes = handedOver;
+	handedOver = null;
+	if (changes?.patternId === detail.id) editor.takeOverChanges(changes.drafts);
+	return editor;
 }
