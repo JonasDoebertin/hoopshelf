@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { onMount, type Snippet } from 'svelte';
+	import { type Snippet, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { type CategoryOut, listCategories, suggestTags } from '#lib/api/editing.js';
 	import { listPatterns, type PatternPage } from '#lib/api/patterns.js';
 	import type { components } from '#lib/api/schema.js';
 	import Banner from '#lib/components/Banner.svelte';
@@ -26,6 +25,7 @@
 	import PatternList from './PatternList.svelte';
 	import { PatternPages } from './patternPages.svelte.js';
 	import { showLibrary } from './showLibrary.js';
+	import { LibraryTaxonomy } from './taxonomy.svelte.js';
 
 	type Props = {
 		firstPage: Promise<PatternPage | null>;
@@ -44,19 +44,36 @@
 
 	const phone = new MediaQuery('max-width: 639px');
 	const pages = new PatternPages();
-	let categories = $state<CategoryOut[]>([]);
-	let popularTags = $state<string[]>([]);
+	const taxonomy = new LibraryTaxonomy();
 	let sentinelVisible = $state(false);
+	let shownListParams = '';
 
 	const query = $derived(parseLibraryQuery(page.url));
 	const status = $derived(fixedStatus ?? query.status);
 	const view = $derived(effectiveView(query));
 	const ownPath = $derived(fixedStatus ? resolve('/to-review') : resolve('/'));
-	const filtered = $derived(Boolean(query.q) || hasFilters({ ...query, status }));
+	/** Only what she chose counts, not the status the review list always shows. */
+	const filtered = $derived(
+		Boolean(query.q) || hasFilters(fixedStatus ? { ...query, status: null } : query)
+	);
 
 	$effect(() => {
 		const params = listParams;
-		void pages.start(firstPage, (offset) => listPatterns(fetch, { ...params, offset }));
+		const paramsKey = JSON.stringify(params);
+		const refreshed = paramsKey === shownListParams;
+		shownListParams = paramsKey;
+		const keep = refreshed ? untrack(() => pages.items?.length ?? 0) : 0;
+		if (refreshed) taxonomy.reload();
+		void pages.start(
+			firstPage,
+			(offset, limit) => listPatterns(fetch, { ...params, offset, limit }),
+			{ keep }
+		);
+	});
+
+	$effect(() => {
+		void summary;
+		taxonomy.reload();
 	});
 
 	$effect(() => {
@@ -64,13 +81,6 @@
 			void pages.loadMore();
 		}
 	});
-
-	onMount(() => {
-		listCategories(fetch).then((found) => (categories = found), keepWhatWeHave);
-		suggestTags('').then((found) => (popularTags = found), keepWhatWeHave);
-	});
-
-	function keepWhatWeHave() {}
 
 	function show(next: LibraryQuery, path: string = ownPath) {
 		void showLibrary(path, next);
@@ -101,7 +111,7 @@
 	});
 
 	const subline = $derived.by(() => {
-		if (!filtered && summary) {
+		if (!filtered && !fixedStatus && summary) {
 			return t('library.summary', {
 				patterns: t('library.patterns', { count: summary.pattern_count }),
 				designs: t('pattern.designs', { count: summary.design_count })
@@ -126,11 +136,16 @@
 		}
 	]);
 
-	const chosenCategory = $derived(categories.find(({ id }) => id === query.category));
+	const chosenCategory = $derived(taxonomy.categories.find(({ id }) => id === query.category));
 	const tagNames = $derived([
-		...popularTags,
-		...query.tags.filter((tag) => !popularTags.includes(tag))
+		...taxonomy.tags,
+		...query.tags.filter((tag) => !taxonomy.tags.includes(tag))
 	]);
+	const tagNote = $derived.by(() => {
+		if (taxonomy.tagsFailed) return t('filter.loadFailed');
+		if (taxonomy.tagFilter.trim() && taxonomy.tags.length === 0) return t('filter.noTagMatch');
+		return undefined;
+	});
 
 	const menus = $derived<FilterMenu[]>([
 		{
@@ -138,13 +153,16 @@
 			title: t('filter.category'),
 			active: query.category !== null,
 			selection: 'single',
+			note: taxonomy.categoriesFailed ? t('filter.loadFailed') : undefined,
 			options: [
 				{
+					key: 'all',
 					label: t('filter.all'),
 					checked: query.category === null,
 					onselect: () => show({ ...query, category: null })
 				},
-				...categories.map((category) => ({
+				...taxonomy.categories.map((category) => ({
+					key: `category:${category.id}`,
 					label: category.name,
 					checked: category.id === query.category,
 					onselect: () => show({ ...query, category: category.id })
@@ -156,13 +174,23 @@
 			title: t('filter.tags'),
 			active: query.tags.length > 0,
 			selection: 'multiple',
+			search: {
+				label: t('filter.findTag'),
+				placeholder: t('filter.findTagPlaceholder'),
+				value: taxonomy.tagFilter,
+				oninput: (text: string) => taxonomy.filterTags(text)
+			},
+			note: tagNote,
+			onclose: () => taxonomy.filterTags(''),
 			options: [
 				{
+					key: 'all',
 					label: t('filter.all'),
 					checked: query.tags.length === 0,
 					onselect: () => show({ ...query, tags: [] })
 				},
 				...tagNames.map((tag) => ({
+					key: `tag:${tag}`,
 					label: tag,
 					checked: query.tags.includes(tag),
 					onselect: () => toggleTag(tag)
@@ -178,6 +206,7 @@
 		active: false,
 		selection: 'single',
 		options: LIBRARY_SORTS.map((sort) => ({
+			key: sort,
 			label: t(`sort.${sort}`),
 			checked: sort === query.sort,
 			onselect: () => show({ ...query, sort })

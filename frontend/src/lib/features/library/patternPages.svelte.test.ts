@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PatternPage, PatternSummary } from '#lib/api/patterns.js';
-import { PatternPages } from './patternPages.svelte.js';
+import { MAX_PAGE_LIMIT, PatternPages } from './patternPages.svelte.js';
 
 function pattern(id: number): PatternSummary {
 	return {
@@ -113,5 +113,43 @@ describe('PatternPages', () => {
 		await pages.start(Promise.resolve(null), vi.fn());
 
 		expect(pages.failed).toBe(true);
+	});
+
+	it('keeps the patterns she scrolled through when the same query is refreshed', async () => {
+		const range = (from: number, to: number) =>
+			Array.from({ length: to - from }, (_, i) => from + i);
+		const loadPage = vi.fn((offset: number, limit: number = 60) =>
+			Promise.resolve(page(range(offset, Math.min(offset + limit, 500)), 500))
+		);
+		const pages = new PatternPages();
+		await pages.start(Promise.resolve(page(range(0, 60), 500)), loadPage);
+		const shownBefore = deferred<PatternPage>();
+
+		const refreshing = pages.start(shownBefore.promise, loadPage, { keep: 320 });
+		expect(ids(pages)).toHaveLength(60);
+		shownBefore.resolve(page(range(0, 60), 500));
+		await refreshing;
+
+		expect(ids(pages)).toEqual(range(0, 320));
+		expect(loadPage.mock.calls).toEqual([
+			[60, MAX_PAGE_LIMIT],
+			[260, 60]
+		]);
+		expect(pages.loading).toBe(false);
+	});
+
+	it('shows the first page alone when loading the kept pages fails', async () => {
+		const pages = new PatternPages();
+
+		await pages.start(
+			Promise.resolve(page([1, 2], 9)),
+			() => Promise.reject(new Error('offline')),
+			{
+				keep: 6
+			}
+		);
+
+		expect(ids(pages)).toEqual([1, 2]);
+		expect(pages.hasMore).toBe(true);
 	});
 });

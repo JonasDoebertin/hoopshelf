@@ -7,7 +7,14 @@
 	import { t } from '#lib/i18n/index.svelte.js';
 	import ActionMenu from './ActionMenu.svelte';
 	import BottomSheet from './BottomSheet.svelte';
-	import type { FilterChoice, FilterMenu, FilterOption, ViewMode } from './filter-bar.js';
+	import Field from './Field.svelte';
+	import type {
+		FilterChoice,
+		FilterMenu,
+		FilterMenuSearch,
+		FilterOption,
+		ViewMode
+	} from './filter-bar.js';
 	import FilterChip from './FilterChip.svelte';
 
 	type Props = {
@@ -21,22 +28,49 @@
 	let { statuses, menus, sort, view, onview }: Props = $props();
 
 	const phone = new MediaQuery('max-width: 639px');
-	let openSheet = $state<FilterMenu | null>(null);
+	let openSheetTitle = $state<string | null>(null);
+
+	const openSheet = $derived(
+		[...menus, sort].find((menu) => menu.title === openSheetTitle) ?? null
+	);
 
 	const views = $derived([
 		{ mode: 'grid' as const, icon: LayoutGrid, label: t('filter.viewGrid') },
 		{ mode: 'list' as const, icon: List, label: t('filter.viewList') }
 	]);
 
-	function pick(option: FilterOption) {
-		openSheet = null;
+	function closeSheet() {
+		openSheet?.onclose?.();
+		openSheetTitle = null;
+	}
+
+	/** A sheet that picks any number of values stays open, so she can pick several. */
+	function pick(menu: FilterMenu, option: FilterOption) {
+		if (menu.selection !== 'multiple') closeSheet();
 		option.onselect();
 	}
 </script>
 
+{#snippet searchField(search: FilterMenuSearch)}
+	<Field
+		kind="search"
+		label={search.label}
+		placeholder={search.placeholder}
+		value={search.value}
+		autocomplete="off"
+		oninput={(event: Event & { currentTarget: HTMLInputElement }) =>
+			search.oninput(event.currentTarget.value)}
+		onclear={() => search.oninput('')}
+	/>
+{/snippet}
+
 {#snippet menuChip(menu: FilterMenu)}
 	{#if phone.current}
-		<FilterChip active={menu.active} aria-haspopup="dialog" onclick={() => (openSheet = menu)}>
+		<FilterChip
+			active={menu.active}
+			aria-haspopup="dialog"
+			onclick={() => (openSheetTitle = menu.title)}
+		>
 			{menu.phoneLabel ?? menu.label}
 		</FilterChip>
 	{:else}
@@ -45,7 +79,18 @@
 			align={menu.align ?? 'start'}
 			selection={menu.selection}
 			items={menu.options}
+			onclose={menu.onclose}
 		>
+			{#snippet header()}
+				{#if menu.search}
+					{@render searchField(menu.search)}
+				{/if}
+			{/snippet}
+			{#snippet footer()}
+				{#if menu.note}
+					<p class="note">{menu.note}</p>
+				{/if}
+			{/snippet}
 			{#snippet trigger({ props })}
 				<FilterChip {...props} active={menu.active} icon={ChevronDown}>{menu.label}</FilterChip>
 			{/snippet}
@@ -82,15 +127,24 @@
 </div>
 
 {#if openSheet}
-	<BottomSheet open title={openSheet.title} oncancel={() => (openSheet = null)}>
+	{@const menu = openSheet}
+	<BottomSheet
+		open
+		title={menu.title}
+		cancelLabel={menu.selection === 'multiple' ? t('filter.done') : undefined}
+		oncancel={closeSheet}
+	>
+		{#if menu.search}
+			<div class="sheet-search">{@render searchField(menu.search)}</div>
+		{/if}
 		<ul class="sheet-options">
-			{#each openSheet.options as option (option.label)}
+			{#each menu.options as option (option.key)}
 				<li>
 					<button
 						type="button"
 						class="sheet-option"
 						aria-pressed={option.checked}
-						onclick={() => pick(option)}
+						onclick={() => pick(menu, option)}
 					>
 						<span class="sheet-label">{option.label}</span>
 						{#if option.checked}
@@ -100,6 +154,9 @@
 				</li>
 			{/each}
 		</ul>
+		{#if menu.note}
+			<p class="note">{menu.note}</p>
+		{/if}
 	</BottomSheet>
 {/if}
 
@@ -146,6 +203,16 @@
 	.view:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 1px;
+	}
+
+	.note {
+		margin: 0;
+		color: var(--text-muted);
+		font: 400 13px/1.4 var(--font-body);
+	}
+
+	.sheet-search {
+		margin-bottom: 8px;
 	}
 
 	.sheet-options {

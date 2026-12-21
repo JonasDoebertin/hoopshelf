@@ -4,7 +4,6 @@ import { expect, test } from './fixtures';
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
 const isPhone = (testInfo: TestInfo) => testInfo.project.name === 'phone';
-const isLaptop = (testInfo: TestInfo) => testInfo.project.name === 'laptop';
 
 const SEARCH_DEBOUNCE_MARGIN_MS = 50;
 
@@ -46,7 +45,7 @@ test('she searches, filters and sorts the library and the URL keeps the view', a
 	await markDocument(page);
 
 	await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeAttached();
-	if (isLaptop(testInfo)) await expect(page.getByText('5 patterns · 38 designs')).toBeVisible();
+	if (!isPhone(testInfo)) await expect(page.getByText('5 patterns · 38 designs')).toBeVisible();
 	await expect(filterBar(page).getByRole('button', { name: 'To review · 2' })).toBeVisible();
 	await expect(cards(page)).toHaveCount(5);
 	const newestFirst = await cardTitles(page);
@@ -113,5 +112,37 @@ test('the review list shows only patterns still to review', async ({
 
 	await expect(cards(page)).toHaveCount(2);
 	for (const card of await cards(page).all()) await expect(card).toContainText('To review');
+	await expectSameDocument(page);
+});
+
+test('she finds a tag by typing and combines tags', async ({ page, seedLibrary }, testInfo) => {
+	await seedLibrary();
+	await page.goto('/');
+	await markDocument(page);
+	await expect(cards(page)).toHaveCount(5);
+
+	await filterBar(page).getByRole('button', { name: /^Tags/ }).click();
+	const options = isPhone(testInfo) ? page.getByRole('dialog') : page.getByRole('menu');
+	const option = (name: string) =>
+		isPhone(testInfo)
+			? options.getByRole('button', { name, exact: true })
+			: options.getByRole('menuitemcheckbox', { name, exact: true });
+
+	await page.getByRole('searchbox', { name: 'Find a tag' }).fill('BA');
+	await expect(option('baby')).toBeVisible();
+	await expect(option('leaf')).toHaveCount(0);
+	await option('baby').click();
+	await expect(cards(page)).toHaveCount(2);
+	await expect(page).toHaveURL(/\?tag=baby$/);
+
+	await page.getByRole('searchbox', { name: 'Find a tag' }).fill('gi');
+	await expect(option('baby')).toBeVisible();
+	await option('gift').click();
+	await expect(cards(page)).toHaveCount(1);
+	await expect(cards(page).first()).toContainText('Fox');
+
+	if (isPhone(testInfo)) await page.getByRole('button', { name: 'Done' }).click();
+	else await page.keyboard.press('Escape');
+	await expect(filterBar(page).getByRole('button', { name: 'baby, gift' })).toBeVisible();
 	await expectSameDocument(page);
 });

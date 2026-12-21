@@ -52,7 +52,7 @@
 		{/snippet}
 	</TopBar>
 	{#if !withOwnPhoneHeader}
-		<PhoneHeader onsearch={() => librarySearch.requestFocus()} />
+		<PhoneHeader onsearch={() => void librarySearch.requestFocus()} />
 	{/if}
 	<main>
 		{@render children()}
