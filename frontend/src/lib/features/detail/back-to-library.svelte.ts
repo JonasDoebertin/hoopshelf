@@ -1,10 +1,7 @@
-import { afterNavigate } from '$app/navigation';
+import { afterNavigate, goto } from '$app/navigation';
+import { page } from '$app/state';
 import { libraryPathOf } from '#lib/features/library/search.svelte.js';
-import { libraryIsBehind } from './library-behind.js';
-
-// No view reads it: it only carries what a pattern page learned to its next visit.
-// eslint-disable-next-line svelte/prefer-svelte-reactivity
-const libraryBehindPattern = new Map<number, boolean>();
+import { arrivedFromLibrary } from './library-behind.js';
 
 function isPlainClick(event: MouseEvent): boolean {
 	return (
@@ -20,27 +17,26 @@ function isPlainClick(event: MouseEvent): boolean {
 /**
  * The click handler of a pattern page's back link to the library: it returns to the library
  * view she opened the pattern from, with its search, filters and place in the list. Otherwise
- * the link opens the library. Call it while a component initializes.
+ * the link opens the library. The history entry itself records whether a library view is
+ * behind it, so back, forward and reloads keep the answer. Call it while a component initializes.
  */
-export function backToLibrary(patternId: () => number): (event: MouseEvent) => void {
-	let behind = false;
-
+export function backToLibrary(): (event: MouseEvent) => void {
 	afterNavigate((navigation) => {
-		if (navigation.shallow) return;
-		const id = patternId();
-		behind = libraryIsBehind(
-			{
-				type: navigation.type,
-				delta: navigation.type === 'popstate' ? navigation.delta : undefined,
-				fromLibrary: libraryPathOf(navigation.from?.url.pathname ?? '') !== null
-			},
-			libraryBehindPattern.get(id)
-		);
-		libraryBehindPattern.set(id, behind);
+		const fromLibrary = libraryPathOf(navigation.from?.url.pathname ?? '') !== null;
+		if (!arrivedFromLibrary({ type: navigation.type, shallow: navigation.shallow, fromLibrary })) {
+			return;
+		}
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- stays on the resolved page it is on
+		void goto(page.url.href, {
+			shallow: true,
+			replace: true,
+			persistState: true,
+			state: { ...page.state, libraryBehind: true }
+		});
 	});
 
 	return (event) => {
-		if (!behind || !isPlainClick(event)) return;
+		if (!page.state.libraryBehind || !isPlainClick(event)) return;
 		event.preventDefault();
 		history.back();
 	};

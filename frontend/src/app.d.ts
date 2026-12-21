@@ -3,6 +3,8 @@ declare global {
 		interface PageState {
 			/** On a search result entry: the library address the search started from. */
 			searchStartedFrom?: string;
+			/** On a pattern page entry: the entry before it is a library view. */
+			libraryBehind?: boolean;
 		}
 	}
 }

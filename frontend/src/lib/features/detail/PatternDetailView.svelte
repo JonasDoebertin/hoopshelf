@@ -32,7 +32,7 @@
 
 	let confirmingDelete = $state(false);
 
-	const goBack = backToLibrary(() => pattern.id);
+	const goBack = backToLibrary();
 	const headingIds = $props.id();
 	// The edit route arrives with Task 8.3; until then the link is built on the resolved detail path.
 	const editHref = $derived(`${resolve('/patterns/[id]', { id: String(pattern.id) })}/edit`);
