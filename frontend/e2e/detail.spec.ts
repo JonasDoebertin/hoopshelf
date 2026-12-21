@@ -57,6 +57,21 @@ test('the pattern downloads as a whole, file by file and as the original ZIP', a
 	expect(original).toBe(ZIP_NAME);
 });
 
+test('another format downloads under its own name', async ({ page }, testInfo) => {
+	let entry = page.getByRole('menuitem', { name: /^PES · 6 files/ });
+	if (isPhone(testInfo)) {
+		const actions = await openMoreActions(page, testInfo);
+		entry = actions.getByRole('link', { name: /^PES · 6 files/ });
+	} else {
+		await page.getByRole('button', { name: 'Other format' }).click();
+	}
+
+	const other = await downloadOf(page, () => entry.click());
+
+	expect(other).toBe('Herbstblätter-Autumn-Leaves-Set_PES.zip');
+	await expect(page.getByText('Herbstblätter-Autumn-Leaves-Set_PES.zip · 6 files')).toBeVisible();
+});
+
 test('the PDF instructions open in the browser', async ({ page }, testInfo) => {
 	if (isPhone(testInfo)) await page.getByRole('tab', { name: 'Instructions' }).click();
 
