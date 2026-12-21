@@ -1,11 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import type { CategoryRef } from '#lib/api/editing.js';
 	import type { PatternDetail } from '#lib/api/patterns.js';
-	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
-	import { t } from '#lib/i18n/index.svelte.js';
 	import { createEditor } from '#lib/stores/editor.svelte.js';
 	import PatternEditor from './PatternEditor.svelte';
 
@@ -45,11 +42,5 @@
 		resuming = false;
 	});
 </script>
-
-<PhonePageHeader
-	title={t('review.title')}
-	subtitle={t('editor.phoneSubtitle', { zip: editor.pattern.zip_name })}
-	backHref={resolve('/')}
-/>
 
 <PatternEditor {editor} {categories} />

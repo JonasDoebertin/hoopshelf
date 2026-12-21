@@ -3,7 +3,9 @@
 </script>
 
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
+	import { createAttachmentKey } from 'svelte/attachments';
+	import type { HTMLButtonAttributes } from 'svelte/elements';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { ActionMenuItem } from './action-menu.js';
@@ -14,9 +16,17 @@
 		label?: string;
 		triggerVariant?: 'outlined' | 'plain';
 		align?: 'start' | 'end';
+		/** Draws its own trigger: spread `props` on a button. */
+		trigger?: Snippet<[{ props: HTMLButtonAttributes; open: boolean }]>;
 	};
 
-	let { items, label, triggerVariant = 'plain', align = 'end' }: Props = $props();
+	let {
+		items,
+		label,
+		triggerVariant = 'plain',
+		align = 'end',
+		trigger: customTrigger
+	}: Props = $props();
 
 	const id = $props.id();
 	let open = $state(false);
@@ -79,6 +89,17 @@
 		}
 	}
 
+	const triggerProps = $derived({
+		'aria-haspopup': 'menu',
+		'aria-expanded': open ? 'true' : 'false',
+		'aria-controls': open ? `${id}-menu` : undefined,
+		onclick: onTriggerClick,
+		onkeydown: onTriggerKeydown,
+		[createAttachmentKey()]: (element: HTMLButtonElement) => {
+			trigger = element;
+		}
+	} satisfies HTMLButtonAttributes);
+
 	function onWindowPointerdown(event: PointerEvent) {
 		if (open && !root?.contains(event.target as Node)) close({ restoreFocus: false });
 	}
@@ -87,17 +108,21 @@
 <svelte:window onpointerdown={onWindowPointerdown} />
 
 <div class="action-menu" bind:this={root}>
-	<IconButton
-		bind:element={trigger}
-		icon={Ellipsis}
-		label={accessibleLabel}
-		variant={triggerVariant}
-		aria-haspopup="menu"
-		aria-expanded={open ? 'true' : 'false'}
-		aria-controls={open ? `${id}-menu` : undefined}
-		onclick={onTriggerClick}
-		onkeydown={onTriggerKeydown}
-	/>
+	{#if customTrigger}
+		{@render customTrigger({ props: triggerProps, open })}
+	{:else}
+		<IconButton
+			bind:element={trigger}
+			icon={Ellipsis}
+			label={accessibleLabel}
+			variant={triggerVariant}
+			aria-haspopup="menu"
+			aria-expanded={open ? 'true' : 'false'}
+			aria-controls={open ? `${id}-menu` : undefined}
+			onclick={onTriggerClick}
+			onkeydown={onTriggerKeydown}
+		/>
+	{/if}
 	{#if open}
 		<div
 			class="menu {align}"

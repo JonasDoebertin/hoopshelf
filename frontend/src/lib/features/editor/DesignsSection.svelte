@@ -1,41 +1,42 @@
 <script lang="ts">
 	import type { components } from '#lib/api/schema.js';
+	import type { ActionMenuItem } from '#lib/components/action-menu.js';
 	import DesignItem from '#lib/components/DesignItem.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
 	import EditorSection from './EditorSection.svelte';
-	import { fileActions } from './file-actions.js';
+	import LargeSetDesigns from './LargeSetDesigns.svelte';
+	import NeedsLookBanner from './NeedsLookBanner.svelte';
 
 	type DesignOut = components['schemas']['DesignOut'];
 	type FileOut = components['schemas']['FileOut'];
 
+	/** Above this many designs the review lists them compactly with filters (D-60). */
+	const LARGE_SET = 12;
+
 	type Props = {
 		editor: Editor;
+		phone: boolean;
 		headingId: (designId: number) => string;
-		onmovetodesign: (file: FileOut, currentDesignId: number | null) => void;
-		onmovetoother: (file: FileOut) => void;
-		ondeletefile: (file: FileOut) => void;
+		fileActions: (file: FileOut, design: DesignOut) => ActionMenuItem[];
+		onfileactions?: (file: FileOut, design: DesignOut) => void;
 	};
 
-	let { editor, headingId, onmovetodesign, onmovetoother, ondeletefile }: Props = $props();
+	let { editor, phone, headingId, fileActions, onfileactions }: Props = $props();
 
 	const designs = $derived(editor.pattern.designs);
 	const fileCount = $derived(designs.reduce((count, design) => count + design.files.length, 0));
-	const designsWithDuplicates = $derived(
-		new Set(
-			editor.pattern.duplicate_matches.flatMap((match) => match.files.map((file) => file.design_id))
+	const largeSet = $derived(designs.length > LARGE_SET);
+	const duplicateOf = $derived(
+		new Map(
+			editor.pattern.duplicate_matches.flatMap((match) =>
+				match.files.flatMap((file) =>
+					file.design_id === null ? [] : [[file.design_id, match.pattern.title] as const]
+				)
+			)
 		)
 	);
-	function actionsFor(design: DesignOut) {
-		return (file: FileOut) =>
-			fileActions(file, {
-				canMoveToDesign: designs.length > 1,
-				inDesign: true,
-				onmovetodesign: () => onmovetodesign(file, design.id),
-				onmovetoother: () => onmovetoother(file),
-				ondelete: () => ondeletefile(file)
-			});
-	}
+	const nameOf = (design: DesignOut) => editor.designName(design.id);
 
 	const summary = $derived(
 		t('editor.designs.summary', {
@@ -43,18 +44,34 @@
 			files: t('editor.fileCount', { count: fileCount })
 		})
 	);
+	const title = $derived(
+		phone && duplicateOf.size > 0 ? t('editor.designs.titleInUpload') : t('editor.designs.title')
+	);
 </script>
 
-<EditorSection title={t('editor.designs.title')} {summary}>
-	{#if designs.length > 0}
+<EditorSection {title} {summary}>
+	{#if !largeSet && editor.pattern.needs_look_count > 0}
+		<NeedsLookBanner {designs} needsLookCount={editor.pattern.needs_look_count} {nameOf} />
+	{/if}
+	{#if phone || largeSet}
+		<LargeSetDesigns
+			{editor}
+			layout={phone ? 'collapsible' : 'chips'}
+			withFilters={largeSet}
+			{headingId}
+			{duplicateOf}
+			{fileActions}
+			{onfileactions}
+		/>
+	{:else if designs.length > 0}
 		<div class="grid">
 			{#each designs as design (design.id)}
 				<DesignItem
 					{design}
 					headingId={headingId(design.id)}
-					name={editor.designName(design.id)}
-					flagged={designsWithDuplicates.has(design.id)}
-					fileActions={actionsFor(design)}
+					name={nameOf(design)}
+					flagged={design.needs_look || duplicateOf.has(design.id)}
+					fileActions={(file: FileOut) => fileActions(file, design)}
 					onrename={(name: string) => editor.renameDesign(design.id, name)}
 					onrenamestart={() => editor.focusField(`design-name:${design.id}`)}
 					onrenameend={() => void editor.blurField(`design-name:${design.id}`)}

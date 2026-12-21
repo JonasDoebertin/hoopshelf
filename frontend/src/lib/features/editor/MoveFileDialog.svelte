@@ -1,149 +1,85 @@
 <script lang="ts">
 	import { modal } from '#lib/a11y/modal.js';
-	import type { components } from '#lib/api/schema.js';
-	import Button from '#lib/components/Button.svelte';
-	import StitchPreview from '#lib/components/StitchPreview.svelte';
-	import { t } from '#lib/i18n/index.svelte.js';
+	import DesignPicker from '#lib/components/DesignPicker.svelte';
+	import type { DesignPickerProps, PickTarget } from '#lib/components/design-picker.js';
 
-	type DesignOut = components['schemas']['DesignOut'];
-
-	type Props = {
-		fileName: string;
-		currentDesignId: number | null;
-		designs: DesignOut[];
-		designName: (design: DesignOut) => string;
-		onmove: (designId: number) => void;
+	type Props = Omit<DesignPickerProps, 'onchoose' | 'selected'> & {
+		/** The control she opened the picker from; the picker opens next to it. */
+		anchor: Element | null;
+		onmove: (target: PickTarget) => void;
 		onclose: () => void;
 	};
 
-	let { fileName, currentDesignId, designs, designName, onmove, onclose }: Props = $props();
+	let { anchor, onmove, onclose, ...picker }: Props = $props();
 
-	const id = $props.id();
+	const GAP = 4;
+	const MARGIN = 8;
+	const MAX_HEIGHT = 420;
 
-	function move(designId: number) {
-		onmove(designId);
+	let position = $state({ top: 0, left: 0, maxHeight: MAX_HEIGHT });
+	let dialog = $state<HTMLDialogElement>();
+
+	$effect(() => {
+		if (!dialog) return;
+		const width = dialog.offsetWidth;
+		const box = anchor?.getBoundingClientRect() ?? {
+			top: innerHeight / 3,
+			bottom: innerHeight / 3,
+			left: (innerWidth - width) / 2,
+			right: (innerWidth + width) / 2
+		};
+		const below = innerHeight - box.bottom - GAP - MARGIN;
+		const above = box.top - GAP - MARGIN;
+		const opensBelow = below >= Math.min(MAX_HEIGHT, above);
+		const maxHeight = Math.min(MAX_HEIGHT, opensBelow ? below : above);
+		const left = Math.min(Math.max(box.right - width, MARGIN), innerWidth - width - MARGIN);
+		position = {
+			top: opensBelow ? box.bottom + GAP : box.top - GAP - Math.min(maxHeight, dialog.offsetHeight),
+			left,
+			maxHeight
+		};
+	});
+
+	function choose(target: PickTarget) {
+		onmove(target);
 		onclose();
 	}
 </script>
 
-<dialog class="move-file-dialog" aria-labelledby="{id}-title" {@attach modal(onclose)}>
-	<div class="panel">
-		<h2 class="title" id="{id}-title">{t('editor.move.title', { file: fileName })}</h2>
-		<ul class="designs">
-			{#each designs as design (design.id)}
-				{@const current = design.id === currentDesignId}
-				<li>
-					<button
-						type="button"
-						class="design"
-						disabled={current}
-						data-initial-focus={current ? undefined : true}
-						onclick={() => move(design.id)}
-					>
-						<StitchPreview src={design.thumb_url} size={40} variant="sunken" />
-						<span class="text">
-							<span class="name">{designName(design)}</span>
-							{#if current}
-								<span class="note">{t('editor.move.current')}</span>
-							{/if}
-						</span>
-					</button>
-				</li>
-			{/each}
-		</ul>
-		<div class="actions">
-			<Button type="secondary" onclick={onclose}>{t('common.cancel')}</Button>
-		</div>
-	</div>
+<dialog
+	bind:this={dialog}
+	class="move-file-dialog"
+	aria-label={picker.title}
+	style:top="{position.top}px"
+	style:left="{position.left}px"
+	style:max-height="{position.maxHeight}px"
+	{@attach modal(onclose)}
+>
+	<DesignPicker {...picker} onchoose={choose} />
 </dialog>
 
 <style>
 	.move-file-dialog {
-		width: 420px;
-		max-width: calc(100vw - 32px);
-		max-height: calc(100dvh - 32px);
-		padding: 0;
-		border: 0;
-		border-radius: 20px;
+		position: fixed;
+		inset: auto;
+		width: 300px;
+		max-width: calc(100vw - 16px);
+		margin: 0;
+		padding: 8px;
+		border: 1px solid var(--border);
+		border-radius: 14px;
 		background: var(--surface);
 		box-shadow: var(--shadow-lg);
 		color: var(--text);
-		overflow: auto;
+		overflow: hidden;
+	}
+
+	.move-file-dialog[open] {
+		display: flex;
+		flex-direction: column;
 	}
 
 	.move-file-dialog::backdrop {
-		background: color-mix(in srgb, var(--text) 45%, transparent);
-	}
-
-	.panel {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		padding: 20px;
-	}
-
-	.title {
-		margin: 0;
-		overflow-wrap: anywhere;
-		font: 700 18px/1.3 var(--font-heading);
-	}
-
-	.designs {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.design {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		width: 100%;
-		min-height: 52px;
-		padding: 6px 8px;
-		border: 0;
-		border-radius: var(--radius-sm);
 		background: transparent;
-		color: var(--text);
-		text-align: left;
-		cursor: pointer;
-	}
-
-	.design:hover:not(:disabled) {
-		background: var(--surface-sunken);
-	}
-
-	.design:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: -2px;
-	}
-
-	.design:disabled {
-		cursor: default;
-		opacity: 0.6;
-	}
-
-	.text {
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-	}
-
-	.name {
-		font: 600 15px/1.3 var(--font-body);
-		overflow-wrap: anywhere;
-	}
-
-	.note {
-		color: var(--text-muted);
-		font: 400 13px/1.3 var(--font-body);
-	}
-
-	.actions {
-		display: flex;
-		justify-content: flex-end;
 	}
 </style>

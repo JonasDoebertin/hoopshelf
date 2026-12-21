@@ -27,7 +27,7 @@
 	const shownImages = $derived(collapsed ? images.slice(0, VISIBLE_THUMBS - 1) : images);
 </script>
 
-<EditorSection title={t('editor.cover.title')}>
+<EditorSection title={t('editor.cover.title')} phoneHeading={false}>
 	<div class="body">
 		<span class="cover">
 			{#if coverSrc}
@@ -107,6 +107,40 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+
+	@media (max-width: 639px) {
+		.body {
+			gap: 12px;
+		}
+
+		.cover {
+			height: 220px;
+		}
+
+		.gallery-label {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+
+		.thumbs {
+			display: flex;
+			gap: 10px;
+			margin: 0 -16px;
+			padding: 0 16px 4px;
+			overflow-x: auto;
+			scroll-padding-inline: 16px;
+			scroll-snap-type: x proximity;
+		}
+
+		.thumbs > li {
+			flex: 0 0 104px;
+			scroll-snap-align: start;
+		}
 	}
 
 	@media (min-width: 640px) and (max-width: 1199px) {

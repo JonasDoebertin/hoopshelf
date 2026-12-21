@@ -1,0 +1,210 @@
+import { page, userEvent } from 'vitest/browser';
+import { describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import type { PatternDetail } from '#lib/api/patterns.js';
+import type { ActionMenuItem } from '#lib/components/action-menu.js';
+import type { components } from '#lib/api/schema.js';
+import { createEditor, type EditorClient } from '#lib/stores/editor.svelte.js';
+import LargeSetDesigns from './LargeSetDesigns.svelte';
+
+vi.mock('$app/navigation', () => ({
+	goto: vi.fn(() => Promise.resolve()),
+	invalidate: vi.fn(() => Promise.resolve())
+}));
+
+type DesignOut = components['schemas']['DesignOut'];
+type FileOut = components['schemas']['FileOut'];
+
+const PREFERRED = 'PES';
+let nextFileId = 1;
+
+function file(name: string): FileOut {
+	const format = name.split('.').pop()!.toUpperCase();
+	return {
+		id: nextFileId++,
+		name,
+		format,
+		kind: 'embroidery',
+		is_preferred: format === PREFERRED,
+		size_bytes: 12 * 1024,
+		download_url: `/api/files/${nextFileId}/download`
+	};
+}
+
+function design(id: number, name: string, files: FileOut[], flags: Partial<DesignOut> = {}) {
+	return {
+		id,
+		name,
+		comment: '',
+		width_mm: 60,
+		height_mm: 60,
+		stitch_count: 300,
+		color_count: 1,
+		formats: files.map((entry) => entry.format ?? ''),
+		missing_formats: [],
+		duplicate_formats: [],
+		needs_look: false,
+		likely_match_design_id: null,
+		image_id: null,
+		thumb_url: null,
+		files,
+		...flags
+	} satisfies DesignOut;
+}
+
+const LETTER_O_ID = 15;
+const STRAY_ID = 27;
+
+const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter, index) => {
+	const formats = letter === 'O' ? ['exp', 'vp3'] : ['exp', 'pes', 'vp3'];
+	return design(
+		index + 1,
+		`Schul_ABC_${letter}`,
+		formats.map((format) => file(`Schul_ABC_${letter}.${format}`)),
+		letter === 'O' ? { missing_formats: ['PES'], needs_look: true } : {}
+	);
+});
+
+const schoolAlphabet: PatternDetail = {
+	id: 2,
+	title: 'Schulalphabet Applikation',
+	status: 'to_review',
+	category: null,
+	tags: [],
+	notes: '',
+	cover: null,
+	created_at: '2026-12-18T10:00:00Z',
+	design_count: 27,
+	file_count: 78,
+	formats: ['PES', 'EXP', 'VP3'],
+	preferred_format: PREFERRED,
+	has_preferred_format: true,
+	hoop_sizes: [],
+	match: null,
+	zip_name: 'Schulalphabet_Applikation.zip',
+	title_suggestion: {
+		value: 'Schulalphabet Applikation',
+		source: 'zip_name',
+		detail: 'Schulalphabet_Applikation.zip'
+	},
+	images: [],
+	designs: [
+		...letters,
+		design(STRAY_ID, 'ABC_O', [file('ABC_O.pes')], {
+			missing_formats: ['EXP', 'VP3'],
+			needs_look: true,
+			likely_match_design_id: LETTER_O_ID
+		})
+	],
+	instructions: [],
+	other_files: [],
+	needs_look_count: 2,
+	duplicate_matches: [],
+	downloads: []
+};
+
+const unusedClient = {} as EditorClient;
+
+async function renderAlphabet(fileActions = vi.fn((): ActionMenuItem[] => [])) {
+	await render(LargeSetDesigns, {
+		editor: createEditor(schoolAlphabet, unusedClient),
+		layout: 'chips',
+		withFilters: true,
+		headingId: (designId: number) => `design-${designId}`,
+		duplicateOf: new Map(),
+		fileActions
+	});
+}
+
+const rows = () => page.getByRole('article');
+const row = (name: string) => page.getByRole('article', { name, exact: true });
+
+describe('LargeSetDesigns', () => {
+	it('lists every design of the alphabet in one compact row', async () => {
+		await renderAlphabet();
+
+		await expect.element(rows()).toHaveLength(27);
+		await expect
+			.element(page.getByRole('button', { name: 'All 27' }))
+			.toHaveAttribute('aria-pressed', 'true');
+		await expect.element(page.getByText('Showing', { exact: false })).not.toBeInTheDocument();
+	});
+
+	it('shows only the designs that need a look', async () => {
+		await renderAlphabet();
+
+		await page.getByRole('button', { name: 'Needs a look · 2' }).click();
+
+		await expect.element(rows()).toHaveLength(2);
+		await expect.element(row('Schul_ABC_O')).toBeVisible();
+		await expect.element(row('ABC_O')).toBeVisible();
+		await expect.element(page.getByText('Showing 2 of 27 designs')).toBeVisible();
+	});
+
+	it('filters by name without regard to case', async () => {
+		await renderAlphabet();
+
+		await page.getByRole('searchbox', { name: 'Filter designs' }).fill('Q');
+
+		await expect.element(rows()).toHaveLength(1);
+		await expect.element(row('Schul_ABC_Q')).toBeVisible();
+		await expect.element(page.getByText('Showing 1 of 27 designs')).toBeVisible();
+
+		await page.getByRole('searchbox', { name: 'Filter designs' }).fill('abc_o');
+		await expect.element(rows()).toHaveLength(2);
+	});
+
+	it('marks the format a design lacks and the design with a single stray format', async () => {
+		await renderAlphabet();
+
+		const letterO = row('Schul_ABC_O');
+		await expect.element(letterO.getByRole('img', { name: 'PES missing' })).toBeVisible();
+		await expect.element(letterO.getByText('PES missing', { exact: true })).toBeVisible();
+
+		const stray = row('ABC_O');
+		await expect.element(stray.getByText('Only PES')).toBeVisible();
+		await expect
+			.element(stray.getByRole('button', { name: 'PES, needs a look: ABC_O.pes' }))
+			.toBeVisible();
+	});
+
+	it('names the stray design and its likely match in the banner', async () => {
+		await renderAlphabet();
+
+		await expect
+			.element(
+				page.getByText(
+					'2 designs need a look: “ABC_O” has only a PES file, and Schul_ABC_O has none. The file probably belongs to Schul_ABC_O.'
+				)
+			)
+			.toBeVisible();
+
+		await page.getByRole('button', { name: 'Show them' }).click();
+		await expect.element(rows()).toHaveLength(2);
+	});
+
+	it('opens the actions of a file from its chip', async () => {
+		const moveToDesign = vi.fn();
+		await renderAlphabet(
+			vi.fn((): ActionMenuItem[] => [{ label: 'Move to design…', onselect: moveToDesign }])
+		);
+
+		const chip = row('ABC_O').getByRole('button', { name: 'PES, needs a look: ABC_O.pes' });
+		await chip.click();
+		await expect.element(chip).toHaveAttribute('aria-expanded', 'true');
+		await page.getByRole('menuitem', { name: 'Move to design…' }).click();
+
+		expect(moveToDesign).toHaveBeenCalledOnce();
+	});
+
+	it('renames a design when she clicks its name', async () => {
+		await renderAlphabet();
+
+		await row('Schul_ABC_A').getByRole('button', { name: 'Schul_ABC_A' }).click();
+		const input = page.getByRole('textbox', { name: 'Rename design' });
+		await expect.element(input).toHaveFocus();
+		await userEvent.keyboard('Letter A{Enter}');
+
+		await expect.element(row('Letter A')).toBeVisible();
+	});
+});

@@ -4,22 +4,22 @@
 	import FileRow from '#lib/components/FileRow.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
+	import type { ActionMenuItem } from '#lib/components/action-menu.js';
 	import EditorSection from './EditorSection.svelte';
-	import { fileActions } from './file-actions.js';
 
 	type FileOut = components['schemas']['FileOut'];
 
 	type Props = {
 		editor: Editor;
 		otherHeadingId: string;
-		onmovetodesign: (file: FileOut, currentDesignId: number | null) => void;
-		ondeletefile: (file: FileOut) => void;
+		fileActions: (file: FileOut) => ActionMenuItem[];
+		/** Offers the actions of a file in a sheet; without it they open as a menu. */
+		onfileactions?: (file: FileOut) => void;
 	};
 
-	let { editor, otherHeadingId, onmovetodesign, ondeletefile }: Props = $props();
+	let { editor, otherHeadingId, fileActions, onfileactions }: Props = $props();
 	const instructions = $derived(editor.pattern.instructions);
 	const otherFiles = $derived(editor.pattern.other_files);
-	const canMoveToDesign = $derived(editor.pattern.designs.length > 0);
 </script>
 
 <EditorSection title={t('editor.files.title')}>
@@ -39,13 +39,8 @@
 						<li>
 							<FileRow
 								{file}
-								actions={fileActions(file, {
-									canMoveToDesign,
-									inDesign: false,
-									onmovetodesign: () => onmovetodesign(file, null),
-									onmovetoother: () => undefined,
-									ondelete: () => ondeletefile(file)
-								})}
+								actions={onfileactions ? undefined : fileActions(file)}
+								onactions={onfileactions ? () => onfileactions(file) : undefined}
 							/>
 						</li>
 					{/each}

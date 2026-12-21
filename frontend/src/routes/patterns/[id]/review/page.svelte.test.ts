@@ -1,5 +1,5 @@
 import { page } from 'vitest/browser';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { PatternUpdate } from '#lib/api/editing.js';
 import type { PatternDetail } from '#lib/api/patterns.js';
@@ -75,6 +75,24 @@ const withOakLeaf: PatternDetail = {
 	]
 };
 
+const largeOakFile: FileOut = { ...oakFile, id: 12, name: 'HB_eiche_130.exp' };
+
+const withTwoOakLeaves: PatternDetail = {
+	...withOakLeaf,
+	design_count: 2,
+	file_count: 2,
+	designs: [
+		withOakLeaf.designs[0],
+		{ ...withOakLeaf.designs[0], id: 2, name: 'Oak leaf 13x18', files: [largeOakFile] }
+	]
+};
+
+const afterMoveToLargeOak: PatternDetail = {
+	...withTwoOakLeaves,
+	design_count: 1,
+	designs: [{ ...withTwoOakLeaves.designs[1], files: [oakFile, largeOakFile] }]
+};
+
 const fileClient = vi.hoisted(() => ({
 	deleteFile: vi.fn(),
 	moveFile: vi.fn()
@@ -107,6 +125,11 @@ async function openFileMenu() {
 }
 
 describe('review page', () => {
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		await page.viewport(1280, 900);
+	});
+
 	it('keeps her edits when the layout data loads again', async () => {
 		const screen = await render(Page, pageData(autumnLeaves));
 		const title = page.getByRole('textbox', { name: 'Title' });
@@ -157,6 +180,45 @@ describe('review page', () => {
 
 		await expect.element(page.getByRole('heading', { name: 'Other files' })).toHaveFocus();
 		expect(fileClient.moveFile).toHaveBeenCalledExactlyOnceWith(11, null);
+	});
+
+	it('moves a file into the design she picks', async () => {
+		fileClient.moveFile.mockResolvedValue(afterMoveToLargeOak);
+		await render(Page, pageData(withTwoOakLeaves));
+
+		await openFileMenu();
+		await page.getByRole('menuitem', { name: 'Move to design…' }).click();
+		const picker = page.getByRole('dialog', { name: 'Move “HB_eiche_100.exp” to…' });
+		await expect.element(picker.getByRole('combobox', { name: 'Filter designs' })).toHaveFocus();
+		await expect
+			.element(picker.getByRole('option', { name: /Oak leaf 10x10/ }))
+			.toHaveAttribute('aria-disabled', 'true');
+		await expect.element(picker.getByText('current design, removed once empty')).toBeVisible();
+
+		await picker.getByRole('option', { name: /Oak leaf 13x18/ }).click();
+
+		await expect.element(picker).not.toBeInTheDocument();
+		expect(fileClient.moveFile).toHaveBeenCalledExactlyOnceWith(11, 2);
+		await expect.element(page.getByRole('heading', { name: 'Oak leaf 13x18' })).toHaveFocus();
+	});
+
+	it('moves a file through the sheets on the phone', async () => {
+		await page.viewport(390, 844);
+		fileClient.moveFile.mockResolvedValue(afterMoveToLargeOak);
+		await render(Page, pageData(withTwoOakLeaves));
+
+		await page.getByRole('button', { name: /Oak leaf 10x10/, expanded: false }).click();
+		await openFileMenu();
+		const fileSheet = page.getByRole('dialog', { name: 'HB_eiche_100.exp' });
+		await expect.element(fileSheet).toHaveAccessibleDescription('In “Oak leaf 10x10” · 42 KB');
+		await fileSheet.getByRole('button', { name: 'Move to design…' }).click();
+
+		const moveSheet = page.getByRole('dialog', { name: 'Move to design' });
+		await moveSheet.getByRole('option', { name: /Oak leaf 13x18/ }).click();
+		await moveSheet.getByRole('button', { name: 'Move to Oak leaf 13x18' }).click();
+
+		await expect.element(moveSheet).not.toBeInTheDocument();
+		expect(fileClient.moveFile).toHaveBeenCalledExactlyOnceWith(11, 2);
 	});
 
 	it('still opens the review when the categories cannot be loaded', async () => {

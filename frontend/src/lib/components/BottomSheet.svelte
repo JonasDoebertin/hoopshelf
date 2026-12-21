@@ -12,6 +12,9 @@
 		confirmLabel,
 		cancelLabel,
 		tone = 'default',
+		confirmIcon,
+		confirmDisabled = false,
+		fileTitle = false,
 		confirming = false,
 		onconfirm,
 		oncancel,
@@ -36,22 +39,25 @@
 	>
 		<div class="panel">
 			<span class="grabber" aria-hidden="true"></span>
-			<h2 class="title" id="{id}-title">{title}</h2>
+			<h2 class="title" class:file-title={fileTitle} id="{id}-title">{title}</h2>
 			{#if text}
 				<p class="text" id="{id}-text">{text}</p>
 			{/if}
 			{#if children}
 				<div class="content">{@render children()}</div>
 			{/if}
-			<Button
-				type={tone === 'danger' ? 'danger' : 'primary'}
-				icon={tone === 'danger' ? Trash2 : undefined}
-				loading={confirming}
-				wide
-				onclick={onconfirm}
-			>
-				{confirmLabel ?? t('common.confirm')}
-			</Button>
+			{#if onconfirm}
+				<Button
+					type={tone === 'danger' ? 'danger' : 'primary'}
+					icon={confirmIcon ?? (tone === 'danger' ? Trash2 : undefined)}
+					disabled={confirmDisabled}
+					loading={confirming}
+					wide
+					onclick={onconfirm}
+				>
+					{confirmLabel ?? t('common.confirm')}
+				</Button>
+			{/if}
 			<Button type="secondary" wide data-initial-focus onclick={cancel}>
 				{cancelLabel ?? t('common.cancel')}
 			</Button>
@@ -106,6 +112,11 @@
 
 	.title {
 		font: 700 20px/1.25 var(--font-heading);
+	}
+
+	.file-title {
+		overflow-wrap: anywhere;
+		font: 700 16px/1.3 var(--font-mono);
 	}
 
 	.text {

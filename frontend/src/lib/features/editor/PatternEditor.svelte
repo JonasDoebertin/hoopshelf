@@ -1,22 +1,33 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { CategoryRef } from '#lib/api/editing.js';
 	import type { components } from '#lib/api/schema.js';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/components/action-menu.js';
 	import Badge from '#lib/components/Badge.svelte';
 	import Banner from '#lib/components/Banner.svelte';
 	import Button from '#lib/components/Button.svelte';
+	import type { PickTarget } from '#lib/components/design-picker.js';
+	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
+	import StickyActionBar from '#lib/components/StickyActionBar.svelte';
 	import ConfirmPrompt from '#lib/features/ConfirmPrompt.svelte';
+	import { formatBytes } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
 	import CoverSection from './CoverSection.svelte';
+	import { designIssue, isOnlyFile } from './design-status.js';
 	import DesignsSection from './DesignsSection.svelte';
 	import DetailsSection from './DetailsSection.svelte';
 	import DuplicateFilesBanner from './DuplicateFilesBanner.svelte';
+	import { fileActions } from './file-actions.js';
+	import FileSheet from './FileSheet.svelte';
 	import FilesSection from './FilesSection.svelte';
 	import MoveFileDialog from './MoveFileDialog.svelte';
+	import MoveFileSheet from './MoveFileSheet.svelte';
 
 	type DesignOut = components['schemas']['DesignOut'];
 	type FileOut = components['schemas']['FileOut'];
@@ -31,7 +42,10 @@
 	let busy = $state<'save' | 'later' | null>(null);
 	let confirmingDiscard = $state(false);
 	let discarding = $state(false);
-	let moving = $state<{ file: FileOut; currentDesignId: number | null } | null>(null);
+	let moving = $state<{ file: FileOut; design: DesignOut | null; anchor: Element | null } | null>(
+		null
+	);
+	let sheetFile = $state<{ file: FileOut; design: DesignOut | null } | null>(null);
 	let fileToDelete = $state<FileOut | null>(null);
 	let confirmingFileDelete = $state(false);
 	let deletingFile = $state(false);
@@ -40,17 +54,45 @@
 	const designHeadingId = (designId: number) => `${headingIds}-design-${designId}`;
 	const otherFilesHeadingId = `${headingIds}-other-files`;
 
+	const phone = new MediaQuery('max-width: 639px');
 	const pattern = $derived(editor.pattern);
 	const hasDuplicates = $derived(pattern.duplicate_matches.length > 0);
 	const designCount = $derived(t('pattern.designs', { count: pattern.design_count }));
 	const fileCount = $derived(t('editor.fileCount', { count: pattern.file_count }));
 
-	function startMoving(file: FileOut, currentDesignId: number | null) {
-		moving = { file, currentDesignId };
+	const nameOf = (design: DesignOut) => editor.designName(design.id);
+
+	function actionsFor(file: FileOut, design: DesignOut | null): ActionMenuItem[] {
+		const designCount = pattern.designs.length;
+		return fileActions(file, {
+			canMoveToDesign: design ? designCount > 1 : designCount > 0,
+			inDesign: design !== null,
+			onmovetodesign: () => startMoving(file, design),
+			onmovetoother: () => void moveFile(file, null),
+			ondelete: () => askToDeleteFile(file)
+		});
 	}
 
-	function moveTo(designId: number) {
-		if (moving) void moveFile(moving.file, designId);
+	/** The menu she picked "Move to design…" from gave focus back to its trigger. */
+	function startMoving(file: FileOut, design: DesignOut | null) {
+		moving = { file, design, anchor: document.activeElement };
+	}
+
+	function moveTo(file: FileOut, target: PickTarget) {
+		void moveFile(file, target === 'other' ? null : target);
+	}
+
+	function likelyMatchOf(design: DesignOut | null): DesignOut | null {
+		return pattern.designs.find(({ id }) => id === design?.likely_match_design_id) ?? null;
+	}
+
+	function sheetText(file: FileOut, design: DesignOut | null): string {
+		const match = likelyMatchOf(design);
+		if (design && match && isOnlyFile(design, file.id)) {
+			return t('fileSheet.onlyFile', { design: nameOf(design), match: nameOf(match) });
+		}
+		const group = design ? nameOf(design) : t('editor.files.other');
+		return t('fileSheet.in', { group, size: formatBytes(file.size_bytes) });
 	}
 
 	/** The row she moved leaves its list, so focus follows it to the heading of its new place. */
@@ -109,6 +151,28 @@
 	}
 </script>
 
+<PhonePageHeader
+	title={t('review.title')}
+	subtitle={t('editor.phoneSubtitle', { zip: pattern.zip_name })}
+	backHref={resolve('/')}
+>
+	{#snippet actions()}
+		<ActionMenu
+			label={t('editor.moreActions')}
+			items={hasDuplicates
+				? [{ label: t('editor.later'), onselect: () => void finishLater() }]
+				: [
+						{
+							label: t('editor.discard'),
+							icon: Trash2,
+							tone: 'danger',
+							onselect: () => (confirmingDiscard = true)
+						}
+					]}
+		/>
+	{/snippet}
+</PhonePageHeader>
+
 <div class="pattern-editor">
 	<header class="header">
 		<div class="head-text">
@@ -150,7 +214,7 @@
 
 	{#if hasDuplicates}
 		<div class="warnings">
-			<DuplicateFilesBanner matches={pattern.duplicate_matches} />
+			<DuplicateFilesBanner matches={pattern.duplicate_matches} phone={phone.current} />
 		</div>
 	{/if}
 
@@ -158,38 +222,96 @@
 		<div class="details"><DetailsSection {editor} {categories} /></div>
 		<div class="side">
 			<CoverSection {editor} />
-			<Banner tone="info">{t('editor.laterNote')}</Banner>
+			<span class="later-note"><Banner tone="info">{t('editor.laterNote')}</Banner></span>
 		</div>
 		<div class="designs">
 			<DesignsSection
 				{editor}
+				phone={phone.current}
 				headingId={designHeadingId}
-				onmovetodesign={startMoving}
-				onmovetoother={(file: FileOut) => void moveFile(file, null)}
-				ondeletefile={askToDeleteFile}
+				fileActions={actionsFor}
+				onfileactions={phone.current
+					? (file: FileOut, design: DesignOut) => (sheetFile = { file, design })
+					: undefined}
 			/>
 		</div>
 		<div class="files">
 			<FilesSection
 				{editor}
 				otherHeadingId={otherFilesHeadingId}
-				onmovetodesign={startMoving}
-				ondeletefile={askToDeleteFile}
+				fileActions={(file: FileOut) => actionsFor(file, null)}
+				onfileactions={phone.current
+					? (file: FileOut) => (sheetFile = { file, design: null })
+					: undefined}
 			/>
 		</div>
 	</div>
+
+	{#if phone.current}
+		<StickyActionBar>
+			{#if hasDuplicates}
+				<span class="discard">
+					<Button
+						type="secondary"
+						icon={Trash2}
+						wide
+						disabled={busy !== null}
+						onclick={() => (confirmingDiscard = true)}
+					>
+						{t('editor.discard')}
+					</Button>
+				</span>
+			{:else}
+				<span class="later">
+					<Button
+						type="secondary"
+						wide
+						loading={busy === 'later'}
+						disabled={busy === 'save'}
+						onclick={finishLater}
+					>
+						{t('editor.later')}
+					</Button>
+					<span class="later-caption">{t('editor.laterNoteShort')}</span>
+				</span>
+			{/if}
+			<Button wide loading={busy === 'save'} disabled={busy === 'later'} onclick={saveToLibrary}>
+				{hasDuplicates ? t('editor.saveAnyway') : t('editor.phoneSave')}
+			</Button>
+		</StickyActionBar>
+	{/if}
 </div>
 
-{#if moving}
-	{@const { file, currentDesignId } = moving}
-	<MoveFileDialog
+{#if sheetFile}
+	{@const { file, design } = sheetFile}
+	<FileSheet
 		fileName={file.name}
-		{currentDesignId}
-		designs={pattern.designs}
-		designName={(design: DesignOut) => editor.designName(design.id)}
-		onmove={moveTo}
-		onclose={() => (moving = null)}
+		text={sheetText(file, design)}
+		actions={actionsFor(file, design)}
+		suggestFirst={likelyMatchOf(design) !== null && isOnlyFile(design ?? undefined, file.id)}
+		onclose={() => (sheetFile = null)}
 	/>
+{/if}
+
+{#if moving}
+	{@const { file, design, anchor } = moving}
+	{@const match = likelyMatchOf(design)}
+	{@const picker = {
+		title: t('editor.move.title', { file: file.name }),
+		designs: pattern.designs,
+		nameOf,
+		currentDesignId: design?.id ?? null,
+		currentEmptiesOut: isOnlyFile(design ?? undefined, file.id),
+		likelyMatchId: match?.id ?? null,
+		likelyMatchNote: match ? designIssue(match) : null,
+		onmove: (target: PickTarget) => moveTo(file, target),
+		onclose: () => (moving = null)
+	}}
+	{#if phone.current}
+		<MoveFileSheet {...picker} />
+	{:else}
+		<MoveFileDialog {...picker} {anchor} />
+	{/if}
 {/if}
 
 <ConfirmPrompt
@@ -373,22 +495,49 @@
 		}
 	}
 
+	.later-caption {
+		display: block;
+		margin-top: 6px;
+		color: var(--text-muted);
+		font: 400 12px/1.3 var(--font-body);
+		text-align: center;
+	}
+
+	.later {
+		display: flex;
+		flex-direction: column;
+	}
+
 	@media (max-width: 639px) {
-		.head-text {
+		.actions,
+		.later-note {
+			display: none;
+		}
+
+		.header {
 			position: absolute;
 			width: 1px;
 			height: 1px;
+			padding: 0;
 			overflow: hidden;
 			clip-path: inset(50%);
 			white-space: nowrap;
 		}
 
-		.header {
-			padding: 12px 16px;
+		.columns {
+			grid-template-areas:
+				'side'
+				'details'
+				'designs'
+				'files';
+		}
+
+		.warnings {
+			padding: 16px 16px 0;
 		}
 
 		.columns {
-			gap: 16px;
+			gap: 24px;
 			padding: 16px 16px 32px;
 		}
 	}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { suggestTags, TAG_QUERY_MAX_LENGTH, type CategoryRef } from '#lib/api/editing.js';
 	import Combobox from '#lib/components/Combobox.svelte';
 	import Field from '#lib/components/Field.svelte';
@@ -31,12 +32,19 @@
 		].sort((a, b) => a.name.localeCompare(b.name))
 	);
 
+	const phone = new MediaQuery('max-width: 639px');
 	const suggestion = $derived(editor.pattern.title_suggestion);
-	const titleHint = $derived(
-		suggestion.source === 'pdf_heading'
+	const titleHint = $derived.by(() => {
+		const fromHeading = suggestion.source === 'pdf_heading';
+		if (phone.current) {
+			return fromHeading
+				? t('editor.details.fromHeadingShort')
+				: t('editor.details.cleanedFromZipShort');
+		}
+		return fromHeading
 			? t('editor.details.suggestedFromHeading', { heading: suggestion.detail })
-			: t('editor.details.cleanedFromZip', { zip: suggestion.detail })
-	);
+			: t('editor.details.cleanedFromZip', { zip: suggestion.detail });
+	});
 
 	async function createCategory(name: string) {
 		const category = await editor.createCategory(name);
@@ -71,7 +79,7 @@
 	onDestroy(() => clearTimeout(tagQueryTimer));
 </script>
 
-<EditorSection title={t('editor.details.title')}>
+<EditorSection title={t('editor.details.title')} phoneHeading={false}>
 	<div class="row">
 		<div class="title-field">
 			<Field
