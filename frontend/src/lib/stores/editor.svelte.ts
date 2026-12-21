@@ -1,6 +1,4 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import { invalidate } from '$app/navigation';
-import { LIBRARY_SUMMARY_DEPENDENCY, PATTERN_LIST_DEPENDENCY } from '#lib/api/dependencies.js';
 import * as editing from '#lib/api/editing.js';
 import {
 	ApiFailure,
@@ -11,6 +9,7 @@ import {
 } from '#lib/api/editing.js';
 import { errorMessage } from '#lib/api/errors.js';
 import type { PatternDetail } from '#lib/api/patterns.js';
+import { refreshLibrary } from '#lib/api/refresh-library.js';
 import { t } from '#lib/i18n/index.svelte.js';
 import { toasts } from '#lib/stores/toasts.svelte.js';
 import { upload } from '#lib/stores/upload.svelte.js';
@@ -49,8 +48,7 @@ const defaultClient: EditorClient = {
 	deleteFile: editing.deleteFile,
 	deletePattern: editing.deletePattern,
 	createCategory: editing.createCategory,
-	refreshLibrary: () =>
-		Promise.all([invalidate(LIBRARY_SUMMARY_DEPENDENCY), invalidate(PATTERN_LIST_DEPENDENCY)]),
+	refreshLibrary,
 	forgetUploadOf: (patternId) => upload.forgetPattern(patternId)
 };
 
@@ -190,15 +188,11 @@ export class Editor {
 	}
 
 	moveFile(fileId: number, designId: number | null): Promise<boolean> {
-		return this.#trackFailures(() =>
-			this.#enqueue(async () => this.#accept(await this.#client.moveFile(fileId, designId)))
-		);
+		return this.#changeFiles(() => this.#client.moveFile(fileId, designId));
 	}
 
 	deleteFile(fileId: number): Promise<boolean> {
-		return this.#trackFailures(() =>
-			this.#enqueue(async () => this.#accept(await this.#client.deleteFile(fileId)))
-		);
+		return this.#changeFiles(() => this.#client.deleteFile(fileId));
 	}
 
 	/**
@@ -243,6 +237,15 @@ export class Editor {
 		this.#client.forgetUploadOf(this.pattern.id);
 		void this.#client.refreshLibrary().catch(() => undefined);
 		return true;
+	}
+
+	/** A file that leaves its design can empty it, which changes the library counts. */
+	async #changeFiles(request: () => Promise<PatternDetail>): Promise<boolean> {
+		const changed = await this.#trackFailures(() =>
+			this.#enqueue(async () => this.#accept(await request()))
+		);
+		if (changed) void this.#client.refreshLibrary().catch(() => undefined);
+		return changed;
 	}
 
 	#value<K extends keyof FieldValues>(field: K): FieldValues[K] {

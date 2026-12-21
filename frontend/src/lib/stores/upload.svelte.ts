@@ -1,6 +1,5 @@
-import { invalidate } from '$app/navigation';
 import { api } from '#lib/api/client.js';
-import { LIBRARY_SUMMARY_DEPENDENCY, PATTERN_LIST_DEPENDENCY } from '#lib/api/dependencies.js';
+import { refreshLibrary } from '#lib/api/refresh-library.js';
 import type { components } from '#lib/api/schema.js';
 import {
 	failureFromErrorBody,
@@ -68,8 +67,7 @@ const defaultDependencies: UploadDependencies = {
 		const { data } = await api.GET('/api/uploads');
 		return data?.jobs ?? [];
 	},
-	refreshLibrary: () =>
-		Promise.all([invalidate(LIBRARY_SUMMARY_DEPENDENCY), invalidate(PATTERN_LIST_DEPENDENCY)])
+	refreshLibrary
 };
 
 export class UploadStore {
