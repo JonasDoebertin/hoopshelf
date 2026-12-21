@@ -5,6 +5,7 @@ import type { PatternUpdate } from '#lib/api/editing.js';
 import type { PatternDetail } from '#lib/api/patterns.js';
 import type { components } from '#lib/api/schema.js';
 import Page from './+page.svelte';
+import { load } from './+page';
 
 const autumnLeaves: PatternDetail = {
 	id: 1,
@@ -89,7 +90,12 @@ vi.mock('#lib/api/editing.js', async (importOriginal) => ({
 		updatePattern(patternId, body).then((change) => ({ ...autumnLeaves, ...change })),
 	suggestTags: () => Promise.resolve([]),
 	deleteFile: fileClient.deleteFile,
-	moveFile: fileClient.moveFile
+	moveFile: fileClient.moveFile,
+	listCategories: () => Promise.reject(new Error('offline'))
+}));
+
+vi.mock('#lib/api/patterns.js', () => ({
+	getPatternDetail: () => Promise.resolve(autumnLeaves)
 }));
 
 function pageData(pattern: PatternDetail) {
@@ -151,5 +157,13 @@ describe('review page', () => {
 
 		await expect.element(page.getByRole('heading', { name: 'Other files' })).toHaveFocus();
 		expect(fileClient.moveFile).toHaveBeenCalledExactlyOnceWith(11, null);
+	});
+
+	it('still opens the review when the categories cannot be loaded', async () => {
+		const data = await load({ params: { id: '1' }, fetch } as unknown as Parameters<
+			typeof load
+		>[0]);
+
+		expect(data).toEqual({ pattern: autumnLeaves, categories: [] });
 	});
 });

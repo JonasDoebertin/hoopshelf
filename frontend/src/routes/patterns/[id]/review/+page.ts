@@ -9,7 +9,7 @@ export const load: PageLoad = async ({ params, fetch }) => {
 	if (!Number.isSafeInteger(patternId)) error(404, 'Not Found');
 	const [pattern, categories] = await Promise.all([
 		getPatternDetail(fetch, patternId),
-		listCategories(fetch)
+		listCategories(fetch).catch(() => [])
 	]);
 	if (!pattern) error(404, 'Not Found');
 	if (pattern.status === 'saved') redirect(307, resolve('/patterns/[id]', { id: params.id }));

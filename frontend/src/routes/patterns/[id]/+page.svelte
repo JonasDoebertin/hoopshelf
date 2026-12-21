@@ -10,6 +10,8 @@
 	let { data }: PageProps = $props();
 
 	const pattern = $derived(data.pattern);
+	// The edit route arrives with M8; until then the link is built on the resolved detail path.
+	const editHref = $derived(`${resolve('/patterns/[id]', { id: String(pattern.id) })}/edit`);
 	const coverSrc = $derived(
 		pattern.images.find((image) => image.is_cover)?.full_url ?? pattern.cover?.thumb_url ?? null
 	);
@@ -20,7 +22,7 @@
 <article class="pattern">
 	<header class="head">
 		<h1 class="title">{pattern.title}</h1>
-		<Button type="secondary" icon={Pencil} href={`/patterns/${pattern.id}/edit`}>
+		<Button type="secondary" icon={Pencil} href={editHref}>
 			{t('detail.edit')}
 		</Button>
 	</header>
