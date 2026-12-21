@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from tests.ai.fake_service import FakeAiService, closed_port_url
@@ -111,6 +113,9 @@ def test_extra_params_must_be_a_json_object(client, extra_params):
 @pytest.mark.parametrize(
     "endpoint_url",
     [
+        "https://user:secret@ai.example.test/v1",
+        "https://user@ai.example.test/v1",
+        "https://@ai.example.test/v1",
         "ftp://x",
         "x",
         "https://",
@@ -126,6 +131,31 @@ def test_the_endpoint_must_be_an_http_url(client, endpoint_url):
 
     assert_error(response, 422, "invalid_endpoint_url")
     assert ai_of(client)["endpoint_url"] is None
+
+
+DEEP_JSON = '{"a":' * 3000 + "1" + "}" * 3000
+
+
+@pytest.mark.parametrize(
+    "extra_params",
+    [DEEP_JSON, json.loads(DEEP_JSON), {"model": "x" * 16 * 1024}],
+    ids=["deep text", "deep object", "too large"],
+)
+def test_extra_params_too_deep_or_too_large_are_refused(client, extra_params):
+    assert_error(patch_ai(client, extra_params=extra_params), 422, "invalid_extra_params")
+    assert_error(
+        client.post(
+            "/api/settings/ai/test", json={"endpoint_url": ENDPOINT, "extra_params": extra_params}
+        ),
+        422,
+        "invalid_extra_params",
+    )
+
+
+def test_extra_params_up_to_the_size_limit_are_fine(client):
+    response = patch_ai(client, extra_params={"model": "x" * (16 * 1024 - 20)})
+
+    assert response.status_code == 200, response.json()
 
 
 def test_a_plain_http_endpoint_in_the_home_network_is_fine(client):
@@ -221,6 +251,11 @@ class TestConnectionTest:
 
     def test_checks_the_fields_like_saving_does(self, client):
         assert_error(self.check(client, endpoint_url="ftp://x"), 422, "invalid_endpoint_url")
+        assert_error(
+            self.check(client, endpoint_url="https://u:p@ai.example.test/"),
+            422,
+            "invalid_endpoint_url",
+        )
         assert_error(
             self.check(client, endpoint_url=ENDPOINT, extra_params="[1]"),
             422,

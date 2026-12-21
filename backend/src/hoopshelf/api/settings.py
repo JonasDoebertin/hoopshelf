@@ -1,5 +1,4 @@
 import json
-import math
 import sqlite3
 from dataclasses import replace
 from typing import Annotated, Any
@@ -31,6 +30,7 @@ API_KEY_HINT_LENGTH = 4
 API_KEY_MIN_LENGTH_FOR_HINT = 9
 API_KEY_MAX_LENGTH = 4096
 ENDPOINT_URL_MAX_LENGTH = 2048
+EXTRA_PARAMS_MAX_BYTES = 16 * 1024
 DEFAULT_PORTS = {"http": 80, "https": 443}
 PASSWORD_MAX_LENGTH = 200
 
@@ -207,7 +207,10 @@ def _origin(url: str) -> tuple[str, str, int] | None:
 
 
 def _endpoint_url(text: str) -> str:
-    """An http or https URL with a host; empty text removes the endpoint."""
+    """An http or https URL with a host and no credentials; empty text removes the endpoint.
+
+    Credentials in the URL would replace the key and show up wherever the URL is shown.
+    """
     url = text.strip()
     if not url:
         return ""
@@ -218,6 +221,7 @@ def _endpoint_url(text: str) -> str:
         valid = (
             parts.scheme.lower() in DEFAULT_PORTS
             and bool(parts.hostname)
+            and "@" not in parts.netloc
             and (parts.port is None or parts.port > 0)
         )
     except ValueError:
@@ -240,6 +244,7 @@ def _api_key(text: str) -> str:
 
 
 def _extra_params(value: object) -> dict:
+    """A JSON object of at most 16 KiB; NaN and infinity are refused, as JSON has neither."""
     invalid = ApiError(422, "invalid_extra_params")
     if isinstance(value, str):
         if not value.strip():
@@ -248,20 +253,15 @@ def _extra_params(value: object) -> dict:
             value = json.loads(value)
         except ValueError, RecursionError:
             raise invalid from None
-    if not isinstance(value, dict) or not _has_only_finite_numbers(value):
+    if not isinstance(value, dict):
+        raise invalid
+    try:
+        encoded = json.dumps(value, allow_nan=False, separators=(",", ":")).encode()
+    except ValueError, RecursionError:
+        raise invalid from None
+    if len(encoded) > EXTRA_PARAMS_MAX_BYTES:
         raise invalid
     return value
-
-
-def _has_only_finite_numbers(value: object) -> bool:
-    """JSON cannot carry NaN or infinity, although the Python parser accepts them."""
-    if isinstance(value, float):
-        return math.isfinite(value)
-    if isinstance(value, dict):
-        return all(_has_only_finite_numbers(item) for item in value.values())
-    if isinstance(value, list):
-        return all(_has_only_finite_numbers(item) for item in value)
-    return True
 
 
 def _unlocked_config(request: Request) -> Config:

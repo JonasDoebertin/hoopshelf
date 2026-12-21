@@ -3,6 +3,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
 
+from hoopshelf.ai.client import ErrorCode
 from hoopshelf.db.patterns import DESIGN_COMMENT_MAX_LENGTH, DESIGN_NAME_MAX_LENGTH
 from hoopshelf.db.taxonomy import TAG_NAME_MAX_LENGTH, normalize_name
 from hoopshelf.settings.formats import PREFERRED_FORMAT_CHOICES
@@ -45,7 +46,7 @@ class AiConnectionTestOut(BaseModel):
 
     ok: bool
     latency_ms: int | None
-    error_code: Literal["unreachable", "timeout", "http_error", "invalid_response"] | None
+    error_code: ErrorCode | None
     status: int | None
 
 
