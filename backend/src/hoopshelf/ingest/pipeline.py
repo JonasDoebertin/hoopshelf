@@ -233,9 +233,6 @@ class _IngestRun:
         return pattern_id, folder_name
 
     def _resume(self, pattern_id: int) -> None:
-        """Draw the previews again; the pattern counts as busy from the first write on."""
-        with self._writing():
-            self._set_step("drawing_previews", "pending")
         pattern = get_pattern(self._conn, pattern_id)
         finalize_pattern_folder(
             self._paths, self._job.id, pattern["folder_name"], pattern["zip_name"]

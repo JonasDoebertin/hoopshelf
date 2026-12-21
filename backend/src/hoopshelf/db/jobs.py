@@ -226,7 +226,8 @@ def requeue_interrupted(conn: sqlite3.Connection) -> int:
     """Queue jobs a stopped process left running again; returns how many were queued.
 
     A job interrupted on its last allowed attempt fails instead, so an upload that takes the
-    process down cannot crash it again on every start.
+    process down cannot crash it again on every start. An ingest that already has its
+    pattern draws the previews again, so that step becomes active as soon as it is claimed.
     """
     rows = conn.execute("SELECT * FROM jobs WHERE state = 'running'").fetchall()
     requeued = 0
@@ -235,7 +236,13 @@ def requeue_interrupted(conn: sqlite3.Connection) -> int:
         if row["attempts"] >= MAX_JOB_ATTEMPTS:
             fail_job(conn, job.id, "internal_error")
             continue
-        steps = tuple(replace(s, state="pending") if s.state == "active" else s for s in job.steps)
+        redraw = job.kind == "ingest" and job.pattern_id is not None
+        steps = tuple(
+            replace(s, state="pending")
+            if s.state == "active" or (redraw and s.key == "drawing_previews")
+            else s
+            for s in job.steps
+        )
         conn.execute(
             "UPDATE jobs SET state = 'queued', started_at = NULL, steps = ? WHERE id = ?",
             (_dump_steps(steps), job.id),

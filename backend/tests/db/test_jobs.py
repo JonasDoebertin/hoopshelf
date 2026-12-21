@@ -290,3 +290,23 @@ class TestPatternBusy:
             finish_job(conn, job.id, {})
 
         assert not is_pattern_busy(conn, pattern_id)
+
+
+def test_a_requeued_ingest_with_a_pattern_draws_its_previews_again(conn):
+    with transaction(conn):
+        pattern_id = add_pattern(conn)
+        job = create_job(
+            conn,
+            job_id=uuid4().hex,
+            kind="ingest",
+            step_keys=STEP_KEYS,
+            done_step_keys=STEP_KEYS[:5],
+            pattern_id=pattern_id,
+        )
+        claim_next_job(conn)
+        requeue_interrupted(conn)
+        claimed = claim_next_job(conn)
+
+    assert {step.key: step.state for step in claimed.steps}["drawing_previews"] == "active"
+    assert is_pattern_busy(conn, pattern_id)
+    assert job.id == claimed.id

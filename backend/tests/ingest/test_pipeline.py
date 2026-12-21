@@ -506,7 +506,7 @@ def test_abandoned_job_stops_before_its_next_write(paths, conn, tmp_path, monkey
     assert list_images(conn, get_job(conn, job.id).pattern_id) == []
 
 
-def test_a_resumed_ingest_waiting_only_for_suggestions_is_busy_before_it_touches_files(
+def test_a_resumed_ingest_waiting_only_for_suggestions_is_busy_from_its_claim_on(
     paths, conn, tmp_path, monkeypatch
 ):
     with transaction(conn):
@@ -539,7 +539,7 @@ def test_a_resumed_ingest_waiting_only_for_suggestions_is_busy_before_it_touches
     with transaction(conn):
         requeue_interrupted(conn)
         claimed = claim_next_job(conn)
-    assert not is_pattern_busy(conn, pattern_id)
+    assert is_pattern_busy(conn, pattern_id)
 
     make_handler(paths)(conn, claimed)
 
