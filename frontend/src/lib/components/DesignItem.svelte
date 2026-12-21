@@ -1,16 +1,21 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
 	import Pencil from '@lucide/svelte/icons/pencil';
+	import { DESIGN_COMMENT_MAX_LENGTH } from '#lib/api/editing.js';
 	import type { components } from '#lib/api/schema.js';
 	import { formatDimensions, formatNumber } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { ActionMenuItem } from './action-menu.js';
 	import FileRow from './FileRow.svelte';
+	import Button from './Button.svelte';
 	import IconButton from './IconButton.svelte';
 	import StitchPreview from './StitchPreview.svelte';
+	import Textarea from './Textarea.svelte';
 
 	type DesignOut = components['schemas']['DesignOut'];
 	type FileOut = components['schemas']['FileOut'];
+	type TextareaInput = Event & { currentTarget: HTMLTextAreaElement };
 
 	type Props = {
 		design: DesignOut;
@@ -21,6 +26,11 @@
 		onrename?: (name: string) => void;
 		onrenamestart?: () => void;
 		onrenameend?: () => void;
+		comment?: string;
+		/** Without it, the comment is shown as text. */
+		oncomment?: (comment: string) => void;
+		oncommentstart?: () => void;
+		oncommentend?: () => void;
 	};
 
 	let {
@@ -31,12 +41,18 @@
 		fileActions,
 		onrename,
 		onrenamestart,
-		onrenameend
+		onrenameend,
+		comment = design.comment,
+		oncomment,
+		oncommentstart,
+		oncommentend
 	}: Props = $props();
 
 	let renaming = $state(false);
 	let nameInput = $state<HTMLInputElement>();
 	let nameBeforeRenaming = '';
+	let addingComment = $state(false);
+	let commentField = $state<HTMLElement>();
 
 	const size = $derived(
 		design.width_mm !== null && design.height_mm !== null
@@ -70,6 +86,17 @@
 	function finishRenaming() {
 		renaming = false;
 		onrenameend?.();
+	}
+
+	async function addComment() {
+		addingComment = true;
+		await tick();
+		commentField?.querySelector('textarea')?.focus();
+	}
+
+	function finishComment() {
+		addingComment = false;
+		oncommentend?.();
 	}
 
 	function onkeydown(event: KeyboardEvent) {
@@ -117,11 +144,32 @@
 				{#if measurements}<span class="line">{measurements}</span>{/if}
 				{#if stitches}<span class="line">{stitches}</span>{/if}
 			</p>
-			{#if design.comment}
+			{#if !oncomment && design.comment}
 				<p class="comment">{design.comment}</p>
 			{/if}
 		</div>
 	</div>
+	{#if oncomment}
+		{#if comment || addingComment}
+			<div class="comment-field" bind:this={commentField}>
+				<Textarea
+					label={t('designItem.comment')}
+					value={comment}
+					maxlength={DESIGN_COMMENT_MAX_LENGTH}
+					rows={2}
+					oninput={(event: TextareaInput) => oncomment(event.currentTarget.value)}
+					onfocus={oncommentstart}
+					onblur={finishComment}
+				/>
+			</div>
+		{:else}
+			<span class="add-comment">
+				<Button type="ghost" size="sm" icon={MessageSquarePlus} onclick={addComment}>
+					{t('designItem.addComment')}
+				</Button>
+			</span>
+		{/if}
+	{/if}
 	{#if files.length > 0}
 		<ul class="files">
 			{#each files as file (file.id)}
@@ -202,6 +250,10 @@
 		margin: 0;
 		color: var(--text);
 		font: italic 400 14px/1.3 var(--font-body);
+	}
+
+	.add-comment {
+		align-self: flex-start;
 	}
 
 	.files {

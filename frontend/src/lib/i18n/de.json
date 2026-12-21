@@ -4,10 +4,14 @@
 	"actionMenu.label": "Weitere Aktionen",
 	"common.cancel": "Abbrechen",
 	"common.confirm": "Bestätigen",
+	"designComment.done": "Fertig",
+	"designComment.title": "Kommentar zu {design}",
+	"designItem.addComment": "Kommentar hinzufügen",
 	"designItem.colors": {
 		"one": "{count} Farbe",
 		"other": "{count} Farben"
 	},
+	"designItem.comment": "Kommentar",
 	"designItem.rename": "Design umbenennen",
 	"designItem.stitches": {
 		"one": "{stitches} Stich",
@@ -15,6 +19,7 @@
 	},
 	"designList.actions": "Aktionen für {design}",
 	"designList.doubled": "{formats} doppelt",
+	"designList.editComment": "Kommentar bearbeiten",
 	"designList.hideFiles": "Dateien ausblenden",
 	"designList.missing": "{formats} fehlt",
 	"designList.only": "Nur {format}",

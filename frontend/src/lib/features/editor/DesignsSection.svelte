@@ -75,6 +75,10 @@
 					onrename={(name: string) => editor.renameDesign(design.id, name)}
 					onrenamestart={() => editor.focusField(`design-name:${design.id}`)}
 					onrenameend={() => void editor.blurField(`design-name:${design.id}`)}
+					comment={editor.designComment(design.id)}
+					oncomment={(comment: string) => editor.setDesignComment(design.id, comment)}
+					oncommentstart={() => editor.focusField(`design-comment:${design.id}`)}
+					oncommentend={() => void editor.blurField(`design-comment:${design.id}`)}
 				/>
 			{/each}
 		</div>

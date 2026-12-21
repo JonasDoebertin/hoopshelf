@@ -2,6 +2,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
+	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import type { components } from '#lib/api/schema.js';
@@ -14,6 +15,7 @@
 	import FilterChip from '#lib/components/FilterChip.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
+	import DesignCommentPrompt from './DesignCommentPrompt.svelte';
 	import { designChips, designIssue, designSpecs, type DesignChip } from './design-status.js';
 	import NeedsLookBanner from './NeedsLookBanner.svelte';
 
@@ -40,6 +42,7 @@
 	let query = $state('');
 	let needsLookOnly = $state(false);
 	let renamingId = $state<number | null>(null);
+	let commentingId = $state<number | null>(null);
 	const expanded = new SvelteSet<number>();
 
 	const pattern = $derived(editor.pattern);
@@ -75,10 +78,18 @@
 			icon: Pencil,
 			onselect: () => (renamingId = design.id)
 		};
-		if (layout === 'collapsible') return [rename];
+		const comment = {
+			label: editor.designComment(design.id)
+				? t('designList.editComment')
+				: t('designItem.addComment'),
+			icon: MessageSquare,
+			onselect: () => (commentingId = design.id)
+		};
+		if (layout === 'collapsible') return [rename, comment];
 		const open = expanded.has(design.id);
 		return [
 			rename,
+			comment,
 			{
 				label: open ? t('designList.hideFiles') : t('designList.showFiles'),
 				icon: open ? ChevronUp : ChevronDown,
@@ -226,6 +237,10 @@
 		</p>
 	{/if}
 </div>
+
+{#if commentingId !== null}
+	<DesignCommentPrompt {editor} designId={commentingId} onclose={() => (commentingId = null)} />
+{/if}
 
 <style>
 	.large-set-designs {

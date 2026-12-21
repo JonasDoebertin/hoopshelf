@@ -256,4 +256,36 @@ describe('LargeSetDesigns', () => {
 			.element(page.getByRole('button', { name: 'All 27' }))
 			.toHaveAttribute('aria-pressed', 'true');
 	});
+
+	it('adds a comment to a design from its menu', async () => {
+		const updateDesign = vi.fn(() => Promise.resolve(schoolAlphabet));
+		const editor = createEditor(schoolAlphabet, { updateDesign } as unknown as EditorClient);
+		await renderAlphabet(undefined, editor);
+
+		await page.getByRole('button', { name: 'Actions for Schul_ABC_A' }).click();
+		await page.getByRole('menuitem', { name: 'Add comment' }).click();
+		const field = page.getByRole('textbox', { name: 'Comment' });
+		await expect.element(field).toHaveFocus();
+		await userEvent.keyboard('Tear-away');
+		await page.getByRole('button', { name: 'Done' }).click();
+
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+		await vi.waitFor(() =>
+			expect(updateDesign).toHaveBeenCalledExactlyOnceWith(1, { comment: 'Tear-away' })
+		);
+	});
+
+	it('takes the comment back when she cancels', async () => {
+		const updateDesign = vi.fn(() => Promise.resolve(schoolAlphabet));
+		const editor = createEditor(schoolAlphabet, { updateDesign } as unknown as EditorClient);
+		await renderAlphabet(undefined, editor);
+
+		await page.getByRole('button', { name: 'Actions for Schul_ABC_A' }).click();
+		await page.getByRole('menuitem', { name: 'Add comment' }).click();
+		await userEvent.keyboard('Tear-away');
+		await page.getByRole('button', { name: 'Cancel' }).click();
+
+		expect(editor.designComment(1)).toBe('');
+		expect(editor.hasUnsavedChanges).toBe(false);
+	});
 });

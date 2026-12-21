@@ -98,4 +98,40 @@ describe('DesignItem', () => {
 
 		expect(onselect).toHaveBeenCalledOnce();
 	});
+
+	it('adds a comment under the design', async () => {
+		const oncomment = vi.fn();
+		const oncommentstart = vi.fn();
+		const oncommentend = vi.fn();
+		await render(DesignItem, { design: oakLeaf, oncomment, oncommentstart, oncommentend });
+
+		await page.getByRole('button', { name: 'Add comment' }).click();
+		const field = page.getByRole('textbox', { name: 'Comment' });
+		await expect.element(field).toHaveFocus();
+		await expect.element(field).toHaveAttribute('maxlength', '2000');
+		expect(oncommentstart).toHaveBeenCalledOnce();
+		await userEvent.keyboard('Tear-away');
+		await userEvent.tab();
+
+		expect(oncomment).toHaveBeenLastCalledWith('Tear-away');
+		expect(oncommentend).toHaveBeenCalledOnce();
+	});
+
+	it('shows the field of a design that has a comment', async () => {
+		await render(DesignItem, {
+			design: { ...oakLeaf, comment: 'Tear-away' },
+			comment: 'Tear-away',
+			oncomment: vi.fn()
+		});
+
+		await expect.element(page.getByRole('textbox', { name: 'Comment' })).toHaveValue('Tear-away');
+		await expect.element(page.getByRole('button', { name: 'Add comment' })).not.toBeInTheDocument();
+	});
+
+	it('shows the comment as text when it cannot be edited', async () => {
+		await render(DesignItem, { design: { ...oakLeaf, comment: 'Tear-away' } });
+
+		await expect.element(page.getByText('Tear-away')).toBeVisible();
+		await expect.element(page.getByRole('textbox')).not.toBeInTheDocument();
+	});
 });

@@ -88,6 +88,7 @@ export async function listCategories(fetch: typeof globalThis.fetch): Promise<Ca
 }
 
 export const TAG_QUERY_MAX_LENGTH = 50;
+export const DESIGN_COMMENT_MAX_LENGTH = 2000;
 
 export async function suggestTags(query: string): Promise<string[]> {
 	const { tags } = await dataOrFailure(
