@@ -8,3 +8,4 @@ frontend/.svelte-kit/
 .DS_Store
 .superpowers/
 .dev/
+*.swp
