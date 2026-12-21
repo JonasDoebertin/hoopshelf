@@ -2,11 +2,11 @@ import sqlite3
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
-from pydantic import BaseModel, BeforeValidator, StringConstraints
+from pydantic import BaseModel
 
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
-from hoopshelf.api.schemas import CategoryList, CategoryOut, TagList, TagOut
+from hoopshelf.api.schemas import CategoryList, CategoryName, CategoryOut, TagList, TagOut
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.taxonomy import (
     TAG_NAME_MAX_LENGTH,
@@ -16,25 +16,11 @@ from hoopshelf.db.taxonomy import (
     get_category,
     get_or_create_category,
     list_categories,
-    normalize_name,
     rename_category,
     suggest_tags,
 )
 
-CATEGORY_NAME_MAX_LENGTH = 60
-
 router = APIRouter(prefix="/api")
-
-
-def _normalize_if_text(value):
-    return normalize_name(value) if isinstance(value, str) else value
-
-
-CategoryName = Annotated[
-    str,
-    BeforeValidator(_normalize_if_text),
-    StringConstraints(min_length=1, max_length=CATEGORY_NAME_MAX_LENGTH),
-]
 
 
 class CategoryInput(BaseModel):

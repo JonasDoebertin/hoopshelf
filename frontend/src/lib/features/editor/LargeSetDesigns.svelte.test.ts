@@ -100,7 +100,8 @@ const schoolAlphabet: PatternDetail = {
 	other_files: [],
 	needs_look_count: 2,
 	duplicate_matches: [],
-	downloads: []
+	downloads: [],
+	ai: null
 };
 
 const unusedClient = {} as EditorClient;

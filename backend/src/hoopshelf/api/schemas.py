@@ -9,6 +9,7 @@ from hoopshelf.settings.formats import PREFERRED_FORMAT_CHOICES
 
 PATTERN_TITLE_MAX_LENGTH = 200
 PATTERN_NOTES_MAX_LENGTH = 20_000
+CATEGORY_NAME_MAX_LENGTH = 60
 
 PreferredFormatCode = Literal[*(code for code, _ in PREFERRED_FORMAT_CHOICES)]
 
@@ -176,6 +177,22 @@ class DuplicateMatch(BaseModel):
     files: list[DuplicateFile]
 
 
+SuggestionState = Literal["pending", "accepted", "dismissed"]
+
+
+class AiSuggestion(BaseModel):
+    value: str
+    state: SuggestionState
+
+
+class AiSuggestions(BaseModel):
+    status: Literal["ready", "failed"]
+    error_code: str | None
+    title: AiSuggestion | None
+    category: AiSuggestion | None
+    tags: list[AiSuggestion]
+
+
 class PatternDetail(PatternSummary):
     notes: str
     zip_name: str
@@ -189,6 +206,7 @@ class PatternDetail(PatternSummary):
     duplicate_matches: list[DuplicateMatch]
     hoop_sizes: list[str]
     downloads: list[DownloadOut]
+    ai: AiSuggestions | None
 
 
 def _compose_if_text(value):
@@ -213,6 +231,12 @@ PatternNotes = Annotated[
 ]
 TagName = Annotated[
     str, BeforeValidator(_normalize_if_text), StringConstraints(max_length=TAG_NAME_MAX_LENGTH)
+]
+
+CategoryName = Annotated[
+    str,
+    BeforeValidator(_normalize_if_text),
+    StringConstraints(min_length=1, max_length=CATEGORY_NAME_MAX_LENGTH),
 ]
 
 
@@ -246,6 +270,22 @@ class DesignUpdate(BaseModel):
 
     name: DesignName = None
     comment: DesignComment = None
+
+
+class SuggestionUpdate(BaseModel):
+    """`accepted` applies the suggestion, `pending` after `accepted` undoes it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    state: SuggestionState
+
+
+class TagSuggestionsDismissal(BaseModel):
+    """Dismisses every pending tag suggestion; accepted ones stay."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    state: Literal["dismissed"]
 
 
 class FileUpdate(BaseModel):

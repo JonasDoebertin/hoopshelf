@@ -35,7 +35,8 @@ const autumnLeaves: PatternDetail = {
 	other_files: [],
 	needs_look_count: 0,
 	duplicate_matches: [],
-	downloads: []
+	downloads: [],
+	ai: null
 };
 
 type FileOut = components['schemas']['FileOut'];

@@ -169,6 +169,7 @@
 	"error.pattern_not_found": "We could not find this pattern.",
 	"error.request_too_large": "This request is too large.",
 	"error.sign_in_required": "Enter the password to continue.",
+	"error.suggestion_not_found": "This suggestion is no longer available. Reload the page.",
 	"error.too_many_attempts": "Too many attempts. Wait a minute and try again.",
 	"error.unknown": "Something went wrong. Please try again.",
 	"error.upload_too_large": "This file is too large. You can upload up to {max_mb} MB.",

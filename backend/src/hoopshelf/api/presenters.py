@@ -1,9 +1,11 @@
+import json
 import sqlite3
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 
 from hoopshelf.api.errors import ApiError
 from hoopshelf.api.schemas import (
+    AiSuggestions,
     CategoryRef,
     CoverOut,
     DesignOut,
@@ -235,7 +237,12 @@ def present_pattern_detail(
         duplicate_matches=_present_duplicate_matches(conn, pattern_id, designs, settings),
         hoop_sizes=[label for label in HOOP_LABELS if label in hoops],
         downloads=_present_downloads(files, settings),
+        ai=_present_ai(pattern["ai_state"]),
     )
+
+
+def _present_ai(ai_state: str | None) -> AiSuggestions | None:
+    return AiSuggestions.model_validate(json.loads(ai_state)) if ai_state is not None else None
 
 
 def _present_file(file: sqlite3.Row, settings: Settings) -> FileOut:

@@ -169,6 +169,7 @@
 	"error.pattern_not_found": "Wir konnten dieses Muster nicht finden.",
 	"error.request_too_large": "Diese Anfrage ist zu groß.",
 	"error.sign_in_required": "Gib das Passwort ein, um weiterzumachen.",
+	"error.suggestion_not_found": "Diesen Vorschlag gibt es nicht mehr. Lade die Seite neu.",
 	"error.too_many_attempts": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal.",
 	"error.unknown": "Etwas ist schiefgelaufen. Versuch es bitte noch einmal.",
 	"error.upload_too_large": "Diese Datei ist zu groß. Du kannst bis zu {max_mb} MB hochladen.",
