@@ -26,21 +26,19 @@ export default defineConfig({
 		{
 			name: 'password',
 			testMatch: signInSpec,
-			use: { baseURL: passwordBaseURL, viewport: { width: 390, height: 844 } }
+			use: { baseURL: passwordBaseURL, viewport: { width: 390, height: 844 } },
+			webServer: {
+				command: '../scripts/e2e-server.sh 8097',
+				url: `${passwordBaseURL}/api/health`,
+				env: { HOOPSHELF_PASSWORD: 'test-password' },
+				reuseExistingServer: false
+			}
 		}
 	],
-	webServer: [
-		{
-			command: '../scripts/e2e-server.sh 8099',
-			url: `${openBaseURL}/api/health`,
-			env: { HOOPSHELF_PASSWORD: '' },
-			reuseExistingServer: false
-		},
-		{
-			command: '../scripts/e2e-server.sh 8097',
-			url: `${passwordBaseURL}/api/health`,
-			env: { HOOPSHELF_PASSWORD: 'test-password' },
-			reuseExistingServer: false
-		}
-	]
+	webServer: {
+		command: '../scripts/e2e-server.sh 8099',
+		url: `${openBaseURL}/api/health`,
+		env: { HOOPSHELF_PASSWORD: '' },
+		reuseExistingServer: false
+	}
 });
