@@ -4,6 +4,7 @@ import pytest
 
 from hoopshelf.settings.password import (
     check_password,
+    fingerprint_matches,
     hash_password,
     password_fingerprint,
     password_source,
@@ -91,16 +92,37 @@ def test_fingerprint_follows_the_environment_password(env_password):
     settings = Settings()
     fingerprint = password_fingerprint(env_password, settings)
 
-    assert password_fingerprint(env_password, settings) == fingerprint
-    assert password_fingerprint(replace(env_password, password="loop"), settings) != fingerprint
-    assert password_fingerprint(replace(env_password, password=None), settings) != fingerprint
+    assert fingerprint_matches(env_password, settings, fingerprint)
+    assert not fingerprint_matches(replace(env_password, password="loop"), settings, fingerprint)
+    assert not fingerprint_matches(replace(env_password, password=None), settings, fingerprint)
     assert "hoop" not in fingerprint
+
+
+def test_environment_fingerprint_has_its_own_salt(env_password):
+    first = password_fingerprint(env_password, Settings())
+    second = password_fingerprint(env_password, Settings())
+
+    assert first != second
+    assert first.split(":")[1] != second.split(":")[1]
+    assert fingerprint_matches(env_password, Settings(), second)
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [None, 42, "", "none", "env:abc", "env:not base64!:a2V5", "env::a2V5", "env:c2FsdA==:a2V5"],
+)
+def test_malformed_or_old_fingerprint_does_not_match(env_password, stored):
+    assert not fingerprint_matches(env_password, Settings(), stored)
 
 
 def test_fingerprint_follows_the_stored_password(no_password):
     first = Settings(password_hash=hash_password("hoop"))
     second = Settings(password_hash=hash_password("hoop"))
+    fingerprint = password_fingerprint(no_password, first)
 
-    assert password_fingerprint(no_password, first) == password_fingerprint(no_password, first)
-    assert password_fingerprint(no_password, first) != password_fingerprint(no_password, second)
-    assert password_fingerprint(no_password, first) != password_fingerprint(no_password, Settings())
+    assert fingerprint_matches(no_password, first, fingerprint)
+    assert not fingerprint_matches(no_password, second, fingerprint)
+    assert not fingerprint_matches(no_password, Settings(), fingerprint)
+    assert fingerprint_matches(
+        no_password, Settings(), password_fingerprint(no_password, Settings())
+    )

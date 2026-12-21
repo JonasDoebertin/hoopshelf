@@ -21,7 +21,6 @@ MAX_ACCEPTED_LOG2_N = 20
 MAX_ACCEPTED_R = 32
 MAX_ACCEPTED_P = 16
 SCRYPT_MAX_MEMORY = 256 * 1024 * 1024
-FINGERPRINT_SALT = b"hoopshelf password fingerprint"
 FINGERPRINT_KEY = "password_fingerprint"
 
 
@@ -76,16 +75,38 @@ def check_password(config: Config, settings: Settings, candidate: str) -> bool:
             return False
 
 
-def password_fingerprint(config: Config, settings: Settings) -> str:
-    """Identifies the active password without revealing it, so a change can end old sessions."""
+def password_fingerprint(config: Config, settings: Settings, *, salt: bytes | None = None) -> str:
+    """Identifies the active password without revealing it, so a change can end old sessions.
+
+    The environment password is stretched with scrypt and a random salt per install,
+    which the fingerprint carries; compare with `fingerprint_matches`."""
     match password_source(config, settings):
         case "env":
-            key = _scrypt(config.password, FINGERPRINT_SALT, SCRYPT_LOG2_N, SCRYPT_R, SCRYPT_P)
-            return f"env:{_encode(key)}"
+            salt = salt or secrets.token_bytes(SALT_BYTES)
+            key = _scrypt(config.password, salt, SCRYPT_LOG2_N, SCRYPT_R, SCRYPT_P)
+            return f"env:{_encode(salt)}:{_encode(key)}"
         case "settings":
             return f"settings:{hashlib.sha256(settings.password_hash.encode()).hexdigest()}"
         case _:
             return "none"
+
+
+def fingerprint_matches(config: Config, settings: Settings, stored: object) -> bool:
+    if not isinstance(stored, str):
+        return False
+    if password_source(config, settings) != "env":
+        return stored == password_fingerprint(config, settings)
+    parts = stored.split(":")
+    if len(parts) != 3 or parts[0] != "env":
+        return False
+    try:
+        salt = _decode(parts[1])
+    except ValueError:
+        return False
+    if not salt:
+        return False
+    expected = password_fingerprint(config, settings, salt=salt)
+    return hmac.compare_digest(expected.encode(), stored.encode())
 
 
 def store_password_fingerprint(conn: sqlite3.Connection, config: Config) -> None:
@@ -100,7 +121,7 @@ def end_sessions_if_password_changed(conn: sqlite3.Connection, config: Config) -
     """Ends every session when the password changed outside the app, such as in the environment."""
     row = conn.execute("SELECT value FROM settings WHERE key = ?", (FINGERPRINT_KEY,)).fetchone()
     stored = json.loads(row["value"]) if row else None
-    if stored != password_fingerprint(config, load_settings(conn)):
+    if not fingerprint_matches(config, load_settings(conn), stored):
         delete_other_sessions(conn, None)
         store_password_fingerprint(conn, config)
 
