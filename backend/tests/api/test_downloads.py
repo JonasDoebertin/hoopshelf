@@ -1,5 +1,6 @@
 import hashlib
 import io
+import os
 import zipfile
 
 import pytest
@@ -214,3 +215,54 @@ def test_pattern_without_a_folder_is_not_found(client, pattern_id, conn_for_clie
 
     assert response.status_code == 404
     assert response.json() == {"error": {"code": "file_not_found", "params": {}}}
+
+
+def test_stored_path_leading_outside_the_files_folder_is_not_served(
+    client, pattern_id, paths, conn_for_client, tmp_path
+):
+    secret = tmp_path / "secret.exp"
+    secret.write_bytes(b"secret")
+    files_dir = paths.pattern_files_dir(pattern_row(conn_for_client, pattern_id)["folder_name"])
+    with transaction(conn_for_client):
+        conn_for_client.execute(
+            "UPDATE files SET stored_path = ? WHERE pattern_id = ? AND format = 'EXP'",
+            (os.path.relpath(secret, files_dir), pattern_id),
+        )
+
+    response = client.get(f"/api/patterns/{pattern_id}/download", params={"format": "EXP"})
+
+    assert response.status_code == 404
+    assert b"secret" not in response.content
+    assert list(paths.outgoing_dir.iterdir()) == []
+
+
+@pytest.mark.parametrize("zip_name", ["../original/../../secret.zip", "../../../../secret.zip"])
+def test_zip_name_leading_outside_the_library_is_not_served(
+    client, pattern_id, conn_for_client, tmp_path, zip_name
+):
+    (tmp_path / "secret.zip").write_bytes(b"secret")
+    with transaction(conn_for_client):
+        conn_for_client.execute(
+            "UPDATE patterns SET zip_name = ? WHERE id = ?", (zip_name, pattern_id)
+        )
+
+    response = client.get(f"/api/patterns/{pattern_id}/original")
+
+    assert response.status_code == 404
+    assert response.json() == {"error": {"code": "file_not_found", "params": {}}}
+
+
+def test_original_linked_to_a_file_outside_the_library_is_not_served(
+    client, pattern_id, paths, conn_for_client, tmp_path
+):
+    secret = tmp_path / "secret.zip"
+    secret.write_bytes(b"secret")
+    row = pattern_row(conn_for_client, pattern_id)
+    original = paths.pattern_original_dir(row["folder_name"]) / row["zip_name"]
+    original.unlink()
+    original.symlink_to(secret)
+
+    response = client.get(f"/api/patterns/{pattern_id}/original")
+
+    assert response.status_code == 404
+    assert b"secret" not in response.content

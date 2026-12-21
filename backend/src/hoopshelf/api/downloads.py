@@ -21,11 +21,10 @@ def download_original(
     pattern_id: int, request: Request, conn: Annotated[sqlite3.Connection, Depends(get_db)]
 ) -> FileResponse:
     pattern = _finalized_pattern(request, conn, pattern_id)
-    original = (
-        request.app.state.paths.pattern_original_dir(pattern["folder_name"]) / (pattern["zip_name"])
-    )
-    if not is_plain_component(pattern["zip_name"]) or not original.is_file():
+    if not is_plain_component(pattern["zip_name"]):
         raise ApiError(404, "file_not_found")
+    original_dir = request.app.state.paths.pattern_original_dir(pattern["folder_name"]).resolve()
+    original = _contained_file(original_dir, pattern["zip_name"])
     return FileResponse(original, media_type="application/zip", filename=pattern["zip_name"])
 
 
@@ -83,8 +82,13 @@ def _format_sources(
             (design["id"], code),
         ).fetchall()
         for row in sorted(rows, key=lambda row: (path_order_key(row["stored_path"]), row["id"])):
-            path = (files_dir / row["stored_path"]).resolve()
-            if not path.is_relative_to(files_dir) or not path.is_file():
-                raise ApiError(404, "file_not_found")
+            path = _contained_file(files_dir, row["stored_path"])
             sources.append((row["original_path"].rsplit("/", 1)[-1], path))
     return sources
+
+
+def _contained_file(resolved_dir: Path, relative_path: str) -> Path:
+    path = (resolved_dir / relative_path).resolve()
+    if not path.is_relative_to(resolved_dir) or not path.is_file():
+        raise ApiError(404, "file_not_found")
+    return path
