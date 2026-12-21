@@ -112,10 +112,13 @@
 		cursor: pointer;
 	}
 
-	.design:hover:not(:disabled),
-	.design:focus-visible {
+	.design:hover:not(:disabled) {
 		background: var(--surface-sunken);
-		outline: none;
+	}
+
+	.design:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
 	}
 
 	.design:disabled {

@@ -11,10 +11,13 @@
 
 	type Props = {
 		editor: Editor;
+		headingId: (designId: number) => string;
 		onmovetodesign: (file: FileOut, currentDesignId: number | null) => void;
+		onmovetoother: (file: FileOut) => void;
+		ondeletefile: (file: FileOut) => void;
 	};
 
-	let { editor, onmovetodesign }: Props = $props();
+	let { editor, headingId, onmovetodesign, onmovetoother, ondeletefile }: Props = $props();
 
 	const designs = $derived(editor.pattern.designs);
 	const fileCount = $derived(designs.reduce((count, design) => count + design.files.length, 0));
@@ -29,8 +32,8 @@
 				canMoveToDesign: designs.length > 1,
 				inDesign: true,
 				onmovetodesign: () => onmovetodesign(file, design.id),
-				onmovetoother: () => void editor.moveFile(file.id, null),
-				ondelete: () => void editor.deleteFile(file.id)
+				onmovetoother: () => onmovetoother(file),
+				ondelete: () => ondeletefile(file)
 			});
 	}
 
@@ -48,6 +51,7 @@
 			{#each designs as design (design.id)}
 				<DesignItem
 					{design}
+					headingId={headingId(design.id)}
 					name={editor.designName(design.id)}
 					flagged={designsWithDuplicates.has(design.id)}
 					fileActions={actionsFor(design)}

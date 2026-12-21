@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -31,6 +32,13 @@
 	let confirmingDiscard = $state(false);
 	let discarding = $state(false);
 	let moving = $state<{ file: FileOut; currentDesignId: number | null } | null>(null);
+	let fileToDelete = $state<FileOut | null>(null);
+	let confirmingFileDelete = $state(false);
+	let deletingFile = $state(false);
+
+	const headingIds = $props.id();
+	const designHeadingId = (designId: number) => `${headingIds}-design-${designId}`;
+	const otherFilesHeadingId = `${headingIds}-other-files`;
 
 	const pattern = $derived(editor.pattern);
 	const hasDuplicates = $derived(pattern.duplicate_matches.length > 0);
@@ -42,7 +50,30 @@
 	}
 
 	function moveTo(designId: number) {
-		if (moving) void editor.moveFile(moving.file.id, designId);
+		if (moving) void moveFile(moving.file, designId);
+	}
+
+	/** The row she moved leaves its list, so focus follows it to the heading of its new place. */
+	async function moveFile(file: FileOut, designId: number | null) {
+		if (!(await editor.moveFile(file.id, designId))) return;
+		await tick();
+		const heading = designId === null ? otherFilesHeadingId : designHeadingId(designId);
+		document.getElementById(heading)?.focus();
+	}
+
+	function askToDeleteFile(file: FileOut) {
+		fileToDelete = file;
+		confirmingFileDelete = true;
+	}
+
+	async function deleteFile() {
+		if (!fileToDelete) return;
+		deletingFile = true;
+		try {
+			if (await editor.deleteFile(fileToDelete.id)) confirmingFileDelete = false;
+		} finally {
+			deletingFile = false;
+		}
 	}
 
 	async function saveToLibrary() {
@@ -130,10 +161,21 @@
 			<Banner tone="info">{t('editor.laterNote')}</Banner>
 		</div>
 		<div class="designs">
-			<DesignsSection {editor} onmovetodesign={startMoving} />
+			<DesignsSection
+				{editor}
+				headingId={designHeadingId}
+				onmovetodesign={startMoving}
+				onmovetoother={(file: FileOut) => void moveFile(file, null)}
+				ondeletefile={askToDeleteFile}
+			/>
 		</div>
 		<div class="files">
-			<FilesSection {editor} onmovetodesign={startMoving} />
+			<FilesSection
+				{editor}
+				otherHeadingId={otherFilesHeadingId}
+				onmovetodesign={startMoving}
+				ondeletefile={askToDeleteFile}
+			/>
 		</div>
 	</div>
 </div>
@@ -159,6 +201,17 @@
 	cancelLabel={t('common.cancel')}
 	confirming={discarding}
 	onconfirm={discard}
+/>
+
+<ConfirmPrompt
+	bind:open={confirmingFileDelete}
+	tone="danger"
+	title={t('editor.deleteFilePrompt.title', { name: fileToDelete?.name ?? '' })}
+	text={t('editor.deleteFilePrompt.text')}
+	confirmLabel={t('editor.file.delete')}
+	cancelLabel={t('common.cancel')}
+	confirming={deletingFile}
+	onconfirm={deleteFile}
 />
 
 <style>

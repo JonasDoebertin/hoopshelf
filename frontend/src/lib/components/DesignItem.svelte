@@ -14,6 +14,7 @@
 
 	type Props = {
 		design: DesignOut;
+		headingId?: string;
 		name?: string;
 		flagged?: boolean;
 		fileActions?: (file: FileOut) => ActionMenuItem[];
@@ -24,6 +25,7 @@
 
 	let {
 		design,
+		headingId,
 		name = design.name,
 		flagged = false,
 		fileActions,
@@ -99,7 +101,7 @@
 						{onkeydown}
 					/>
 				{:else}
-					<h3 class="name">{name}</h3>
+					<h3 class="name" id={headingId} tabindex="-1">{name}</h3>
 				{/if}
 				{#if onrename && !renaming}
 					<IconButton

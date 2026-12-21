@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { PatternUpdate } from '#lib/api/editing.js';
 import type { PatternDetail } from '#lib/api/patterns.js';
+import type { components } from '#lib/api/schema.js';
 import Page from './+page.svelte';
 
 const autumnLeaves: PatternDetail = {
@@ -36,6 +37,48 @@ const autumnLeaves: PatternDetail = {
 	downloads: []
 };
 
+type FileOut = components['schemas']['FileOut'];
+
+const oakFile: FileOut = {
+	id: 11,
+	name: 'HB_eiche_100.exp',
+	format: 'EXP',
+	kind: 'embroidery',
+	is_preferred: true,
+	size_bytes: 42 * 1024,
+	download_url: '/api/files/11/download'
+};
+
+const withOakLeaf: PatternDetail = {
+	...autumnLeaves,
+	design_count: 1,
+	file_count: 1,
+	designs: [
+		{
+			id: 1,
+			name: 'Oak leaf 10x10',
+			comment: '',
+			width_mm: 94,
+			height_mm: 98,
+			stitch_count: 11204,
+			color_count: 4,
+			formats: ['EXP'],
+			missing_formats: [],
+			duplicate_formats: [],
+			needs_look: false,
+			likely_match_design_id: null,
+			image_id: null,
+			thumb_url: null,
+			files: [oakFile]
+		}
+	]
+};
+
+const fileClient = vi.hoisted(() => ({
+	deleteFile: vi.fn(),
+	moveFile: vi.fn()
+}));
+
 const updatePattern = vi.hoisted(() =>
 	vi.fn((_: number, body: PatternUpdate) => Promise.resolve(body))
 );
@@ -44,11 +87,17 @@ vi.mock('#lib/api/editing.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/api/editing.js')>()),
 	updatePattern: (patternId: number, body: PatternUpdate) =>
 		updatePattern(patternId, body).then((change) => ({ ...autumnLeaves, ...change })),
-	suggestTags: () => Promise.resolve([])
+	suggestTags: () => Promise.resolve([]),
+	deleteFile: fileClient.deleteFile,
+	moveFile: fileClient.moveFile
 }));
 
 function pageData(pattern: PatternDetail) {
 	return { data: { pattern, categories: [] }, params: { id: String(pattern.id) } } as never;
+}
+
+async function openFileMenu() {
+	await page.getByRole('button', { name: 'Actions for HB_eiche_100.exp' }).click();
 }
 
 describe('review page', () => {
@@ -66,5 +115,41 @@ describe('review page', () => {
 
 		await screen.rerender(pageData({ ...autumnLeaves }));
 		await expect.element(title).toHaveValue('Autumn Leaves Set, large hoop');
+	});
+
+	it('asks before it deletes a file', async () => {
+		fileClient.deleteFile.mockResolvedValue({ ...withOakLeaf, designs: [], design_count: 0 });
+		await render(Page, pageData(withOakLeaf));
+
+		await openFileMenu();
+		await page.getByRole('menuitem', { name: 'Delete file' }).click();
+		const prompt = page.getByRole('dialog', { name: 'Delete “HB_eiche_100.exp”?' });
+		await expect.element(prompt).toBeVisible();
+		await expect
+			.element(prompt)
+			.toHaveAccessibleDescription(
+				'The file is removed from this pattern. The original ZIP keeps a copy.'
+			);
+		expect(fileClient.deleteFile).not.toHaveBeenCalled();
+
+		await prompt.getByRole('button', { name: 'Delete file' }).click();
+
+		await expect.element(prompt).not.toBeInTheDocument();
+		expect(fileClient.deleteFile).toHaveBeenCalledExactlyOnceWith(11);
+	});
+
+	it('moves focus to the other files after a move there', async () => {
+		fileClient.moveFile.mockResolvedValue({
+			...withOakLeaf,
+			designs: [{ ...withOakLeaf.designs[0], files: [] }],
+			other_files: [oakFile]
+		});
+		await render(Page, pageData(withOakLeaf));
+
+		await openFileMenu();
+		await page.getByRole('menuitem', { name: 'Move to other files' }).click();
+
+		await expect.element(page.getByRole('heading', { name: 'Other files' })).toHaveFocus();
+		expect(fileClient.moveFile).toHaveBeenCalledExactlyOnceWith(11, null);
 	});
 });

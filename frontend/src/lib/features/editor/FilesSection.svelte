@@ -11,12 +11,12 @@
 
 	type Props = {
 		editor: Editor;
+		otherHeadingId: string;
 		onmovetodesign: (file: FileOut, currentDesignId: number | null) => void;
+		ondeletefile: (file: FileOut) => void;
 	};
 
-	let { editor, onmovetodesign }: Props = $props();
-
-	const otherLabelId = $props.id();
+	let { editor, otherHeadingId, onmovetodesign, ondeletefile }: Props = $props();
 	const instructions = $derived(editor.pattern.instructions);
 	const otherFiles = $derived(editor.pattern.other_files);
 	const canMoveToDesign = $derived(editor.pattern.designs.length > 0);
@@ -32,9 +32,9 @@
 			{/each}
 		</div>
 		<div class="other">
-			<h3 class="other-label" id={otherLabelId}>{t('editor.files.other')}</h3>
+			<h3 class="other-label" id={otherHeadingId} tabindex="-1">{t('editor.files.other')}</h3>
 			{#if otherFiles.length > 0}
-				<ul class="other-files" aria-labelledby={otherLabelId}>
+				<ul class="other-files" aria-labelledby={otherHeadingId}>
 					{#each otherFiles as file (file.id)}
 						<li>
 							<FileRow
@@ -44,7 +44,7 @@
 									inDesign: false,
 									onmovetodesign: () => onmovetodesign(file, null),
 									onmovetoother: () => undefined,
-									ondelete: () => void editor.deleteFile(file.id)
+									ondelete: () => ondeletefile(file)
 								})}
 							/>
 						</li>
