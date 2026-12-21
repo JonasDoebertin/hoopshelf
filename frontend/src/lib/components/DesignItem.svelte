@@ -158,7 +158,10 @@
 					maxlength={DESIGN_COMMENT_MAX_LENGTH}
 					rows={2}
 					oninput={(event: TextareaInput) => oncomment(event.currentTarget.value)}
-					onfocus={oncommentstart}
+					onfocus={() => {
+						addingComment = true;
+						oncommentstart?.();
+					}}
 					onblur={finishComment}
 				/>
 			</div>
