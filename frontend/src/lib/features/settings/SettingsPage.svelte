@@ -64,7 +64,7 @@
 		<PhonePageHeader
 			title={titles[section]}
 			subtitle={phoneSubtitle}
-			backHref={resolve('/settings/[[section]]', {})}
+			backHref={resolve('/settings/[[section=settingsSection]]', {})}
 		/>
 	{/if}
 	<div class="settings-page">
@@ -76,7 +76,7 @@
 						<li>
 							<a
 								class="nav-item"
-								href={resolve('/settings/[[section]]', { section: candidate })}
+								href={resolve('/settings/[[section=settingsSection]]', { section: candidate })}
 								aria-current={candidate === currentSection ? 'location' : undefined}
 							>
 								{titles[candidate]}

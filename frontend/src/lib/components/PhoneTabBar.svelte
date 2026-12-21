@@ -12,7 +12,11 @@
 		{ href: resolve('/'), label: t('nav.library'), icon: LibraryBig },
 		{ href: resolve('/to-review'), label: t('nav.toReview'), icon: CircleDot },
 		{ href: resolve('/upload'), label: t('nav.upload'), icon: Upload },
-		{ href: resolve('/settings/[[section]]', {}), label: t('nav.settings'), icon: Settings }
+		{
+			href: resolve('/settings/[[section=settingsSection]]', {}),
+			label: t('nav.settings'),
+			icon: Settings
+		}
 	]);
 </script>
 

@@ -23,7 +23,11 @@
 	const sections = $derived([
 		{ href: resolve('/'), label: t('nav.library'), count: 0 },
 		{ href: resolve('/to-review'), label: t('nav.toReview'), count: toReviewCount },
-		{ href: resolve('/settings/[[section]]', {}), label: t('nav.settings'), count: 0 }
+		{
+			href: resolve('/settings/[[section=settingsSection]]', {}),
+			label: t('nav.settings'),
+			count: 0
+		}
 	]);
 </script>
 

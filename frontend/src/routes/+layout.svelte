@@ -25,7 +25,9 @@
 	const startUpload = (files: File[]) => void upload.start(files);
 	const onPatternPage = $derived(!page.error && (page.route.id?.startsWith('/patterns/') ?? false));
 	const onSettingsSection = $derived(
-		!page.error && page.route.id === '/settings/[[section]]' && Boolean(page.params.section)
+		!page.error &&
+			page.route.id === '/settings/[[section=settingsSection]]' &&
+			Boolean(page.params.section)
 	);
 	const withPhoneHeader = $derived(!onPatternPage && !onSettingsSection);
 	const withTabBar = $derived(!onPatternPage);

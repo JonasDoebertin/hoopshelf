@@ -73,7 +73,10 @@
 								<Lock class="icon" size={18} aria-hidden="true" />
 							</div>
 						{:else}
-							<a class="row" href={resolve('/settings/[[section]]', { section: row.section })}>
+							<a
+								class="row"
+								href={resolve('/settings/[[section=settingsSection]]', { section: row.section })}
+							>
 								<span class="label">{row.label}</span>
 								<span class="value">{row.value}</span>
 								<ChevronRight class="icon" size={18} aria-hidden="true" />

@@ -169,6 +169,10 @@ test('a section link on the larger screens scrolls to its card', async ({ page }
 		})
 	).toHaveAttribute('aria-current', 'location');
 
+	const settingsRequests: string[] = [];
+	page.on('request', (request) => {
+		if (new URL(request.url()).pathname.startsWith('/api/')) settingsRequests.push(request.url());
+	});
 	await page
 		.getByRole('navigation', { name: 'Settings sections' })
 		.getByRole('link', { name: 'Preferred format' })
@@ -177,4 +181,11 @@ test('a section link on the larger screens scrolls to its card', async ({ page }
 	await expect(
 		page.getByRole('heading', { name: 'Preferred format', exact: true })
 	).toBeInViewport();
+	expect(settingsRequests).toEqual([]);
+});
+
+test('a section the settings do not have is not found', async ({ page }) => {
+	await page.goto('/settings/ai');
+
+	await expect(page.getByText('Not Found')).toBeVisible();
 });
