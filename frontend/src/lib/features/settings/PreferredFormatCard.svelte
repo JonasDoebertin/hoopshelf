@@ -8,7 +8,7 @@
 	import SettingsCard from './SettingsCard.svelte';
 
 	type Props = {
-		preferredFormat: string;
+		preferredFormat: PreferredFormat;
 		choices: Settings['preferred_format_choices'];
 	};
 
@@ -16,16 +16,21 @@
 
 	const id = $props.id();
 
-	async function choose(code: string) {
+	/** Only the answer to the latest choice counts; an older one may arrive after it. */
+	let latestChoice = 0;
+
+	async function choose(code: PreferredFormat) {
 		const previous = preferredFormat;
 		if (code === previous) return;
+		const choice = ++latestChoice;
 		preferredFormat = code;
 		try {
-			({ preferred_format: preferredFormat } = await updateSettings({
-				preferred_format: code as PreferredFormat
-			}));
+			const stored = await updateSettings({ preferred_format: code });
+			if (choice !== latestChoice) return;
+			preferredFormat = stored.preferred_format;
 			void refreshLibrary();
 		} catch (failure) {
+			if (choice !== latestChoice) return;
 			preferredFormat = previous;
 			toasts.show(errorMessage(failure instanceof ApiFailure ? failure.body : undefined), {
 				tone: 'danger'
@@ -63,7 +68,7 @@
 <style>
 	.tiles {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: 12px;
 	}
 
@@ -139,7 +144,7 @@
 		cursor: pointer;
 	}
 
-	@media (max-width: 639px) {
+	@media (max-width: 1199px) {
 		.tiles {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
