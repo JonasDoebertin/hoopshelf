@@ -1,8 +1,13 @@
 import { page } from 'vitest/browser';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { PatternPage } from '#lib/api/patterns.js';
 import LibraryView from './LibraryView.svelte';
+
+vi.mock('#lib/api/editing.js', () => ({
+	listCategories: vi.fn().mockResolvedValue([]),
+	suggestTags: vi.fn().mockResolvedValue([])
+}));
 
 const summary = { pattern_count: 5, design_count: 38, to_review_count: 0 };
 
