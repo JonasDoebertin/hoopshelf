@@ -1,3 +1,4 @@
+import json
 from collections.abc import Iterator
 from dataclasses import replace
 
@@ -5,6 +6,7 @@ import anyio
 import pytest
 from fastapi.testclient import TestClient
 
+from hoopshelf.api.schemas import PATTERN_NOTES_MAX_LENGTH
 from hoopshelf.api.security import MAX_REQUEST_BODY_BYTES, LimitRequestBody
 from hoopshelf.main import create_app
 
@@ -70,6 +72,27 @@ def test_normal_change_still_works(client):
 
     assert response.status_code == 200
     assert response.json()["language"] == "de"
+
+
+@pytest.mark.parametrize(
+    "character",
+    ["\N{SPOOL OF THREAD}", "\x01"],
+    ids=["four-byte character escaped as a surrogate pair", "escaped control character"],
+)
+def test_longest_valid_notes_pass_the_limit(client, uploaded, character):
+    pattern_id = uploaded("autumn_leaves")
+    notes = character * PATTERN_NOTES_MAX_LENGTH
+    body = json.dumps({"notes": notes, "title": "t" * 200}).encode()
+    assert len(body) > 100 * 1024
+
+    response = client.patch(
+        f"/api/patterns/{pattern_id}",
+        content=body,
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 200, response.json()
+    assert response.json()["notes"] == notes
 
 
 def test_oversized_change_on_an_open_instance_is_refused(client):

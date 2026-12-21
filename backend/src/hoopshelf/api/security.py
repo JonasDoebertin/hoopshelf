@@ -33,7 +33,7 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "same-origin",
     "X-Frame-Options": "SAMEORIGIN",
 }
-MAX_REQUEST_BODY_BYTES = 64 * 1024
+MAX_REQUEST_BODY_BYTES = 256 * 1024
 STREAMED_API_ROUTES = frozenset({("POST", "/api/uploads")})
 
 
