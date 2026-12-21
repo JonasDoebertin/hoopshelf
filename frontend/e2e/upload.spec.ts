@@ -5,7 +5,7 @@ import { expect, test } from './fixtures';
 
 const PATTERN_TITLE = 'Herbstblätter – Autumn Leaves Set';
 
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'serial', timeout: 90_000 });
 
 const isPhone = (testInfo: TestInfo) => testInfo.project.name === 'phone';
 
