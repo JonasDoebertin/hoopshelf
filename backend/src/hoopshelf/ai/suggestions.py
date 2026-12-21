@@ -159,6 +159,8 @@ def set_tag_state(conn: sqlite3.Connection, pattern_id: int, tag: str, state: st
 
 def dismiss_pending_tags(conn: sqlite3.Connection, pattern_id: int) -> None:
     _, ai = _load(conn, pattern_id)
+    if not ai["tags"]:
+        raise SuggestionNotFound(pattern_id)
     for item in ai["tags"]:
         if item["state"] == PENDING:
             item["state"] = DISMISSED

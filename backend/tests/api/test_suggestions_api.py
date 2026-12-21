@@ -276,3 +276,12 @@ def test_undo_after_an_edit_in_the_editor_keeps_the_edit(client, suggested):
     assert response.json()["category"] == {"id": birds, "name": "Birds"}
     assert response.json()["ai"]["title"]["state"] == "pending"
     assert response.json()["ai"]["category"]["state"] == "pending"
+
+
+def test_dismiss_all_after_a_failure_is_not_found(client, conn_for_client, fox):
+    with transaction(conn_for_client):
+        store_failure(conn_for_client, fox, "timeout")
+
+    response = client.put(f"/api/patterns/{fox}/suggestions/tags", json={"state": "dismissed"})
+
+    assert_error(response, 404, "suggestion_not_found")

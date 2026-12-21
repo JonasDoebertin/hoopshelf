@@ -538,3 +538,10 @@ def test_invisible_characters_from_the_ai_are_removed(conn, fox):
     assert state["title"]["value"] == "Fox in the forest"
     assert state["category"]["value"] == "Forest animals"
     assert states(conn, fox, "tags") == [("fox", "pending"), ("leaf", "pending")]
+
+
+def test_dismiss_all_without_tag_suggestions_is_not_found(conn, fox):
+    store(conn, fox, title="Fox in the forest")
+
+    with pytest.raises(SuggestionNotFound), transaction(conn):
+        dismiss_pending_tags(conn, fox)
