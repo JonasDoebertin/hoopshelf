@@ -31,6 +31,7 @@ API_KEY_MIN_LENGTH_FOR_HINT = 9
 API_KEY_MAX_LENGTH = 4096
 ENDPOINT_URL_MAX_LENGTH = 2048
 EXTRA_PARAMS_MAX_BYTES = 16 * 1024
+EXTRA_PARAMS_MAX_DEPTH = 32
 DEFAULT_PORTS = {"http": 80, "https": 443}
 PASSWORD_MAX_LENGTH = 200
 
@@ -244,7 +245,10 @@ def _api_key(text: str) -> str:
 
 
 def _extra_params(value: object) -> dict:
-    """A JSON object of at most 16 KiB; NaN and infinity are refused, as JSON has neither."""
+    """A JSON object of at most 16 KiB and 32 levels; NaN and infinity are refused.
+
+    JSON has no NaN or infinity, and deeper values could not be sent back in responses.
+    """
     invalid = ApiError(422, "invalid_extra_params")
     if isinstance(value, str):
         if not value.strip():
@@ -253,7 +257,7 @@ def _extra_params(value: object) -> dict:
             value = json.loads(value)
         except ValueError, RecursionError:
             raise invalid from None
-    if not isinstance(value, dict):
+    if not isinstance(value, dict) or _nesting_depth(value) > EXTRA_PARAMS_MAX_DEPTH:
         raise invalid
     try:
         encoded = json.dumps(value, allow_nan=False, separators=(",", ":")).encode()
@@ -262,6 +266,19 @@ def _extra_params(value: object) -> dict:
     if len(encoded) > EXTRA_PARAMS_MAX_BYTES:
         raise invalid
     return value
+
+
+def _nesting_depth(value: object) -> int:
+    """How many objects and arrays are nested inside each other, counted level by level."""
+    depth, level = 0, [value]
+    while containers := [item for item in level if isinstance(item, dict | list)]:
+        depth += 1
+        level = [
+            child
+            for container in containers
+            for child in (container.values() if isinstance(container, dict) else container)
+        ]
+    return depth
 
 
 def _unlocked_config(request: Request) -> Config:

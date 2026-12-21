@@ -152,6 +152,34 @@ def test_extra_params_too_deep_or_too_large_are_refused(client, extra_params):
     )
 
 
+def nested(depth: int) -> dict:
+    value: object = 1
+    for _ in range(depth):
+        value = {"a": value}
+    return value
+
+
+@pytest.mark.parametrize("as_text", [False, True], ids=["object", "text"])
+@pytest.mark.parametrize("depth", [33, 300])
+def test_extra_params_nested_too_deep_are_refused(client, depth, as_text):
+    extra_params = json.dumps(nested(depth)) if as_text else nested(depth)
+
+    assert_error(patch_ai(client, extra_params=extra_params), 422, "invalid_extra_params")
+    response = client.get("/api/settings")
+    assert response.status_code == 200
+    assert response.json()["ai"]["extra_params"] is None
+
+
+@pytest.mark.parametrize("as_text", [False, True], ids=["object", "text"])
+def test_extra_params_nested_up_to_the_limit_round_trip(client, as_text):
+    extra_params = json.dumps(nested(32)) if as_text else nested(32)
+
+    response = patch_ai(client, extra_params=extra_params)
+
+    assert response.status_code == 200, response.json()
+    assert ai_of(client)["extra_params"] == nested(32)
+
+
 def test_extra_params_up_to_the_size_limit_are_fine(client):
     response = patch_ai(client, extra_params={"model": "x" * (16 * 1024 - 20)})
 
