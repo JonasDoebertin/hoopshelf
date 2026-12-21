@@ -1,9 +1,11 @@
 import base64
 
 from hoopshelf.ai.prompt import (
+    MAX_CATEGORIES,
     MAX_FILE_NAMES,
     MAX_IMAGES,
     MAX_INSTRUCTION_CHARS,
+    MAX_TAGS,
     SuggestionRequest,
     build_body,
     build_messages,
@@ -36,6 +38,19 @@ def test_file_names_are_cut_to_the_limit():
 
     assert f"file-{MAX_FILE_NAMES - 1:03d}.pes" in text
     assert f"file-{MAX_FILE_NAMES:03d}.pes" not in text
+
+
+def test_categories_and_tags_are_cut_to_their_limits():
+    assert (MAX_CATEGORIES, MAX_TAGS) == (100, 200)
+    categories = tuple(f"category-{index:03d}" for index in range(150))
+    tags = tuple(f"tag-{index:03d}" for index in range(300))
+
+    text = user_text(build_messages(make_request(categories=categories, tags=tags)))
+
+    assert f"category-{MAX_CATEGORIES - 1:03d}" in text
+    assert f"category-{MAX_CATEGORIES:03d}" not in text
+    assert f"tag-{MAX_TAGS - 1:03d}" in text
+    assert f"tag-{MAX_TAGS:03d}" not in text
 
 
 def test_instruction_text_is_cut_to_the_limit():

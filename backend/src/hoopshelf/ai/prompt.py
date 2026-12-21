@@ -3,6 +3,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 MAX_FILE_NAMES = 200
+MAX_CATEGORIES = 100
+MAX_TAGS = 200
 MAX_INSTRUCTION_CHARS = 6_000
 MAX_IMAGES = 4
 
@@ -55,8 +57,8 @@ def _user_text(request: SuggestionRequest) -> str:
     sections = [
         ("ZIP file", request.zip_name),
         ("Current title", request.current_title),
-        ("Existing categories", ", ".join(request.categories)),
-        ("Existing tags", ", ".join(request.tags)),
+        ("Existing categories", ", ".join(request.categories[:MAX_CATEGORIES])),
+        ("Existing tags", ", ".join(request.tags[:MAX_TAGS])),
         ("Files", "\n".join(request.file_names[:MAX_FILE_NAMES])),
         ("Instructions", request.instruction_text[:MAX_INSTRUCTION_CHARS]),
     ]
