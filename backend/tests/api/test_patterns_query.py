@@ -80,6 +80,18 @@ def test_tag_filter_folds_non_ascii_case(client, seeded_library):
     assert ids_of(listing(client, "tag=äpfel")) == [seeded_library["fox"]]
 
 
+def test_tag_filter_tells_tags_apart_that_differ_only_in_diacritics(client, seeded_library):
+    client.patch(f"/api/patterns/{seeded_library['fox']}", json={"tags": ["Bär"]})
+    client.patch(f"/api/patterns/{seeded_library['herbst_basics']}", json={"tags": ["Bar"]})
+
+    assert ids_of(listing(client, "tag=BAR")) == [seeded_library["herbst_basics"]]
+    assert ids_of(listing(client, "tag=bär")) == [seeded_library["fox"]]
+
+
+def test_unknown_tag_filters_everything_out(client, seeded_library):
+    assert listing(client, "tag=nothing") == {"items": [], "total": 0}
+
+
 def test_status_combines_with_search(client, seeded_library):
     client.patch(f"/api/patterns/{seeded_library['herbst_basics']}", json={"status": "saved"})
 

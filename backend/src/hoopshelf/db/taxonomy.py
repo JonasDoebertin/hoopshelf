@@ -100,10 +100,19 @@ def set_pattern_tags(conn: sqlite3.Connection, pattern_id: int, names: Sequence[
     reindex_pattern(conn, pattern_id)
 
 
-def _get_or_create_tag(conn: sqlite3.Connection, name: str) -> int:
+def find_tag_id(conn: sqlite3.Connection, name: str) -> int | None:
+    """The tag with this name, by the same rule that keeps tag names unique."""
+    name = normalize_name(name)
     for row in conn.execute("SELECT id, name FROM tags"):
         if _same_name(row["name"], name):
             return row["id"]
+    return None
+
+
+def _get_or_create_tag(conn: sqlite3.Connection, name: str) -> int:
+    existing_id = find_tag_id(conn, name)
+    if existing_id is not None:
+        return existing_id
     return conn.execute("INSERT INTO tags (name) VALUES (?)", (name,)).lastrowid
 
 

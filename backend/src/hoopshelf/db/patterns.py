@@ -3,7 +3,6 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 
 from hoopshelf.naturalsort import natural_sort_key
-from hoopshelf.search.folding import fold_text
 from hoopshelf.search.query import SearchQuery, search_filter
 
 
@@ -324,7 +323,7 @@ def list_pattern_ids(
     offset: int,
     status: str | None = None,
     category_id: int | None = None,
-    tags: Sequence[str] = (),
+    tag_ids: Sequence[int] = (),
     search: SearchQuery | None = None,
 ) -> tuple[list[int], int]:
     """The ids of one page of patterns in the chosen order, and the number of all matching patterns.
@@ -339,12 +338,12 @@ def list_pattern_ids(
     if category_id is not None:
         conditions.append("patterns.category_id = ?")
         parameters.append(category_id)
-    for tag in tags:
+    for tag_id in tag_ids:
         conditions.append(
-            "EXISTS (SELECT 1 FROM pattern_tags JOIN tags ON tags.id = pattern_tags.tag_id"
-            " WHERE pattern_tags.pattern_id = patterns.id AND hoopshelf_fold(tags.name) = ?)"
+            "EXISTS (SELECT 1 FROM pattern_tags"
+            " WHERE pattern_tags.pattern_id = patterns.id AND pattern_tags.tag_id = ?)"
         )
-        parameters.append(fold_text(tag))
+        parameters.append(tag_id)
     if search is not None:
         fragment, search_parameters = search_filter(search)
         conditions.append(f"patterns.id IN (SELECT rowid FROM pattern_search WHERE {fragment})")

@@ -20,7 +20,7 @@ from hoopshelf.db.patterns import (
     remove_folder_tombstone,
     update_pattern,
 )
-from hoopshelf.db.taxonomy import get_category, set_pattern_tags
+from hoopshelf.db.taxonomy import find_tag_id, get_category, set_pattern_tags
 from hoopshelf.ingest.library import (
     delete_pattern_folder,
     has_pattern_folder,
@@ -52,6 +52,10 @@ def list_patterns(
     limit: Annotated[int, Query(ge=1, le=200)] = 60,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PatternList:
+    found_tag_ids = [find_tag_id(conn, name) for name in tag or []]
+    tag_ids = [tag_id for tag_id in found_tag_ids if tag_id is not None]
+    if len(tag_ids) < len(found_tag_ids):
+        return PatternList(items=[], total=0)
     search = build_search_query(q) if q else None
     pattern_ids, total = list_pattern_ids(
         conn,
@@ -60,7 +64,7 @@ def list_patterns(
         offset=offset,
         status=status,
         category_id=category_id,
-        tags=tag or [],
+        tag_ids=tag_ids,
         search=search,
     )
     matches = find_matches(conn, search, pattern_ids) if search else None
