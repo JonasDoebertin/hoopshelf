@@ -9,6 +9,7 @@ from hoopshelf.ingest.export import (
     unique_archive_names,
     write_format_archive,
 )
+from hoopshelf.main import prepare_storage
 
 
 @pytest.mark.parametrize(
@@ -79,5 +80,13 @@ def test_leftover_archives_are_removed(paths):
     (paths.outgoing_dir / "old.zip").write_bytes(b"x")
 
     remove_leftover_archives(paths)
+
+    assert list(paths.outgoing_dir.iterdir()) == []
+
+
+def test_startup_removes_leftover_archives(paths):
+    (paths.outgoing_dir / "old.zip").write_bytes(b"x")
+
+    prepare_storage(paths)
 
     assert list(paths.outgoing_dir.iterdir()) == []

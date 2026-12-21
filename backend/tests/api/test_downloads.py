@@ -165,6 +165,38 @@ def test_file_removed_while_the_archive_is_built_is_not_found(
     assert list(paths.outgoing_dir.iterdir()) == []
 
 
+def test_design_holding_the_format_twice_contributes_both_files(
+    client, pattern_id, paths, conn_for_client
+):
+    designs = client.get(f"/api/patterns/{pattern_id}").json()["designs"]
+    kept = next(file for file in designs[0]["files"] if file["format"] == "EXP")
+    moved = next(file for file in designs[1]["files"] if file["format"] == "EXP")
+    response = client.patch(f"/api/files/{moved['id']}", json={"design_id": designs[0]["id"]})
+    assert response.status_code == 200
+    with transaction(conn_for_client):
+        for file_id, folder in ((kept["id"], "one"), (moved["id"], "two")):
+            conn_for_client.execute(
+                "UPDATE files SET original_path = ? WHERE id = ?", (f"{folder}/Leaf.exp", file_id)
+            )
+    stored = {
+        row["id"]: paths.pattern_files_dir(pattern_row(conn_for_client, pattern_id)["folder_name"])
+        / row["stored_path"]
+        for row in conn_for_client.execute(
+            "SELECT id, stored_path FROM files WHERE id IN (?, ?)", (kept["id"], moved["id"])
+        )
+    }
+
+    archive = archive_of(
+        client.get(f"/api/patterns/{pattern_id}/download", params={"format": "EXP"})
+    )
+
+    assert len(archive.namelist()) == 6
+    assert {archive.read("Leaf.exp"), archive.read("Leaf (2).exp")} == {
+        stored[kept["id"]].read_bytes(),
+        stored[moved["id"]].read_bytes(),
+    }
+
+
 @pytest.mark.parametrize("route", ["original", "download?format=EXP"])
 def test_unknown_pattern_is_not_found(client, route):
     response = client.get(f"/api/patterns/999/{route}")
