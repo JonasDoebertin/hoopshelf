@@ -433,3 +433,53 @@ def test_reconcile_does_not_follow_a_tombstoned_symlink(paths, conn, tmp_path):
 
     assert (target / "original").is_dir()
     assert paths.pattern_dir("Linked (4)").is_symlink()
+
+
+@pytest.fixture
+def undeletable(paths):
+    """Make a folder whose content the runtime user cannot remove, as on a read-only share."""
+    locked = []
+
+    def lock(folder_name):
+        original = paths.pattern_original_dir(folder_name)
+        original.mkdir(parents=True)
+        (original / "a.zip").write_bytes(b"zip")
+        original.chmod(stat.S_IRUSR | stat.S_IXUSR)
+        locked.append(original)
+
+    yield lock
+    for directory in locked:
+        directory.chmod(stat.S_IRWXU)
+
+
+def test_reconcile_keeps_the_tombstone_of_a_folder_it_cannot_remove(
+    paths, conn, undeletable, caplog
+):
+    undeletable("Locked (4)")
+    make_pattern_folder(paths, "Deleted (5)")
+    tombstone(conn, "Locked (4)")
+    tombstone(conn, "Deleted (5)")
+
+    reconcile_folders(paths, conn)
+
+    assert tombstones(conn) == ["Locked (4)"]
+    assert not paths.pattern_dir("Deleted (5)").exists()
+    assert "Locked (4)" in caplog.text
+
+
+def test_reconcile_goes_on_when_previews_of_a_deleted_pattern_cannot_be_removed(
+    paths, conn, caplog
+):
+    stuck = paths.previews_dir / "4"
+    (stuck / "inner").mkdir(parents=True)
+    (stuck / "inner" / "image-1-thumb.webp").write_bytes(b"x")
+    (paths.previews_dir / "5").mkdir()
+    (stuck / "inner").chmod(stat.S_IRUSR | stat.S_IXUSR)
+    try:
+        reconcile_folders(paths, conn)
+    finally:
+        (stuck / "inner").chmod(stat.S_IRWXU)
+
+    assert stuck.is_dir()
+    assert not (paths.previews_dir / "5").exists()
+    assert str(stuck) in caplog.text

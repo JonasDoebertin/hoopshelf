@@ -466,6 +466,25 @@ def test_startup_clears_the_folder_a_failed_removal_left_behind(
     assert tombstones(conn_for_client) == []
 
 
+def test_startup_goes_on_while_the_folder_of_a_deleted_pattern_cannot_be_removed(
+    client, conn_for_client, paths, fox
+):
+    folder_name = row_of(conn_for_client, fox)["folder_name"]
+    files_dir = paths.pattern_files_dir(folder_name)
+    files_dir.chmod(0o555)
+    try:
+        assert client.delete(f"/api/patterns/{fox}").status_code == 204
+        prepare_storage(paths)
+        prepare_storage(paths)
+        assert tombstones(conn_for_client) == [folder_name]
+    finally:
+        files_dir.chmod(0o755)
+
+    prepare_storage(paths)
+    assert not paths.pattern_dir(folder_name).exists()
+    assert tombstones(conn_for_client) == []
+
+
 def test_deleting_during_a_job_keeps_the_tombstone_for_files_the_job_still_moves(
     client, conn_for_client, paths, fox
 ):

@@ -188,7 +188,8 @@ def _remove_tombstoned_folders(paths: Paths, conn: sqlite3.Connection) -> None:
             logger.warning("Kept folder %r although it belongs to a deleted pattern", folder_name)
         elif paths.pattern_dir(folder_name).is_dir():
             logger.info("Removing folder %r of a deleted pattern", folder_name)
-            shutil.rmtree(paths.pattern_dir(folder_name))
+            if not _remove_tree(paths.pattern_dir(folder_name)):
+                continue
         remove_folder_tombstone(conn, folder_name)
 
 
@@ -203,7 +204,19 @@ def _remove_previews_of_deleted_patterns(paths: Paths, conn: sqlite3.Connection)
             and entry.is_dir()
             and not entry.is_symlink()
         ):
-            shutil.rmtree(entry)
+            _remove_tree(entry)
+
+
+def _remove_tree(directory: Path) -> bool:
+    """Remove a folder at startup; one that cannot be removed must not stop the start."""
+    try:
+        shutil.rmtree(directory)
+    except OSError:
+        logger.warning(
+            "Could not remove %s, trying again at the next start", directory, exc_info=True
+        )
+        return False
+    return True
 
 
 def _pattern_ids(conn: sqlite3.Connection) -> set[int]:
