@@ -50,8 +50,13 @@ class InvalidSuggestion(Exception):
 
 
 def store_suggestion(conn: sqlite3.Connection, pattern_id: int, suggestion: Suggestion) -> None:
-    """Replace the stored suggestions; values the pattern already has are left out."""
+    """Replace the stored suggestions; values the pattern already has are left out.
+
+    A pattern deleted while the AI service answered is left alone.
+    """
     pattern = get_pattern(conn, pattern_id)
+    if pattern is None:
+        return
     category = (
         get_category(conn, pattern["category_id"]) if pattern["category_id"] is not None else None
     )
@@ -92,6 +97,7 @@ def store_suggestion(conn: sqlite3.Connection, pattern_id: int, suggestion: Sugg
 
 
 def store_failure(conn: sqlite3.Connection, pattern_id: int, error_code: str) -> None:
+    """Record why there are no suggestions; a deleted pattern is left alone."""
     _write(
         conn,
         pattern_id,

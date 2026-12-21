@@ -512,3 +512,14 @@ def test_undoing_a_tag_the_user_removed_meanwhile_leaves_the_tags_alone(conn, fo
         set_tag_state(conn, fox, "Forest", "pending")
 
     assert tag_names(conn, fox) == ["Autumn"]
+
+
+def test_storing_for_a_deleted_pattern_does_nothing(conn, fox):
+    with transaction(conn):
+        conn.execute("DELETE FROM patterns WHERE id = ?", (fox,))
+
+    with transaction(conn):
+        store_suggestion(conn, fox, Suggestion("Fox in the forest", "Animals", ("fox",)))
+        store_failure(conn, fox, "timeout")
+
+    assert row_of(conn, fox) is None
