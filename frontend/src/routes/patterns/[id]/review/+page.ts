@@ -1,14 +1,17 @@
-import { error } from '@sveltejs/kit';
-import { PATTERN_LIST_DEPENDENCY } from '#lib/api/dependencies.js';
-import { findPatternSummary } from '#lib/api/patterns.js';
+import { error, redirect } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
+import { listCategories } from '#lib/api/editing.js';
+import { getPatternDetail } from '#lib/api/patterns.js';
 import type { PageLoad } from './$types';
 
-export const load: PageLoad = async ({ params, fetch, depends }) => {
-	depends(PATTERN_LIST_DEPENDENCY);
+export const load: PageLoad = async ({ params, fetch }) => {
 	const patternId = Number(params.id);
-	const pattern = Number.isSafeInteger(patternId)
-		? await findPatternSummary(fetch, patternId)
-		: null;
+	if (!Number.isSafeInteger(patternId)) error(404, 'Not Found');
+	const [pattern, categories] = await Promise.all([
+		getPatternDetail(fetch, patternId),
+		listCategories(fetch).catch(() => [])
+	]);
 	if (!pattern) error(404, 'Not Found');
-	return { pattern };
+	if (pattern.status === 'saved') redirect(307, resolve('/patterns/[id]', { id: params.id }));
+	return { pattern, categories };
 };

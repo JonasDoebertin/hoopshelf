@@ -5,6 +5,7 @@ import stat
 import pytest
 
 from hoopshelf.db.connection import transaction
+from hoopshelf.db.patterns import add_folder_tombstone
 from hoopshelf.ingest.library import (
     delete_pattern_folder,
     finalize_pattern_folder,
@@ -109,6 +110,16 @@ def test_rename_moves_the_folder(paths):
 
     assert paths.pattern_dir("New (1)").is_dir()
     assert not paths.pattern_dir("Old (1)").exists()
+
+
+def test_rename_can_change_only_the_case(paths):
+    paths.pattern_dir("Old (1)").mkdir()
+
+    rename_pattern_folder(paths, "Old (1)", "OLD (1)")
+
+    assert [entry.name for entry in paths.library_dir.iterdir() if entry.name.endswith(")")] == [
+        "OLD (1)"
+    ]
 
 
 def test_rename_to_an_existing_name_raises(paths):
@@ -333,3 +344,142 @@ def test_staged_job_ids_name_jobs_with_a_staged_zip_or_unpacked_files(paths):
     paths.incoming_part("uploading").write_bytes(b"part")
 
     assert staged_job_ids(paths) == {"zipped", "unpacked"}
+
+
+def test_reconcile_removes_previews_of_patterns_that_no_longer_exist(paths, conn):
+    with transaction(conn):
+        kept = insert_pattern(conn, "Set (1)")
+    for name in (str(kept), str(kept + 1), "notes"):
+        (paths.previews_dir / name).mkdir()
+        (paths.previews_dir / name / "image-1-thumb.webp").write_bytes(b"x")
+
+    reconcile_folders(paths, conn)
+
+    assert sorted(entry.name for entry in paths.previews_dir.iterdir()) == sorted(
+        [str(kept), "notes"]
+    )
+
+
+def make_pattern_folder(paths, folder_name):
+    for entry in ("original", "files"):
+        (paths.pattern_dir(folder_name) / entry).mkdir(parents=True)
+
+
+def tombstone(conn, folder_name):
+    with transaction(conn):
+        add_folder_tombstone(conn, folder_name)
+
+
+def tombstones(conn):
+    return [row[0] for row in conn.execute("SELECT folder_name FROM deleted_folders")]
+
+
+def test_reconcile_removes_a_tombstoned_folder_and_its_tombstone(paths, conn):
+    make_pattern_folder(paths, "Deleted (4)")
+    tombstone(conn, "Deleted (4)")
+
+    reconcile_folders(paths, conn)
+
+    assert not paths.pattern_dir("Deleted (4)").exists()
+    assert tombstones(conn) == []
+
+
+def test_reconcile_forgets_a_tombstone_whose_folder_is_gone(paths, conn):
+    tombstone(conn, "Deleted (4)")
+
+    reconcile_folders(paths, conn)
+
+    assert tombstones(conn) == []
+
+
+def test_reconcile_keeps_a_folder_without_tombstone_even_without_a_pattern(paths, conn):
+    make_pattern_folder(paths, "Old library (4)")
+
+    reconcile_folders(paths, conn)
+
+    assert paths.pattern_dir("Old library (4)").is_dir()
+
+
+def test_reconcile_keeps_a_tombstoned_folder_a_pattern_still_names(paths, conn, caplog):
+    with transaction(conn):
+        insert_pattern(conn, "Live (1)")
+    make_pattern_folder(paths, "Live (1)")
+    tombstone(conn, "Live (1)")
+
+    reconcile_folders(paths, conn)
+
+    assert paths.pattern_dir("Live (1)").is_dir()
+    assert tombstones(conn) == []
+    assert "Live (1)" in caplog.text
+
+
+@pytest.mark.parametrize("folder_name", [".hoopshelf", "a/b", ".."])
+def test_reconcile_refuses_tombstones_that_are_not_a_plain_name(paths, conn, folder_name):
+    tombstone(conn, folder_name)
+
+    reconcile_folders(paths, conn)
+
+    assert paths.incoming_dir.is_dir()
+    assert tombstones(conn) == []
+
+
+def test_reconcile_does_not_follow_a_tombstoned_symlink(paths, conn, tmp_path):
+    target = tmp_path / "elsewhere"
+    (target / "original").mkdir(parents=True)
+    paths.pattern_dir("Linked (4)").symlink_to(target, target_is_directory=True)
+    tombstone(conn, "Linked (4)")
+
+    reconcile_folders(paths, conn)
+
+    assert (target / "original").is_dir()
+    assert paths.pattern_dir("Linked (4)").is_symlink()
+
+
+@pytest.fixture
+def undeletable(paths):
+    """Make a folder whose content the runtime user cannot remove, as on a read-only share."""
+    locked = []
+
+    def lock(folder_name):
+        original = paths.pattern_original_dir(folder_name)
+        original.mkdir(parents=True)
+        (original / "a.zip").write_bytes(b"zip")
+        original.chmod(stat.S_IRUSR | stat.S_IXUSR)
+        locked.append(original)
+
+    yield lock
+    for directory in locked:
+        directory.chmod(stat.S_IRWXU)
+
+
+def test_reconcile_keeps_the_tombstone_of_a_folder_it_cannot_remove(
+    paths, conn, undeletable, caplog
+):
+    undeletable("Locked (4)")
+    make_pattern_folder(paths, "Deleted (5)")
+    tombstone(conn, "Locked (4)")
+    tombstone(conn, "Deleted (5)")
+
+    reconcile_folders(paths, conn)
+
+    assert tombstones(conn) == ["Locked (4)"]
+    assert not paths.pattern_dir("Deleted (5)").exists()
+    assert "Locked (4)" in caplog.text
+
+
+def test_reconcile_goes_on_when_previews_of_a_deleted_pattern_cannot_be_removed(
+    paths, conn, caplog
+):
+    stuck = paths.previews_dir / "4"
+    (stuck / "inner").mkdir(parents=True)
+    (stuck / "inner" / "image-1-thumb.webp").write_bytes(b"x")
+    (paths.previews_dir / "5").mkdir()
+    (stuck / "inner").chmod(stat.S_IRUSR | stat.S_IXUSR)
+    try:
+        reconcile_folders(paths, conn)
+    finally:
+        (stuck / "inner").chmod(stat.S_IRWXU)
+
+    assert stuck.is_dir()
+    assert not (paths.previews_dir / "5").exists()
+    assert str(stuck) in caplog.text

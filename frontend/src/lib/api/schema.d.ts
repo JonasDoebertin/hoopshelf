@@ -4,6 +4,111 @@
  */
 
 export interface paths {
+    "/api/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Categories */
+        get: operations["list_categories"];
+        put?: never;
+        /** Create Category */
+        post: operations["create_category"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Category */
+        delete: operations["delete_category"];
+        options?: never;
+        head?: never;
+        /** Patch Category */
+        patch: operations["rename_category"];
+        trace?: never;
+    };
+    "/api/designs/{design_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Design */
+        patch: operations["update_design"];
+        trace?: never;
+    };
+    "/api/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove File */
+        delete: operations["delete_file"];
+        options?: never;
+        head?: never;
+        /** Patch File */
+        patch: operations["update_file"];
+        trace?: never;
+    };
+    "/api/files/{file_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download File */
+        get: operations["download_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/{file_id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** View File */
+        get: operations["view_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -89,6 +194,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/patterns/{pattern_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Pattern Detail */
+        get: operations["get_pattern"];
+        put?: never;
+        post?: never;
+        /** Delete Pattern */
+        delete: operations["delete_pattern"];
+        options?: never;
+        head?: never;
+        /** Patch Pattern */
+        patch: operations["update_pattern"];
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -98,6 +222,23 @@ export interface paths {
         };
         /** Get Session */
         get: operations["get_session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tags */
+        get: operations["list_tags"];
         put?: never;
         post?: never;
         delete?: never;
@@ -145,6 +286,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CategoryInput */
+        CategoryInput: {
+            /** Name */
+            name: string;
+        };
+        /** CategoryList */
+        CategoryList: {
+            /** Categories */
+            categories: components["schemas"]["CategoryOut"][];
+        };
+        /** CategoryOut */
+        CategoryOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Pattern Count */
+            pattern_count: number;
+        };
         /** CategoryRef */
         CategoryRef: {
             /** Id */
@@ -164,6 +324,77 @@ export interface components {
             /** Thumb Url */
             thumb_url: string;
         };
+        /** DesignOut */
+        DesignOut: {
+            /** Color Count */
+            color_count: number | null;
+            /** Comment */
+            comment: string;
+            /** Duplicate Formats */
+            duplicate_formats: string[];
+            /** Files */
+            files: components["schemas"]["FileOut"][];
+            /** Formats */
+            formats: string[];
+            /** Height Mm */
+            height_mm: number | null;
+            /** Id */
+            id: number;
+            /** Image Id */
+            image_id: number | null;
+            /** Likely Match Design Id */
+            likely_match_design_id: number | null;
+            /** Missing Formats */
+            missing_formats: string[];
+            /** Name */
+            name: string;
+            /** Needs Look */
+            needs_look: boolean;
+            /** Stitch Count */
+            stitch_count: number | null;
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** Width Mm */
+            width_mm: number | null;
+        };
+        /**
+         * DesignUpdate
+         * @description The fields to change; a field left out stays as it is.
+         */
+        DesignUpdate: {
+            /** Comment */
+            comment?: string;
+            /** Name */
+            name?: string;
+        };
+        /** DownloadOut */
+        DownloadOut: {
+            /** File Count */
+            file_count: number;
+            /** Format */
+            format: string;
+            /** Is Preferred */
+            is_preferred: boolean;
+            /** Total Bytes */
+            total_bytes: number;
+        };
+        /** DuplicateFile */
+        DuplicateFile: {
+            /** Design Id */
+            design_id: number | null;
+            /** Design Name */
+            design_name: string | null;
+            /** File Id */
+            file_id: number;
+            /** Format */
+            format: string | null;
+        };
+        /** DuplicateMatch */
+        DuplicateMatch: {
+            /** Files */
+            files: components["schemas"]["DuplicateFile"][];
+            pattern: components["schemas"]["PatternSummary"];
+        };
         /** ErrorBody */
         ErrorBody: {
             /** Code */
@@ -177,6 +408,34 @@ export interface components {
         ErrorOut: {
             error: components["schemas"]["ErrorBody"];
         };
+        /** FileOut */
+        FileOut: {
+            /** Download Url */
+            download_url: string;
+            /** Format */
+            format: string | null;
+            /** Id */
+            id: number;
+            /** Is Preferred */
+            is_preferred: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "embroidery" | "image" | "instruction" | "other";
+            /** Name */
+            name: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /**
+         * FileUpdate
+         * @description The design the file moves to; null moves it to "Other files".
+         */
+        FileUpdate: {
+            /** Design Id */
+            design_id: number | null;
+        };
         /** HealthOut */
         HealthOut: {
             /**
@@ -186,6 +445,57 @@ export interface components {
             status: "ok";
             /** Version */
             version: string;
+        };
+        /** ImageOut */
+        ImageOut: {
+            /** Design Id */
+            design_id: number | null;
+            /** File Id */
+            file_id: number | null;
+            /** Full Url */
+            full_url: string;
+            /** Id */
+            id: number;
+            /** Is Cover */
+            is_cover: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "photo" | "stitch";
+            /** Thumb Url */
+            thumb_url: string;
+        };
+        /** InstructionOut */
+        InstructionOut: {
+            /**
+             * Document Type
+             * @enum {string}
+             */
+            document_type: "pdf" | "docx" | "doc";
+            /** Download Url */
+            download_url: string;
+            /** Format */
+            format: string | null;
+            /** Heading */
+            heading: string | null;
+            /** Id */
+            id: number;
+            /** Is Preferred */
+            is_preferred: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "embroidery" | "image" | "instruction" | "other";
+            /** Name */
+            name: string;
+            /** Page Count */
+            page_count: number | null;
+            /** Size Bytes */
+            size_bytes: number;
+            /** View Url */
+            view_url: string | null;
         };
         /** JobOut */
         JobOut: {
@@ -249,6 +559,56 @@ export interface components {
             /** To Review Count */
             to_review_count: number;
         };
+        /** PatternDetail */
+        PatternDetail: {
+            category: components["schemas"]["CategoryRef"] | null;
+            cover: components["schemas"]["CoverOut"] | null;
+            /** Created At */
+            created_at: string;
+            /** Design Count */
+            design_count: number;
+            /** Designs */
+            designs: components["schemas"]["DesignOut"][];
+            /** Downloads */
+            downloads: components["schemas"]["DownloadOut"][];
+            /** Duplicate Matches */
+            duplicate_matches: components["schemas"]["DuplicateMatch"][];
+            /** File Count */
+            file_count: number;
+            /** Formats */
+            formats: string[];
+            /** Has Preferred Format */
+            has_preferred_format: boolean;
+            /** Hoop Sizes */
+            hoop_sizes: string[];
+            /** Id */
+            id: number;
+            /** Images */
+            images: components["schemas"]["ImageOut"][];
+            /** Instructions */
+            instructions: components["schemas"]["InstructionOut"][];
+            match: components["schemas"]["PatternMatch"] | null;
+            /** Needs Look Count */
+            needs_look_count: number;
+            /** Notes */
+            notes: string;
+            /** Other Files */
+            other_files: components["schemas"]["FileOut"][];
+            /** Preferred Format */
+            preferred_format: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "to_review" | "saved";
+            /** Tags */
+            tags: string[];
+            /** Title */
+            title: string;
+            title_suggestion: components["schemas"]["TitleSuggestion"];
+            /** Zip Name */
+            zip_name: string;
+        };
         /** PatternList */
         PatternList: {
             /** Items */
@@ -290,6 +650,27 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * PatternUpdate
+         * @description The fields to change; a field left out stays as it is. Only `category_id` takes null.
+         */
+        PatternUpdate: {
+            /** Category Id */
+            category_id?: number | null;
+            /** Cover Image Id */
+            cover_image_id?: number;
+            /** Notes */
+            notes?: string;
+            /**
+             * Status
+             * @constant
+             */
+            status?: "saved";
+            /** Tags */
+            tags?: string[];
+            /** Title */
+            title?: string;
+        };
         /** SessionOut */
         SessionOut: {
             /** Language */
@@ -300,6 +681,30 @@ export interface components {
             signed_in: boolean;
             /** Version */
             version: string;
+        };
+        /** TagList */
+        TagList: {
+            /** Tags */
+            tags: components["schemas"]["TagOut"][];
+        };
+        /** TagOut */
+        TagOut: {
+            /** Name */
+            name: string;
+            /** Pattern Count */
+            pattern_count: number;
+        };
+        /** TitleSuggestion */
+        TitleSuggestion: {
+            /** Detail */
+            detail: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "pdf_heading" | "zip_name";
+            /** Value */
+            value: string;
         };
         /** UploadAccepted */
         UploadAccepted: {
@@ -333,6 +738,462 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryList"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    create_category: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryOut"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_category: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    rename_category: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    update_design: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                design_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    update_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    download_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    view_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     get_health: {
         parameters: {
             query?: never;
@@ -572,6 +1433,155 @@ export interface operations {
             };
         };
     };
+    get_pattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pattern_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_pattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pattern_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    update_pattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pattern_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatternUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     get_session: {
         parameters: {
             query?: never;
@@ -588,6 +1598,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_tags: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagList"];
                 };
             };
             /** @description Unprocessable Content */

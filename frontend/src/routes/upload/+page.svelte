@@ -4,13 +4,13 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { findPatternSummary, type PatternSummary } from '#lib/api/patterns.js';
 	import Button from '#lib/components/Button.svelte';
 	import UploadProgressPanel from '#lib/components/UploadProgressPanel.svelte';
 	import { designsInFormats, duplicateZipRows } from '#lib/components/upload-steps.js';
 	import { takeChosenFiles, ZIP_ACCEPT } from '#lib/components/zip-picker.js';
 	import DuplicateZipPanel from '#lib/features/upload/DuplicateZipPanel.svelte';
 	import { dismissAfterFollowing } from '#lib/features/upload/dismiss-after-following.js';
+	import { readyPattern } from '#lib/features/upload/ready-pattern.svelte.js';
 	import UploadFailedBanner from '#lib/features/upload/UploadFailedBanner.svelte';
 	import { formatBytes } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
@@ -19,29 +19,14 @@
 	const tabletOrLaptop = new MediaQuery('min-width: 640px');
 
 	let fileInput = $state<HTMLInputElement>();
-	let readyPattern = $state<PatternSummary | null>(null);
 
 	const readyPatternId = $derived(
 		upload.phase === 'ready' ? (upload.job?.pattern_id ?? null) : null
 	);
+	const ready = readyPattern(() => readyPatternId);
 
 	$effect(() => {
 		if (tabletOrLaptop.current) void goto(resolve('/'), { replaceState: true });
-	});
-
-	$effect(() => {
-		const patternId = readyPatternId;
-		readyPattern = null;
-		if (patternId === null) return;
-		let current = true;
-		findPatternSummary(fetch, patternId)
-			.then((pattern) => {
-				if (current) readyPattern = pattern;
-			})
-			.catch(() => undefined);
-		return () => {
-			current = false;
-		};
 	});
 
 	function later() {
@@ -90,8 +75,8 @@
 		{:else if readyPatternId !== null}
 			<section class="ready" aria-labelledby="ready-title">
 				<span class="cover">
-					{#if readyPattern?.cover}
-						<img src={readyPattern.cover.thumb_url} alt="" />
+					{#if ready.current?.cover}
+						<img src={ready.current.cover.thumb_url} alt="" />
 					{:else}
 						<FileArchive size={40} aria-hidden="true" />
 					{/if}
@@ -233,7 +218,7 @@
 	.cover img {
 		width: 100%;
 		height: 100%;
-		object-fit: cover;
+		object-fit: contain;
 	}
 
 	.ready-status {

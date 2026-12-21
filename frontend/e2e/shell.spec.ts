@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('a client route opened directly is handled by the app router', async ({ page }) => {
 	const response = await page.goto('/patterns/1');

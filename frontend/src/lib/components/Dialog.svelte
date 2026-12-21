@@ -12,6 +12,9 @@
 		confirmLabel,
 		cancelLabel,
 		tone = 'default',
+		confirmIcon,
+		confirmDisabled = false,
+		fileTitle = false,
 		confirming = false,
 		onconfirm,
 		oncancel,
@@ -21,7 +24,7 @@
 	const id = $props.id();
 
 	function cancel() {
-		if (!open) return;
+		if (!open || confirming) return;
 		open = false;
 		oncancel?.();
 	}
@@ -35,7 +38,7 @@
 		{@attach modal(cancel)}
 	>
 		<div class="panel">
-			<h2 class="title" id="{id}-title">{title}</h2>
+			<h2 class="title" class:file-title={fileTitle} id="{id}-title">{title}</h2>
 			{#if text}
 				<p class="text" id="{id}-text">{text}</p>
 			{/if}
@@ -46,7 +49,8 @@
 				</Button>
 				<Button
 					type={tone === 'danger' ? 'danger' : 'primary'}
-					icon={tone === 'danger' ? Trash2 : undefined}
+					icon={confirmIcon ?? (tone === 'danger' ? Trash2 : undefined)}
+					disabled={confirmDisabled}
 					loading={confirming}
 					onclick={onconfirm}
 				>
@@ -58,6 +62,11 @@
 {/if}
 
 <style>
+	.file-title {
+		overflow-wrap: anywhere;
+		font-family: var(--font-mono);
+	}
+
 	.dialog {
 		width: 440px;
 		max-width: calc(100vw - 32px);

@@ -28,6 +28,7 @@
 - Everything written is English: code, comments, docs, commit messages, error codes. Inclusive language (allowlist/blocklist, primary/replica, main branch).
 - Readable code over comments. Plain prose in docs and UI copy, no em dashes, no filler. UI copy that exists in the `.pen` file is used verbatim.
 - Component names in `frontend/src/lib/components` match the component names in the `.pen` file.
+- Previews and photos are never cropped: every preview frame shows the whole image (`object-fit: contain`) on its frame background, even where the design file draws a cropped fill.
 
 ## Review Focus
 
@@ -2053,7 +2054,7 @@ def refresh_design(conn, paths: Paths, settings: Settings, design_id: int) -> No
 - [ ] **Step 4: Write and run `review.spec.ts`** on all three projects: upload `autumn_leaves`, open the review, change the title, reload, the title is still there; create the category "Seasons", add the tag "baby", set a stitch preview as cover; "Save to library" lands on `/patterns/1` and the navigation count drops to 0. Upload `school_alphabet`: the banner shows, "Show them" filters to two rows, moving `ABC_O.pes` into the suggested design removes the banner and leaves "26 designs · 78 files". Upload `herbst_basics` then `autumn_leaves`: the duplicate banner shows and the primary button reads "Save anyway". "Discard upload" confirms and the library is empty again. Expected: PASS.
 - [ ] **Step 5: Commit.** `git commit -m "Review large sets and review on the phone"`
 
-**M6 verification:** In the running container, upload a real alphabet ZIP and a real ZIP with size folders. Check that the designs are grouped as expected, that a wrongly grouped file can be moved in two clicks on the laptop and through the sheet on the phone, and that `sha256sum "/library/<folder>/original/"*.zip` prints the same value before and after all corrections.
+**M6 verification:** In the running container, upload a real alphabet ZIP and a real ZIP with size folders. Check that the designs are grouped as expected, that a wrongly grouped file can be moved in three clicks on the laptop as frame fXigW draws it (the file's menu, "Move to design…", the target) and through the sheet on the phone, and that `sha256sum "/library/<folder>/original/"*.zip` prints the same value before and after all corrections.
 
 ---
 

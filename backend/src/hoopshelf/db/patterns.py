@@ -1,4 +1,5 @@
 import sqlite3
+from collections.abc import Mapping
 from datetime import UTC, datetime
 
 from hoopshelf.naturalsort import natural_sort_key
@@ -72,6 +73,38 @@ def set_preview_source(conn: sqlite3.Connection, design_id: int, file_id: int | 
     conn.execute("UPDATE designs SET preview_source_file_id = ? WHERE id = ?", (file_id, design_id))
 
 
+DESIGN_NAME_MAX_LENGTH = 120
+DESIGN_COMMENT_MAX_LENGTH = 2000
+DESIGN_COLUMNS = frozenset(
+    {
+        "name",
+        "comment",
+        "width_mm",
+        "height_mm",
+        "stitch_count",
+        "color_count",
+        "preview_source_file_id",
+    }
+)
+
+
+def get_design(conn: sqlite3.Connection, design_id: int) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM designs WHERE id = ?", (design_id,)).fetchone()
+
+
+def update_design(conn: sqlite3.Connection, design_id: int, values: Mapping[str, object]) -> None:
+    unknown = set(values) - DESIGN_COLUMNS
+    if unknown:
+        raise ValueError(f"Columns that cannot be edited: {sorted(unknown)}")
+    assignments = ", ".join(f"{column} = ?" for column in values)
+    conn.execute(f"UPDATE designs SET {assignments} WHERE id = ?", (*values.values(), design_id))
+
+
+def delete_design(conn: sqlite3.Connection, design_id: int) -> None:
+    """Delete the design with its stitch image; its files stay without a design."""
+    conn.execute("DELETE FROM designs WHERE id = ?", (design_id,))
+
+
 def insert_file(
     conn: sqlite3.Connection,
     *,
@@ -110,6 +143,29 @@ def insert_file(
     return cursor.lastrowid
 
 
+def get_file(conn: sqlite3.Connection, file_id: int) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM files WHERE id = ?", (file_id,)).fetchone()
+
+
+def list_design_files(conn: sqlite3.Connection, design_id: int) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM files WHERE design_id = ? ORDER BY id", (design_id,)
+    ).fetchall()
+
+
+def set_file_design(
+    conn: sqlite3.Connection, file_id: int, design_id: int | None, file_format: str | None
+) -> None:
+    conn.execute(
+        "UPDATE files SET design_id = ?, format = ? WHERE id = ?", (design_id, file_format, file_id)
+    )
+
+
+def delete_file_row(conn: sqlite3.Connection, file_id: int) -> None:
+    """Delete the file; the image of a photo goes with it."""
+    conn.execute("DELETE FROM files WHERE id = ?", (file_id,))
+
+
 def insert_image(
     conn: sqlite3.Connection,
     *,
@@ -127,6 +183,17 @@ def insert_image(
 
 def delete_image(conn: sqlite3.Connection, image_id: int) -> None:
     conn.execute("DELETE FROM images WHERE id = ?", (image_id,))
+
+
+def bump_image_version(conn: sqlite3.Connection, image_id: int) -> None:
+    conn.execute("UPDATE images SET version = version + 1 WHERE id = ?", (image_id,))
+
+
+def get_stitch_image(conn: sqlite3.Connection, design_id: int) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT * FROM images WHERE design_id = ? AND kind = 'stitch' ORDER BY id DESC",
+        (design_id,),
+    ).fetchone()
 
 
 def delete_images(conn: sqlite3.Connection, pattern_id: int) -> None:
@@ -163,8 +230,53 @@ def touch_pattern(conn: sqlite3.Connection, pattern_id: int) -> None:
     conn.execute("UPDATE patterns SET updated_at = ? WHERE id = ?", (_now(), pattern_id))
 
 
+EDITABLE_COLUMNS = frozenset(
+    {"title", "folder_name", "category_id", "notes", "cover_image_id", "status"}
+)
+
+
+def update_pattern(conn: sqlite3.Connection, pattern_id: int, values: Mapping[str, object]) -> None:
+    unknown = set(values) - EDITABLE_COLUMNS
+    if unknown:
+        raise ValueError(f"Columns that cannot be edited: {sorted(unknown)}")
+    assignments = "".join(f"{column} = ?, " for column in values)
+    conn.execute(
+        f"UPDATE patterns SET {assignments}updated_at = ? WHERE id = ?",
+        (*values.values(), _now(), pattern_id),
+    )
+
+
+def image_belongs_to(conn: sqlite3.Connection, image_id: int, pattern_id: int) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM images WHERE id = ? AND pattern_id = ?", (image_id, pattern_id)
+        ).fetchone()
+        is not None
+    )
+
+
 def delete_pattern_rows(conn: sqlite3.Connection, pattern_id: int) -> None:
+    """Delete the pattern with its index row and the tags no other pattern uses."""
+    # Imported here because both modules import this one.
+    from hoopshelf.db.taxonomy import delete_unused_tags
+    from hoopshelf.search.index import remove_from_index
+
+    remove_from_index(conn, pattern_id)
     conn.execute("DELETE FROM patterns WHERE id = ?", (pattern_id,))
+    delete_unused_tags(conn)
+
+
+def add_folder_tombstone(conn: sqlite3.Connection, folder_name: str) -> None:
+    """Record that the library folder belongs to a deleted pattern and may be removed."""
+    conn.execute("INSERT OR IGNORE INTO deleted_folders (folder_name) VALUES (?)", (folder_name,))
+
+
+def remove_folder_tombstone(conn: sqlite3.Connection, folder_name: str) -> None:
+    conn.execute("DELETE FROM deleted_folders WHERE folder_name = ?", (folder_name,))
+
+
+def list_folder_tombstones(conn: sqlite3.Connection) -> list[str]:
+    return [row[0] for row in conn.execute("SELECT folder_name FROM deleted_folders")]
 
 
 def choose_default_cover(conn: sqlite3.Connection, pattern_id: int) -> int | None:

@@ -49,6 +49,18 @@ def read_design(design: DesignGroup, files_root: Path, preferred_format: str) ->
     return DesignReading(source=source, pattern=pattern, info=describe(pattern))
 
 
+def measurement_columns(info: DesignInfo | None) -> dict[str, float | int | None]:
+    """The measurement columns of a design; all None when no file of it reads."""
+    if info is None:
+        return dict.fromkeys(("width_mm", "height_mm", "stitch_count", "color_count"))
+    return {
+        "width_mm": info.width_mm,
+        "height_mm": info.height_mm,
+        "stitch_count": info.stitch_count,
+        "color_count": info.color_count,
+    }
+
+
 def suggest_title_from_files(
     zip_name: str,
     instructions: Sequence[PurePosixPath],

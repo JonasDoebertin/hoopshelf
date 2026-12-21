@@ -193,6 +193,24 @@ describe('upload store', () => {
 		expect(dependencies.refreshLibrary).toHaveBeenCalledTimes(1);
 	});
 
+	it('dismisses a job she discarded herself without reporting a failure', async () => {
+		const dependencies = fakeDependencies({
+			uploadZip: vi.fn(() => Promise.resolve({ outcome: 'accepted', job: job() } as const)),
+			getJob: vi.fn(() =>
+				Promise.resolve(job({ state: 'failed', error: { code: 'discarded', params: {} } }))
+			)
+		});
+		const store = new UploadStore(dependencies);
+
+		await store.start([zip()]);
+		await vi.advanceTimersByTimeAsync(500);
+
+		expect(store.phase).toBe('idle');
+		expect(store.error).toBeNull();
+		expect(toasts.items).toEqual([]);
+		expect(dependencies.refreshLibrary).toHaveBeenCalledTimes(1);
+	});
+
 	it('reports a rejected upload with the code from the server', async () => {
 		const dependencies = fakeDependencies({
 			uploadZip: vi.fn(() => Promise.reject(new UploadFailure('upload_too_large', { max_mb: 1 })))
@@ -239,6 +257,22 @@ describe('upload store', () => {
 		await vi.advanceTimersByTimeAsync(500);
 		expect(dependencies.getJob).toHaveBeenCalledWith('job-2');
 		store.dismiss();
+	});
+
+	it('forgets a ready upload once its pattern is deleted', async () => {
+		const ready = job({ state: 'done', pattern_id: 3 });
+		const store = new UploadStore(
+			fakeDependencies({ listJobs: vi.fn(() => Promise.resolve([ready])) })
+		);
+		await store.resume();
+		expect(store.phase).toBe('ready');
+
+		store.forgetPattern(4);
+		expect(store.phase).toBe('ready');
+
+		store.forgetPattern(3);
+		expect(store.phase).toBe('idle');
+		expect(store.job).toBeNull();
 	});
 
 	it('keeps the last time estimate while too few recent samples exist', () => {

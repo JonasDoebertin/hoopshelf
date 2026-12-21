@@ -1,6 +1,12 @@
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
+
+from hoopshelf.db.patterns import DESIGN_COMMENT_MAX_LENGTH, DESIGN_NAME_MAX_LENGTH
+from hoopshelf.db.taxonomy import TAG_NAME_MAX_LENGTH, normalize_name
+
+PATTERN_TITLE_MAX_LENGTH = 200
+PATTERN_NOTES_MAX_LENGTH = 20_000
 
 
 class SessionOut(BaseModel):
@@ -19,6 +25,23 @@ class LibrarySummary(BaseModel):
 class CategoryRef(BaseModel):
     id: int
     name: str
+
+
+class CategoryOut(CategoryRef):
+    pattern_count: int
+
+
+class CategoryList(BaseModel):
+    categories: list[CategoryOut]
+
+
+class TagOut(BaseModel):
+    name: str
+    pattern_count: int
+
+
+class TagList(BaseModel):
+    tags: list[TagOut]
 
 
 class CoverOut(BaseModel):
@@ -50,6 +73,148 @@ class PatternSummary(BaseModel):
 class PatternList(BaseModel):
     items: list[PatternSummary]
     total: int
+
+
+class FileOut(BaseModel):
+    id: int
+    name: str
+    format: str | None
+    kind: Literal["embroidery", "image", "instruction", "other"]
+    size_bytes: int
+    is_preferred: bool
+    download_url: str
+
+
+class InstructionOut(FileOut):
+    document_type: Literal["pdf", "docx", "doc"]
+    heading: str | None
+    page_count: int | None
+    view_url: str | None
+
+
+class ImageOut(BaseModel):
+    id: int
+    kind: Literal["photo", "stitch"]
+    design_id: int | None
+    file_id: int | None
+    thumb_url: str
+    full_url: str
+    is_cover: bool
+
+
+class DesignOut(BaseModel):
+    id: int
+    name: str
+    comment: str
+    width_mm: float | None
+    height_mm: float | None
+    stitch_count: int | None
+    color_count: int | None
+    image_id: int | None
+    thumb_url: str | None
+    files: list[FileOut]
+    formats: list[str]
+    missing_formats: list[str]
+    duplicate_formats: list[str]
+    needs_look: bool
+    likely_match_design_id: int | None
+
+
+class TitleSuggestion(BaseModel):
+    value: str
+    source: Literal["pdf_heading", "zip_name"]
+    detail: str
+
+
+class DownloadOut(BaseModel):
+    format: str
+    file_count: int
+    total_bytes: int
+    is_preferred: bool
+
+
+class DuplicateFile(BaseModel):
+    file_id: int
+    design_id: int | None
+    design_name: str | None
+    format: str | None
+
+
+class DuplicateMatch(BaseModel):
+    pattern: PatternSummary
+    files: list[DuplicateFile]
+
+
+class PatternDetail(PatternSummary):
+    notes: str
+    zip_name: str
+    file_count: int
+    title_suggestion: TitleSuggestion
+    images: list[ImageOut]
+    designs: list[DesignOut]
+    instructions: list[InstructionOut]
+    other_files: list[FileOut]
+    needs_look_count: int
+    duplicate_matches: list[DuplicateMatch]
+    hoop_sizes: list[str]
+    downloads: list[DownloadOut]
+
+
+def _strip_if_text(value):
+    return value.strip() if isinstance(value, str) else value
+
+
+def _normalize_if_text(value):
+    return normalize_name(value) if isinstance(value, str) else value
+
+
+PatternTitle = Annotated[
+    str,
+    BeforeValidator(_strip_if_text),
+    StringConstraints(min_length=1, max_length=PATTERN_TITLE_MAX_LENGTH),
+]
+PatternNotes = Annotated[str, StringConstraints(max_length=PATTERN_NOTES_MAX_LENGTH)]
+TagName = Annotated[
+    str, BeforeValidator(_normalize_if_text), StringConstraints(max_length=TAG_NAME_MAX_LENGTH)
+]
+
+
+class PatternUpdate(BaseModel):
+    """The fields to change; a field left out stays as it is. Only `category_id` takes null."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: PatternTitle = None
+    category_id: int | None = None
+    tags: list[TagName] = None
+    notes: PatternNotes = None
+    cover_image_id: int = None
+    status: Literal["saved"] = None
+
+
+DesignName = Annotated[
+    str,
+    BeforeValidator(_normalize_if_text),
+    StringConstraints(min_length=1, max_length=DESIGN_NAME_MAX_LENGTH),
+]
+DesignComment = Annotated[str, StringConstraints(max_length=DESIGN_COMMENT_MAX_LENGTH)]
+
+
+class DesignUpdate(BaseModel):
+    """The fields to change; a field left out stays as it is."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: DesignName = None
+    comment: DesignComment = None
+
+
+class FileUpdate(BaseModel):
+    """The design the file moves to; null moves it to "Other files"."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    design_id: int | None
 
 
 class ErrorBody(BaseModel):

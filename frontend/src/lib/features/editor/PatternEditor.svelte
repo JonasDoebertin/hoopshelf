@@ -1,0 +1,544 @@
+<script lang="ts">
+	import { tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import type { CategoryRef } from '#lib/api/editing.js';
+	import type { components } from '#lib/api/schema.js';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/components/action-menu.js';
+	import Badge from '#lib/components/Badge.svelte';
+	import Banner from '#lib/components/Banner.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import type { PickTarget } from '#lib/components/design-picker.js';
+	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
+	import StickyActionBar from '#lib/components/StickyActionBar.svelte';
+	import ConfirmPrompt from '#lib/features/ConfirmPrompt.svelte';
+	import { formatBytes } from '#lib/format/format.js';
+	import { t } from '#lib/i18n/index.svelte.js';
+	import type { Editor } from '#lib/stores/editor.svelte.js';
+	import CoverSection from './CoverSection.svelte';
+	import { designIssue, isOnlyFile } from './design-status.js';
+	import DesignsSection from './DesignsSection.svelte';
+	import DetailsSection from './DetailsSection.svelte';
+	import DuplicateFilesBanner from './DuplicateFilesBanner.svelte';
+	import { fileActions } from './file-actions.js';
+	import FileSheet from './FileSheet.svelte';
+	import FilesSection from './FilesSection.svelte';
+	import MoveFileDialog from './MoveFileDialog.svelte';
+	import MoveFileSheet from './MoveFileSheet.svelte';
+
+	type DesignOut = components['schemas']['DesignOut'];
+	type FileOut = components['schemas']['FileOut'];
+
+	type Props = {
+		editor: Editor;
+		categories: CategoryRef[];
+	};
+
+	let { editor, categories }: Props = $props();
+
+	let busy = $state<'save' | 'later' | null>(null);
+	let confirmingDiscard = $state(false);
+	let discarding = $state(false);
+	let moving = $state<{ file: FileOut; design: DesignOut | null; anchor: Element | null } | null>(
+		null
+	);
+	let sheetFile = $state<{ file: FileOut; design: DesignOut | null } | null>(null);
+	let fileToDelete = $state<FileOut | null>(null);
+	let confirmingFileDelete = $state(false);
+	let deletingFile = $state(false);
+
+	const headingIds = $props.id();
+	const designHeadingId = (designId: number) => `${headingIds}-design-${designId}`;
+	const otherFilesHeadingId = `${headingIds}-other-files`;
+
+	const phone = new MediaQuery('max-width: 639px');
+	const pattern = $derived(editor.pattern);
+	const hasDuplicates = $derived(pattern.duplicate_matches.length > 0);
+	const designCount = $derived(t('pattern.designs', { count: pattern.design_count }));
+	const fileCount = $derived(t('editor.fileCount', { count: pattern.file_count }));
+
+	const nameOf = (design: DesignOut) => editor.designName(design.id);
+
+	function actionsFor(file: FileOut, design: DesignOut | null): ActionMenuItem[] {
+		const designCount = pattern.designs.length;
+		return fileActions(file, {
+			canMoveToDesign: design ? designCount > 1 : designCount > 0,
+			inDesign: design !== null,
+			onmovetodesign: () => startMoving(file, design),
+			onmovetoother: () => void moveFile(file, null),
+			ondelete: () => askToDeleteFile(file)
+		});
+	}
+
+	/** The menu she picked "Move to design…" from gave focus back to its trigger. */
+	function startMoving(file: FileOut, design: DesignOut | null) {
+		moving = { file, design, anchor: document.activeElement };
+	}
+
+	function moveTo(file: FileOut, target: PickTarget) {
+		void moveFile(file, target === 'other' ? null : target);
+	}
+
+	function likelyMatchOf(design: DesignOut | null): DesignOut | null {
+		return pattern.designs.find(({ id }) => id === design?.likely_match_design_id) ?? null;
+	}
+
+	function sheetText(file: FileOut, design: DesignOut | null): string {
+		const match = likelyMatchOf(design);
+		if (design && match && isOnlyFile(design, file.id)) {
+			return t('fileSheet.onlyFile', { design: nameOf(design), match: nameOf(match) });
+		}
+		const group = design ? nameOf(design) : t('editor.files.other');
+		return t('fileSheet.in', { group, size: formatBytes(file.size_bytes) });
+	}
+
+	/** The row she moved leaves its list, so focus follows it to the heading of its new place. */
+	async function moveFile(file: FileOut, designId: number | null) {
+		if (!(await editor.moveFile(file.id, designId))) return;
+		await tick();
+		const heading = designId === null ? otherFilesHeadingId : designHeadingId(designId);
+		document.getElementById(heading)?.focus();
+	}
+
+	function askToDeleteFile(file: FileOut) {
+		fileToDelete = file;
+		confirmingFileDelete = true;
+	}
+
+	async function deleteFile() {
+		if (!fileToDelete) return;
+		deletingFile = true;
+		try {
+			if (await editor.deleteFile(fileToDelete.id)) confirmingFileDelete = false;
+		} finally {
+			deletingFile = false;
+		}
+	}
+
+	async function saveToLibrary() {
+		busy = 'save';
+		try {
+			if (await editor.save()) {
+				await goto(resolve('/patterns/[id]', { id: String(pattern.id) }));
+			}
+		} finally {
+			busy = null;
+		}
+	}
+
+	async function finishLater() {
+		busy = 'later';
+		try {
+			if (await editor.flush()) await goto(resolve('/'));
+		} finally {
+			busy = null;
+		}
+	}
+
+	async function discard() {
+		discarding = true;
+		try {
+			if (await editor.discard()) {
+				confirmingDiscard = false;
+				await goto(resolve('/'));
+			}
+		} finally {
+			discarding = false;
+		}
+	}
+</script>
+
+<PhonePageHeader
+	title={t('review.title')}
+	subtitle={t('editor.phoneSubtitle', { zip: pattern.zip_name })}
+	backHref={resolve('/')}
+>
+	{#snippet actions()}
+		<ActionMenu
+			label={t('editor.moreActions')}
+			items={hasDuplicates
+				? [{ label: t('editor.later'), onselect: () => void finishLater() }]
+				: [
+						{
+							label: t('editor.discard'),
+							icon: Trash2,
+							tone: 'danger',
+							onselect: () => (confirmingDiscard = true)
+						}
+					]}
+		/>
+	{/snippet}
+</PhonePageHeader>
+
+<div class="pattern-editor">
+	<header class="header">
+		<div class="head-text">
+			<div class="head-row">
+				<h1 class="title">{t('review.title')}</h1>
+				{#if pattern.status === 'to_review'}
+					<Badge tone="review">{t('pattern.toReview')}</Badge>
+				{/if}
+			</div>
+			<p class="source">
+				{t('editor.source', { zip: pattern.zip_name, files: fileCount })}
+			</p>
+		</div>
+		<div class="actions">
+			<span class="discard">
+				<Button
+					type="ghost"
+					icon={Trash2}
+					disabled={busy !== null}
+					aria-label={t('editor.discard')}
+					onclick={() => (confirmingDiscard = true)}
+				>
+					<span class="discard-label">{t('editor.discard')}</span>
+				</Button>
+			</span>
+			<Button
+				type="secondary"
+				loading={busy === 'later'}
+				disabled={busy === 'save'}
+				onclick={finishLater}
+			>
+				{t('editor.later')}
+			</Button>
+			<Button loading={busy === 'save'} disabled={busy === 'later'} onclick={saveToLibrary}>
+				{hasDuplicates ? t('editor.saveAnyway') : t('editor.save')}
+			</Button>
+		</div>
+	</header>
+
+	{#if hasDuplicates}
+		<div class="warnings">
+			<DuplicateFilesBanner matches={pattern.duplicate_matches} phone={phone.current} />
+		</div>
+	{/if}
+
+	<div class="columns">
+		<div class="details"><DetailsSection {editor} {categories} /></div>
+		<div class="side">
+			<CoverSection {editor} />
+			<span class="later-note"><Banner tone="info">{t('editor.laterNote')}</Banner></span>
+		</div>
+		<div class="designs">
+			<DesignsSection
+				{editor}
+				phone={phone.current}
+				headingId={designHeadingId}
+				fileActions={actionsFor}
+				onfileactions={phone.current
+					? (file: FileOut, design: DesignOut) => (sheetFile = { file, design })
+					: undefined}
+			/>
+		</div>
+		<div class="files">
+			<FilesSection
+				{editor}
+				otherHeadingId={otherFilesHeadingId}
+				fileActions={(file: FileOut) => actionsFor(file, null)}
+				onfileactions={phone.current
+					? (file: FileOut) => (sheetFile = { file, design: null })
+					: undefined}
+			/>
+		</div>
+	</div>
+
+	{#if phone.current}
+		<StickyActionBar>
+			{#if hasDuplicates}
+				<span class="discard">
+					<Button
+						type="secondary"
+						icon={Trash2}
+						wide
+						disabled={busy !== null}
+						onclick={() => (confirmingDiscard = true)}
+					>
+						{t('editor.discard')}
+					</Button>
+				</span>
+			{:else}
+				<span class="later">
+					<Button
+						type="secondary"
+						wide
+						loading={busy === 'later'}
+						disabled={busy === 'save'}
+						onclick={finishLater}
+					>
+						{t('editor.later')}
+					</Button>
+					<span class="later-caption">{t('editor.laterNoteShort')}</span>
+				</span>
+			{/if}
+			<Button wide loading={busy === 'save'} disabled={busy === 'later'} onclick={saveToLibrary}>
+				{hasDuplicates ? t('editor.saveAnyway') : t('editor.phoneSave')}
+			</Button>
+		</StickyActionBar>
+	{/if}
+</div>
+
+{#if sheetFile}
+	{@const { file, design } = sheetFile}
+	<FileSheet
+		fileName={file.name}
+		text={sheetText(file, design)}
+		actions={actionsFor(file, design)}
+		suggestFirst={likelyMatchOf(design) !== null && isOnlyFile(design ?? undefined, file.id)}
+		onclose={() => (sheetFile = null)}
+	/>
+{/if}
+
+{#if moving}
+	{@const { file, design, anchor } = moving}
+	{@const match = likelyMatchOf(design)}
+	{@const picker = {
+		title: t('editor.move.title', { file: file.name }),
+		designs: pattern.designs,
+		nameOf,
+		currentDesignId: design?.id ?? null,
+		currentEmptiesOut: isOnlyFile(design ?? undefined, file.id),
+		likelyMatchId: match?.id ?? null,
+		likelyMatchNote: match ? designIssue(match) : null,
+		onmove: (target: PickTarget) => moveTo(file, target),
+		onclose: () => (moving = null)
+	}}
+	{#if phone.current}
+		<MoveFileSheet {...picker} />
+	{:else}
+		<MoveFileDialog {...picker} {anchor} />
+	{/if}
+{/if}
+
+<ConfirmPrompt
+	bind:open={confirmingDiscard}
+	tone="danger"
+	title={t('editor.discardPrompt.title', { title: editor.title })}
+	text={t('editor.discardPrompt.text', { designs: designCount, files: fileCount })}
+	confirmLabel={t('editor.discardPrompt.confirm')}
+	cancelLabel={t('common.cancel')}
+	confirming={discarding}
+	onconfirm={discard}
+/>
+
+<ConfirmPrompt
+	bind:open={confirmingFileDelete}
+	tone="danger"
+	title={t('editor.deleteFilePrompt.title', { name: fileToDelete?.name ?? '' })}
+	text={t('editor.deleteFilePrompt.text')}
+	confirmLabel={t('editor.file.delete')}
+	cancelLabel={t('common.cancel')}
+	confirming={deletingFile}
+	onconfirm={deleteFile}
+/>
+
+<style>
+	.pattern-editor {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 16px;
+		padding: 16px 24px;
+		border-bottom: 1px solid var(--border);
+		background: var(--surface);
+	}
+
+	.head-text {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
+	}
+
+	.head-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
+	}
+
+	.title {
+		margin: 0;
+		color: var(--text);
+		font: 700 22px/1.3 var(--font-heading);
+	}
+
+	.source {
+		margin: 0;
+		overflow-wrap: anywhere;
+		color: var(--text-muted);
+		font: 400 14px/1.3 var(--font-body);
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 16px;
+	}
+
+	.discard :global(.button) {
+		color: var(--danger);
+	}
+
+	.discard :global(.button:hover:not(:disabled)) {
+		background: var(--danger-soft);
+	}
+
+	.warnings {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding: 16px 24px 0;
+	}
+
+	.columns {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas:
+			'details'
+			'side'
+			'designs'
+			'files';
+		align-items: start;
+		gap: 24px;
+		padding: 24px 24px 48px;
+	}
+
+	.details {
+		grid-area: details;
+	}
+
+	.side {
+		display: flex;
+		flex-direction: column;
+		gap: 20px;
+		grid-area: side;
+	}
+
+	.designs {
+		grid-area: designs;
+	}
+
+	.files {
+		grid-area: files;
+	}
+
+	.details,
+	.designs,
+	.files {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	@media (min-width: 640px) and (max-width: 1199px) {
+		.columns {
+			grid-template-areas:
+				'side'
+				'details'
+				'designs'
+				'files';
+		}
+
+		.discard-label {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+
+		.discard :global(.button) {
+			padding: 0 12px;
+		}
+	}
+
+	@media (min-width: 1200px) {
+		.header {
+			padding: 20px 48px;
+		}
+
+		.title {
+			font-size: 26px;
+		}
+
+		.warnings {
+			padding: 16px 48px 0;
+		}
+
+		.columns {
+			grid-template-columns: minmax(0, 1fr) 420px;
+			grid-template-areas:
+				'details side'
+				'designs side'
+				'files side';
+			grid-template-rows: auto auto 1fr;
+			column-gap: 32px;
+			row-gap: 32px;
+			padding: 32px 48px 64px;
+		}
+
+		.side {
+			grid-row: 1 / span 3;
+		}
+	}
+
+	.later-caption {
+		display: block;
+		margin-top: 6px;
+		color: var(--text-muted);
+		font: 400 12px/1.3 var(--font-body);
+		text-align: center;
+	}
+
+	.later {
+		display: flex;
+		flex-direction: column;
+	}
+
+	@media (max-width: 639px) {
+		.actions,
+		.later-note {
+			display: none;
+		}
+
+		.header {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			padding: 0;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+
+		.columns {
+			grid-template-areas:
+				'side'
+				'details'
+				'designs'
+				'files';
+		}
+
+		.warnings {
+			padding: 16px 16px 0;
+		}
+
+		.columns {
+			gap: 24px;
+			padding: 16px 16px 32px;
+		}
+	}
+</style>

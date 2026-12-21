@@ -9,10 +9,11 @@
 		children: Snippet;
 		tone?: 'info' | 'warning' | 'danger' | 'success';
 		actionLabel?: string;
+		actionHref?: string;
 		onaction?: () => void;
 	};
 
-	let { children, tone = 'info', actionLabel, onaction }: Props = $props();
+	let { children, tone = 'info', actionLabel, actionHref, onaction }: Props = $props();
 
 	const icons = { info: Info, warning: TriangleAlert, danger: CircleX, success: CircleCheck };
 	const Icon = $derived(icons[tone]);
@@ -21,7 +22,10 @@
 <div class="banner {tone}" role={tone === 'danger' ? 'alert' : 'status'}>
 	<Icon class="icon" size={20} aria-hidden="true" />
 	<p class="text">{@render children()}</p>
-	{#if actionLabel && onaction}
+	{#if actionLabel && actionHref}
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- callers pass resolved paths -->
+		<a class="action touch-target" href={actionHref} onclick={onaction}>{actionLabel}</a>
+	{:else if actionLabel && onaction}
 		<button type="button" class="action touch-target" onclick={onaction}>{actionLabel}</button>
 	{/if}
 </div>
@@ -75,6 +79,7 @@
 		background: transparent;
 		color: var(--tone);
 		font: 700 14px/1.4 var(--font-body);
+		text-decoration: none;
 		cursor: pointer;
 	}
 

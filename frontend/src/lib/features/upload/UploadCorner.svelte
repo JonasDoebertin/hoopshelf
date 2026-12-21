@@ -5,11 +5,13 @@
 	import { upload } from '#lib/stores/upload.svelte.js';
 	import DuplicateZipPanel from './DuplicateZipPanel.svelte';
 	import { dismissAfterFollowing } from './dismiss-after-following.js';
+	import { readyPattern } from './ready-pattern.svelte.js';
 	import UploadFailedBanner from './UploadFailedBanner.svelte';
 
 	const readyPatternId = $derived(
 		upload.phase === 'ready' ? (upload.job?.pattern_id ?? null) : null
 	);
+	const ready = readyPattern(() => readyPatternId);
 </script>
 
 <div class="upload-corner" data-testid="upload-corner">
@@ -26,6 +28,7 @@
 			title={upload.job?.result?.title ?? upload.filename ?? ''}
 			designCount={upload.job?.result?.design_count ?? 0}
 			formatCount={upload.job?.result?.format_count ?? 0}
+			thumbUrl={ready.current?.cover?.thumb_url}
 			reviewHref={patternReviewPath(readyPatternId)}
 			onlater={() => upload.dismiss()}
 			onreview={dismissAfterFollowing}

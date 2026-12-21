@@ -123,6 +123,23 @@ describe('Dialog', () => {
 		expect(dialog.scrollHeight).toBeGreaterThan(dialog.clientHeight);
 	});
 
+	it('stays open while the confirmed action runs', async () => {
+		const oncancel = vi.fn();
+		await render(Dialog, { ...props, confirming: true, oncancel });
+		await expect.element(page.getByRole('dialog')).toBeVisible();
+
+		await userEvent.keyboard('{Escape}');
+		await page.getByRole('button', { name: 'Cancel' }).click();
+		await userEvent.click(page.elementLocator(document.body), {
+			position: { x: 5, y: 5 },
+			force: true
+		});
+
+		await expect.element(page.getByRole('dialog')).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Delete pattern' })).toBeDisabled();
+		expect(oncancel).not.toHaveBeenCalled();
+	});
+
 	it('runs the confirm handler', async () => {
 		const onconfirm = vi.fn();
 		await render(Dialog, { ...props, onconfirm });

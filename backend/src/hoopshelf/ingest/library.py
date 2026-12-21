@@ -5,6 +5,7 @@ import shutil
 import sqlite3
 from pathlib import Path
 
+from hoopshelf.db.patterns import list_folder_tombstones, remove_folder_tombstone
 from hoopshelf.paths import Paths
 
 MAX_TITLE_PART_LENGTH = 80
@@ -16,6 +17,7 @@ _FORBIDDEN_CHARACTERS = re.compile(r'[/\\:*?"<>|\x00-\x1f\x7f]')
 _WHITESPACE = re.compile(r"\s+")
 _PADDING = " ."
 _PART_SUFFIX = ".zip.part"
+_PREVIEWS_FOLDER_NAME = re.compile(r"[0-9]+")
 
 logger = logging.getLogger(__name__)
 
@@ -48,10 +50,11 @@ def finalize_pattern_folder(paths: Paths, job_id: str, folder_name: str, zip_nam
 def rename_pattern_folder(paths: Paths, old_name: str, new_name: str) -> None:
     _require_plain_component(old_name)
     _require_plain_component(new_name)
+    source = paths.pattern_dir(old_name)
     target = paths.pattern_dir(new_name)
-    if target.exists():
+    if target.exists() and not os.path.samefile(source, target):
         raise FileExistsError(f"Pattern folder already exists: {new_name}")
-    os.rename(paths.pattern_dir(old_name), target)
+    os.rename(source, target)
 
 
 def delete_pattern_folder(paths: Paths, folder_name: str, pattern_id: int) -> None:
@@ -65,6 +68,8 @@ def reconcile_folders(paths: Paths, conn: sqlite3.Connection) -> None:
     _relink_moved_folders(paths, conn)
     unfinished = _finish_staging_of_patterns(paths, conn)
     _remove_orphaned_staging(paths, conn, keep=unfinished)
+    _remove_tombstoned_folders(paths, conn)
+    _remove_previews_of_deleted_patterns(paths, conn)
 
 
 def staged_job_ids(paths: Paths) -> set[str]:
@@ -95,6 +100,11 @@ def is_plain_component(name: str) -> bool:
         and not re.search(r"[/\\\x00]", name)
         and len(name.encode(errors="surrogatepass")) <= MAX_COMPONENT_BYTES
     )
+
+
+def has_pattern_folder(paths: Paths, folder_name: str) -> bool:
+    """Whether the files of the pattern are in place; staging and failed moves have none yet."""
+    return is_plain_component(folder_name) and paths.pattern_dir(folder_name).is_dir()
 
 
 def _require_plain_component(name: str) -> None:
@@ -164,6 +174,53 @@ def _remove_orphaned_staging(paths: Paths, conn: sqlite3.Connection, keep: set[s
             shutil.rmtree(entry)
         else:
             entry.unlink()
+
+
+def _remove_tombstoned_folders(paths: Paths, conn: sqlite3.Connection) -> None:
+    """Remove the folders of deleted patterns that a deletion could not remove itself."""
+    named_by_patterns = {name for (name,) in conn.execute("SELECT folder_name FROM patterns")}
+    for folder_name in list_folder_tombstones(conn):
+        if (
+            folder_name in named_by_patterns
+            or not is_plain_component(folder_name)
+            or paths.pattern_dir(folder_name).is_symlink()
+        ):
+            logger.warning("Kept folder %r although it belongs to a deleted pattern", folder_name)
+        elif paths.pattern_dir(folder_name).is_dir():
+            logger.info("Removing folder %r of a deleted pattern", folder_name)
+            if not _remove_tree(paths.pattern_dir(folder_name)):
+                continue
+        remove_folder_tombstone(conn, folder_name)
+
+
+def _remove_previews_of_deleted_patterns(paths: Paths, conn: sqlite3.Connection) -> None:
+    if not paths.previews_dir.is_dir():
+        return
+    existing_ids = _pattern_ids(conn)
+    for entry in paths.previews_dir.iterdir():
+        if (
+            _PREVIEWS_FOLDER_NAME.fullmatch(entry.name)
+            and int(entry.name) not in existing_ids
+            and entry.is_dir()
+            and not entry.is_symlink()
+        ):
+            _remove_tree(entry)
+
+
+def _remove_tree(directory: Path) -> bool:
+    """Remove a folder at startup; one that cannot be removed must not stop the start."""
+    try:
+        shutil.rmtree(directory)
+    except OSError:
+        logger.warning(
+            "Could not remove %s, trying again at the next start", directory, exc_info=True
+        )
+        return False
+    return True
+
+
+def _pattern_ids(conn: sqlite3.Connection) -> set[int]:
+    return {pattern_id for (pattern_id,) in conn.execute("SELECT id FROM patterns")}
 
 
 def _job_id_of_staged_entry(name: str) -> str:
