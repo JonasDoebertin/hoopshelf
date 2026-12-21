@@ -86,6 +86,7 @@ class _IngestRun:
         self._limits = limits
         self._conn = conn
         self._job = job
+        self._own_cover_id: int | None = None
 
     def run(self) -> dict:
         if self._job.pattern_id is None:
@@ -270,7 +271,8 @@ class _IngestRun:
                 pattern_id, files_dir / photo["stored_path"], kind="photo", file_id=photo["id"]
             )
         with self._writing() as conn:
-            set_cover(conn, pattern_id, choose_default_cover(conn, pattern_id))
+            if get_pattern(conn, pattern_id)["cover_image_id"] in (None, self._own_cover_id):
+                self._set_default_cover(conn, pattern_id)
             reindex_pattern(conn, pattern_id)
             touch_pattern(conn, pattern_id)
             self._set_step("drawing_previews", "done")
@@ -306,7 +308,12 @@ class _IngestRun:
             if not written:
                 delete_image(conn, image_id)
             elif get_pattern(conn, pattern_id)["cover_image_id"] is None:
-                set_cover(conn, pattern_id, choose_default_cover(conn, pattern_id))
+                self._set_default_cover(conn, pattern_id)
+
+    def _set_default_cover(self, conn: sqlite3.Connection, pattern_id: int) -> None:
+        """Set the default cover and remember it, so a cover the user picks is never replaced."""
+        self._own_cover_id = choose_default_cover(conn, pattern_id)
+        set_cover(conn, pattern_id, self._own_cover_id)
 
     def _result(self, pattern_id: int, matches: list[MatchingFile]) -> dict:
         return {

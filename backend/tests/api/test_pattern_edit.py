@@ -448,3 +448,35 @@ def test_startup_clears_the_folder_a_deletion_left_behind(client, conn_for_clien
     prepare_storage(paths)
 
     assert not paths.pattern_dir(folder_name).exists()
+
+
+def test_cover_chosen_while_previews_are_drawn_stays_after_the_job(
+    client, conn_for_client, tmp_path, monkeypatch
+):
+    write = pipeline.write_derivatives
+    calls = []
+    chosen = []
+
+    def choose_cover_while_writing(source, thumb, full):
+        calls.append(thumb)
+        if len(calls) == 3:
+            pattern_id = int(thumb.parent.name)
+            images = client.get(f"/api/patterns/{pattern_id}").json()["images"]
+            chosen.append((pattern_id, images[1]["id"]))
+            response = client.patch(
+                f"/api/patterns/{pattern_id}", json={"cover_image_id": images[1]["id"]}
+            )
+            assert response.status_code == 200
+        return write(source, thumb, full)
+
+    monkeypatch.setattr(pipeline, "write_derivatives", choose_cover_while_writing)
+    zip_path = SCENARIOS["autumn_leaves"](tmp_path / "autumn_leaves.zip")
+    job_id = client.post(
+        "/api/uploads", params={"filename": zip_path.name}, content=zip_path.read_bytes()
+    ).json()["job"]["id"]
+
+    client.app.state.worker.run_pending()
+
+    [(pattern_id, image_id)] = chosen
+    assert get_job(conn_for_client, job_id).state == "done"
+    assert row_of(conn_for_client, pattern_id)["cover_image_id"] == image_id
