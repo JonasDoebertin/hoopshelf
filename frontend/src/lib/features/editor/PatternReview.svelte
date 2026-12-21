@@ -41,6 +41,13 @@
 	afterNavigate(() => {
 		resuming = false;
 	});
+
+	/** A phone may put the page away or close it without any other warning. */
+	function storeBeforeHidden() {
+		if (document.visibilityState === 'hidden' && editor.hasUnsavedChanges) void editor.flush();
+	}
 </script>
+
+<svelte:document onvisibilitychange={storeBeforeHidden} />
 
 <PatternEditor {editor} {categories} />

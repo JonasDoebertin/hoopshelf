@@ -156,6 +156,21 @@ describe('review page', () => {
 		await expect.element(page.getByRole('combobox', { name: 'Category' })).toHaveValue('');
 	});
 
+	it('stores what she typed when the phone puts the page in the background', async () => {
+		await render(Page, pageData(autumnLeaves));
+		await page.getByRole('textbox', { name: 'Notes (your own instructions)' }).fill('Tear-away');
+
+		Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+		try {
+			document.dispatchEvent(new Event('visibilitychange'));
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		} finally {
+			delete (document as { visibilityState?: unknown }).visibilityState;
+		}
+
+		expect(updatePattern.mock.calls).toEqual([[1, { notes: 'Tear-away' }]]);
+	});
+
 	it('asks before it deletes a file', async () => {
 		fileClient.deleteFile.mockResolvedValue({ ...withOakLeaf, designs: [], design_count: 0 });
 		await render(Page, pageData(withOakLeaf));
