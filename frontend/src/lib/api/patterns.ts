@@ -7,6 +7,10 @@ export type PatternDetail = components['schemas']['PatternDetail'];
 export type PatternListQuery = NonNullable<operations['list_patterns']['parameters']['query']>;
 
 export const PATTERN_PAGE_SIZE = 60;
+/** The longest search text the pattern list accepts, in characters. */
+export const SEARCH_TEXT_MAX_LENGTH = 200;
+/** The most tags the pattern list filters by at once. */
+export const TAG_FILTER_MAX_COUNT = 20;
 const NOT_FOUND = 404;
 
 export async function listPatterns(

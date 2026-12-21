@@ -1,4 +1,8 @@
-import type { PatternListQuery } from '#lib/api/patterns.js';
+import {
+	type PatternListQuery,
+	SEARCH_TEXT_MAX_LENGTH,
+	TAG_FILTER_MAX_COUNT
+} from '#lib/api/patterns.js';
 
 export const LIBRARY_SORTS = ['newest', 'oldest', 'title_asc', 'title_desc'] as const;
 const STATUSES = ['to_review', 'saved'] as const;
@@ -42,17 +46,28 @@ function categoryId(value: string | null): number | null {
 	return value && Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-/** Reads only the parameters that change the list, so a load function does not rerun for the view. */
+/** The text cut to the length the pattern list accepts, counted in characters as the API does. */
+function searchText(value: string | null): string {
+	return Array.from((value ?? '').trim())
+		.slice(0, SEARCH_TEXT_MAX_LENGTH)
+		.join('')
+		.trim();
+}
+
+/**
+ * Reads only the parameters that change the list, so a load function does not rerun for the view.
+ * The search text and the tags are cut to what the pattern list accepts.
+ */
 export function parseLibraryFilters(params: ReadableParams): LibraryFilters {
 	const tags = params
 		.getAll('tag')
 		.map((tag) => tag.trim())
 		.filter(Boolean);
 	return {
-		q: (params.get('q') ?? '').trim(),
+		q: searchText(params.get('q')),
 		status: oneOf(STATUSES, params.get('status')),
 		category: categoryId(params.get('category')),
-		tags: [...new Set(tags)],
+		tags: [...new Set(tags)].slice(0, TAG_FILTER_MAX_COUNT),
 		sort: oneOf(LIBRARY_SORTS, params.get('sort')) ?? DEFAULT_LIBRARY_QUERY.sort
 	};
 }

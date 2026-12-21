@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SEARCH_TEXT_MAX_LENGTH, TAG_FILTER_MAX_COUNT } from '#lib/api/patterns.js';
 import {
 	chooseView,
 	DEFAULT_LIBRARY_QUERY,
@@ -35,6 +36,18 @@ describe('parseLibraryQuery', () => {
 		expect(
 			parseLibraryQuery(url('?q=%20%20&status=gone&category=x&sort=random&view=table&tag='))
 		).toEqual(DEFAULT_LIBRARY_QUERY);
+	});
+
+	it('cuts the search text and the tags to what the pattern list accepts', () => {
+		const params = new URLSearchParams({ q: `${'ä'.repeat(199)}😀😀 more` });
+		for (let index = 0; index < 25; index++) params.append('tag', `tag${index}`);
+
+		const query = parseLibraryQuery({ searchParams: params });
+
+		expect(Array.from(query.q)).toHaveLength(SEARCH_TEXT_MAX_LENGTH);
+		expect(query.q.endsWith('ä😀')).toBe(true);
+		expect(query.tags).toHaveLength(TAG_FILTER_MAX_COUNT);
+		expect(query.tags.at(-1)).toBe('tag19');
 	});
 
 	it('keeps each tag once', () => {
