@@ -1,9 +1,14 @@
+import time
+
 import pytest
 
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.taxonomy import set_pattern_tags
+from hoopshelf.search.folding import FOLD_CHUNK_LENGTH
 from hoopshelf.search.index import reindex_pattern
 from hoopshelf.search.query import (
+    SNIPPET_LEAD,
+    SNIPPET_LENGTH,
     SearchMatch,
     SearchQuery,
     build_search_query,
@@ -174,10 +179,73 @@ def test_long_text_is_cut_at_word_boundaries_with_ellipses(conn):
     assert match.text.startswith("…word")
     assert match.text.endswith("…")
     assert "needle" in match.text
-    assert 70 <= len(match.text) <= 100
+    assert 70 <= len(match.text) <= SNIPPET_LENGTH + 2
     assert all(
         word in words or word.strip("…") in [*words, "needle"] for word in match.text.split()
     )
+
+
+def text_before_the_hit(match, hit="needle"):
+    return match.text.removeprefix("…").split(hit)[0]
+
+
+def test_snippet_leads_with_little_context_before_the_hit(conn):
+    words = [f"longerword{number:02d}" for number in range(40)]
+    pattern_id = indexed_notes(conn, " ".join(words[:20] + ["needle"] + words[20:]))
+    match = match_for(conn, pattern_id, "needle")
+    assert text_before_the_hit(match) == "longerword19 "
+
+
+def test_snippet_of_a_text_without_spaces_is_capped(conn):
+    pattern_id = indexed_notes(conn, "x" * 100_000 + "needle" + "y" * 100_000)
+    match = match_for(conn, pattern_id, "needle")
+    assert match.text.startswith("…")
+    assert match.text.endswith("…")
+    assert text_before_the_hit(match) == "x" * SNIPPET_LEAD
+    assert len(match.text) == SNIPPET_LENGTH + 2
+
+
+@pytest.mark.parametrize("offset", [-7, -3, -1, 0, 1])
+def test_hit_across_a_fold_chunk_border_is_located(conn, offset):
+    filler = "Straße " * (3 * FOLD_CHUNK_LENGTH // 7)
+    before = filler[: 2 * FOLD_CHUNK_LENGTH + offset]
+    pattern_id = indexed_notes(conn, f"{before} Nadelöhr ende {filler}")
+    match = match_for(conn, pattern_id, "nadelohr")
+    assert "Nadelöhr ende" in match.text
+
+
+def long_document(words, length):
+    return " ".join(words[number % len(words)] for number in range(length // 5))[:length]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("text", ["nadelohr", "muster nadelohr"])
+def test_match_lines_of_a_page_of_long_documents_take_under_50_ms(conn, text):
+    words = ["Blätter", "Stickdatei", "Größe", "Rahmen", "Garn", "für", "Vlies", "Straße"]
+    half = long_document(words, 15_000)
+    document = f"{half} Nadelöhr {half}"
+    with transaction(conn):
+        pattern_ids = []
+        for number in range(60):
+            pattern_id = add_pattern(conn, title=f"Muster {number}")
+            conn.execute(
+                "INSERT INTO pattern_search (rowid, title, category, tags, design_names, notes,"
+                " design_comments, pdf_text, docx_text) VALUES (?, ?, '', '', '', '', '', ?, '')",
+                (pattern_id, f"Muster {number}", document),
+            )
+            pattern_ids.append(pattern_id)
+    query = build_search_query(text)
+
+    def timed() -> float:
+        started = time.perf_counter()
+        matches = find_matches(conn, query, pattern_ids)
+        elapsed = time.perf_counter() - started
+        assert all(match.field == "pdf" for match in matches.values())
+        return elapsed
+
+    fastest = min(timed() for _ in range(3))
+    print(f"match lines for 60 documents of 30,000 characters ({text!r}): {fastest * 1000:.1f} ms")
+    assert fastest < 0.05
 
 
 def test_hit_at_the_start_of_a_text_has_no_leading_ellipsis(conn):

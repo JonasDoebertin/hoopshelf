@@ -1,12 +1,15 @@
+import re
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from hoopshelf.search.folding import fold_text, normalize_text
+from hoopshelf.search.folding import IncrementalFold, fold_text, normalize_text
 
 MIN_TRIGRAM_LENGTH = 3
-SNIPPET_RADIUS = 40
+SNIPPET_LEAD = 20
+SNIPPET_LENGTH = 80
+_WHITESPACE = re.compile(r"\s")
 
 SearchField = Literal["design", "tag", "category", "notes", "design_comment", "pdf", "docx"]
 
@@ -90,67 +93,59 @@ def find_matches(
     conn: sqlite3.Connection, query: SearchQuery, pattern_ids: Sequence[int]
 ) -> dict[int, SearchMatch | None]:
     terms = [fold_text(term) for term in query.terms]
-    return {pattern_id: _find_match(conn, terms, pattern_id) for pattern_id in pattern_ids}
+    placeholders = ", ".join("?" * len(pattern_ids))
+    rows = {
+        row["rowid"]: row
+        for row in conn.execute(
+            f"SELECT rowid, * FROM pattern_search WHERE rowid IN ({placeholders})", pattern_ids
+        )
+    }
+    return {pattern_id: _find_match(rows.get(pattern_id), terms) for pattern_id in pattern_ids}
 
 
-def _find_match(conn: sqlite3.Connection, terms: list[str], pattern_id: int) -> SearchMatch | None:
-    row = conn.execute("SELECT * FROM pattern_search WHERE rowid = ?", (pattern_id,)).fetchone()
+def _find_match(row: sqlite3.Row | None, terms: list[str]) -> SearchMatch | None:
     if row is None:
         return None
-    folded_title = fold_text(row["title"])
+    folded_title = fold_text(row["title"] or "")
     if all(term in folded_title for term in terms):
         return None
-    fields = [*_NAME_COLUMNS, *_TEXT_COLUMNS]
-    for requires_every_term in (True, False):
-        for column, search_field in fields:
-            text = row[column]
-            if requires_every_term and not _contains_every(text, terms):
-                continue
-            hit = _hit_in(text, terms, search_field in _NAME_SEARCH_FIELDS)
-            if hit is not None:
-                return SearchMatch(search_field, hit)
+    columns = [
+        (IncrementalFold(row[column] or ""), search_field)
+        for column, search_field in (*_NAME_COLUMNS, *_TEXT_COLUMNS)
+    ]
+    for holds in (all, any):
+        for folded, search_field in columns:
+            if holds(folded.find(term) is not None for term in terms):
+                return SearchMatch(search_field, _match_text(folded, search_field, terms))
     return None
 
 
-def _hit_in(text: str, terms: list[str], is_name_list: bool) -> str | None:
-    if not is_name_list:
-        return _snippet(text, terms)
-    best_line, best_count = None, 0
-    for line in text.split("\n"):
-        folded = fold_text(line)
-        count = sum(term in folded for term in terms)
-        if count > best_count:
-            best_line, best_count = line, count
-    return best_line
+def _match_text(folded: IncrementalFold, search_field: SearchField, terms: list[str]) -> str:
+    if search_field in _NAME_SEARCH_FIELDS:
+        return _line_with_most_terms(folded.text, terms)
+    position, term = min(
+        (position, term) for term in terms if (position := folded.find(term)) is not None
+    )
+    return _snippet(folded.text, *folded.original_span(position, len(term)))
 
 
-def _contains_every(text: str, terms: list[str]) -> bool:
-    folded = fold_text(text)
-    return all(term in folded for term in terms)
+def _line_with_most_terms(text: str, terms: list[str]) -> str:
+    lines = text.split("\n")
+    counts = [sum(term in fold_text(line) for term in terms) for line in lines]
+    return lines[counts.index(max(counts))]
 
 
-def _snippet(text: str, terms: list[str]) -> str | None:
-    flat = " ".join(text.split())
-    folded, origins = _fold_with_origins(flat)
-    hits = [(folded.find(term), term) for term in terms if term in folded]
-    if not hits:
-        return None
-    position, term = min(hits)
-    hit_start = origins[position]
-    hit_end = origins[position + len(term) - 1] + 1
-    start = flat.rfind(" ", 0, max(hit_start - SNIPPET_RADIUS, 0) + 1) + 1
-    end = flat.find(" ", hit_end + SNIPPET_RADIUS)
-    end = len(flat) if end == -1 else end
-    prefix = "…" if start > 0 else ""
-    suffix = "…" if end < len(flat) else ""
-    return f"{prefix}{flat[start:end]}{suffix}"
-
-
-def _fold_with_origins(text: str) -> tuple[str, list[int]]:
-    folded: list[str] = []
-    origins: list[int] = []
-    for index, char in enumerate(text):
-        piece = fold_text(char)
-        folded.append(piece)
-        origins.extend([index] * len(piece))
-    return "".join(folded), origins
+def _snippet(text: str, hit_start: int, hit_end: int) -> str:
+    """At most SNIPPET_LEAD characters before the hit and SNIPPET_LENGTH in all, cut at the
+    nearest word boundary inside those limits, else in the middle of the word."""
+    start = max(hit_start - SNIPPET_LEAD, 0)
+    if start > 0 and (space := _WHITESPACE.search(text, start - 1, hit_start)):
+        start = space.end()
+    end = max(start + SNIPPET_LENGTH, hit_end)
+    if end < len(text) and not text[end].isspace():
+        spaces = list(_WHITESPACE.finditer(text, hit_end, end))
+        end = spaces[-1].start() if spaces else end
+    end = min(end, len(text))
+    prefix = "…" if text[:start].strip() else ""
+    suffix = "…" if text[end:].strip() else ""
+    return f"{prefix}{' '.join(text[start:end].split())}{suffix}"
