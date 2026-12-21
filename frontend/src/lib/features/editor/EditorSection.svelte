@@ -29,6 +29,7 @@
 		gap: 20px;
 		min-width: 0;
 		padding: 24px;
+		border: 1px solid var(--border);
 		border-radius: 20px;
 		background: var(--surface);
 	}

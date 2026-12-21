@@ -268,6 +268,14 @@
 	}
 
 	@media (min-width: 640px) and (max-width: 1199px) {
+		.columns {
+			grid-template-areas:
+				'side'
+				'details'
+				'designs'
+				'files';
+		}
+
 		.discard-label {
 			position: absolute;
 			width: 1px;
