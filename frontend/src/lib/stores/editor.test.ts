@@ -203,6 +203,24 @@ describe('editor store', () => {
 		]);
 	});
 
+	it('does not send a field again while its request is still on the way', async () => {
+		const answer = deferred<PatternDetail>();
+		const client = fakeClient({ updatePattern: vi.fn(() => answer.promise) });
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.focusField('notes');
+		editor.setNotes('Linen');
+		const blurred = editor.blurField('notes');
+		await Promise.resolve();
+		const flushed = editor.flush();
+		answer.reject(busy);
+
+		expect(await flushed).toBe(false);
+		await blurred;
+		expect(client.updatePattern).toHaveBeenCalledOnce();
+		expect(toasts.items).toHaveLength(1);
+	});
+
 	it('shows a cleared category before the answer arrives', async () => {
 		const answer = deferred<PatternDetail>();
 		const client = fakeClient({ updatePattern: vi.fn(() => answer.promise) });

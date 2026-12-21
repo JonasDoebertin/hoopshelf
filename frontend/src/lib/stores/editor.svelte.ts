@@ -80,6 +80,7 @@ export class Editor {
 	#focused = new SvelteSet<Field>();
 	#timers = new SvelteMap<Field, ReturnType<typeof setTimeout>>();
 	#queuedFields = new SvelteSet<Field>();
+	#sendingFields = new SvelteSet<Field>();
 	#queue: Promise<void> = Promise.resolve();
 	#failures = 0;
 	#flushing = 0;
@@ -278,7 +279,9 @@ export class Editor {
 		return (Object.keys(this.#drafts) as Field[]).filter(
 			(field) =>
 				this.#timers.has(field) ||
-				(!this.#queuedFields.has(field) && !this.#isStored(field, this.#drafts[field]))
+				(!this.#queuedFields.has(field) &&
+					!this.#sendingFields.has(field) &&
+					!this.#isStored(field, this.#drafts[field]))
 		);
 	}
 
@@ -295,9 +298,14 @@ export class Editor {
 			this.#queuedFields.delete(field);
 			const value = this.#drafts[field];
 			if (value === undefined) return;
-			if (!this.#isStored(field, value)) {
-				this.#accept(await this.#request(field, value));
-				this.#accepted[field] = value;
+			this.#sendingFields.add(field);
+			try {
+				if (!this.#isStored(field, value)) {
+					this.#accept(await this.#request(field, value));
+					this.#accepted[field] = value;
+				}
+			} finally {
+				this.#sendingFields.delete(field);
 			}
 			this.#dropDraft(field, value);
 		});
