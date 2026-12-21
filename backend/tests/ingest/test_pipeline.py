@@ -256,6 +256,49 @@ def test_rejected_archive_leaves_nothing(paths, conn, tmp_path):
     assert list(paths.incoming_dir.iterdir()) == []
 
 
+def test_unexpected_error_before_the_pattern_exists_leaves_nothing(
+    paths, conn, tmp_path, monkeypatch
+):
+    def fail(files):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(pipeline, "classify_unpacked", fail)
+
+    job = ingest(paths, conn, autumn_leaves_zip(tmp_path / "Herbstblaetter_2026.zip"))
+
+    assert job.state == "failed"
+    assert job.error["code"] == "internal_error"
+    assert pattern_count(conn) == 0
+    assert list(paths.incoming_dir.iterdir()) == []
+
+
+def test_job_abandoned_while_unpacking_stops_and_leaves_nothing(paths, conn, tmp_path, monkeypatch):
+    job = stage_upload(paths, conn, autumn_leaves_zip(tmp_path / "Herbstblaetter_2026.zip"))
+    unpack = pipeline.unpack_zip
+    checks = []
+
+    def time_out_after_the_first_entry(zip_path, target_dir, limits, checkpoint):
+        def check() -> None:
+            checks.append(1)
+            if len(checks) == 2:
+                with transaction(conn):
+                    fail_job(conn, job.id, "timed_out")
+            checkpoint()
+
+        return unpack(zip_path, target_dir, limits, checkpoint=check)
+
+    monkeypatch.setattr(pipeline, "unpack_zip", time_out_after_the_first_entry)
+    with transaction(conn):
+        claimed = claim_next_job(conn)
+
+    with pytest.raises(JobAbandoned):
+        make_handler(paths)(conn, claimed)
+
+    assert len(checks) == 2
+    assert pattern_count(conn) == 0
+    assert list(paths.incoming_dir.iterdir()) == []
+
+
 def test_restart_before_the_pattern_exists(paths, conn, tmp_path):
     job = stage_upload(paths, conn, autumn_leaves_zip(tmp_path / "Herbstblaetter_2026.zip"))
     with transaction(conn):

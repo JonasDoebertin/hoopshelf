@@ -27,7 +27,6 @@ from hoopshelf.db.patterns import (
 )
 from hoopshelf.ingest.documents import DocumentText, read_document
 from hoopshelf.ingest.duplicates import MatchingFile, find_matching_files
-from hoopshelf.ingest.errors import IngestError
 from hoopshelf.ingest.grouping import DesignGroup, group_designs
 from hoopshelf.ingest.library import (
     finalize_pattern_folder,
@@ -125,11 +124,11 @@ class _IngestRun:
         shutil.rmtree(self._unpack_dir, ignore_errors=True)
         try:
             content = self._read_upload()
-        except IngestError:
+            with self._writing():
+                pattern_id, folder_name = self._insert_rows(content)
+        except Exception:
             self._remove_staged_upload()
             raise
-        with self._writing():
-            pattern_id, folder_name = self._insert_rows(content)
         finalize_pattern_folder(self._paths, self._job.id, folder_name, self._zip_name)
         return pattern_id
 
@@ -139,7 +138,10 @@ class _IngestRun:
 
     def _read_upload(self) -> _Content:
         unpacked = unpack_zip(
-            self._paths.incoming_zip(self._job.id), self._unpack_dir, self._limits
+            self._paths.incoming_zip(self._job.id),
+            self._unpack_dir,
+            self._limits,
+            checkpoint=lambda: ensure_running(self._conn, self._job.id),
         )
         with self._writing():
             self._set_step("unpacking", "done", {"file_count": len(unpacked.files)})
