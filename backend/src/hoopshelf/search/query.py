@@ -55,9 +55,13 @@ _ALL_COLUMNS_FOLDED = (
 )
 
 
+def _words(text: str) -> list[str]:
+    """The runs of letters and digits, so `HB_eiche_100` gives `HB`, `eiche` and `100`."""
+    return "".join(c if c.isalnum() else " " for c in text).split()
+
+
 def build_search_query(text: str) -> SearchQuery | None:
-    words = ["".join(c for c in word if c.isalnum()) for word in text.split()]
-    words = [word for word in words if word]
+    words = _words(text)
     if not words:
         return None
     long_words = [word for word in words if len(word) >= MIN_TRIGRAM_LENGTH]
@@ -111,17 +115,18 @@ def _find_match(conn: sqlite3.Connection, terms: list[str], pattern_id: int) -> 
 def _hit_in(text: str, terms: list[str], is_name_list: bool) -> str | None:
     if not is_name_list:
         return _snippet(text, terms)
-    return next((line for line in text.split("\n") if _contains_any(line, terms)), None)
+    best_line, best_count = None, 0
+    for line in text.split("\n"):
+        folded = fold_text(line)
+        count = sum(term in folded for term in terms)
+        if count > best_count:
+            best_line, best_count = line, count
+    return best_line
 
 
 def _contains_every(text: str, terms: list[str]) -> bool:
     folded = fold_text(text)
     return all(term in folded for term in terms)
-
-
-def _contains_any(text: str, terms: list[str]) -> bool:
-    folded = fold_text(text)
-    return any(term in folded for term in terms)
 
 
 def _snippet(text: str, terms: list[str]) -> str | None:

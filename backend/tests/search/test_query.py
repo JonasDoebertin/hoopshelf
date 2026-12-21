@@ -21,6 +21,10 @@ from tests.builders.rows import add_design, add_pattern
         ('"oak" OR x*', SearchQuery('"oak"', ("OR", "x"))),
         ("10x10", SearchQuery('"10x10"', ())),
         ("ab", SearchQuery(None, ("ab",))),
+        ("HB_eiche_100", SearchQuery('"eiche" AND "100"', ("HB",))),
+        ("oak-leaf", SearchQuery('"oak" AND "leaf"', ())),
+        ("T-Shirt", SearchQuery('"Shirt"', ("T",))),
+        ("A&B", SearchQuery(None, ("A", "B"))),
         ('"*', None),
         ("", None),
     ],
@@ -29,9 +33,9 @@ def test_build_search_query(text, expected):
     assert build_search_query(text) == expected
 
 
-def test_fts_syntax_in_the_input_is_stripped():
-    assert build_search_query("title:foo") == SearchQuery('"titlefoo"', ())
-    assert build_search_query("NEAR(a b)") == SearchQuery('"NEARa"', ("b",))
+def test_fts_syntax_in_the_input_splits_words():
+    assert build_search_query("title:foo") == SearchQuery('"title" AND "foo"', ())
+    assert build_search_query("NEAR(a b)") == SearchQuery('"NEAR"', ("a", "b"))
 
 
 @pytest.fixture
@@ -77,6 +81,16 @@ def test_terms_match_inside_title_words_ignoring_case_and_diacritics(
 @pytest.mark.parametrize("text", ["ich", "EICHE"])
 def test_terms_match_inside_design_names(conn_for_client, pattern_id, text):
     assert match_for(conn_for_client, pattern_id, text) == SearchMatch("design", "HB_eiche_100")
+
+
+def test_name_line_holding_the_most_terms_wins(conn):
+    with transaction(conn):
+        pattern_id = add_pattern(conn, title="Leaves")
+        for name in ("HB_ahorn_100", "HB_eiche_100", "HB_eiche_130"):
+            add_design(conn, pattern_id, name)
+        reindex_pattern(conn, pattern_id)
+
+    assert match_for(conn, pattern_id, "HB_eiche_100") == SearchMatch("design", "HB_eiche_100")
 
 
 def test_short_term_finds_a_design_name(conn_for_client, pattern_id):

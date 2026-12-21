@@ -28,6 +28,14 @@ def test_search_finds_the_gnome_in_the_docx(client, seeded_library):
     assert body["items"][0]["match"]["field"] == "docx"
 
 
+@pytest.mark.parametrize("text", ["HB_eiche", "HB_eiche_100"])
+def test_design_name_typed_with_its_punctuation_finds_the_pattern(client, seeded_library, text):
+    body = listing(client, f"q={text}")
+
+    assert seeded_library["autumn_leaves"] in ids_of(body)
+    assert all("eiche" in item["match"]["text"].casefold() for item in body["items"])
+
+
 def test_search_matches_inside_words_without_regard_to_diacritics(client, seeded_library):
     assert listing(client, "q=blatter")["total"] == 1
 
