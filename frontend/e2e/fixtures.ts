@@ -126,11 +126,11 @@ export const test = base.extend<Fixtures>({
 	},
 	setPreferredFormat: async ({ request }, use) => {
 		await use(async (format) => {
-			const response = await request.post('/api/testing/settings', {
+			const response = await request.patch('/api/settings', {
 				headers: REQUEST_HEADERS,
 				data: { preferred_format: format }
 			});
-			expect(response.status(), await response.text()).toBe(204);
+			expect(response.status(), await response.text()).toBe(200);
 		});
 	},
 	seedLibrary: async ({ request, sampleZip }, use) => {

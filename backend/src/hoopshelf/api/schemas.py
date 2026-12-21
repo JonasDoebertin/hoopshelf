@@ -17,6 +17,32 @@ class SessionOut(BaseModel):
     version: str
 
 
+class PreferredFormatChoice(BaseModel):
+    code: str
+    machines: str
+
+
+class PasswordStatus(BaseModel):
+    set: bool
+    locked_by_env: bool
+
+
+class AiSettingsOut(BaseModel):
+    enabled: bool
+    endpoint_url: str | None
+    api_key_set: bool
+    api_key_last4: str | None
+    extra_params: dict[str, Any] | None
+
+
+class SettingsOut(BaseModel):
+    preferred_format: str
+    preferred_format_choices: list[PreferredFormatChoice]
+    language: str
+    password: PasswordStatus
+    ai: AiSettingsOut
+
+
 class LibrarySummary(BaseModel):
     pattern_count: int
     design_count: int

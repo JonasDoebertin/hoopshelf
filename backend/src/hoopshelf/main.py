@@ -16,6 +16,7 @@ from hoopshelf.api import (
     library,
     patterns,
     session,
+    settings,
     taxonomy,
     testing,
     uploads,
@@ -50,6 +51,7 @@ API_ROUTERS = [
     images.router,
     uploads.router,
     taxonomy.router,
+    settings.router,
 ]
 FINISHED_JOB_RETENTION = timedelta(days=7)
 

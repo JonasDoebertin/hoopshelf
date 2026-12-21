@@ -7,7 +7,7 @@ from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
@@ -16,7 +16,6 @@ from hoopshelf.db.jobs import list_active_jobs
 from hoopshelf.db.patterns import insert_pattern
 from hoopshelf.paths import INTERNAL_DIR_NAME, Paths
 from hoopshelf.search.index import reindex_pattern
-from hoopshelf.settings.store import PREFERRED_FORMAT_CODES, save_settings
 
 router = APIRouter(prefix="/api/testing")
 
@@ -73,27 +72,6 @@ def add_bare_patterns(
             )
             conn.execute("UPDATE patterns SET status = 'saved' WHERE id = ?", (pattern_id,))
             reindex_pattern(conn, pattern_id)
-    return Response(status_code=204)
-
-
-class TestingSettings(BaseModel):
-    preferred_format: str
-
-    @field_validator("preferred_format")
-    @classmethod
-    def known_format(cls, code: str) -> str:
-        if code not in PREFERRED_FORMAT_CODES:
-            raise ValueError(f"Unsupported preferred format: {code}")
-        return code
-
-
-@router.post("/settings", status_code=204, include_in_schema=False)
-def change_settings(
-    body: TestingSettings, conn: Annotated[sqlite3.Connection, Depends(get_db)]
-) -> Response:
-    """Lets a test start from a library with the preferred format it needs."""
-    with transaction(conn):
-        save_settings(conn, body.model_dump())
     return Response(status_code=204)
 
 
