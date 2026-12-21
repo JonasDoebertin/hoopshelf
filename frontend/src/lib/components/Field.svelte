@@ -116,7 +116,7 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		height: 44px;
+		height: var(--field-height, 44px);
 		padding: 0 12px 0 14px;
 		border: 1px solid var(--border-strong);
 		border-radius: 10px;
@@ -140,6 +140,10 @@
 
 	.box.invalid {
 		border-color: var(--danger);
+	}
+
+	.box.invalid:focus-within {
+		box-shadow: inset 0 0 0 1px var(--danger);
 	}
 
 	input {
@@ -174,7 +178,7 @@
 		align-items: center;
 		justify-content: center;
 		width: 42px;
-		height: 42px;
+		height: calc(var(--field-height, 44px) - 2px);
 		margin-right: -12px;
 		padding: 0;
 		border: 0;

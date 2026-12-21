@@ -1,6 +1,6 @@
 <script lang="ts">
 	import '../app.css';
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -29,6 +29,7 @@
 			page.route.id === '/settings/[[section=settingsSection]]' &&
 			Boolean(page.params.section)
 	);
+	const onSignInPage = $derived(page.route.id === '/sign-in');
 	const withPhoneHeader = $derived(!onPatternPage && !onSettingsSection);
 	const withTabBar = $derived(!onPatternPage);
 
@@ -41,8 +42,8 @@
 		}
 	);
 
-	onMount(() => {
-		void upload.resume();
+	$effect(() => {
+		if (!onSignInPage) untrack(() => void upload.resume());
 	});
 </script>
 
@@ -50,25 +51,29 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-<div class="app" class:with-tab-bar={withTabBar}>
-	<TopBar toReviewCount={data.summary?.to_review_count ?? 0} onupload={startUpload}>
-		{#snippet search()}
-			<LibrarySearchField placeholder={t('search.placeholder')} />
-		{/snippet}
-	</TopBar>
-	{#if withPhoneHeader}
-		<PhoneHeader onsearch={() => void librarySearch.requestFocus()} />
+{#if onSignInPage}
+	{@render children()}
+{:else}
+	<div class="app" class:with-tab-bar={withTabBar}>
+		<TopBar toReviewCount={data.summary?.to_review_count ?? 0} onupload={startUpload}>
+			{#snippet search()}
+				<LibrarySearchField placeholder={t('search.placeholder')} />
+			{/snippet}
+		</TopBar>
+		{#if withPhoneHeader}
+			<PhoneHeader onsearch={() => void librarySearch.requestFocus()} />
+		{/if}
+		<main>
+			{@render children()}
+		</main>
+		{#if withTabBar}
+			<PhoneTabBar />
+		{/if}
+	</div>
+	{#if tabletOrLaptop.current}
+		<UploadCorner />
+		<WindowDropTarget onfiles={startUpload} />
 	{/if}
-	<main>
-		{@render children()}
-	</main>
-	{#if withTabBar}
-		<PhoneTabBar />
-	{/if}
-</div>
-{#if tabletOrLaptop.current}
-	<UploadCorner />
-	<WindowDropTarget onfiles={startUpload} />
 {/if}
 <ToastRegion />
 

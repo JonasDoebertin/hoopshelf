@@ -4,17 +4,22 @@ import { api, REQUEST_HEADER_NAME, REQUEST_HEADER_VALUE } from './client';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }));
 
-function stubFetch(status: number) {
-	const fetchStub = vi.fn<(request: Request) => Promise<Response>>(() =>
-		Promise.resolve(Response.json({}, { status }))
-	);
+function errorAnswer(status: number, code: string) {
+	return Response.json({ error: { code, params: {} } }, { status });
+}
+
+function stubFetch(answer: () => Response) {
+	const fetchStub = vi.fn<(request: Request) => Promise<Response>>(() => Promise.resolve(answer()));
 	vi.stubGlobal('fetch', fetchStub);
 	return fetchStub;
 }
 
+const signInRequired = () => errorAnswer(401, 'sign_in_required');
+
 describe('api middleware', () => {
 	beforeEach(() => {
-		vi.mocked(goto).mockClear();
+		vi.mocked(goto).mockReset();
+		vi.mocked(goto).mockResolvedValue(undefined);
 	});
 
 	afterEach(() => {
@@ -23,7 +28,7 @@ describe('api middleware', () => {
 	});
 
 	it('adds the request header to every request', async () => {
-		const fetchStub = stubFetch(200);
+		const fetchStub = stubFetch(() => Response.json({}));
 		await api.GET('/api/session');
 		await api.GET('/api/health');
 
@@ -33,15 +38,45 @@ describe('api middleware', () => {
 		}
 	});
 
-	it('sends the browser to the sign-in page on a 401', async () => {
-		stubFetch(401);
-		await api.GET('/api/session');
+	it('sends the browser to the sign-in page with the page she was on', async () => {
+		history.replaceState(null, '', '/patterns/1/review');
+		stubFetch(signInRequired);
+		await api.GET('/api/library/summary');
 
-		expect(goto).toHaveBeenCalledWith('/sign-in');
+		expect(goto).toHaveBeenCalledExactlyOnceWith('/sign-in?next=/patterns/1/review', {
+			replaceState: true,
+			invalidateAll: true
+		});
+	});
+
+	it('redirects once while several requests are turned away', async () => {
+		let finishNavigation!: () => void;
+		vi.mocked(goto).mockReturnValue(new Promise((settled) => (finishNavigation = settled)));
+		stubFetch(signInRequired);
+		await Promise.all([api.GET('/api/library/summary'), api.GET('/api/patterns')]);
+		finishNavigation();
+
+		expect(goto).toHaveBeenCalledTimes(1);
+	});
+
+	it('redirects again after an earlier redirect finished', async () => {
+		stubFetch(signInRequired);
+		await api.GET('/api/library/summary');
+		await new Promise((settled) => setTimeout(settled));
+		await api.GET('/api/library/summary');
+
+		expect(goto).toHaveBeenCalledTimes(2);
+	});
+
+	it('leaves a wrong password to the sign-in form', async () => {
+		stubFetch(() => errorAnswer(401, 'wrong_password'));
+		await api.POST('/api/session', { body: { password: 'nope' } });
+
+		expect(goto).not.toHaveBeenCalled();
 	});
 
 	it('does not redirect on other errors', async () => {
-		stubFetch(500);
+		stubFetch(() => errorAnswer(500, 'internal_error'));
 		await api.GET('/api/session');
 
 		expect(goto).not.toHaveBeenCalled();
@@ -49,8 +84,8 @@ describe('api middleware', () => {
 
 	it.each(['/sign-in', '/sign-in/'])('does not redirect when already on %s', async (path) => {
 		history.replaceState(null, '', path);
-		stubFetch(401);
-		await api.GET('/api/session');
+		stubFetch(signInRequired);
+		await api.GET('/api/library/summary');
 
 		expect(goto).not.toHaveBeenCalled();
 	});

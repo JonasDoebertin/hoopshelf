@@ -13,8 +13,25 @@ function backendFetch(
 	);
 }
 
-function runLoad(fetch: ReturnType<typeof backendFetch>, depends = vi.fn()) {
-	return load({ fetch, depends } as unknown as Parameters<typeof load>[0]);
+function runLoad(
+	fetch: ReturnType<typeof backendFetch>,
+	depends = vi.fn(),
+	url = new URL('http://hoopshelf.test/')
+) {
+	const untrack = <T>(read: () => T) => read();
+	return load({ fetch, depends, url, untrack } as unknown as Parameters<typeof load>[0]);
+}
+
+function sessionAnswer(changes: { password_required: boolean; signed_in: boolean }) {
+	return () =>
+		Promise.resolve(
+			Response.json({
+				language: 'en',
+				version: '1.0.0',
+				password_source: changes.password_required ? 'env' : null,
+				...changes
+			})
+		);
 }
 
 describe('root load', () => {
@@ -71,5 +88,34 @@ describe('root load', () => {
 
 		expect(data).toEqual({ summary: null });
 		expect(currentLocale()).toBe('de');
+	});
+
+	it('sends a browser that must sign in to the sign-in page, remembering the page', async () => {
+		const fetch = backendFetch(sessionAnswer({ password_required: true, signed_in: false }));
+
+		const answer = runLoad(fetch, vi.fn(), new URL('http://hoopshelf.test/patterns/1/review?x=1'));
+
+		await expect(answer).rejects.toMatchObject({
+			status: 307,
+			location: '/sign-in?next=/patterns/1/review%3Fx%3D1'
+		});
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it('shows the sign-in page without asking for the library', async () => {
+		const fetch = backendFetch(sessionAnswer({ password_required: true, signed_in: false }));
+
+		const data = await runLoad(fetch, vi.fn(), new URL('http://hoopshelf.test/sign-in?next=/'));
+
+		expect(data).toEqual({ summary: null });
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it('loads the library for a signed-in browser', async () => {
+		const fetch = backendFetch(sessionAnswer({ password_required: true, signed_in: true }));
+
+		const data = await runLoad(fetch);
+
+		expect(data).toEqual({ summary });
 	});
 });

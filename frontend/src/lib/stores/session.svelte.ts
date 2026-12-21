@@ -11,6 +11,11 @@ class Session {
 	/** Counts language choices, so an answer that predates the latest one cannot undo it. */
 	#languageChoices = 0;
 
+	/** A password is active and this browser has not signed in. */
+	get mustSignIn(): boolean {
+		return Boolean(this.data?.password_required && !this.data.signed_in);
+	}
+
 	async load(fetch?: typeof globalThis.fetch): Promise<void> {
 		const choicesBefore = this.#languageChoices;
 		const { data } = await api.GET('/api/session', { fetch });
