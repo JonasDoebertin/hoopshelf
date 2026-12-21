@@ -3,19 +3,25 @@ import json
 import re
 import sys
 import tempfile
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import asdict
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
-from hoopshelf.ingest.classify import classify_file
 from hoopshelf.ingest.documents import read_document
 from hoopshelf.ingest.errors import IngestError
 from hoopshelf.ingest.grouping import EmbroideryFile, group_designs
 from hoopshelf.ingest.needs_look import assess_designs
-from hoopshelf.ingest.titles import TitleSuggestion, pdfs_in_title_order, suggest_title
-from hoopshelf.ingest.unpack import UnpackedFile, unpack_zip
+from hoopshelf.ingest.reading import (
+    ClassifiedFile,
+    classify_unpacked,
+    embroidery_files,
+    instruction_paths,
+    read_design,
+    suggest_title_from_files,
+)
+from hoopshelf.ingest.unpack import unpack_zip
 from hoopshelf.ingest.zipnames import numbered_component, sanitize_component
-from hoopshelf.previews.embroidery import choose_preview_source, describe, render_stitch_preview
+from hoopshelf.previews.embroidery import render_stitch_preview
 
 _PATH_SEPARATORS = re.compile(r"[/\\]")
 
@@ -69,39 +75,40 @@ def _analyze(
     zip_path: Path, files_root: Path, previews_dir: Path | None, preferred_format: str
 ) -> dict:
     result = unpack_zip(zip_path, files_root)
-    classified = [(file, *classify_file(file.stored_path.name)) for file in result.files]
-    embroidery_files = [
-        EmbroideryFile(file.stored_path, file_format, file.original_path)
-        for file, kind, file_format in classified
-        if kind == "embroidery" and file_format is not None
-    ]
-    instruction_paths = [file.stored_path for file, kind, _ in classified if kind == "instruction"]
+    classified = classify_unpacked(result.files)
+    title = suggest_title_from_files(
+        zip_path.name,
+        instruction_paths(classified),
+        lambda path: _pdf_heading(files_root / path),
+    )
     return {
-        "files": [_file_entry(file, kind, file_format) for file, kind, file_format in classified],
+        "files": [_file_entry(file) for file in classified],
         "skipped_system_files": result.skipped_system_files,
-        "designs": _design_entries(embroidery_files, files_root, previews_dir, preferred_format),
-        "title": asdict(_suggest_title(zip_path, files_root, instruction_paths)),
+        "designs": _design_entries(
+            embroidery_files(classified), files_root, previews_dir, preferred_format
+        ),
+        "title": asdict(title),
     }
 
 
-def _file_entry(file: UnpackedFile, kind: str, file_format: str | None) -> dict:
+def _file_entry(file: ClassifiedFile) -> dict:
     return {
-        "original_path": file.original_path,
-        "stored_path": file.stored_path.as_posix(),
-        "kind": kind,
-        "format": file_format,
-        "size_bytes": file.size_bytes,
-        "sha256": file.sha256,
+        "original_path": file.unpacked.original_path,
+        "stored_path": file.unpacked.stored_path.as_posix(),
+        "kind": file.kind,
+        "format": file.format,
+        "size_bytes": file.unpacked.size_bytes,
+        "sha256": file.unpacked.sha256,
     }
 
 
 def _design_entries(
-    embroidery_files: list[EmbroideryFile],
+    files: list[EmbroideryFile],
     files_root: Path,
     previews_dir: Path | None,
     preferred_format: str,
 ) -> list[dict]:
-    designs = group_designs(embroidery_files)
+    designs = group_designs(files)
     assessments = assess_designs(
         {
             index: (design.name, [file.format for file in design.files])
@@ -112,10 +119,10 @@ def _design_entries(
     entries = []
     for index, design in enumerate(designs):
         assessment = assessments[index]
-        source = choose_preview_source(design.files, files_root, preferred_format)
-        info = describe(source[1]) if source else None
-        if source and previews_dir is not None:
-            render_stitch_preview(source[1], previews_dir / preview_names[index])
+        reading = read_design(design, files_root, preferred_format)
+        info = reading.info
+        if reading.pattern is not None and previews_dir is not None:
+            render_stitch_preview(reading.pattern, previews_dir / preview_names[index])
         entries.append(
             {
                 "name": design.name,
@@ -127,7 +134,9 @@ def _design_entries(
                     if assessment.likely_match is not None
                     else None
                 ),
-                "preview_source": source[0].stored_path.as_posix() if source else None,
+                "preview_source": (
+                    reading.source.stored_path.as_posix() if reading.source else None
+                ),
                 "width_mm": info.width_mm if info else None,
                 "height_mm": info.height_mm if info else None,
                 "stitch_count": info.stitch_count if info else None,
@@ -151,20 +160,9 @@ def _preview_names(design_names: Iterable[str]) -> list[str]:
     return names
 
 
-def _suggest_title(
-    zip_path: Path, files_root: Path, instruction_paths: list[PurePosixPath]
-) -> TitleSuggestion:
-    pdf_paths = pdfs_in_title_order(instruction_paths)
-    return suggest_title(zip_path.name, _pdf_headings(files_root, pdf_paths))
-
-
-def _pdf_headings(files_root: Path, pdf_paths: list[PurePosixPath]) -> Iterator[str | None]:
-    for path in pdf_paths:
-        document = read_document(files_root / path)
-        heading = document.heading if document else None
-        yield heading
-        if heading:
-            return
+def _pdf_heading(path: Path) -> str | None:
+    document = read_document(path)
+    return document.heading if document else None
 
 
 def _print_json(payload: dict) -> None:

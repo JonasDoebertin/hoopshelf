@@ -116,7 +116,7 @@ Versions and APIs were checked on 2026-12-20 with Context7 and the package regis
 - **D-08 `/library` layout (builder point).** One folder per pattern, named `<title> (<id>)`, directly under `/library`. Inside: `original/<uploaded name>.zip` and `files/` with the unpacked tree exactly as in the ZIP (nested ZIPs become folders). Work in progress lives in `/library/.hoopshelf/incoming/`. Corrections such as moving a file to another design change only the database, so the tree stays what the shop delivered.
 - **D-09 `/data` layout.** `hoopshelf.db` and `previews/<pattern_id>/image-<image_id>-thumb.webp` (longest side 480 px) and `-full.webp` (1600 px). Photos from the ZIP and stitch previews are both rows in `images` and both get these two derivatives.
 - **D-10 Original ZIP.** Moved into `original/` once, set to mode `0444`, opened read-only ever after. Tests compare its SHA-256 before and after every kind of correction.
-- **D-11 Folder name follows the title.** When the title changes, the folder is renamed with one `os.rename`. The `(<id>)` suffix keeps names unique and lets startup reconciliation find a folder again if a crash fell between rename and commit. Characters `/ \ : * ? " < > |` and control characters become spaces, the title part is cut at 80 characters, an empty result becomes `Pattern`.
+- **D-11 Folder name follows the title.** When the title changes, the folder is renamed with one `os.rename`. The `(<id>)` suffix keeps names unique and lets startup reconciliation find a folder again if a crash fell between rename and commit. Characters `/ \ : * ? " < > |` and control characters become spaces, the title part is cut at 80 characters, an empty result becomes `Pattern`. The title part is also cut so that the whole folder name, suffix included, stays within 200 UTF-8 bytes. The cut never splits a character.
 
 ### Ingest
 
@@ -1626,7 +1626,7 @@ def reconcile_folders(paths: Paths, conn: sqlite3.Connection) -> None: ...
 ```
 
 - `finalize_pattern_folder` moves `incoming/<job_id>.zip` to `<folder>/original/<zip_name>` (mode `0444`) and `incoming/<job_id>/` to `<folder>/files/`. Each move is skipped when its target exists and its source is gone, so a second call after a crash completes the work.
-- `reconcile_folders` runs at startup: a pattern whose `folder_name` is missing on disk is matched to the folder that ends in ` (<id>)` and its row is updated; entries in `incoming/` that belong to no queued or running job are removed.
+- `reconcile_folders` runs at startup: a pattern whose `folder_name` is missing on disk is matched to the folder that ends in ` (<id>)` and its row is updated. Staging of a job whose pattern exists is finalized into the pattern folder, not removed. If that move fails, the staging stays for the next start. Other entries in `incoming/` that belong to no queued or running job are removed.
 
 - [ ] **Step 1: Write failing tests.**
 
@@ -1849,7 +1849,7 @@ def test_sort_formats_puts_preferred_first_then_tile_order():
 **Files:**
 - Create: `frontend/src/lib/api/upload.ts`, `frontend/src/lib/stores/upload.svelte.ts`
 - Create in `frontend/src/lib/components/`: `Dropzone.svelte`, `ProgressStep.svelte`, `UploadProgressPanel.svelte`, `UploadReadyPanel.svelte`, `PatternLink.svelte`
-- Create in `frontend/src/lib/features/upload/`: `WindowDropTarget.svelte`, `UploadCorner.svelte`, `DuplicateZipDialog.svelte`, `UploadFailedBanner.svelte`
+- Create in `frontend/src/lib/features/upload/`: `WindowDropTarget.svelte`, `UploadCorner.svelte`, `DuplicateZipPanel.svelte`, `UploadFailedBanner.svelte`
 - Modify: `frontend/src/routes/+layout.svelte`, `frontend/src/lib/components/TopBar.svelte`, both catalogs
 - Test: `frontend/src/lib/stores/upload.test.ts`, `frontend/src/lib/components/UploadProgressPanel.svelte.test.ts`
 

@@ -15,6 +15,7 @@ from hoopshelf.ingest.documents import (
     MAX_PAGES,
     MAX_PDF_SECONDS,
     MAX_TEXT_CHARS,
+    DocumentText,
     read_document,
     read_docx,
     read_pdf,
@@ -39,6 +40,23 @@ def test_pdf_heading_is_the_largest_line(tmp_path):
     assert result.heading == "Herbstblätter – Autumn Leaves Set"
     assert result.page_count == 1
     assert "Leinen" in result.text
+
+
+def test_lone_surrogates_from_a_font_map_become_replacement_characters(tmp_path):
+    lines = [("Kissen X Set", 24), ("Garn X Farben", 11), ("Garn X Farben", 11)]
+    content = pdf_bytes(lines, to_unicode={"X": "D83D"})
+
+    result = read_pdf(_write(tmp_path, "a.pdf", content))
+
+    assert result.heading == "Kissen \ufffd Set"
+    assert "Garn \ufffd Farben" in result.text
+    result.text.encode()
+
+
+def test_document_text_never_holds_lone_surrogates():
+    document = DocumentText(text="a\ud800b\udfffc", heading="\ud83d", page_count=None)
+
+    assert (document.text, document.heading) == ("a\ufffdb\ufffdc", "\ufffd")
 
 
 def test_pdf_metadata_title_is_the_fallback(tmp_path):
@@ -182,6 +200,24 @@ def test_docx_with_an_oversized_media_part_is_not_parsed(tmp_path):
 @pytest.mark.parametrize("name", ["word/document.xml", "word/_rels/document.xml.rels"])
 def test_docx_with_an_oversized_xml_part_is_not_parsed(tmp_path, name):
     path = _docx_with_part(tmp_path, name, MAX_DOCX_XML_PART_BYTES + 1)
+
+    assert read_docx(path) is None
+
+
+def test_a_relationships_part_is_capped_by_name_whatever_its_content_type(tmp_path):
+    name = "word/_rels/extra.xml.rels"
+    source = zipfile.ZipFile(io.BytesIO(docx_bytes([("Normal", "Zuerst den Bart sticken.")])))
+    path = tmp_path / "a.docx"
+    with source, zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for member in source.infolist():
+            content = source.read(member)
+            if member.filename == "[Content_Types].xml":
+                content = content.replace(
+                    b"</Types>",
+                    f'<Override PartName="/{name}" ContentType="image/png"/></Types>'.encode(),
+                )
+            archive.writestr(member, content)
+        archive.writestr(name, bytes(MAX_DOCX_XML_PART_BYTES + 1))
 
     assert read_docx(path) is None
 

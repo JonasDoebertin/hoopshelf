@@ -15,6 +15,7 @@ trap 'rm -rf "$scratch_dir"' EXIT
 export HOOPSHELF_DATA_DIR="$scratch_dir/data"
 export HOOPSHELF_LIBRARY_DIR="$scratch_dir/library"
 export HOOPSHELF_FRONTEND_DIR="$repo_root/frontend/build"
+export HOOPSHELF_E2E=1
 mkdir -p "$HOOPSHELF_DATA_DIR" "$HOOPSHELF_LIBRARY_DIR"
 
 uv run --project "$repo_root/backend" uvicorn hoopshelf.main:create_default_app \

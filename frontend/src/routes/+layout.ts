@@ -1,4 +1,5 @@
 import { api } from '#lib/api/client.js';
+import { LIBRARY_SUMMARY_DEPENDENCY } from '#lib/api/dependencies.js';
 import { session } from '#lib/stores/session.svelte.js';
 import type { LayoutLoad } from './$types';
 
@@ -9,7 +10,7 @@ const keepDefaultLanguage = () => undefined;
 const withoutSummary = () => null;
 
 export const load: LayoutLoad = async ({ fetch, depends }) => {
-	depends('app:summary');
+	depends(LIBRARY_SUMMARY_DEPENDENCY);
 	const [, summary] = await Promise.all([
 		session.load(fetch).catch(keepDefaultLanguage),
 		api.GET('/api/library/summary', { fetch }).catch(withoutSummary)

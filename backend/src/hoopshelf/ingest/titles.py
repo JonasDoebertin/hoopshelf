@@ -1,10 +1,10 @@
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Literal
 
-from hoopshelf.ingest.grouping import natural_sort_key
+from hoopshelf.naturalsort import natural_sort_key
 
 _ZIP_EXTENSION = re.compile(r"\.zip$", re.IGNORECASE)
 _BROWSER_COPY_COUNTER = re.compile(r"\s*\(\d{1,2}\)$")
@@ -44,7 +44,7 @@ def pdfs_in_title_order(paths: Iterable[PurePosixPath]) -> list[PurePosixPath]:
     )
 
 
-def suggest_title(zip_name: str, pdf_headings: Sequence[str | None]) -> TitleSuggestion:
+def suggest_title(zip_name: str, pdf_headings: Iterable[str | None]) -> TitleSuggestion:
     for heading in pdf_headings:
         if heading:
             return TitleSuggestion(title=heading, source="pdf_heading", detail=heading)

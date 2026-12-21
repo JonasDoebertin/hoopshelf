@@ -1,17 +1,36 @@
 import { page } from 'vitest/browser';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import type { PatternPage, PatternSummary } from '#lib/api/patterns.js';
 import Page from './+page.svelte';
 
 type Summary = { pattern_count: number; design_count: number; to_review_count: number };
 
-function renderLibrary(summary: Summary | null) {
-	return render(Page, { data: { summary }, params: {} } as never);
+const foxInTheWoods: PatternSummary = {
+	id: 3,
+	title: 'Fox in the Woods',
+	status: 'to_review',
+	category: null,
+	tags: [],
+	design_count: 1,
+	cover: null,
+	formats: ['PES'],
+	preferred_format: 'PES',
+	has_preferred_format: true,
+	created_at: '2026-12-18T10:00:00Z',
+	match: null
+};
+
+function renderLibrary(summary: Summary | null, firstPage: Promise<PatternPage | null>) {
+	return render(Page, { data: { summary, firstPage }, params: {} } as never);
 }
 
 describe('library page', () => {
 	it('invites the first upload when the library is empty', async () => {
-		await renderLibrary({ pattern_count: 0, design_count: 0, to_review_count: 0 });
+		await renderLibrary(
+			{ pattern_count: 0, design_count: 0, to_review_count: 0 },
+			Promise.resolve({ items: [], total: 0 })
+		);
 
 		await expect.element(page.getByRole('heading', { name: 'No patterns yet' })).toBeVisible();
 		await expect
@@ -19,12 +38,37 @@ describe('library page', () => {
 			.toHaveAttribute('href', '/upload');
 	});
 
-	it('shows no empty state once patterns exist', async () => {
-		await renderLibrary({ pattern_count: 2, design_count: 5, to_review_count: 0 });
+	it('fills the grid with skeletons while the first page loads', async () => {
+		const { container } = await renderLibrary(
+			{ pattern_count: 2, design_count: 5, to_review_count: 0 },
+			new Promise(() => {})
+		);
 
-		await expect.element(page.getByRole('heading', { name: 'Library' })).toBeInTheDocument();
+		await expect.element(page.getByTestId('pattern-grid')).toHaveAttribute('aria-busy', 'true');
+		expect(container.querySelectorAll('.skeleton-card').length).toBeGreaterThan(0);
 		await expect
 			.element(page.getByRole('heading', { name: 'No patterns yet' }))
 			.not.toBeInTheDocument();
+	});
+
+	it('shows a card for each pattern', async () => {
+		await renderLibrary(
+			{ pattern_count: 1, design_count: 1, to_review_count: 1 },
+			Promise.resolve({ items: [foxInTheWoods], total: 1 })
+		);
+
+		await expect
+			.element(page.getByRole('link', { name: /Fox in the Woods/ }))
+			.toHaveAttribute('href', '/patterns/3/review');
+		await expect.element(page.getByTestId('pattern-grid')).toHaveAttribute('aria-busy', 'false');
+	});
+
+	it('says so when the patterns cannot be loaded', async () => {
+		await renderLibrary(
+			{ pattern_count: 1, design_count: 1, to_review_count: 0 },
+			Promise.resolve(null)
+		);
+
+		await expect.element(page.getByText('Something went wrong. Please try again.')).toBeVisible();
 	});
 });

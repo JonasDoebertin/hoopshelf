@@ -27,6 +27,14 @@ def test_pattern_previews_dir_is_keyed_by_pattern_id(config):
     assert Paths(config).pattern_previews_dir(3) == config.data_dir / "previews" / "3"
 
 
+def test_image_derivatives_live_in_the_pattern_previews_dir(config):
+    paths = Paths(config)
+    assert (
+        paths.image_derivative(3, 87, "thumb") == paths.previews_dir / "3" / "image-87-thumb.webp"
+    )
+    assert paths.image_derivative(3, 87, "full") == paths.previews_dir / "3" / "image-87-full.webp"
+
+
 def test_incoming_job_paths(config):
     paths = Paths(config)
     incoming = config.library_dir / ".hoopshelf" / "incoming"

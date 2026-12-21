@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from hoopshelf.config import Config
 
@@ -20,6 +21,10 @@ class Paths:
         return self._data_dir / "previews"
 
     @property
+    def library_dir(self) -> Path:
+        return self._library_dir
+
+    @property
     def incoming_dir(self) -> Path:
         return self._library_dir / INTERNAL_DIR_NAME / "incoming"
 
@@ -34,6 +39,11 @@ class Paths:
 
     def pattern_previews_dir(self, pattern_id: int) -> Path:
         return self.previews_dir / str(pattern_id)
+
+    def image_derivative(
+        self, pattern_id: int, image_id: int, size: Literal["thumb", "full"]
+    ) -> Path:
+        return self.pattern_previews_dir(pattern_id) / f"image-{image_id}-{size}.webp"
 
     def incoming_part(self, job_id: str) -> Path:
         return self.incoming_dir / f"{job_id}.zip.part"

@@ -918,3 +918,35 @@ def test_names_of_other_errors_are_shortened_too(tmp_path, target):
 
     assert caught.value.code == "file_too_large"
     assert len(caught.value.params["name"]) == 200
+
+
+class _Stop(Exception):
+    pass
+
+
+def test_checkpoint_runs_before_every_entry_and_can_stop_the_unpacking(tmp_path, target):
+    archive = ZipBuilder().add("a.pes", b"a").add("b.pes", b"b").add("c.pes", b"c")
+    calls = []
+
+    def stop_at_the_third_entry() -> None:
+        calls.append(sorted(_tree(target)))
+        if len(calls) == 3:
+            raise _Stop
+
+    with pytest.raises(_Stop):
+        unpack_zip(
+            archive.build(tmp_path / "upload.zip"), target, checkpoint=stop_at_the_third_entry
+        )
+
+    assert calls == [[], ["a.pes"], ["a.pes", "b.pes"]]
+    assert not target.exists()
+
+
+def test_checkpoint_runs_for_entries_of_nested_archives(tmp_path, target):
+    inner = ZipBuilder().add("x.pes", b"x").add("y.pes", b"y")
+    archive = ZipBuilder().add("inner.zip", inner.to_bytes()).add("z.pes", b"z")
+    calls = []
+
+    unpack_zip(archive.build(tmp_path / "upload.zip"), target, checkpoint=lambda: calls.append(1))
+
+    assert len(calls) == 4

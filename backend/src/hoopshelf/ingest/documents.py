@@ -21,9 +21,11 @@ MAX_DOCX_PART_BYTES = 20 * 1024**2
 MAX_DOCX_XML_PART_BYTES = 2 * 1024**2
 MAX_DOCX_CONTENT_TYPES_BYTES = 1024**2
 MAX_DOCX_UNPACKED_BYTES = 100 * 1024**2
+REPLACEMENT_CHARACTER = "\ufffd"
 
 _MIN_HEADING_CHARS = 3
 _MAX_HEADING_CHARS = 120
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
 _LETTER = re.compile(r"[^\W\d_]")
 _LINK = re.compile(r"https?://|www\.|\S+@\S+\.\S+", re.IGNORECASE)
 _GENERATED_TITLE = re.compile(
@@ -36,9 +38,20 @@ _DOCX_CONTENT_TYPES_NAMESPACE = "{http://schemas.openxmlformats.org/package/2006
 
 @dataclass(frozen=True)
 class DocumentText:
+    """Text read from an instruction document, always encodable as UTF-8.
+
+    Parsers can return lone surrogates from broken font maps; SQLite and file names refuse
+    them, so they become U+FFFD.
+    """
+
     text: str
     heading: str | None
     page_count: int | None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "text", _without_lone_surrogates(self.text))
+        if self.heading is not None:
+            object.__setattr__(self, "heading", _without_lone_surrogates(self.heading))
 
 
 @dataclass(frozen=True)
@@ -48,6 +61,8 @@ class _ContentTypes:
 
     def is_xml(self, member_name: str) -> bool:
         """Whether python-docx would parse the part as XML; unknown types count as XML."""
+        if member_name.lower().endswith(".rels"):
+            return True
         content_type = self.by_part_name.get(f"/{member_name}".lower()) or self.by_extension.get(
             PurePosixPath(member_name).suffix.removeprefix(".").lower()
         )
@@ -58,6 +73,10 @@ class _ContentTypes:
 class _Chunk:
     size: float
     text: str
+
+
+def _without_lone_surrogates(text: str) -> str:
+    return _SURROGATE.sub(REPLACEMENT_CHARACTER, text)
 
 
 def read_document(path: Path) -> DocumentText | None:

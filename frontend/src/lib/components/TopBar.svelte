@@ -7,12 +7,16 @@
 	import Logo from '#lib/components/Logo.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { isCurrentSection } from '#lib/navigation.js';
+	import { takeChosenFiles, ZIP_ACCEPT } from './zip-picker.js';
 
 	type Props = {
 		toReviewCount: number;
+		onupload: (files: File[]) => void;
 	};
 
-	let { toReviewCount }: Props = $props();
+	let { toReviewCount, onupload }: Props = $props();
+
+	let fileInput = $state<HTMLInputElement>();
 
 	const sections = $derived([
 		{ href: resolve('/'), label: t('nav.library'), count: 0 },
@@ -42,7 +46,15 @@
 	<div class="search">
 		<Field kind="search" label={t('search.label')} placeholder={t('search.placeholder')} />
 	</div>
-	<Button href={resolve('/upload')} icon={Upload}>{t('nav.upload')}</Button>
+	<Button icon={Upload} onclick={() => fileInput?.click()}>{t('nav.upload')}</Button>
+	<input
+		bind:this={fileInput}
+		type="file"
+		accept={ZIP_ACCEPT}
+		hidden
+		data-testid="upload-input"
+		onchange={(event) => onupload(takeChosenFiles(event.currentTarget))}
+	/>
 </header>
 
 <style>
