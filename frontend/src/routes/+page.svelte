@@ -17,7 +17,12 @@
 	let fileInput = $state<HTMLInputElement>();
 </script>
 
-<LibraryView firstPage={data.firstPage} listParams={data.listParams} summary={data.summary}>
+<LibraryView
+	firstPage={data.firstPage}
+	listParams={data.listParams}
+	cancelFirstPage={data.cancelFirstPage}
+	summary={data.summary}
+>
 	{#snippet firstRun()}
 		<div class="empty-library">
 			<EmptyState title={t('library.empty.title')} text={t('library.empty.text')}>

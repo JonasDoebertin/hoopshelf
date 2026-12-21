@@ -32,6 +32,8 @@
 		firstPage: Promise<PatternPage | null>;
 		/** The list parameters `firstPage` was asked with; later pages use them too. */
 		listParams: PatternListParams;
+		/** Aborts the request of `firstPage` once a newer query replaces it. */
+		cancelFirstPage?: () => void;
 		summary: components['schemas']['LibrarySummary'] | null;
 		/** Set on the review list, which always shows one status. */
 		fixedStatus?: 'to_review';
@@ -39,7 +41,7 @@
 		firstRun?: Snippet;
 	};
 
-	let { firstPage, listParams, summary, fixedStatus, firstRun }: Props = $props();
+	let { firstPage, listParams, cancelFirstPage, summary, fixedStatus, firstRun }: Props = $props();
 
 	const NEXT_PAGE_MARGIN = '800px 0px';
 
@@ -68,10 +70,12 @@
 		if (refreshed) taxonomy.reload();
 		void pages.start(
 			firstPage,
-			(offset, limit) => listPatterns(fetch, { ...params, offset, limit }),
-			{ keep }
+			(offset, limit, signal) => listPatterns(fetch, { ...params, offset, limit }, { signal }),
+			{ keep, cancelFirstPage }
 		);
 	});
+
+	$effect(() => () => pages.stop());
 
 	$effect(() => {
 		void summary;

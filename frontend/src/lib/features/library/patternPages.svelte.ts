@@ -1,7 +1,21 @@
 import type { PatternPage, PatternSummary } from '#lib/api/patterns.js';
 
-/** Answers the page of the current query that starts at `offset`, of `limit` or the page size. */
-export type PageLoader = (offset: number, limit?: number) => Promise<PatternPage>;
+/**
+ * Answers the page of the current query that starts at `offset`, of `limit` or the page size.
+ * `signal` aborts the request once the query is no longer shown.
+ */
+export type PageLoader = (
+	offset: number,
+	limit: number | undefined,
+	signal: AbortSignal
+) => Promise<PatternPage>;
+
+type StartOptions = {
+	/** How many patterns to show at least, as when the same query is refreshed. */
+	keep?: number;
+	/** Aborts the request of `firstPage` once a newer query replaces it. */
+	cancelFirstPage?: () => void;
+};
 
 /** The most patterns the list endpoint answers at once. */
 export const MAX_PAGE_LIMIT = 200;
@@ -24,6 +38,8 @@ export class PatternPages {
 
 	#generation = 0;
 	#loadPage: PageLoader | null = null;
+	#requests = new AbortController();
+	#cancelFirstPage: (() => void) | undefined;
 
 	get hasMore(): boolean {
 		return this.items !== null && this.items.length < this.total && !this.moreFailed;
@@ -37,9 +53,11 @@ export class PatternPages {
 	async start(
 		firstPage: Promise<PatternPage | null>,
 		loadPage: PageLoader,
-		{ keep = 0 }: { keep?: number } = {}
+		{ keep = 0, cancelFirstPage }: StartOptions = {}
 	): Promise<void> {
 		const generation = ++this.#generation;
+		this.#abortRequests({ keepingFirstPage: cancelFirstPage });
+		this.#cancelFirstPage = cancelFirstPage;
 		this.#loadPage = loadPage;
 		this.loading = true;
 		this.loadingMore = false;
@@ -47,7 +65,8 @@ export class PatternPages {
 		let page = await firstPage;
 		if (generation !== this.#generation) return;
 		if (page && keep > page.items.length && page.total > page.items.length) {
-			const rest = await this.#loadRange(loadPage, page.items.length, Math.min(keep, page.total));
+			const to = Math.min(keep, page.total);
+			const rest = await this.#loadRange(loadPage, page.items.length, to);
 			if (generation !== this.#generation) return;
 			page = { items: withoutRepeats([...page.items, ...rest]), total: page.total };
 		}
@@ -59,11 +78,25 @@ export class PatternPages {
 		}
 	}
 
+	/** Aborts the requests of the query shown now, when she leaves the list. */
+	stop(): void {
+		this.#generation++;
+		this.#abortRequests();
+	}
+
+	#abortRequests({ keepingFirstPage }: { keepingFirstPage?: () => void } = {}): void {
+		this.#requests.abort();
+		this.#requests = new AbortController();
+		if (this.#cancelFirstPage !== keepingFirstPage) this.#cancelFirstPage?.();
+		this.#cancelFirstPage = undefined;
+	}
+
 	async #loadRange(loadPage: PageLoader, from: number, to: number): Promise<PatternSummary[]> {
 		const items: PatternSummary[] = [];
+		const signal = this.#requests.signal;
 		try {
 			for (let offset = from; offset < to; offset += MAX_PAGE_LIMIT) {
-				const page = await loadPage(offset, Math.min(MAX_PAGE_LIMIT, to - offset));
+				const page = await loadPage(offset, Math.min(MAX_PAGE_LIMIT, to - offset), signal);
 				items.push(...page.items);
 				if (page.items.length === 0) break;
 			}
@@ -80,7 +113,7 @@ export class PatternPages {
 		const generation = this.#generation;
 		this.loadingMore = true;
 		try {
-			const page = await loadPage(items.length);
+			const page = await loadPage(items.length, undefined, this.#requests.signal);
 			if (generation !== this.#generation) return;
 			const known = items.map((item) => item.id);
 			const added = page.items.filter((item) => !known.includes(item.id));

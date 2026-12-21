@@ -10,15 +10,19 @@ type LoadEvent = {
 
 const withoutPatterns = () => null;
 
-/** Starts loading the first page of the library query in the URL, without waiting for it. */
+/**
+ * Starts loading the first page of the library query in the URL, without waiting for it.
+ * `cancelFirstPage` aborts that request once a newer query replaces it.
+ */
 export function loadLibrary(
 	{ url, fetch, depends }: LoadEvent,
 	fixed: Partial<LibraryFilters> = {}
 ) {
 	depends(PATTERN_LIST_DEPENDENCY);
 	const listParams = toListParams({ ...parseLibraryFilters(url.searchParams), ...fixed });
-	const firstPage: Promise<PatternPage | null> = listPatterns(fetch, listParams).catch(
-		withoutPatterns
-	);
-	return { listParams, firstPage };
+	const request = new AbortController();
+	const firstPage: Promise<PatternPage | null> = listPatterns(fetch, listParams, {
+		signal: request.signal
+	}).catch(withoutPatterns);
+	return { listParams, firstPage, cancelFirstPage: () => request.abort() };
 }

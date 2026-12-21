@@ -15,10 +15,12 @@ const NOT_FOUND = 404;
 
 export async function listPatterns(
 	fetch: typeof globalThis.fetch,
-	{ offset = 0, limit = PATTERN_PAGE_SIZE, ...filters }: PatternListQuery = {}
+	{ offset = 0, limit = PATTERN_PAGE_SIZE, ...filters }: PatternListQuery = {},
+	{ signal }: { signal?: AbortSignal } = {}
 ): Promise<PatternPage> {
 	const { data, response } = await api.GET('/api/patterns', {
 		fetch,
+		signal,
 		params: { query: { ...filters, limit, offset } }
 	});
 	if (!data) throw new Error(`Listing patterns answered ${response.status}`);

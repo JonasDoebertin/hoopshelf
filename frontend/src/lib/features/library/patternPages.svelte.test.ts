@@ -41,7 +41,7 @@ describe('PatternPages', () => {
 		expect(pages.hasMore).toBe(true);
 
 		await pages.loadMore();
-		expect(loadPage).toHaveBeenCalledWith(2);
+		expect(loadPage).toHaveBeenCalledWith(2, undefined, expect.any(AbortSignal));
 		expect(ids(pages)).toEqual([1, 2, 3, 4]);
 		expect(pages.hasMore).toBe(false);
 	});
@@ -118,7 +118,7 @@ describe('PatternPages', () => {
 	it('keeps the patterns she scrolled through when the same query is refreshed', async () => {
 		const range = (from: number, to: number) =>
 			Array.from({ length: to - from }, (_, i) => from + i);
-		const loadPage = vi.fn((offset: number, limit: number = 60) =>
+		const loadPage = vi.fn((offset: number, limit: number | undefined = 60) =>
 			Promise.resolve(page(range(offset, Math.min(offset + limit, 500)), 500))
 		);
 		const pages = new PatternPages();
@@ -131,7 +131,7 @@ describe('PatternPages', () => {
 		await refreshing;
 
 		expect(ids(pages)).toEqual(range(0, 320));
-		expect(loadPage.mock.calls).toEqual([
+		expect(loadPage.mock.calls.map(([offset, limit]) => [offset, limit])).toEqual([
 			[60, MAX_PAGE_LIMIT],
 			[260, 60]
 		]);
@@ -151,5 +151,59 @@ describe('PatternPages', () => {
 
 		expect(ids(pages)).toEqual([1, 2]);
 		expect(pages.hasMore).toBe(true);
+	});
+
+	it('aborts the requests of a query once a newer query replaces it', async () => {
+		const signals: AbortSignal[] = [];
+		const loadPage = vi.fn((_offset: number, _limit: number | undefined, signal: AbortSignal) => {
+			signals.push(signal);
+			return new Promise<PatternPage>(() => {});
+		});
+		const cancelFirstPage = vi.fn();
+		const pages = new PatternPages();
+		await pages.start(Promise.resolve(page([1, 2], 9)), loadPage, { cancelFirstPage });
+		void pages.loadMore();
+
+		void pages.start(new Promise(() => {}), loadPage, { cancelFirstPage: vi.fn() });
+
+		expect(signals).toHaveLength(1);
+		expect(signals[0].aborted).toBe(true);
+		expect(cancelFirstPage).toHaveBeenCalledOnce();
+		expect(pages.moreFailed).toBe(false);
+	});
+
+	it('keeps the first page it is asked to show again', async () => {
+		const cancelFirstPage = vi.fn();
+		const firstPage = Promise.resolve(page([1], 1));
+		const pages = new PatternPages();
+
+		await pages.start(firstPage, vi.fn(), { cancelFirstPage });
+		await pages.start(firstPage, vi.fn(), { cancelFirstPage, keep: 1 });
+
+		expect(cancelFirstPage).not.toHaveBeenCalled();
+	});
+
+	it('aborts its requests and drops their answers when she leaves the list', async () => {
+		const next = deferred<PatternPage>();
+		let signal: AbortSignal | undefined;
+		const cancelFirstPage = vi.fn();
+		const pages = new PatternPages();
+		await pages.start(
+			Promise.resolve(page([1], 2)),
+			(_offset, _limit, requestSignal) => {
+				signal = requestSignal;
+				return next.promise;
+			},
+			{ cancelFirstPage }
+		);
+		const loading = pages.loadMore();
+
+		pages.stop();
+		next.resolve(page([2], 2));
+		await loading;
+
+		expect(signal?.aborted).toBe(true);
+		expect(cancelFirstPage).toHaveBeenCalledOnce();
+		expect(ids(pages)).toEqual([1]);
 	});
 });
