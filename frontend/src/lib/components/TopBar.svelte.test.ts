@@ -40,7 +40,7 @@ describe('TopBar', () => {
 		const zip = new File(['zip'], 'Herbstblaetter_2026.zip', { type: 'application/zip' });
 
 		await expect.element(page.getByRole('button', { name: 'Upload' })).toBeVisible();
-		expect(input?.accept).toBe('.zip,application/zip');
+		expect(input?.accept).toBe('.zip,application/zip,application/x-zip-compressed');
 		await page.elementLocator(input!).upload(zip);
 
 		await expect

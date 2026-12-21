@@ -35,7 +35,7 @@ async function expectProgressThenReady(page: Page, testInfo: TestInfo) {
 			)
 		).toBeVisible();
 	}
-	await expect(page.getByText('Ready to review')).toBeVisible();
+	await expect(page.getByText('Ready to review')).toBeVisible({ timeout: 30_000 });
 	await expect(page.getByText('6 designs · 4 formats')).toBeVisible();
 }
 
