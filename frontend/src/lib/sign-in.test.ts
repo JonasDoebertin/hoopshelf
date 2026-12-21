@@ -15,12 +15,18 @@ describe('signInPath', () => {
 });
 
 describe('destinationAfterSignIn', () => {
+	const origin = 'http://nas.local:8080';
+
 	it.each(['/', '/patterns/1/review', '/?category=Seasons', '/settings/password#top'])(
 		'goes to %s',
 		(next) => {
-			expect(destinationAfterSignIn(next)).toBe(next);
+			expect(destinationAfterSignIn(next, origin)).toBe(next);
 		}
 	);
+
+	it('goes to the resolved path, not the raw one', () => {
+		expect(destinationAfterSignIn('/settings/../to-review?x=1', origin)).toBe('/to-review?x=1');
+	});
 
 	it.each([
 		null,
@@ -31,10 +37,15 @@ describe('destinationAfterSignIn', () => {
 		'/\t/evil.example',
 		'https://evil.example/',
 		'javascript:alert(1)',
+		'/..//evil.example',
+		'/.//evil.example',
+		'/x/..//evil.example',
+		'/%2e%2e//evil.example',
+		'/./\\evil.example',
 		'/sign-in',
 		'/sign-in?next=/'
 	])('goes to the library instead of %s', (next) => {
-		expect(destinationAfterSignIn(next)).toBe('/');
+		expect(destinationAfterSignIn(next, origin)).toBe('/');
 	});
 });
 

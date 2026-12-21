@@ -136,6 +136,7 @@ describe('sign-in load', () => {
 
 	it('opens the library instead of a foreign address', async () => {
 		await expect(runLoad('?next=//evil.example', {})).resolves.toMatchObject({ next: '/' });
+		await expect(runLoad('?next=/..//evil.example', {})).resolves.toMatchObject({ next: '/' });
 	});
 
 	it('sends a browser that is signed in on', async () => {

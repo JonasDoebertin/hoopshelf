@@ -1,8 +1,6 @@
 export const SIGN_IN_PATH = '/sign-in';
 
 const LIBRARY_PATH = '/';
-/** Only resolves `next`; `//host` and `/\host` resolve to another origin and are refused. */
-const PLACEHOLDER_ORIGIN = 'http://hoopshelf.invalid';
 
 export function isSignInPath(pathname: string): boolean {
 	return pathname === SIGN_IN_PATH || pathname === `${SIGN_IN_PATH}/`;
@@ -13,12 +11,16 @@ export function signInPath(next: string): string {
 	return `${SIGN_IN_PATH}?next=${encodeURIComponent(next).replaceAll('%2F', '/')}`;
 }
 
-/** Where signing in leads: the page she asked for when it belongs to this app, else the library. */
-export function destinationAfterSignIn(next: string | null): string {
+/**
+ * Where signing in leads: the page she asked for when it belongs to this app, else the library.
+ * `next` is resolved first, so dot segments cannot turn it into `//host` afterwards.
+ */
+export function destinationAfterSignIn(next: string | null, origin: string): string {
 	if (!next?.startsWith('/')) return LIBRARY_PATH;
-	const destination = new URL(next, PLACEHOLDER_ORIGIN);
-	if (destination.origin !== PLACEHOLDER_ORIGIN || isSignInPath(destination.pathname)) {
-		return LIBRARY_PATH;
-	}
-	return `${destination.pathname}${destination.search}${destination.hash}`;
+	const destination = new URL(next, origin);
+	const { pathname, search, hash } = destination;
+	const leavesTheApp =
+		destination.origin !== origin || pathname.startsWith('//') || pathname.startsWith('/\\');
+	if (leavesTheApp || isSignInPath(pathname)) return LIBRARY_PATH;
+	return `${pathname}${search}${hash}`;
 }
