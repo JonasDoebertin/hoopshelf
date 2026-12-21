@@ -1,4 +1,5 @@
 import hashlib
+import sqlite3
 
 import pytest
 
@@ -16,7 +17,7 @@ from hoopshelf.paths import Paths
 from hoopshelf.settings.store import load_settings
 from tests.builders.documents import pdf_bytes
 from tests.builders.embroidery import embroidery_bytes
-from tests.builders.scenarios import fox_zip, school_alphabet_zip
+from tests.builders.scenarios import autumn_leaves_zip, fox_zip, school_alphabet_zip
 from tests.builders.zips import ZipBuilder
 from tests.conftest import stage_upload
 
@@ -350,3 +351,167 @@ def test_file_of_a_busy_pattern_does_not_move(paths, conn, settings, fox):
         move_file(conn, paths, settings, exp["id"], None)
 
     assert file_by_id(conn, exp["id"])["design_id"] is not None
+
+
+class SimulatedCrash(BaseException):
+    """Ends the correction the way a killed process would."""
+
+
+def assert_write_lock_is_free(db_file):
+    other = sqlite3.connect(db_file, isolation_level=None, timeout=0)
+    try:
+        other.execute("PRAGMA busy_timeout = 0")
+        other.execute("BEGIN IMMEDIATE")
+        other.execute("ROLLBACK")
+    finally:
+        other.close()
+
+
+@pytest.fixture
+def lock_checks(paths, monkeypatch):
+    """Check that the write lock is free whenever a design is read or drawn."""
+    checked = []
+
+    def checking(function):
+        def wrapper(*args, **kwargs):
+            assert_write_lock_is_free(paths.db_file)
+            checked.append(function.__name__)
+            return function(*args, **kwargs)
+
+        return wrapper
+
+    monkeypatch.setattr(corrections, "read_design", checking(corrections.read_design))
+    monkeypatch.setattr(
+        corrections, "render_stitch_preview", checking(corrections.render_stitch_preview)
+    )
+    return checked
+
+
+def scratch_files(paths, pattern_id):
+    return list(paths.pattern_previews_dir(pattern_id).glob(".*"))
+
+
+def test_moving_does_not_hold_the_write_lock_while_drawing(
+    paths, conn, settings, school, lock_checks
+):
+    target = design_named(conn, school, "Schul_ABC_O")
+
+    move_file(conn, paths, settings, file_named(conn, school, "ABC_O.pes")["id"], target["id"])
+
+    assert lock_checks == ["read_design", "render_stitch_preview"]
+    assert scratch_files(paths, school) == []
+
+
+def test_deleting_does_not_hold_the_write_lock_while_drawing(
+    paths, conn, settings, fox, lock_checks
+):
+    delete_file(conn, paths, settings, file_named(conn, fox, "FX_0423_4x4.pes")["id"])
+
+    assert lock_checks == ["read_design", "render_stitch_preview"]
+    assert scratch_files(paths, fox) == []
+
+
+@pytest.fixture
+def autumn(paths, conn, tmp_path):
+    return ingest(paths, conn, autumn_leaves_zip(tmp_path / "autumn.zip"))
+
+
+def change_during_drawing(paths, monkeypatch, *changes):
+    """Run one change on another connection during each drawing, as a parallel request would."""
+    pending = list(changes)
+    real_render = corrections.render_stitch_preview
+    drawn = []
+
+    def render(*args, **kwargs):
+        drawn.append(True)
+        if pending:
+            other = connect(paths.db_file)
+            try:
+                with transaction(other):
+                    pending.pop(0)(other)
+            finally:
+                other.close()
+        return real_render(*args, **kwargs)
+
+    monkeypatch.setattr(corrections, "render_stitch_preview", render)
+    return drawn
+
+
+def move_out_by_hand(file_id):
+    def change(other):
+        other.execute("UPDATE files SET design_id = NULL WHERE id = ?", (file_id,))
+
+    return change
+
+
+def move_in_by_hand(file_id, design_id):
+    def change(other):
+        other.execute("UPDATE files SET design_id = ? WHERE id = ?", (design_id, file_id))
+
+    return change
+
+
+def test_a_design_that_changes_while_drawn_is_drawn_again(
+    paths, conn, settings, autumn, monkeypatch
+):
+    design = design_named(conn, autumn, "HB_eiche_100")
+    pes = file_named(conn, autumn, "HB_eiche_100.pes")
+    jef = file_named(conn, autumn, "HB_eiche_100.jef")
+    assert design["preview_source_file_id"] == pes["id"]
+    drawn = change_during_drawing(paths, monkeypatch, move_out_by_hand(pes["id"]))
+
+    move_file(conn, paths, settings, file_named(conn, autumn, "HB_eiche_100.dst")["id"], None)
+
+    assert len(drawn) == 2
+    assert design_by_id(conn, design["id"])["preview_source_file_id"] == jef["id"]
+    image = stitch_image_of(conn, design["id"])
+    assert image["version"] == 2
+    assert has_derivatives(paths, image)
+    assert scratch_files(paths, autumn) == []
+
+
+def test_a_design_that_keeps_changing_keeps_its_preview(paths, conn, settings, autumn, monkeypatch):
+    design = design_named(conn, autumn, "HB_eiche_100")
+    image = stitch_image_of(conn, design["id"])
+    jef = file_named(conn, autumn, "HB_eiche_100.jef")
+    dst = file_named(conn, autumn, "HB_eiche_100.dst")
+    drawn = change_during_drawing(
+        paths,
+        monkeypatch,
+        move_out_by_hand(jef["id"]),
+        move_in_by_hand(jef["id"], design["id"]),
+    )
+
+    assert move_file(conn, paths, settings, dst["id"], None) == autumn
+
+    assert len(drawn) == 2
+    assert file_by_id(conn, dst["id"])["design_id"] is None
+    kept = design_by_id(conn, design["id"])
+    assert kept["preview_source_file_id"] == file_named(conn, autumn, "HB_eiche_100.pes")["id"]
+    assert all(kept[field] is not None for field in MEASUREMENTS)
+    assert stitch_image_of(conn, design["id"])["version"] == image["version"]
+    assert has_derivatives(paths, image)
+    assert scratch_files(paths, autumn) == []
+
+
+def test_crash_before_the_preview_is_stored_leaves_a_consistent_design(
+    paths, conn, settings, fox, monkeypatch
+):
+    [design] = list_designs(conn, fox)
+    image = stitch_image_of(conn, design["id"])
+    pes = file_named(conn, fox, "FX_0423_4x4.pes")
+
+    def crash(*args, **kwargs):
+        raise SimulatedCrash
+
+    monkeypatch.setattr(corrections, "refresh_design", crash)
+
+    with pytest.raises(SimulatedCrash):
+        move_file(conn, paths, settings, pes["id"], None)
+
+    assert file_by_id(conn, pes["id"])["design_id"] is None
+    left = design_by_id(conn, design["id"])
+    assert left["preview_source_file_id"] is None
+    assert all(left[field] is None for field in MEASUREMENTS)
+    assert has_derivatives(paths, stitch_image_of(conn, design["id"]))
+    assert stitch_image_of(conn, design["id"])["id"] == image["id"]

@@ -1,13 +1,28 @@
 """Corrections to how the files of a pattern are grouped into designs.
 
-`rename_design` and `set_design_comment` only change rows and run inside the caller's
-transaction. `move_file` and `delete_file` own their transaction, because files on disk are
-removed only after it commits: a crash leaves orphaned files, never rows without their files.
+Who owns which transaction:
+
+- `rename_design` and `set_design_comment` only change rows. They run inside the caller's
+  transaction, after the caller has checked `ensure_pattern_idle`.
+- `move_file` and `delete_file` own a short transaction that checks the rules and regroups the
+  rows. A design left without files is deleted, and a design whose preview source left it
+  loses its source and measurements, so no row ever points at a file the design no longer has.
+  After the commit they remove deleted files from disk and refresh the affected designs.
+- `refresh_design` never draws inside a transaction: SQLite has one write lock and drawing a
+  large design takes seconds. It reads a snapshot of the design, reads and draws outside any
+  transaction into temporary files, then applies the result in a second short transaction
+  that first checks the snapshot still holds. Old files are removed after that commit.
+
+A crash between the two transactions leaves a design without measurements and with its last
+preview, never a row that points at a missing file.
 """
 
 import logging
+import os
+import secrets
 import sqlite3
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from pyembroidery import EmbPattern
@@ -39,7 +54,7 @@ from hoopshelf.ingest.grouping import DesignGroup, EmbroideryFile
 from hoopshelf.ingest.library import has_pattern_folder
 from hoopshelf.ingest.reading import measurement_columns, read_design
 from hoopshelf.paths import Paths
-from hoopshelf.previews.embroidery import render_stitch_preview
+from hoopshelf.previews.embroidery import DesignInfo, render_stitch_preview
 from hoopshelf.previews.images import write_derivatives
 from hoopshelf.search.index import reindex_pattern
 from hoopshelf.settings.store import Settings
@@ -47,6 +62,8 @@ from hoopshelf.settings.store import Settings
 DESIGN_NAME_MAX_LENGTH = 120
 DESIGN_COMMENT_MAX_LENGTH = 2000
 MOVABLE_KINDS = frozenset({"embroidery", "other"})
+REFRESH_ATTEMPTS = 2
+DERIVATIVE_SIZES = ("thumb", "full")
 
 logger = logging.getLogger(__name__)
 
@@ -85,10 +102,7 @@ class DesignNameTaken(CorrectionRejected):
 
 def ensure_pattern_idle(conn: sqlite3.Connection, paths: Paths, pattern_id: int) -> None:
     """Reject corrections while a job works on the pattern or its files are not in place."""
-    pattern = get_pattern(conn, pattern_id)
-    if list_active_jobs_of_pattern(conn, pattern_id) or not has_pattern_folder(
-        paths, pattern["folder_name"]
-    ):
+    if not _is_idle(conn, paths, get_pattern(conn, pattern_id)):
         raise PatternBusy(pattern_id)
 
 
@@ -100,6 +114,7 @@ def pattern_of_design(conn: sqlite3.Connection, design_id: int) -> int:
 
 
 def rename_design(conn: sqlite3.Connection, design_id: int, name: str) -> int:
+    """Runs inside the caller's transaction, after `ensure_pattern_idle`."""
     pattern_id = pattern_of_design(conn, design_id)
     name = normalize_name(name)
     if not 1 <= len(name) <= DESIGN_NAME_MAX_LENGTH:
@@ -114,6 +129,7 @@ def rename_design(conn: sqlite3.Connection, design_id: int, name: str) -> int:
 
 
 def set_design_comment(conn: sqlite3.Connection, design_id: int, comment: str) -> int:
+    """Runs inside the caller's transaction, after `ensure_pattern_idle`."""
     pattern_id = pattern_of_design(conn, design_id)
     if len(comment) > DESIGN_COMMENT_MAX_LENGTH:
         raise ValueError(f"Comments have up to {DESIGN_COMMENT_MAX_LENGTH} characters")
@@ -141,13 +157,13 @@ def move_file(
             return pattern_id
         images_before = _image_ids(conn, pattern_id)
         set_file_design(conn, file_id, design_id, _format_in_design(file, design_id))
-        for affected_design_id in (file["design_id"], design_id):
-            if affected_design_id is not None:
-                refresh_design(conn, paths, settings, affected_design_id)
+        remaining = _settle_designs(conn, (file["design_id"], design_id))
         _keep_a_cover(conn, pattern_id)
         _finish(conn, pattern_id)
         removed_images = images_before - _image_ids(conn, pattern_id)
     _remove_derivatives(paths, pattern_id, removed_images)
+    for remaining_design_id in remaining:
+        refresh_design(conn, paths, settings, remaining_design_id)
     return pattern_id
 
 
@@ -160,13 +176,14 @@ def delete_file(conn: sqlite3.Connection, paths: Paths, settings: Settings, file
         folder_name = get_pattern(conn, pattern_id)["folder_name"]
         images_before = _image_ids(conn, pattern_id)
         delete_file_row(conn, file_id)
-        if file["design_id"] is not None:
-            refresh_design(conn, paths, settings, file["design_id"])
+        remaining = _settle_designs(conn, (file["design_id"],))
         _keep_a_cover(conn, pattern_id)
         _finish(conn, pattern_id)
         removed_images = images_before - _image_ids(conn, pattern_id)
     _remove_stored_file(paths, folder_name, file["stored_path"])
     _remove_derivatives(paths, pattern_id, removed_images)
+    for remaining_design_id in remaining:
+        refresh_design(conn, paths, settings, remaining_design_id)
     return pattern_id
 
 
@@ -175,44 +192,195 @@ def refresh_design(
 ) -> None:
     """Choose the preview source again, measure it and redraw the preview.
 
-    A design without files is deleted with its stitch image. Derivatives are written in
-    place; the image version goes up so their URLs change.
+    Must run outside any transaction. When the design changes while it is drawn, the drawing
+    is discarded and done once more; when it changes again, the design keeps what it has and
+    the correction that changed it refreshes it.
     """
+    for _ in range(REFRESH_ATTEMPTS):
+        snapshot = _take_snapshot(conn, design_id)
+        if snapshot is None:
+            return
+        drawing = _draw(paths, settings, snapshot)
+        try:
+            removed_images = _apply(conn, paths, snapshot, drawing)
+        finally:
+            drawing.discard()
+        if removed_images is not None:
+            _remove_derivatives(paths, snapshot.pattern_id, removed_images)
+            return
+    logger.info("Design %d changed while its preview was drawn; it keeps its preview", design_id)
+
+
+@dataclass(frozen=True)
+class _Snapshot:
+    """What a design reads its preview from; the drawing is valid while this still holds."""
+
+    design_id: int
+    pattern_id: int
+    folder_name: str
+    name: str
+    files: tuple[sqlite3.Row, ...]
+
+    def still_holds(self, conn: sqlite3.Connection) -> bool:
+        current = _take_snapshot(conn, self.design_id)
+        return current is not None and current.key == self.key
+
+    @property
+    def key(self) -> tuple:
+        return (
+            self.pattern_id,
+            self.folder_name,
+            tuple((file["id"], file["stored_path"], file["format"]) for file in self.files),
+        )
+
+
+@dataclass(frozen=True)
+class _Drawing:
+    """The reading of a snapshot and its preview, drawn into temporary derivatives."""
+
+    source_file_id: int | None
+    info: DesignInfo | None
+    derivatives: dict[str, Path] | None
+
+    def move_into_place(self, paths: Paths, pattern_id: int, image_id: int) -> None:
+        for size, temporary in self.derivatives.items():
+            os.replace(temporary, paths.image_derivative(pattern_id, image_id, size))
+
+    def discard(self) -> None:
+        for temporary in (self.derivatives or {}).values():
+            temporary.unlink(missing_ok=True)
+
+
+def _take_snapshot(conn: sqlite3.Connection, design_id: int) -> _Snapshot | None:
     design = get_design(conn, design_id)
-    files = list_design_files(conn, design_id)
-    if not files:
-        delete_design(conn, design_id)
-        return
-    files_dir = paths.pattern_files_dir(get_pattern(conn, design["pattern_id"])["folder_name"])
-    embroidery = [file for file in files if file["kind"] == "embroidery" and file["format"]]
+    if design is None:
+        return None
+    return _Snapshot(
+        design_id=design_id,
+        pattern_id=design["pattern_id"],
+        folder_name=get_pattern(conn, design["pattern_id"])["folder_name"],
+        name=design["name"],
+        files=tuple(
+            file
+            for file in list_design_files(conn, design_id)
+            if file["kind"] == "embroidery" and file["format"]
+        ),
+    )
+
+
+def _draw(paths: Paths, settings: Settings, snapshot: _Snapshot) -> _Drawing:
     reading = read_design(
         DesignGroup(
-            name=design["name"],
+            name=snapshot.name,
             files=tuple(
                 EmbroideryFile(
                     PurePosixPath(file["stored_path"]), file["format"], file["original_path"]
                 )
-                for file in embroidery
+                for file in snapshot.files
             ),
         ),
-        files_dir,
+        paths.pattern_files_dir(snapshot.folder_name),
         settings.preferred_format,
     )
-    source_id = (
-        next(
-            file["id"]
-            for file in embroidery
-            if PurePosixPath(file["stored_path"]) == reading.source.stored_path
+    if reading.source is None:
+        return _Drawing(source_file_id=None, info=None, derivatives=None)
+    source_file_id = next(
+        file["id"]
+        for file in snapshot.files
+        if PurePosixPath(file["stored_path"]) == reading.source.stored_path
+    )
+    derivatives = _draw_derivatives(paths, snapshot, reading.pattern)
+    return _Drawing(source_file_id=source_file_id, info=reading.info, derivatives=derivatives)
+
+
+def _draw_derivatives(
+    paths: Paths, snapshot: _Snapshot, embroidery: EmbPattern
+) -> dict[str, Path] | None:
+    """Draw into temporary files next to the final derivatives, so a rename moves them there."""
+    token = secrets.token_hex(8)
+    temporaries = {
+        size: paths.pattern_previews_dir(snapshot.pattern_id)
+        / f".design-{snapshot.design_id}-{token}-{size}.webp"
+        for size in DERIVATIVE_SIZES
+    }
+    try:
+        with tempfile.TemporaryDirectory(prefix="hoopshelf-stitches-") as scratch:
+            stitch_png = Path(scratch) / "stitches.png"
+            render_stitch_preview(embroidery, stitch_png)
+            if write_derivatives(stitch_png, temporaries["thumb"], temporaries["full"]):
+                return temporaries
+    except Exception:
+        logger.warning("Preview of design %d could not be drawn", snapshot.design_id, exc_info=True)
+    for temporary in temporaries.values():
+        temporary.unlink(missing_ok=True)
+    return None
+
+
+def _apply(
+    conn: sqlite3.Connection, paths: Paths, snapshot: _Snapshot, drawing: _Drawing
+) -> set[int] | None:
+    """Store the drawing; returns the ids of removed images, or None if the snapshot is stale."""
+    with transaction(conn):
+        pattern = get_pattern(conn, snapshot.pattern_id)
+        if not _is_idle(conn, paths, pattern) or not snapshot.still_holds(conn):
+            return None
+        update_design(
+            conn,
+            snapshot.design_id,
+            {
+                **measurement_columns(drawing.info),
+                "preview_source_file_id": drawing.source_file_id,
+            },
         )
-        if reading.source
-        else None
+        image = get_stitch_image(conn, snapshot.design_id)
+        removed_images = set()
+        if drawing.derivatives is not None:
+            if image is None:
+                image_id = insert_image(
+                    conn,
+                    pattern_id=snapshot.pattern_id,
+                    kind="stitch",
+                    design_id=snapshot.design_id,
+                )
+            else:
+                image_id = image["id"]
+                bump_image_version(conn, image_id)
+            drawing.move_into_place(paths, snapshot.pattern_id, image_id)
+        elif image is not None:
+            delete_image(conn, image["id"])
+            removed_images.add(image["id"])
+        _keep_a_cover(conn, snapshot.pattern_id)
+        _finish(conn, snapshot.pattern_id)
+    return removed_images
+
+
+def _settle_designs(conn: sqlite3.Connection, design_ids: tuple[int | None, ...]) -> list[int]:
+    """Delete designs left without files and drop sources that left their design.
+
+    Returns the designs that remain and need a refresh.
+    """
+    remaining = []
+    for design_id in design_ids:
+        if design_id is None:
+            continue
+        file_ids = {file["id"] for file in list_design_files(conn, design_id)}
+        if not file_ids:
+            delete_design(conn, design_id)
+            continue
+        if get_design(conn, design_id)["preview_source_file_id"] not in file_ids:
+            update_design(
+                conn,
+                design_id,
+                {**measurement_columns(None), "preview_source_file_id": None},
+            )
+        remaining.append(design_id)
+    return remaining
+
+
+def _is_idle(conn: sqlite3.Connection, paths: Paths, pattern: sqlite3.Row) -> bool:
+    return not list_active_jobs_of_pattern(conn, pattern["id"]) and has_pattern_folder(
+        paths, pattern["folder_name"]
     )
-    update_design(
-        conn,
-        design_id,
-        {**measurement_columns(reading.info), "preview_source_file_id": source_id},
-    )
-    _redraw_stitch_image(conn, paths, design, reading.pattern)
 
 
 def _is_design_of(conn: sqlite3.Connection, design_id: int, pattern_id: int) -> bool:
@@ -234,41 +402,6 @@ def _format_in_design(file: sqlite3.Row, design_id: int | None) -> str | None:
     if design_id is None:
         return None
     return PurePosixPath(file["name"]).suffix.removeprefix(".").upper() or None
-
-
-def _redraw_stitch_image(
-    conn: sqlite3.Connection, paths: Paths, design: sqlite3.Row, embroidery: EmbPattern | None
-) -> None:
-    image = get_stitch_image(conn, design["id"])
-    if embroidery is None:
-        if image is not None:
-            delete_image(conn, image["id"])
-        return
-    if image is None:
-        image_id = insert_image(
-            conn, pattern_id=design["pattern_id"], kind="stitch", design_id=design["id"]
-        )
-    else:
-        image_id = image["id"]
-    if not _draw(paths, design["pattern_id"], image_id, embroidery):
-        delete_image(conn, image_id)
-    elif image is not None:
-        bump_image_version(conn, image_id)
-
-
-def _draw(paths: Paths, pattern_id: int, image_id: int, embroidery: EmbPattern) -> bool:
-    try:
-        with tempfile.TemporaryDirectory(prefix="hoopshelf-stitches-") as scratch:
-            stitch_png = Path(scratch) / "stitches.png"
-            render_stitch_preview(embroidery, stitch_png)
-            return write_derivatives(
-                stitch_png,
-                paths.image_derivative(pattern_id, image_id, "thumb"),
-                paths.image_derivative(pattern_id, image_id, "full"),
-            )
-    except Exception:
-        logger.warning("Preview of image %d could not be drawn", image_id, exc_info=True)
-        return False
 
 
 def _keep_a_cover(conn: sqlite3.Connection, pattern_id: int) -> None:
@@ -301,7 +434,7 @@ def _remove_stored_file(paths: Paths, folder_name: str, stored_path: str) -> Non
 
 def _remove_derivatives(paths: Paths, pattern_id: int, image_ids: set[int]) -> None:
     for image_id in image_ids:
-        for size in ("thumb", "full"):
+        for size in DERIVATIVE_SIZES:
             try:
                 paths.image_derivative(pattern_id, image_id, size).unlink(missing_ok=True)
             except OSError:
