@@ -1,7 +1,6 @@
-import re
 import sqlite3
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from hoopshelf.search.folding import fold_text
@@ -22,6 +21,11 @@ class SearchMatch:
 class SearchQuery:
     match_expression: str | None
     short_terms: tuple[str, ...]
+    long_terms: tuple[str, ...] = field(default=(), compare=False)
+
+    @property
+    def terms(self) -> tuple[str, ...]:
+        return (*self.long_terms, *self.short_terms)
 
 
 _NAME_COLUMNS: tuple[tuple[str, SearchField], ...] = (
@@ -35,30 +39,51 @@ _TEXT_COLUMNS: tuple[tuple[str, SearchField], ...] = (
     ("pdf_text", "pdf"),
     ("docx_text", "docx"),
 )
-_QUOTED_TERM = re.compile(r'"([^"]*)"')
+_INDEX_COLUMNS = (
+    "title",
+    "category",
+    "tags",
+    "design_names",
+    "notes",
+    "design_comments",
+    "pdf_text",
+    "docx_text",
+)
+_ALL_COLUMNS_FOLDED = "hoopshelf_fold(" + " || char(10) || ".join(_INDEX_COLUMNS) + ")"
 
 
 def build_search_query(text: str) -> SearchQuery | None:
     words = ["".join(c for c in word if c.isalnum()) for word in text.split()]
     words = [word for word in words if word]
-    long_words = [word for word in words if len(word) >= MIN_TRIGRAM_LENGTH]
-    short_words = tuple(word for word in words if len(word) < MIN_TRIGRAM_LENGTH)
     if not words:
         return None
+    long_words = [word for word in words if len(word) >= MIN_TRIGRAM_LENGTH]
+    short_words = tuple(word for word in words if len(word) < MIN_TRIGRAM_LENGTH)
     expression = " AND ".join(f'"{word}"' for word in long_words) or None
-    return SearchQuery(expression, short_words)
+    return SearchQuery(expression, short_words, tuple(long_words))
+
+
+def search_filter(query: SearchQuery) -> tuple[str, list[str]]:
+    """A WHERE fragment over `pattern_search` and its parameters, for AND-ing into a listing query.
+
+    Short terms use `hoopshelf_fold`, registered by `db.connection.connect`, so they fold like the index.
+    """
+    conditions: list[str] = []
+    parameters: list[str] = []
+    if query.match_expression:
+        conditions.append("pattern_search MATCH ?")
+        parameters.append(query.match_expression)
+    for term in query.short_terms:
+        conditions.append(f"instr({_ALL_COLUMNS_FOLDED}, ?) > 0")
+        parameters.append(fold_text(term))
+    return " AND ".join(conditions), parameters
 
 
 def find_matches(
     conn: sqlite3.Connection, query: SearchQuery, pattern_ids: Sequence[int]
 ) -> dict[int, SearchMatch | None]:
-    terms = [fold_text(term) for term in _terms(query)]
+    terms = [fold_text(term) for term in query.terms]
     return {pattern_id: _find_match(conn, terms, pattern_id) for pattern_id in pattern_ids}
-
-
-def _terms(query: SearchQuery) -> list[str]:
-    quoted = _QUOTED_TERM.findall(query.match_expression or "")
-    return [*quoted, *query.short_terms]
 
 
 def _find_match(conn: sqlite3.Connection, terms: list[str], pattern_id: int) -> SearchMatch | None:
@@ -68,14 +93,14 @@ def _find_match(conn: sqlite3.Connection, terms: list[str], pattern_id: int) -> 
     folded_title = fold_text(row["title"])
     if all(term in folded_title for term in terms):
         return None
-    for column, field in _NAME_COLUMNS:
+    for column, search_field in _NAME_COLUMNS:
         for line in row[column].split("\n"):
             if _contains_any(line, terms):
-                return SearchMatch(field, line)
-    for column, field in _TEXT_COLUMNS:
+                return SearchMatch(search_field, line)
+    for column, search_field in _TEXT_COLUMNS:
         snippet = _snippet(row[column], terms)
         if snippet is not None:
-            return SearchMatch(field, snippet)
+            return SearchMatch(search_field, snippet)
     return None
 
 

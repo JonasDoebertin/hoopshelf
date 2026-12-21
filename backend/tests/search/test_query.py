@@ -3,7 +3,14 @@ import pytest
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.taxonomy import set_pattern_tags
 from hoopshelf.search.index import reindex_pattern
-from hoopshelf.search.query import SearchMatch, SearchQuery, build_search_query, find_matches
+from hoopshelf.search.query import (
+    SearchMatch,
+    SearchQuery,
+    build_search_query,
+    find_matches,
+    search_filter,
+)
+from tests.builders.rows import add_pattern
 
 
 @pytest.mark.parametrize(
@@ -85,3 +92,77 @@ def test_short_term_folds_diacritics_like_the_index(conn_for_client, pattern_id,
 
 def test_pattern_missing_from_the_index_has_no_match(conn_for_client, pattern_id):
     assert find_matches(conn_for_client, build_search_query("eiche"), [999999]) == {999999: None}
+
+
+def filtered_ids(conn, text):
+    where, parameters = search_filter(build_search_query(text))
+    rows = conn.execute(f"SELECT rowid FROM pattern_search WHERE {where}", parameters).fetchall()
+    return [row["rowid"] for row in rows]
+
+
+@pytest.mark.parametrize("text", ["at", "ät", "ÄT", "AT"])
+def test_short_term_filter_folds_like_the_index(conn_for_client, pattern_id, text):
+    assert filtered_ids(conn_for_client, text) == [pattern_id]
+
+
+def test_short_term_filter_ands_with_a_long_term(conn_for_client, pattern_id):
+    assert filtered_ids(conn_for_client, "herbst ät") == [pattern_id]
+    assert filtered_ids(conn_for_client, "herbst zz") == []
+    assert filtered_ids(conn_for_client, "zebra ät") == []
+
+
+def test_fold_function_is_registered_on_connections(conn):
+    row = conn.execute("SELECT hoopshelf_fold('Blätter'), hoopshelf_fold(NULL)").fetchone()
+    assert tuple(row) == ("blatter", None)
+
+
+def indexed_notes(conn, notes):
+    with transaction(conn):
+        pattern_id = add_pattern(conn, title="Fox")
+        conn.execute("UPDATE patterns SET notes = ? WHERE id = ?", (notes, pattern_id))
+        reindex_pattern(conn, pattern_id)
+    return pattern_id
+
+
+def test_long_text_is_cut_at_word_boundaries_with_ellipses(conn):
+    words = [f"word{number:02d}" for number in range(40)]
+    pattern_id = indexed_notes(conn, " ".join(words[:20] + ["needle"] + words[20:]))
+    match = match_for(conn, pattern_id, "needle")
+    assert match.field == "notes"
+    assert match.text.startswith("…word")
+    assert match.text.endswith("…")
+    assert "needle" in match.text
+    assert 70 <= len(match.text) <= 100
+    assert all(
+        word in words or word.strip("…") in [*words, "needle"] for word in match.text.split()
+    )
+
+
+def test_hit_at_the_start_of_a_text_has_no_leading_ellipsis(conn):
+    pattern_id = indexed_notes(conn, "needle " + "word " * 40)
+    match = match_for(conn, pattern_id, "needle")
+    assert match.text.startswith("needle")
+    assert match.text.endswith("…")
+
+
+def test_snippet_centres_on_the_earliest_hit_even_when_it_is_the_second_term(conn):
+    pattern_id = indexed_notes(conn, "zebra " + "word " * 40 + "needle")
+    match = match_for(conn, pattern_id, "needle zebra")
+    assert match.text.startswith("zebra")
+    assert "needle" not in match.text
+
+
+@pytest.mark.parametrize(
+    ("prefix", "term"),
+    [("Straße " * 12, "needle"), ("ﬁsch " * 12, "needle"), ("İstanbul " * 12, "needle")],
+)
+def test_snippet_stays_correct_after_length_changing_folds(conn, prefix, term):
+    pattern_id = indexed_notes(conn, f"{prefix}{term} end")
+    match = match_for(conn, pattern_id, term)
+    assert "needle end" in match.text
+    assert match.text.startswith("…")
+
+
+def test_hit_inside_a_length_changing_fold_is_located(conn):
+    pattern_id = indexed_notes(conn, "Straße " * 12 + "ﬁsch Garn")
+    assert "ﬁsch Garn" in match_for(conn, pattern_id, "fisch").text
