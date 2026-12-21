@@ -1,11 +1,12 @@
 import hashlib
 import logging
+import os
 import sqlite3
 import zipfile
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, BinaryIO
 from uuid import uuid4
 
 import anyio.to_thread
@@ -133,9 +134,23 @@ async def _receive_body(request: Request, part: Path, max_bytes: int) -> tuple[i
             if size_bytes > max_bytes:
                 raise _upload_too_large(max_bytes)
             await anyio.to_thread.run_sync(write, chunk)
+        await anyio.to_thread.run_sync(_write_to_disk, file)
     finally:
         file.close()
     return size_bytes, digest.hexdigest()
+
+
+def _write_to_disk(file: BinaryIO) -> None:
+    file.flush()
+    os.fsync(file.fileno())
+
+
+def _write_folder_to_disk(folder: Path) -> None:
+    descriptor = os.open(folder, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 def _register_upload(paths: Paths, worker: Worker, upload: _ReceivedUpload) -> UploadOutcome:
@@ -151,6 +166,7 @@ def _register_upload(paths: Paths, worker: Worker, upload: _ReceivedUpload) -> U
                 if earlier is not None:
                     return earlier
                 upload.part.rename(staged_zip)
+                _write_folder_to_disk(staged_zip.parent)
                 job = create_job(
                     conn,
                     job_id=upload.job_id,

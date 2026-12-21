@@ -1,7 +1,9 @@
 import dataclasses
 import hashlib
 import logging
+import os
 import sqlite3
+import stat
 import threading
 import time
 import zipfile
@@ -85,6 +87,29 @@ def test_accepted_upload_becomes_a_pattern(client, scenario_zip):
     assert finished["pattern_id"] is not None
     assert finished["result"]["design_count"] == 6
     assert finished["error"] is None
+
+
+def test_staged_zip_reaches_the_disk_before_its_job_exists(
+    client, scenario_zip, conn_for_client, paths, monkeypatch
+):
+    data = scenario_zip("autumn_leaves")
+    flushed = []
+    fsync = os.fsync
+
+    def record_fsync(descriptor):
+        fsync(descriptor)
+        status = os.fstat(descriptor)
+        if stat.S_ISDIR(status.st_mode):
+            flushed.append(("folder", job_count(conn_for_client)))
+        else:
+            flushed.append((status.st_size, job_count(conn_for_client)))
+
+    monkeypatch.setattr(uploads.os, "fsync", record_fsync)
+
+    assert upload(client, data).status_code == 202
+
+    assert flushed == [(len(data), 0), ("folder", 0)]
+    assert job_count(conn_for_client) == 1
 
 
 def test_same_zip_again(client, scenario_zip, conn_for_client, paths):
