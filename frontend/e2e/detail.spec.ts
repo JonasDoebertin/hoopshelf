@@ -8,7 +8,8 @@ const TITLE = 'Herbstblätter – Autumn Leaves Set';
 
 const isPhone = (testInfo: TestInfo) => testInfo.project.name === 'phone';
 
-const title = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text });
+const title = (page: Page, text: string) =>
+	page.getByRole('heading', { level: 1, name: text, exact: true });
 
 test.beforeEach(async ({ page, seedPattern, setPreferredFormat }) => {
 	await setPreferredFormat('EXP');
