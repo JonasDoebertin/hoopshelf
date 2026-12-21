@@ -111,6 +111,16 @@ def test_rename_moves_the_folder(paths):
     assert not paths.pattern_dir("Old (1)").exists()
 
 
+def test_rename_can_change_only_the_case(paths):
+    paths.pattern_dir("Old (1)").mkdir()
+
+    rename_pattern_folder(paths, "Old (1)", "OLD (1)")
+
+    assert [entry.name for entry in paths.library_dir.iterdir() if entry.name.endswith(")")] == [
+        "OLD (1)"
+    ]
+
+
 def test_rename_to_an_existing_name_raises(paths):
     paths.pattern_dir("Old (1)").mkdir()
     paths.pattern_dir("New (1)").mkdir()

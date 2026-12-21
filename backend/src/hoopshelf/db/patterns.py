@@ -1,4 +1,5 @@
 import sqlite3
+from collections.abc import Mapping
 from datetime import UTC, datetime
 
 from hoopshelf.naturalsort import natural_sort_key
@@ -163,8 +164,40 @@ def touch_pattern(conn: sqlite3.Connection, pattern_id: int) -> None:
     conn.execute("UPDATE patterns SET updated_at = ? WHERE id = ?", (_now(), pattern_id))
 
 
+EDITABLE_COLUMNS = frozenset(
+    {"title", "folder_name", "category_id", "notes", "cover_image_id", "status"}
+)
+
+
+def update_pattern(conn: sqlite3.Connection, pattern_id: int, values: Mapping[str, object]) -> None:
+    unknown = set(values) - EDITABLE_COLUMNS
+    if unknown:
+        raise ValueError(f"Columns that cannot be edited: {sorted(unknown)}")
+    assignments = "".join(f"{column} = ?, " for column in values)
+    conn.execute(
+        f"UPDATE patterns SET {assignments}updated_at = ? WHERE id = ?",
+        (*values.values(), _now(), pattern_id),
+    )
+
+
+def image_belongs_to(conn: sqlite3.Connection, image_id: int, pattern_id: int) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM images WHERE id = ? AND pattern_id = ?", (image_id, pattern_id)
+        ).fetchone()
+        is not None
+    )
+
+
 def delete_pattern_rows(conn: sqlite3.Connection, pattern_id: int) -> None:
+    """Delete the pattern with its index row and the tags no other pattern uses."""
+    # Imported here because both modules import this one.
+    from hoopshelf.db.taxonomy import delete_unused_tags
+    from hoopshelf.search.index import remove_from_index
+
+    remove_from_index(conn, pattern_id)
     conn.execute("DELETE FROM patterns WHERE id = ?", (pattern_id,))
+    delete_unused_tags(conn)
 
 
 def choose_default_cover(conn: sqlite3.Connection, pattern_id: int) -> int | None:

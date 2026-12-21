@@ -170,10 +170,12 @@ export interface paths {
         get: operations["get_pattern"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete Pattern */
+        delete: operations["delete_pattern"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Patch Pattern */
+        patch: operations["update_pattern"];
         trace?: never;
     };
     "/api/session": {
@@ -594,6 +596,27 @@ export interface components {
             tags: string[];
             /** Title */
             title: string;
+        };
+        /**
+         * PatternUpdate
+         * @description The fields to change; a field left out stays as it is. Only `category_id` takes null.
+         */
+        PatternUpdate: {
+            /** Category Id */
+            category_id?: number | null;
+            /** Cover Image Id */
+            cover_image_id?: number;
+            /** Notes */
+            notes?: string;
+            /**
+             * Status
+             * @constant
+             */
+            status?: "saved";
+            /** Tags */
+            tags?: string[];
+            /** Title */
+            title?: string;
         };
         /** SessionOut */
         SessionOut: {
@@ -1212,6 +1235,106 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_pattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pattern_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    update_pattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pattern_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatternUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

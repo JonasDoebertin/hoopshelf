@@ -10,6 +10,7 @@ from hoopshelf.db.patterns import (
     set_cover,
     touch_pattern,
 )
+from hoopshelf.db.taxonomy import set_pattern_tags
 from tests.builders.rows import add_design, add_file, add_pattern
 
 
@@ -84,12 +85,17 @@ def test_cover_and_update_time_are_stored(conn):
 def test_deleting_a_pattern_removes_its_rows(conn):
     with transaction(conn):
         pattern_id = add_pattern(conn)
+        other_id = add_pattern(conn)
         design_id = add_design(conn, pattern_id)
         add_file(conn, pattern_id, "leaf.pes", design_id=design_id)
         insert_image(conn, pattern_id=pattern_id, kind="stitch", design_id=design_id)
+        set_pattern_tags(conn, pattern_id, ["Leaves", "Autumn"])
+        set_pattern_tags(conn, other_id, ["Autumn"])
         delete_pattern_rows(conn, pattern_id)
 
     assert get_pattern(conn, pattern_id) is None
     assert list_designs(conn, pattern_id) == []
     assert list_files(conn, pattern_id) == []
     assert list_images(conn, pattern_id) == []
+    assert [row[0] for row in conn.execute("SELECT rowid FROM pattern_search")] == [other_id]
+    assert [row["name"] for row in conn.execute("SELECT name FROM tags")] == ["Autumn"]

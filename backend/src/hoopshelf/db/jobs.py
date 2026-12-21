@@ -106,6 +106,14 @@ def list_active_jobs(conn: sqlite3.Connection) -> list[Job]:
     return [_to_job(row) for row in rows]
 
 
+def list_active_jobs_of_pattern(conn: sqlite3.Connection, pattern_id: int) -> list[Job]:
+    rows = conn.execute(
+        "SELECT * FROM jobs WHERE pattern_id = ? AND state IN ('queued', 'running')",
+        (pattern_id,),
+    ).fetchall()
+    return [_to_job(row) for row in rows]
+
+
 def find_active_job_by_zip(conn: sqlite3.Connection, zip_sha256: str) -> Job | None:
     row = conn.execute(
         "SELECT * FROM jobs WHERE zip_sha256 = ? AND state IN ('queued', 'running')"

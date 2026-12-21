@@ -51,10 +51,11 @@ def finalize_pattern_folder(paths: Paths, job_id: str, folder_name: str, zip_nam
 def rename_pattern_folder(paths: Paths, old_name: str, new_name: str) -> None:
     _require_plain_component(old_name)
     _require_plain_component(new_name)
+    source = paths.pattern_dir(old_name)
     target = paths.pattern_dir(new_name)
-    if target.exists():
+    if target.exists() and not os.path.samefile(source, target):
         raise FileExistsError(f"Pattern folder already exists: {new_name}")
-    os.rename(paths.pattern_dir(old_name), target)
+    os.rename(source, target)
 
 
 def delete_pattern_folder(paths: Paths, folder_name: str, pattern_id: int) -> None:

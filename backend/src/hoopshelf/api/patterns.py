@@ -1,15 +1,37 @@
+import logging
+import shutil
 import sqlite3
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
 from hoopshelf.api.presenters import present_pattern_detail, present_pattern_summaries
-from hoopshelf.api.schemas import PatternDetail, PatternList
+from hoopshelf.api.schemas import PatternDetail, PatternList, PatternUpdate
+from hoopshelf.db.connection import transaction
+from hoopshelf.db.jobs import fail_job, list_active_jobs_of_pattern
+from hoopshelf.db.patterns import (
+    delete_pattern_rows,
+    get_pattern,
+    image_belongs_to,
+    update_pattern,
+)
+from hoopshelf.db.taxonomy import get_category, set_pattern_tags
+from hoopshelf.ingest.library import (
+    delete_pattern_folder,
+    is_plain_component,
+    pattern_folder_name,
+    rename_pattern_folder,
+)
+from hoopshelf.paths import Paths
+from hoopshelf.search.index import reindex_pattern
 from hoopshelf.settings.store import load_settings
 
+INDEXED_COLUMNS = {"title", "category_id", "notes"}
+
 router = APIRouter(prefix="/api/patterns")
+logger = logging.getLogger(__name__)
 
 
 @router.get("", operation_id="list_patterns", response_model=PatternList)
@@ -42,3 +64,116 @@ def get_pattern_detail(
     if detail is None:
         raise ApiError(404, "pattern_not_found")
     return detail
+
+
+@router.patch("/{pattern_id}", operation_id="update_pattern", response_model=PatternDetail)
+def patch_pattern(
+    pattern_id: int,
+    body: PatternUpdate,
+    request: Request,
+    conn: Annotated[sqlite3.Connection, Depends(get_db)],
+) -> PatternDetail:
+    paths: Paths = request.app.state.paths
+    changes = body.model_dump(exclude_unset=True)
+    tags = changes.pop("tags", None)
+    renamed: tuple[str, str] | None = None
+    try:
+        with transaction(conn):
+            pattern = _existing_pattern(conn, pattern_id)
+            if changes.get("title") == pattern["title"]:
+                del changes["title"]
+            _check_update(conn, paths, pattern, changes)
+            if "title" in changes:
+                changes["folder_name"] = pattern_folder_name(changes["title"], pattern_id)
+                renamed = _rename_folder(paths, pattern["folder_name"], changes["folder_name"])
+            if changes or tags is not None:
+                update_pattern(conn, pattern_id, changes)
+            if tags is not None:
+                _set_tags(conn, pattern_id, tags)
+            elif changes.keys() & INDEXED_COLUMNS:
+                reindex_pattern(conn, pattern_id)
+    except BaseException:
+        if renamed is not None:
+            old_name, new_name = renamed
+            rename_pattern_folder(paths, new_name, old_name)
+        raise
+    return present_pattern_detail(conn, pattern_id, load_settings(conn))
+
+
+@router.delete("/{pattern_id}", operation_id="delete_pattern", status_code=204)
+def delete_pattern(
+    pattern_id: int, request: Request, conn: Annotated[sqlite3.Connection, Depends(get_db)]
+) -> Response:
+    with transaction(conn):
+        pattern = _existing_pattern(conn, pattern_id)
+        for job in list_active_jobs_of_pattern(conn, pattern_id):
+            fail_job(conn, job.id, "discarded")
+        delete_pattern_rows(conn, pattern_id)
+    _remove_from_disk(request.app.state.paths, pattern["folder_name"], pattern_id)
+    return Response(status_code=204)
+
+
+def _existing_pattern(conn: sqlite3.Connection, pattern_id: int) -> sqlite3.Row:
+    pattern = get_pattern(conn, pattern_id)
+    if pattern is None:
+        raise ApiError(404, "pattern_not_found")
+    return pattern
+
+
+def _check_update(
+    conn: sqlite3.Connection, paths: Paths, pattern: sqlite3.Row, changes: dict
+) -> None:
+    pattern_id = pattern["id"]
+    if changes.keys() & {"title", "status"} and list_active_jobs_of_pattern(conn, pattern_id):
+        raise ApiError(409, "pattern_busy")
+    if "title" in changes and not _has_folder_on_disk(paths, pattern["folder_name"]):
+        raise ApiError(409, "pattern_busy")
+    category_id = changes.get("category_id")
+    if category_id is not None and get_category(conn, category_id) is None:
+        raise ApiError(
+            422,
+            "invalid_request",
+            {"fields": [{"location": ["body", "category_id"], "type": "not_found"}]},
+        )
+    cover_image_id = changes.get("cover_image_id")
+    if cover_image_id is not None and not image_belongs_to(conn, cover_image_id, pattern_id):
+        raise ApiError(422, "invalid_cover")
+
+
+def _has_folder_on_disk(paths: Paths, folder_name: str) -> bool:
+    """Whether the files of the pattern are in place; staging and failed moves have none yet."""
+    return is_plain_component(folder_name) and paths.pattern_dir(folder_name).is_dir()
+
+
+def _rename_folder(paths: Paths, old_name: str, new_name: str) -> tuple[str, str] | None:
+    """Rename the folder on disk; returns the names when there was something to rename."""
+    if new_name == old_name:
+        return None
+    try:
+        rename_pattern_folder(paths, old_name, new_name)
+    except FileExistsError:
+        raise ApiError(409, "folder_exists", {"folder_name": new_name}) from None
+    return old_name, new_name
+
+
+def _set_tags(conn: sqlite3.Connection, pattern_id: int, tags: list[str]) -> None:
+    try:
+        set_pattern_tags(conn, pattern_id, tags)
+    except ValueError:
+        raise ApiError(
+            422, "invalid_request", {"fields": [{"location": ["body", "tags"], "type": "too_long"}]}
+        ) from None
+
+
+def _remove_from_disk(paths: Paths, folder_name: str, pattern_id: int) -> None:
+    try:
+        if is_plain_component(folder_name):
+            delete_pattern_folder(paths, folder_name, pattern_id)
+        else:
+            shutil.rmtree(paths.pattern_previews_dir(pattern_id), ignore_errors=True)
+    except OSError:
+        logger.warning(
+            "Files of deleted pattern %d stay on disk until the next start",
+            pattern_id,
+            exc_info=True,
+        )

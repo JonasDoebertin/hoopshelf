@@ -1,6 +1,11 @@
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
+
+from hoopshelf.db.taxonomy import TAG_NAME_MAX_LENGTH, normalize_name
+
+PATTERN_TITLE_MAX_LENGTH = 200
+PATTERN_NOTES_MAX_LENGTH = 20_000
 
 
 class SessionOut(BaseModel):
@@ -152,6 +157,38 @@ class PatternDetail(PatternSummary):
     duplicate_matches: list[DuplicateMatch]
     hoop_sizes: list[str]
     downloads: list[DownloadOut]
+
+
+def _strip_if_text(value):
+    return value.strip() if isinstance(value, str) else value
+
+
+def _normalize_if_text(value):
+    return normalize_name(value) if isinstance(value, str) else value
+
+
+PatternTitle = Annotated[
+    str,
+    BeforeValidator(_strip_if_text),
+    StringConstraints(min_length=1, max_length=PATTERN_TITLE_MAX_LENGTH),
+]
+PatternNotes = Annotated[str, StringConstraints(max_length=PATTERN_NOTES_MAX_LENGTH)]
+TagName = Annotated[
+    str, BeforeValidator(_normalize_if_text), StringConstraints(max_length=TAG_NAME_MAX_LENGTH)
+]
+
+
+class PatternUpdate(BaseModel):
+    """The fields to change; a field left out stays as it is. Only `category_id` takes null."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: PatternTitle = None
+    category_id: int | None = None
+    tags: list[TagName] = None
+    notes: PatternNotes = None
+    cover_image_id: int = None
+    status: Literal["saved"] = None
 
 
 class ErrorBody(BaseModel):
