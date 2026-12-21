@@ -26,6 +26,7 @@ from hoopshelf.api.errors import ApiError, register_error_handlers
 from hoopshelf.api.schemas import ERROR_RESPONSES
 from hoopshelf.api.security import (
     AddSecurityHeaders,
+    LimitRequestBody,
     PasswordState,
     RequireRequestHeader,
     RequireSession,
@@ -133,6 +134,7 @@ def create_app(
     register_error_handlers(app)
     app.add_middleware(RequireRequestHeader)
     app.add_middleware(RequireSession)
+    app.add_middleware(LimitRequestBody)
     app.add_middleware(AddSecurityHeaders)
     app.add_middleware(AddCacheHeaders)
     for router in API_ROUTERS:

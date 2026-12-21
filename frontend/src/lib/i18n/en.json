@@ -167,6 +167,7 @@
 	"error.password_locked": "The password is set in your Docker setup (HOOPSHELF_PASSWORD) and can’t be changed here.",
 	"error.pattern_busy": "Wait until this pattern has finished processing.",
 	"error.pattern_not_found": "We could not find this pattern.",
+	"error.request_too_large": "This request is too large.",
 	"error.sign_in_required": "Enter the password to continue.",
 	"error.too_many_attempts": "Too many attempts. Wait a minute and try again.",
 	"error.unknown": "Something went wrong. Please try again.",

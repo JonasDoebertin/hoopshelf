@@ -33,10 +33,76 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "same-origin",
     "X-Frame-Options": "SAMEORIGIN",
 }
+MAX_REQUEST_BODY_BYTES = 64 * 1024
+STREAMED_API_ROUTES = frozenset({("POST", "/api/uploads")})
 
 
 def is_api_path(path: str) -> bool:
     return path == "/api" or path.startswith("/api/")
+
+
+class LimitRequestBody:
+    """Turns away API request bodies above a small limit before anything reads them.
+
+    The sign-in is open to anyone, so its body must not be able to fill the memory. A body
+    without a declared length is cut off once it passes the limit. Uploads stream to disk and
+    keep their own, much higher limit."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if not self.applies_to(scope):
+            await self.app(scope, receive, send)
+            return
+        if declared_length(scope) > MAX_REQUEST_BODY_BYTES:
+            await self.refuse(scope, receive, send)
+            return
+        received_bytes = 0
+        exceeded = False
+        response_started = False
+
+        async def limited_receive() -> Message:
+            nonlocal received_bytes, exceeded
+            if exceeded:
+                return {"type": "http.disconnect"}
+            message = await receive()
+            if message["type"] == "http.request":
+                received_bytes += len(message.get("body", b""))
+                if received_bytes > MAX_REQUEST_BODY_BYTES:
+                    exceeded = True
+                    return {"type": "http.disconnect"}
+            return message
+
+        async def send_unless_exceeded(message: Message) -> None:
+            nonlocal response_started
+            if exceeded and not response_started:
+                return
+            response_started = response_started or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, send_unless_exceeded)
+        except Exception:
+            if not exceeded or response_started:
+                raise
+        if exceeded and not response_started:
+            await self.refuse(scope, receive, send)
+
+    @staticmethod
+    def applies_to(scope: Scope) -> bool:
+        if scope["type"] != "http" or not is_api_path(scope["path"]):
+            return False
+        return (scope["method"], scope["path"]) not in STREAMED_API_ROUTES
+
+    @staticmethod
+    async def refuse(scope: Scope, receive: Receive, send: Send) -> None:
+        await error_response(413, "request_too_large")(scope, receive, send)
+
+
+def declared_length(scope: Scope) -> int:
+    value = Request(scope).headers.get("content-length", "")
+    return int(value) if value.isascii() and value.isdigit() else 0
 
 
 class RequireRequestHeader:
