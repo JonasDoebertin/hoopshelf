@@ -44,8 +44,8 @@ describe('api middleware', () => {
 		await api.GET('/api/library/summary');
 
 		expect(goto).toHaveBeenCalledExactlyOnceWith('/sign-in?next=/patterns/1/review', {
-			replaceState: true,
-			invalidateAll: true
+			replace: true,
+			refreshAll: true
 		});
 	});
 

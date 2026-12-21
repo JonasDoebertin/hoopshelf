@@ -21,7 +21,7 @@ export function redirectToSignIn(): void {
 	if (!location || isSignInPath(location.pathname) || pendingSignInRedirect) return;
 	const target = signInPath(`${location.pathname}${location.search}${location.hash}`);
 	// eslint-disable-next-line svelte/no-navigation-without-resolve -- signInPath builds on the resolved sign-in route
-	pendingSignInRedirect = goto(target, { replaceState: true, invalidateAll: true })
+	pendingSignInRedirect = goto(target, { replace: true, refreshAll: true })
 		.catch(() => undefined)
 		.finally(() => {
 			pendingSignInRedirect = null;

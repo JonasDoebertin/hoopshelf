@@ -72,8 +72,8 @@ describe('sign-in page', () => {
 
 		expect(signIn).toHaveBeenCalledWith('secret');
 		expect(goto).toHaveBeenCalledWith('/patterns/1/review', {
-			replaceState: true,
-			invalidateAll: true
+			replace: true,
+			refreshAll: true
 		});
 	});
 

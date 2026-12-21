@@ -43,7 +43,7 @@
 			return;
 		}
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- data.next is a path of this app, checked by destinationAfterSignIn
-		await goto(data.next, { replaceState: true, invalidateAll: true });
+		await goto(data.next, { replace: true, refreshAll: true });
 	}
 </script>
 

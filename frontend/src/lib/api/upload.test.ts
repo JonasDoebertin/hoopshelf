@@ -100,8 +100,8 @@ describe('uploadZip', () => {
 
 		await expect(answer).rejects.toMatchObject({ code: 'sign_in_required', params: {} });
 		expect(goto).toHaveBeenCalledWith('/sign-in?next=/upload', {
-			replaceState: true,
-			invalidateAll: true
+			replace: true,
+			refreshAll: true
 		});
 	});
 
