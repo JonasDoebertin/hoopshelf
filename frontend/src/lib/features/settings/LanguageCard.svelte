@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { ApiFailure } from '#lib/api/failure.js';
 	import { errorMessage } from '#lib/api/errors.js';
-	import { updateSettings } from '#lib/api/settings.js';
-	import { currentLocale, FALLBACK_LOCALE, locales, setLocale, t } from '#lib/i18n/index.svelte.js';
+	import { currentLocale, FALLBACK_LOCALE, locales, t } from '#lib/i18n/index.svelte.js';
+	import { session } from '#lib/stores/session.svelte.js';
 	import { toasts } from '#lib/stores/toasts.svelte.js';
 	import SettingsCard from './SettingsCard.svelte';
 
@@ -14,15 +14,11 @@
 		...locales.filter((locale) => locale.code !== FALLBACK_LOCALE)
 	];
 
-	/** Switches the interface at once and keeps the choice for every browser. */
 	async function choose(code: string) {
-		const previous = currentLocale();
-		if (code === previous) return;
-		setLocale(code);
+		if (code === currentLocale()) return;
 		try {
-			await updateSettings({ language: code });
+			await session.chooseLanguage(code);
 		} catch (failure) {
-			setLocale(previous);
 			toasts.show(errorMessage(failure instanceof ApiFailure ? failure.body : undefined), {
 				tone: 'danger'
 			});
