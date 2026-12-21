@@ -1,6 +1,8 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type APIRequestContext, expect, type Page, test, type TestInfo } from '@playwright/test';
+import { buildSampleZip, uploadThroughApi } from './fixtures';
 
 const PASSWORD = 'test-password';
+const REQUEST_HEADERS = { 'X-Hoopshelf-Request': '1' };
 
 function passwordField(page: Page) {
 	return page.getByLabel('Password', { exact: true });
@@ -108,4 +110,128 @@ test('the settings show the password from Docker as locked', async ({ page }) =>
 		page.getByText('Set by HOOPSHELF_PASSWORD in your Docker setup. Change it there.')
 	).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Remove password' })).toHaveCount(0);
+});
+
+async function signInThroughApi(request: APIRequestContext) {
+	const response = await request.post('/api/session', {
+		headers: REQUEST_HEADERS,
+		data: { password: PASSWORD }
+	});
+	expect(response.status(), await response.text()).toBe(204);
+}
+
+/** Empties the library for the next test. The reset also ends every session. */
+async function resetLibrary(request: APIRequestContext) {
+	await signInThroughApi(request);
+	const response = await request.post('/api/testing/reset', { headers: REQUEST_HEADERS });
+	expect(response.status(), await response.text()).toBe(204);
+}
+
+async function seedPattern(request: APIRequestContext, testInfo: TestInfo) {
+	const zip = testInfo.outputPath('autumn_leaves.zip');
+	await buildSampleZip('autumn_leaves', zip);
+	await resetLibrary(request);
+	await signInThroughApi(request);
+	return uploadThroughApi(request, zip, 'autumn_leaves.zip');
+}
+
+/**
+ * Her browser loses its session cookie, which the server answers exactly as a session ended
+ * by a password change on another device: `401 sign_in_required`.
+ */
+async function endSession(page: Page) {
+	await page.context().clearCookies();
+}
+
+function storedPatternChange(page: Page) {
+	return page.waitForResponse(
+		(response) =>
+			/\/api\/patterns\/\d+$/.test(response.url()) &&
+			response.request().method() === 'PATCH' &&
+			response.ok()
+	);
+}
+
+test.describe('a session that ends while she works', () => {
+	test.describe.configure({ timeout: 120_000 });
+
+	test.afterEach(async ({ page }) => {
+		await resetLibrary(page.request);
+	});
+
+	test('an edit leads through the sign-in back to the editor and keeps the edit', async ({
+		page
+	}, testInfo) => {
+		const patternId = await seedPattern(page.request, testInfo);
+		const review = `/patterns/${patternId}/review`;
+		await page.goto(review);
+		await expect(page.getByRole('heading', { level: 1, name: 'Review new pattern' })).toBeVisible();
+		const title = page.getByRole('textbox', { name: 'Title' });
+
+		await endSession(page);
+		await title.fill('Autumn Leaves');
+
+		await expect(page).toHaveURL(`/sign-in?next=${review}`);
+		const stored = storedPatternChange(page);
+		await signIn(page, PASSWORD);
+
+		await expect(page).toHaveURL(review);
+		await expect(title).toHaveValue('Autumn Leaves');
+		await stored;
+		await page.reload();
+		await expect(title).toHaveValue('Autumn Leaves');
+	});
+
+	test('leaving the editor with an edit leads through the sign-in back to the editor', async ({
+		page
+	}, testInfo) => {
+		const patternId = await seedPattern(page.request, testInfo);
+		const review = `/patterns/${patternId}/review`;
+		await page.goto(review);
+		await expect(page.getByRole('heading', { level: 1, name: 'Review new pattern' })).toBeVisible();
+		const title = page.getByRole('textbox', { name: 'Title' });
+
+		await endSession(page);
+		await title.fill('Autumn Leaves');
+		await page.getByTestId('phone-page-header').getByRole('link', { name: 'Back' }).click();
+
+		await expect(page).toHaveURL(`/sign-in?next=${review}`);
+		await signIn(page, PASSWORD);
+
+		await expect(page).toHaveURL(review);
+		await expect(title).toHaveValue('Autumn Leaves');
+	});
+
+	test('a change in the settings leads through the sign-in back to the settings', async ({
+		page
+	}) => {
+		await resetLibrary(page.request);
+		await signInThroughApi(page.request);
+		await page.goto('/settings/language');
+		await expect(page.getByRole('radio', { name: 'English' })).toBeChecked();
+
+		await endSession(page);
+		await page.getByRole('radio', { name: 'Deutsch' }).check();
+
+		await expect(page).toHaveURL('/sign-in?next=/settings/language');
+		await signIn(page, PASSWORD);
+
+		await expect(page).toHaveURL('/settings/language');
+		await expect(page.getByRole('radio', { name: 'English' })).toBeChecked();
+	});
+
+	test('opening the settings leads through the sign-in to the settings', async ({ page }) => {
+		await resetLibrary(page.request);
+		await signInThroughApi(page.request);
+		await page.goto('/');
+		await expect(page.getByRole('heading', { name: 'No patterns yet' })).toBeVisible();
+
+		await endSession(page);
+		await page.getByTestId('phone-tab-bar').getByRole('link', { name: 'Settings' }).click();
+
+		await expect(page).toHaveURL('/sign-in?next=/settings');
+		await signIn(page, PASSWORD);
+
+		await expect(page).toHaveURL('/settings');
+	});
 });
