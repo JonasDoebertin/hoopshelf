@@ -48,12 +48,19 @@
 	const showsNeedsLook = $derived(needsLookOnly && needsLookCount > 0);
 	const nameOf = (design: DesignOut) => editor.designName(design.id);
 
+	// A filter that matched nothing for a while must not engage again by itself later.
+	$effect.pre(() => {
+		if (needsLookCount === 0) needsLookOnly = false;
+	});
+
+	/** The design she renames stays in the list, even when the name she types does not match. */
 	const shown = $derived.by(() => {
 		const needle = query.trim().toLocaleLowerCase();
 		return designs.filter(
 			(design) =>
-				(!showsNeedsLook || design.needs_look) &&
-				nameOf(design).toLocaleLowerCase().includes(needle)
+				design.id === renamingId ||
+				((!showsNeedsLook || design.needs_look) &&
+					nameOf(design).toLocaleLowerCase().includes(needle))
 		);
 	});
 
@@ -178,7 +185,10 @@
 					renaming={renamingId === design.id}
 					actions={rowActions(design)}
 					onrename={(name: string) => editor.renameDesign(design.id, name)}
-					onrenamestart={() => editor.focusField(`design-name:${design.id}`)}
+					onrenamestart={() => {
+						renamingId = design.id;
+						editor.focusField(`design-name:${design.id}`);
+					}}
 					onrenameend={() => {
 						renamingId = null;
 						void editor.blurField(`design-name:${design.id}`);

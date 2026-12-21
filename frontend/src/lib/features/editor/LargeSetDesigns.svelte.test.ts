@@ -105,9 +105,12 @@ const schoolAlphabet: PatternDetail = {
 
 const unusedClient = {} as EditorClient;
 
-async function renderAlphabet(fileActions = vi.fn((): ActionMenuItem[] => [])) {
+async function renderAlphabet(
+	fileActions = vi.fn((): ActionMenuItem[] => []),
+	editor = createEditor(schoolAlphabet, unusedClient)
+) {
 	await render(LargeSetDesigns, {
-		editor: createEditor(schoolAlphabet, unusedClient),
+		editor,
 		layout: 'chips',
 		withFilters: true,
 		headingId: (designId: number) => `design-${designId}`,
@@ -206,5 +209,51 @@ describe('LargeSetDesigns', () => {
 		await userEvent.keyboard('Letter A{Enter}');
 
 		await expect.element(row('Letter A')).toBeVisible();
+	});
+
+	it('keeps the design she renames in the filtered list until she is done', async () => {
+		const renamed = (name: string): PatternDetail => ({
+			...schoolAlphabet,
+			designs: schoolAlphabet.designs.map((entry) =>
+				entry.name === 'Schul_ABC_Q' ? { ...entry, name } : entry
+			)
+		});
+		const updateDesign = vi.fn((_: number, body: { name?: string }) =>
+			Promise.resolve(renamed(body.name ?? ''))
+		);
+		const editor = createEditor(schoolAlphabet, { updateDesign } as unknown as EditorClient);
+		await renderAlphabet(undefined, editor);
+
+		await page.getByRole('searchbox', { name: 'Filter designs' }).fill('Q');
+		await row('Schul_ABC_Q').getByRole('button', { name: 'Schul_ABC_Q' }).click();
+		await userEvent.keyboard('L');
+
+		const input = page.getByRole('textbox', { name: 'Rename design' });
+		await expect.element(input).toHaveValue('L');
+		await userEvent.keyboard('etter Q{Enter}');
+
+		await expect.element(row('Letter Q')).toBeVisible();
+		expect(updateDesign).toHaveBeenLastCalledWith(17, { name: 'Letter Q' });
+		expect(updateDesign).not.toHaveBeenCalledWith(17, { name: 'L' });
+	});
+
+	it('does not filter for designs that need a look again once none are left', async () => {
+		const editor = createEditor(schoolAlphabet, unusedClient);
+		await renderAlphabet(undefined, editor);
+		await page.getByRole('button', { name: 'Needs a look · 2' }).click();
+		await expect.element(rows()).toHaveLength(2);
+
+		const fixed = { ...schoolAlphabet, needs_look_count: 0 };
+		editor.pattern = {
+			...fixed,
+			designs: fixed.designs.map((entry) => ({ ...entry, needs_look: false }))
+		};
+		await expect.element(rows()).toHaveLength(27);
+
+		editor.pattern = schoolAlphabet;
+		await expect.element(rows()).toHaveLength(27);
+		await expect
+			.element(page.getByRole('button', { name: 'All 27' }))
+			.toHaveAttribute('aria-pressed', 'true');
 	});
 });
