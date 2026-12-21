@@ -4,6 +4,8 @@
 	"actionMenu.label": "Weitere Aktionen",
 	"common.cancel": "Abbrechen",
 	"common.confirm": "Bestätigen",
+	"error.category_exists": "Diese Kategorie gibt es schon.",
+	"error.category_not_found": "Wir konnten diese Kategorie nicht finden.",
 	"error.empty_upload": "Diese Datei ist leer.",
 	"error.file_not_found": "Wir konnten diese Datei nicht finden.",
 	"error.image_not_found": "Wir konnten dieses Bild nicht finden.",

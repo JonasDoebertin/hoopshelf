@@ -21,6 +21,23 @@ class CategoryRef(BaseModel):
     name: str
 
 
+class CategoryOut(CategoryRef):
+    pattern_count: int
+
+
+class CategoryList(BaseModel):
+    categories: list[CategoryOut]
+
+
+class TagOut(BaseModel):
+    name: str
+    pattern_count: int
+
+
+class TagList(BaseModel):
+    tags: list[TagOut]
+
+
 class CoverOut(BaseModel):
     id: int
     kind: Literal["photo", "stitch"]
