@@ -39,8 +39,8 @@
 			!options.some((option) => option.name.toLowerCase() === typed.toLowerCase())
 	);
 	const items = $derived<Item[]>([
-		...(canCreate ? [{ kind: 'create' as const, name: typed }] : []),
-		...matches.map((option) => ({ kind: 'option' as const, option }))
+		...matches.map((option) => ({ kind: 'option' as const, option })),
+		...(canCreate ? [{ kind: 'create' as const, name: typed }] : [])
 	]);
 	const activeItem = $derived(open ? items[active] : undefined);
 

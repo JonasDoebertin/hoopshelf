@@ -47,9 +47,25 @@ describe('Combobox', () => {
 		await input.click();
 		await userEvent.keyboard('on');
 		await expect.element(page.getByRole('option')).toHaveLength(3);
-		await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+		await userEvent.keyboard('{ArrowDown}{Enter}');
 
 		expect(onselect).toHaveBeenCalledExactlyOnceWith({ id: 4, name: 'Seasons' });
+	});
+
+	it('picks the first match on Enter and offers to create after the matches', async () => {
+		const { oncreate, onselect, input } = await renderCombobox();
+
+		await input.click();
+		await userEvent.keyboard('Sea');
+		await expect.element(page.getByRole('option')).toHaveLength(2);
+		await expect.element(page.getByRole('option').nth(0)).toHaveTextContent('Seasons');
+		await expect
+			.element(page.getByRole('option').nth(1))
+			.toHaveTextContent('Create category “Sea”');
+		await userEvent.keyboard('{Enter}');
+
+		expect(onselect).toHaveBeenCalledExactlyOnceWith({ id: 4, name: 'Seasons' });
+		expect(oncreate).not.toHaveBeenCalled();
 	});
 
 	it('does not offer to create a name that exists already', async () => {
