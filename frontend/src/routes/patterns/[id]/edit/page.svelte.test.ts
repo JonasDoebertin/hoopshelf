@@ -95,6 +95,15 @@ describe('edit page', () => {
 		await expect.element(page.getByText('Herbst Basics')).not.toBeInTheDocument();
 	});
 
+	it('does not say where the title was suggested from', async () => {
+		await render(Page, pageData(autumnLeaves));
+
+		await expect.element(page.getByRole('textbox', { name: 'Title' })).toBeVisible();
+		await expect
+			.element(page.getByText('Cleaned up from “Herbstblaetter_2026.zip”'))
+			.not.toBeInTheDocument();
+	});
+
 	it('stores the last change before it returns to the pattern', async () => {
 		await render(Page, pageData(autumnLeaves));
 

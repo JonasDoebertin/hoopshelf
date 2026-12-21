@@ -130,6 +130,12 @@ describe('review page', () => {
 		await page.viewport(1280, 900);
 	});
 
+	it('says where the title was suggested from', async () => {
+		await render(Page, pageData(autumnLeaves));
+
+		await expect.element(page.getByText('Cleaned up from “Herbstblaetter_2026.zip”')).toBeVisible();
+	});
+
 	it('keeps her edits when the layout data loads again', async () => {
 		const screen = await render(Page, pageData(autumnLeaves));
 		const title = page.getByRole('textbox', { name: 'Title' });

@@ -233,7 +233,9 @@
 	{/if}
 
 	<div class="columns">
-		<div class="details"><DetailsSection {editor} {categories} /></div>
+		<div class="details">
+			<DetailsSection {editor} {categories} showTitleOrigin={!editing} />
+		</div>
 		<div class="side">
 			<CoverSection {editor} />
 			{#if !editing}
