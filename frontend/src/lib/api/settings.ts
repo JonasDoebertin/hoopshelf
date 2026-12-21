@@ -5,7 +5,7 @@ import type { components } from './schema.js';
 export type Settings = components['schemas']['SettingsOut'];
 export type SettingsChanges = components['schemas']['SettingsPatch'];
 export type PasswordStatus = components['schemas']['PasswordStatus'];
-export type PreferredFormat = NonNullable<SettingsChanges['preferred_format']>;
+export type PreferredFormat = Settings['preferred_format'];
 
 export function getSettings(fetch: typeof globalThis.fetch): Promise<Settings> {
 	return dataOrFailure(api.GET('/api/settings', { fetch }));

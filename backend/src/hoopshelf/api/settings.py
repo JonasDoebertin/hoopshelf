@@ -1,12 +1,18 @@
 import sqlite3
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import AfterValidator, BaseModel, StringConstraints
 
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
-from hoopshelf.api.schemas import AiSettingsOut, PasswordStatus, PreferredFormatChoice, SettingsOut
+from hoopshelf.api.schemas import (
+    AiSettingsOut,
+    PasswordStatus,
+    PreferredFormatChoice,
+    PreferredFormatCode,
+    SettingsOut,
+)
 from hoopshelf.api.security import clear_session_cookie, set_session_cookie
 from hoopshelf.config import Config
 from hoopshelf.db.connection import transaction
@@ -20,7 +26,6 @@ PASSWORD_MAX_LENGTH = 200
 
 router = APIRouter(prefix="/api")
 
-PreferredFormatCode = Literal[*(code for code, _ in PREFERRED_FORMAT_CHOICES)]
 LanguageCode = Annotated[str, StringConstraints(pattern=r"^[a-z]{2}(-[A-Z]{2})?$")]
 
 

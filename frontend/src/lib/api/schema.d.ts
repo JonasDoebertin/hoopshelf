@@ -774,8 +774,11 @@ export interface components {
         };
         /** PreferredFormatChoice */
         PreferredFormatChoice: {
-            /** Code */
-            code: string;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "EXP" | "PES" | "JEF" | "DST" | "VP3" | "HUS" | "XXX" | "VIP";
             /** Machines */
             machines: string;
         };
@@ -798,8 +801,11 @@ export interface components {
             /** Language */
             language: string;
             password: components["schemas"]["PasswordStatus"];
-            /** Preferred Format */
-            preferred_format: string;
+            /**
+             * Preferred Format
+             * @enum {string}
+             */
+            preferred_format: "EXP" | "PES" | "JEF" | "DST" | "VP3" | "HUS" | "XXX" | "VIP";
             /** Preferred Format Choices */
             preferred_format_choices: components["schemas"]["PreferredFormatChoice"][];
         };
