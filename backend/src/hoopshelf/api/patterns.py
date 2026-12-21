@@ -4,8 +4,9 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query
 
 from hoopshelf.api.deps import get_db
-from hoopshelf.api.presenters import present_pattern_summaries
-from hoopshelf.api.schemas import PatternList
+from hoopshelf.api.errors import ApiError
+from hoopshelf.api.presenters import present_pattern_detail, present_pattern_summaries
+from hoopshelf.api.schemas import PatternDetail, PatternList
 from hoopshelf.settings.store import load_settings
 
 router = APIRouter(prefix="/api/patterns")
@@ -31,3 +32,13 @@ def list_patterns(
     ]
     items = present_pattern_summaries(conn, pattern_ids, load_settings(conn))
     return PatternList(items=items, total=total)
+
+
+@router.get("/{pattern_id}", operation_id="get_pattern", response_model=PatternDetail)
+def get_pattern_detail(
+    pattern_id: int, conn: Annotated[sqlite3.Connection, Depends(get_db)]
+) -> PatternDetail:
+    detail = present_pattern_detail(conn, pattern_id, load_settings(conn))
+    if detail is None:
+        raise ApiError(404, "pattern_not_found")
+    return detail

@@ -52,6 +52,91 @@ class PatternList(BaseModel):
     total: int
 
 
+class FileOut(BaseModel):
+    id: int
+    name: str
+    format: str | None
+    kind: Literal["embroidery", "image", "instruction", "other"]
+    size_bytes: int
+    is_preferred: bool
+    download_url: str
+
+
+class InstructionOut(FileOut):
+    document_type: Literal["pdf", "docx", "doc"]
+    heading: str | None
+    page_count: int | None
+    view_url: str | None
+
+
+class ImageOut(BaseModel):
+    id: int
+    kind: Literal["photo", "stitch"]
+    design_id: int | None
+    file_id: int | None
+    thumb_url: str
+    full_url: str
+    is_cover: bool
+
+
+class DesignOut(BaseModel):
+    id: int
+    name: str
+    comment: str
+    width_mm: float | None
+    height_mm: float | None
+    stitch_count: int | None
+    color_count: int | None
+    image_id: int | None
+    thumb_url: str | None
+    files: list[FileOut]
+    formats: list[str]
+    missing_formats: list[str]
+    duplicate_formats: list[str]
+    needs_look: bool
+    likely_match_design_id: int | None
+
+
+class TitleSuggestion(BaseModel):
+    value: str
+    source: Literal["pdf_heading", "zip_name"]
+    detail: str
+
+
+class DownloadOut(BaseModel):
+    format: str
+    file_count: int
+    total_bytes: int
+    is_preferred: bool
+
+
+class DuplicateFile(BaseModel):
+    file_id: int
+    design_id: int | None
+    design_name: str | None
+    format: str | None
+
+
+class DuplicateMatch(BaseModel):
+    pattern: PatternSummary
+    files: list[DuplicateFile]
+
+
+class PatternDetail(PatternSummary):
+    notes: str
+    zip_name: str
+    file_count: int
+    title_suggestion: TitleSuggestion
+    images: list[ImageOut]
+    designs: list[DesignOut]
+    instructions: list[InstructionOut]
+    other_files: list[FileOut]
+    needs_look_count: int
+    duplicate_matches: list[DuplicateMatch]
+    hoop_sizes: list[str]
+    downloads: list[DownloadOut]
+
+
 class ErrorBody(BaseModel):
     code: str
     params: dict[str, Any]

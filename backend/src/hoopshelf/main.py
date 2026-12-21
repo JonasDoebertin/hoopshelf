@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from starlette.routing import Match
 
-from hoopshelf.api import health, images, library, patterns, session, testing, uploads
+from hoopshelf.api import files, health, images, library, patterns, session, testing, uploads
 from hoopshelf.api.caching import AddCacheHeaders
 from hoopshelf.api.errors import ApiError, register_error_handlers
 from hoopshelf.api.schemas import ERROR_RESPONSES
@@ -30,6 +30,7 @@ API_ROUTERS = [
     session.router,
     library.router,
     patterns.router,
+    files.router,
     images.router,
     uploads.router,
 ]
