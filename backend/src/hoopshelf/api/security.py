@@ -146,7 +146,8 @@ class PasswordState:
     """Remembers whether a password is active, so an open instance skips the database.
 
     Every change of the password forgets the answer. A lookup that started before the
-    change cannot store its outdated answer afterwards."""
+    change cannot store its outdated answer afterwards. The answer lives in this process
+    only, which holds because the app runs as exactly one process."""
 
     def __init__(self) -> None:
         self._active: bool | None = None
