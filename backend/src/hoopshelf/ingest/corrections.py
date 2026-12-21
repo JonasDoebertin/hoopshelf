@@ -74,6 +74,12 @@ class CorrectionRejected(Exception):
     code: str
 
 
+class PatternNotFound(CorrectionRejected):
+    """The pattern was deleted, for example from another tab, while it was corrected."""
+
+    code = "pattern_not_found"
+
+
 class FileNotFound(CorrectionRejected):
     code = "file_not_found"
 
@@ -102,7 +108,10 @@ class DesignNameTaken(CorrectionRejected):
 
 def ensure_pattern_idle(conn: sqlite3.Connection, paths: Paths, pattern_id: int) -> None:
     """Reject corrections while a job works on the pattern or its files are not in place."""
-    if not _is_idle(conn, paths, get_pattern(conn, pattern_id)):
+    pattern = get_pattern(conn, pattern_id)
+    if pattern is None:
+        raise PatternNotFound(pattern_id)
+    if not _is_idle(conn, paths, pattern):
         raise PatternBusy(pattern_id)
 
 
@@ -253,12 +262,13 @@ class _Drawing:
 
 def _take_snapshot(conn: sqlite3.Connection, design_id: int) -> _Snapshot | None:
     design = get_design(conn, design_id)
-    if design is None:
+    pattern = design and get_pattern(conn, design["pattern_id"])
+    if pattern is None:
         return None
     return _Snapshot(
         design_id=design_id,
         pattern_id=design["pattern_id"],
-        folder_name=get_pattern(conn, design["pattern_id"])["folder_name"],
+        folder_name=pattern["folder_name"],
         name=design["name"],
         files=tuple(
             file
@@ -322,7 +332,7 @@ def _apply(
     """Store the drawing; returns the ids of removed images, or None if the snapshot is stale."""
     with transaction(conn):
         pattern = get_pattern(conn, snapshot.pattern_id)
-        if not _is_idle(conn, paths, pattern) or not snapshot.still_holds(conn):
+        if pattern is None or not _is_idle(conn, paths, pattern) or not snapshot.still_holds(conn):
             return None
         update_design(
             conn,

@@ -63,10 +63,7 @@ def list_patterns(
 def get_pattern_detail(
     pattern_id: int, conn: Annotated[sqlite3.Connection, Depends(get_db)]
 ) -> PatternDetail:
-    detail = present_pattern_detail(conn, pattern_id, load_settings(conn))
-    if detail is None:
-        raise ApiError(404, "pattern_not_found")
-    return detail
+    return present_pattern_detail(conn, pattern_id, load_settings(conn))
 
 
 @router.patch("/{pattern_id}", operation_id="update_pattern", response_model=PatternDetail)

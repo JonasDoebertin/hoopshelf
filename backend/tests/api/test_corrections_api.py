@@ -3,8 +3,12 @@ from uuid import uuid4
 
 import pytest
 
+from hoopshelf.api import designs as designs_api
+from hoopshelf.api import patterns as patterns_api
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import STEP_KEYS, create_job
+from hoopshelf.db.patterns import delete_pattern_rows, get_pattern
+from hoopshelf.ingest import corrections
 
 
 @pytest.fixture
@@ -299,3 +303,54 @@ def test_corrections_need_the_request_header(bare_client, method, path, kwargs):
     response = getattr(bare_client, method)(path, **kwargs)
 
     assert response.status_code == 403
+
+
+def delete_pattern_on_first_call(conn, pattern_id, function):
+    """Delete the pattern from another connection, as a second tab would, then go on."""
+
+    def wrapper(*args, **kwargs):
+        if get_pattern(conn, pattern_id) is not None:
+            with transaction(conn):
+                delete_pattern_rows(conn, pattern_id)
+        return function(*args, **kwargs)
+
+    return wrapper
+
+
+@pytest.mark.parametrize("method", ["patch", "delete"])
+def test_a_pattern_deleted_while_a_file_correction_draws_is_not_found(
+    client, conn_for_client, fox, monkeypatch, method
+):
+    pes = file_named(conn_for_client, fox, "FX_0423_4x4.pes")
+    monkeypatch.setattr(
+        corrections,
+        "render_stitch_preview",
+        delete_pattern_on_first_call(conn_for_client, fox, corrections.render_stitch_preview),
+    )
+    kwargs = {"json": {"design_id": None}} if method == "patch" else {}
+
+    response = client.request(method.upper(), f"/api/files/{pes['id']}", **kwargs)
+
+    assert_error(response, 404, "pattern_not_found")
+
+
+@pytest.mark.parametrize(
+    ("module", "path", "body"),
+    [
+        (designs_api, "/api/designs/{design_id}", {"comment": "Gone"}),
+        (patterns_api, "/api/patterns/{pattern_id}", {"notes": "Gone"}),
+    ],
+)
+def test_a_pattern_deleted_right_after_a_change_is_not_found(
+    client, conn_for_client, fox, monkeypatch, module, path, body
+):
+    [design] = detail_of(client, fox)["designs"]
+    monkeypatch.setattr(
+        module,
+        "load_settings",
+        delete_pattern_on_first_call(conn_for_client, fox, module.load_settings),
+    )
+
+    response = client.patch(path.format(design_id=design["id"], pattern_id=fox), json=body)
+
+    assert_error(response, 404, "pattern_not_found")

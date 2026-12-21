@@ -2,6 +2,7 @@ import sqlite3
 from collections import defaultdict
 from collections.abc import Sequence
 
+from hoopshelf.api.errors import ApiError
 from hoopshelf.api.schemas import (
     CategoryRef,
     CoverOut,
@@ -155,10 +156,11 @@ _DOCUMENT_TYPES = {"pdf", "docx", "doc"}
 
 def present_pattern_detail(
     conn: sqlite3.Connection, pattern_id: int, settings: Settings
-) -> PatternDetail | None:
+) -> PatternDetail:
+    """The pattern as the editor shows it; a pattern deleted meanwhile is not found."""
     pattern = get_pattern(conn, pattern_id)
     if pattern is None:
-        return None
+        raise ApiError(404, "pattern_not_found")
     summary = present_pattern_summaries(conn, [pattern_id], settings)[0]
     designs = list_designs(conn, pattern_id)
     files = list_files(conn, pattern_id)

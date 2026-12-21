@@ -7,7 +7,13 @@ from hoopshelf.api.presenters import present_pattern_detail
 from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.jobs import get_job
 from hoopshelf.db.migrate import migrate
-from hoopshelf.db.patterns import get_pattern, list_designs, list_files, list_images
+from hoopshelf.db.patterns import (
+    delete_pattern_rows,
+    get_pattern,
+    list_designs,
+    list_files,
+    list_images,
+)
 from hoopshelf.ingest import corrections
 from hoopshelf.ingest.corrections import delete_file, move_file
 from hoopshelf.ingest.limits import IngestLimits
@@ -497,6 +503,30 @@ def test_a_design_that_keeps_changing_keeps_its_preview(paths, conn, settings, a
     assert stitch_image_of(conn, design["id"])["version"] == image["version"]
     assert has_derivatives(paths, image)
     assert scratch_files(paths, autumn) == []
+
+
+def delete_pattern_by_hand(pattern_id):
+    def change(other):
+        delete_pattern_rows(other, pattern_id)
+
+    return change
+
+
+def test_a_pattern_deleted_while_a_design_is_drawn_ends_the_correction_quietly(
+    paths, conn, settings, autumn, monkeypatch
+):
+    drawn = change_during_drawing(paths, monkeypatch, delete_pattern_by_hand(autumn))
+
+    move_file(conn, paths, settings, file_named(conn, autumn, "HB_eiche_100.dst")["id"], None)
+
+    assert len(drawn) == 1
+    assert get_pattern(conn, autumn) is None
+    assert scratch_files(paths, autumn) == []
+
+
+def test_corrections_to_a_missing_pattern_are_not_found(paths, conn):
+    with pytest.raises(corrections.PatternNotFound):
+        corrections.ensure_pattern_idle(conn, paths, 999)
 
 
 def test_crash_before_the_preview_is_stored_leaves_a_consistent_design(
