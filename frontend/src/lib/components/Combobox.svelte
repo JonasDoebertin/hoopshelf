@@ -13,14 +13,30 @@
 		hint?: string;
 		placeholder?: string;
 		createLabel?: (name: string) => string;
+		/** Offered first, before she types, to take the choice away again. */
+		noneLabel?: string;
 		onselect: (option: ComboboxOption) => void;
 		oncreate?: (name: string) => void;
+		onclear?: () => void;
 	};
 
-	let { label, value, options, hint, placeholder, createLabel, onselect, oncreate }: Props =
-		$props();
+	let {
+		label,
+		value,
+		options,
+		hint,
+		placeholder,
+		createLabel,
+		noneLabel,
+		onselect,
+		oncreate,
+		onclear
+	}: Props = $props();
 
-	type Item = { kind: 'create'; name: string } | { kind: 'option'; option: ComboboxOption };
+	type Item =
+		| { kind: 'none' }
+		| { kind: 'create'; name: string }
+		| { kind: 'option'; option: ComboboxOption };
 
 	const id = $props.id();
 	let open = $state(false);
@@ -38,7 +54,9 @@
 		Boolean(oncreate && createLabel && typed) &&
 			!options.some((option) => option.name.toLowerCase() === typed.toLowerCase())
 	);
+	const canClear = $derived(Boolean(noneLabel && onclear) && !typed);
 	const items = $derived<Item[]>([
+		...(canClear ? [{ kind: 'none' as const }] : []),
 		...matches.map((option) => ({ kind: 'option' as const, option })),
 		...(canCreate ? [{ kind: 'create' as const, name: typed }] : [])
 	]);
@@ -57,7 +75,9 @@
 	function choose(item: Item) {
 		close();
 		if (item.kind === 'create') oncreate?.(item.name);
-		else if (item.option.id !== value?.id) onselect(item.option);
+		else if (item.kind === 'none') {
+			if (value !== null) onclear?.();
+		} else if (item.option.id !== value?.id) onselect(item.option);
 	}
 
 	function move(step: number) {
@@ -129,12 +149,13 @@
 			</button>
 		</div>
 		<ul class="menu" id="{id}-listbox" role="listbox" aria-label={label} hidden={!open}>
-			{#each items as item, index (item.kind === 'create' ? 'create' : item.option.id)}
+			{#each items as item, index (item.kind === 'option' ? item.option.id : item.kind)}
 				<!-- svelte-ignore a11y_click_events_have_key_events -->
 				<li
 					id={optionId(index)}
 					class="option"
 					class:create={item.kind === 'create'}
+					class:none={item.kind === 'none'}
 					class:active={index === active}
 					role="option"
 					aria-selected={index === active ? 'true' : 'false'}
@@ -145,6 +166,8 @@
 					{#if item.kind === 'create'}
 						<Plus size={16} aria-hidden="true" />
 						{createLabel?.(item.name)}
+					{:else if item.kind === 'none'}
+						{noneLabel}
 					{:else}
 						{item.option.name}
 					{/if}
@@ -264,6 +287,10 @@
 
 	.option.active {
 		background: var(--surface-sunken);
+	}
+
+	.option.none {
+		color: var(--text-muted);
 	}
 
 	.option.create {

@@ -99,4 +99,29 @@ describe('Combobox', () => {
 
 		expect(onselect).toHaveBeenCalledExactlyOnceWith({ id: 3, name: 'Kids' });
 	});
+
+	it('offers to clear the choice first and clears it', async () => {
+		const onclear = vi.fn();
+		const { onselect, input } = await renderCombobox({
+			value: { id: 4, name: 'Seasons' },
+			noneLabel: 'No category',
+			onclear
+		});
+
+		await input.click();
+		await expect.element(page.getByRole('option').first()).toHaveTextContent('No category');
+		await page.getByRole('option', { name: 'No category' }).click();
+
+		expect(onclear).toHaveBeenCalledOnce();
+		expect(onselect).not.toHaveBeenCalled();
+	});
+
+	it('leaves out the empty choice while she types', async () => {
+		const { input } = await renderCombobox({ noneLabel: 'No category', onclear: vi.fn() });
+
+		await input.click();
+		await userEvent.keyboard('Sea');
+
+		await expect.element(page.getByRole('option', { name: 'No category' })).not.toBeInTheDocument();
+	});
 });

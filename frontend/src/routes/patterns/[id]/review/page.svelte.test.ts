@@ -146,6 +146,16 @@ describe('review page', () => {
 		await expect.element(title).toHaveValue('Autumn Leaves Set, large hoop');
 	});
 
+	it('takes the category off the pattern', async () => {
+		await render(Page, pageData({ ...autumnLeaves, category: { id: 4, name: 'Seasons' } }));
+
+		await page.getByRole('combobox', { name: 'Category' }).click();
+		await page.getByRole('option', { name: 'No category' }).click();
+
+		await expect.poll(() => updatePattern.mock.calls).toEqual([[1, { category_id: null }]]);
+		await expect.element(page.getByRole('combobox', { name: 'Category' })).toHaveValue('');
+	});
+
 	it('asks before it deletes a file', async () => {
 		fileClient.deleteFile.mockResolvedValue({ ...withOakLeaf, designs: [], design_count: 0 });
 		await render(Page, pageData(withOakLeaf));

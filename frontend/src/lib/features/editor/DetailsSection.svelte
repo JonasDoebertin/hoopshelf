@@ -99,8 +99,10 @@
 				options={categoryOptions}
 				hint={t('editor.details.categoryHint')}
 				createLabel={(name: string) => t('editor.details.createCategory', { name })}
+				noneLabel={t('editor.details.noCategory')}
 				onselect={selectCategory}
 				oncreate={(name: string) => void createCategory(name)}
+				onclear={() => editor.setCategory(null)}
 			/>
 		</div>
 	</div>

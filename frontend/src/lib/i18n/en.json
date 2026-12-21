@@ -53,6 +53,7 @@
 	"editor.details.cleanedFromZipShort": "Cleaned up from the ZIP name",
 	"editor.details.createCategory": "Create category “{name}”",
 	"editor.details.fromHeadingShort": "From the PDF heading",
+	"editor.details.noCategory": "No category",
 	"editor.details.notes": "Notes (your own instructions)",
 	"editor.details.suggestedFromHeading": "Suggested from the PDF heading “{heading}”",
 	"editor.details.tagPlaceholder": "Add a tag…",
