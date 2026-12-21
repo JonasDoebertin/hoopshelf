@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiFailure, type PatternUpdate } from '#lib/api/editing.js';
+import { type PatternUpdate } from '#lib/api/editing.js';
+import { ApiFailure } from '#lib/api/failure.js';
 import type { PatternDetail } from '#lib/api/patterns.js';
 import type { components } from '#lib/api/schema.js';
 import { createEditor, TEXT_PAUSE_MS, type EditorClient } from './editor.svelte.js';

@@ -1,5 +1,5 @@
 import { api } from './client.js';
-import { dataOrFailure } from './editing.js';
+import { dataOrFailure } from './failure.js';
 import type { components } from './schema.js';
 
 export type Settings = components['schemas']['SettingsOut'];

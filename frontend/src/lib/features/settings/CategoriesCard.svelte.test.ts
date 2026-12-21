@@ -1,7 +1,8 @@
 import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { ApiFailure, type CategoryOut, deleteCategory, renameCategory } from '#lib/api/editing.js';
+import { type CategoryOut, deleteCategory, renameCategory } from '#lib/api/editing.js';
+import { ApiFailure } from '#lib/api/failure.js';
 import { refreshLibrary } from '#lib/api/refresh-library.js';
 import { setLocale } from '#lib/i18n/index.svelte.js';
 import CategoriesCard from './CategoriesCard.svelte';

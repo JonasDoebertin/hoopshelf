@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ApiFailure } from '#lib/api/editing.js';
+	import { ApiFailure } from '#lib/api/failure.js';
 	import { errorMessage } from '#lib/api/errors.js';
 	import { type PasswordStatus, removePassword, setPassword } from '#lib/api/settings.js';
 	import Button from '#lib/components/Button.svelte';

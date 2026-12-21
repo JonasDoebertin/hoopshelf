@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ApiFailure } from '#lib/api/editing.js';
+	import { ApiFailure } from '#lib/api/failure.js';
 	import { errorMessage } from '#lib/api/errors.js';
 	import { refreshLibrary } from '#lib/api/refresh-library.js';
 	import { type PreferredFormat, type Settings, updateSettings } from '#lib/api/settings.js';

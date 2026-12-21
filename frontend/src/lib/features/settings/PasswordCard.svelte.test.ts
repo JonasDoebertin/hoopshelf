@@ -1,7 +1,7 @@
 import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { ApiFailure } from '#lib/api/editing.js';
+import { ApiFailure } from '#lib/api/failure.js';
 import { type Settings, removePassword, setPassword } from '#lib/api/settings.js';
 import { setLocale } from '#lib/i18n/index.svelte.js';
 import { toasts } from '#lib/stores/toasts.svelte.js';

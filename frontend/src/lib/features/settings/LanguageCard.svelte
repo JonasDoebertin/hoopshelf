@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ApiFailure } from '#lib/api/editing.js';
+	import { ApiFailure } from '#lib/api/failure.js';
 	import { errorMessage } from '#lib/api/errors.js';
 	import { updateSettings } from '#lib/api/settings.js';
 	import { currentLocale, FALLBACK_LOCALE, locales, setLocale, t } from '#lib/i18n/index.svelte.js';

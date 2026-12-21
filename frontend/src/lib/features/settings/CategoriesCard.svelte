@@ -1,12 +1,8 @@
 <script lang="ts">
 	import { MediaQuery } from 'svelte/reactivity';
 	import Check from '@lucide/svelte/icons/check';
-	import {
-		ApiFailure,
-		type CategoryOut,
-		deleteCategory,
-		renameCategory
-	} from '#lib/api/editing.js';
+	import { type CategoryOut, deleteCategory, renameCategory } from '#lib/api/editing.js';
+	import { ApiFailure } from '#lib/api/failure.js';
 	import { errorMessage } from '#lib/api/errors.js';
 	import { refreshLibrary } from '#lib/api/refresh-library.js';
 	import BottomSheet from '#lib/components/BottomSheet.svelte';

@@ -1,13 +1,13 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import * as editing from '#lib/api/editing.js';
 import {
-	ApiFailure,
 	type CategoryOut,
 	type CategoryRef,
 	type DesignUpdate,
 	type PatternUpdate
 } from '#lib/api/editing.js';
 import { errorMessage } from '#lib/api/errors.js';
+import { ApiFailure } from '#lib/api/failure.js';
 import type { PatternDetail } from '#lib/api/patterns.js';
 import { refreshLibrary } from '#lib/api/refresh-library.js';
 import { t } from '#lib/i18n/index.svelte.js';
