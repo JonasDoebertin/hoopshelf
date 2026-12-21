@@ -355,6 +355,65 @@ describe('editor store', () => {
 		expect(editor.pattern.designs[0].name).toBe('Oak leaf small');
 	});
 
+	it('keeps an empty title as a draft while she types and never sends it', async () => {
+		const client = fakeClient();
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.focusField('title');
+		editor.setTitle('');
+		await vi.advanceTimersByTimeAsync(TEXT_PAUSE_MS);
+
+		expect(editor.title).toBe('');
+		expect(editor.hasUnsavedChanges).toBe(false);
+		expect(await editor.flush()).toBe(true);
+		expect(client.updatePattern).not.toHaveBeenCalled();
+		expect(toasts.items).toEqual([]);
+
+		editor.setTitle('Autumn');
+		await vi.advanceTimersByTimeAsync(TEXT_PAUSE_MS);
+		expect(client.updatePattern).toHaveBeenCalledExactlyOnceWith(1, { title: 'Autumn' });
+	});
+
+	it('goes back to the stored title when she leaves it empty', async () => {
+		const client = fakeClient();
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.focusField('title');
+		editor.setTitle('   ');
+		await editor.blurField('title');
+
+		expect(editor.title).toBe('Autumn Leaves Set');
+		expect(client.updatePattern).not.toHaveBeenCalled();
+	});
+
+	it('goes back to the stored design name when she leaves it empty', async () => {
+		const client = fakeClient();
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.focusField('design-name:1');
+		editor.renameDesign(1, '');
+		await vi.advanceTimersByTimeAsync(TEXT_PAUSE_MS);
+		expect(editor.designName(1)).toBe('');
+		await editor.blurField('design-name:1');
+
+		expect(editor.designName(1)).toBe('Oak leaf 10x10');
+		expect(editor.hasUnsavedChanges).toBe(false);
+		expect(client.updateDesign).not.toHaveBeenCalled();
+	});
+
+	it('stores an empty design comment', async () => {
+		const client = fakeClient();
+		const editor = createEditor(
+			{ ...autumnLeaves, designs: [{ ...autumnLeaves.designs[0], comment: 'Tear-away' }] },
+			client
+		);
+
+		editor.setDesignComment(1, '');
+		await vi.advanceTimersByTimeAsync(TEXT_PAUSE_MS);
+
+		expect(client.updateDesign).toHaveBeenCalledExactlyOnceWith(1, { comment: '' });
+	});
+
 	it('saves the pattern after sending what is pending and refreshes the library', async () => {
 		const client = fakeClient();
 		const editor = createEditor(autumnLeaves, client);

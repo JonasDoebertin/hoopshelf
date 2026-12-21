@@ -60,6 +60,12 @@ function designField(field: Field): { designId: number; key: 'name' | 'comment' 
 	return match ? { key: match[1] as 'name' | 'comment', designId: Number(match[2]) } : null;
 }
 
+/** A title or a design name she has emptied: the server needs one, so it is never sent. */
+function isMissingName(field: Field, value: DraftValue | undefined): boolean {
+	const named = field === 'title' || designField(field)?.key === 'name';
+	return named && typeof value === 'string' && value.trim() === '';
+}
+
 function failureText(error: unknown): string {
 	return error instanceof ApiFailure ? errorMessage(error.body) : t('error.unknown');
 }
@@ -169,9 +175,14 @@ export class Editor {
 		this.#focused.add(field);
 	}
 
-	/** She left the field: what she typed is sent at once. */
+	/** She left the field: what she typed is sent at once, and a name she emptied comes back. */
 	blurField(field: TextField): Promise<boolean> {
 		this.#focused.delete(field);
+		if (isMissingName(field, this.#drafts[field])) {
+			delete this.#drafts[field];
+			delete this.#accepted[field];
+			return Promise.resolve(true);
+		}
 		return this.#trackFailures(() => this.#send(field));
 	}
 
@@ -264,6 +275,10 @@ export class Editor {
 	#type(field: TextField, value: string): void {
 		this.#drafts[field] = value;
 		clearTimeout(this.#timers.get(field));
+		if (isMissingName(field, value)) {
+			this.#timers.delete(field);
+			return;
+		}
 		this.#timers.set(
 			field,
 			setTimeout(() => void this.#send(field), TEXT_PAUSE_MS)
@@ -278,10 +293,11 @@ export class Editor {
 	#unsentFields(): Field[] {
 		return (Object.keys(this.#drafts) as Field[]).filter(
 			(field) =>
-				this.#timers.has(field) ||
-				(!this.#queuedFields.has(field) &&
-					!this.#sendingFields.has(field) &&
-					!this.#isStored(field, this.#drafts[field]))
+				!isMissingName(field, this.#drafts[field]) &&
+				(this.#timers.has(field) ||
+					(!this.#queuedFields.has(field) &&
+						!this.#sendingFields.has(field) &&
+						!this.#isStored(field, this.#drafts[field])))
 		);
 	}
 
@@ -297,7 +313,7 @@ export class Editor {
 		return this.#enqueue(async () => {
 			this.#queuedFields.delete(field);
 			const value = this.#drafts[field];
-			if (value === undefined) return;
+			if (value === undefined || isMissingName(field, value)) return;
 			this.#sendingFields.add(field);
 			try {
 				if (!this.#isStored(field, value)) {
