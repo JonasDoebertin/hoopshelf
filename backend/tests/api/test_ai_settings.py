@@ -1,0 +1,231 @@
+import pytest
+
+from tests.ai.fake_service import closed_port_url
+
+ENDPOINT = "https://inference.example.test/v1/chat/completions"
+
+
+def patch_ai(client, **fields):
+    return client.patch("/api/settings", json={"ai": fields})
+
+
+def ai_of(client) -> dict:
+    return client.get("/api/settings").json()["ai"]
+
+
+def assert_error(response, status_code: int, code: str) -> None:
+    assert response.status_code == status_code, response.json()
+    assert response.json()["error"]["code"] == code
+
+
+def test_all_fields_round_trip_without_the_key(client):
+    response = patch_ai(
+        client,
+        enabled=True,
+        endpoint_url=ENDPOINT,
+        api_key="sk-test-0123456789abcd",
+        extra_params={"model": "Qwen/Qwen4-35B-A3B", "reasoning_effort": "none"},
+    )
+
+    assert response.status_code == 200, response.json()
+    expected = {
+        "enabled": True,
+        "endpoint_url": ENDPOINT,
+        "api_key_set": True,
+        "api_key_last4": "abcd",
+        "extra_params": {"model": "Qwen/Qwen4-35B-A3B", "reasoning_effort": "none"},
+    }
+    assert response.json()["ai"] == expected
+    assert ai_of(client) == expected
+    assert "sk-test" not in client.get("/api/settings").text
+
+
+def test_a_short_key_shows_no_last_four(client):
+    patch_ai(client, api_key="12345678")
+
+    assert ai_of(client)["api_key_set"] is True
+    assert ai_of(client)["api_key_last4"] is None
+
+
+def test_a_key_left_out_stays_and_an_empty_one_clears_it(client):
+    patch_ai(client, api_key="sk-test-0123456789abcd")
+
+    patch_ai(client, endpoint_url=ENDPOINT)
+    assert ai_of(client)["api_key_last4"] == "abcd"
+
+    patch_ai(client, api_key="")
+    assert ai_of(client)["api_key_set"] is False
+    assert ai_of(client)["api_key_last4"] is None
+
+
+def test_fields_left_out_stay(client):
+    patch_ai(client, enabled=True, endpoint_url=ENDPOINT, extra_params={"model": "m"})
+
+    patch_ai(client, enabled=False)
+
+    assert ai_of(client) == {
+        "enabled": False,
+        "endpoint_url": ENDPOINT,
+        "api_key_set": False,
+        "api_key_last4": None,
+        "extra_params": {"model": "m"},
+    }
+
+
+def test_other_settings_stay_when_only_ai_changes(client):
+    client.patch("/api/settings", json={"preferred_format": "EXP", "language": "de"})
+
+    patch_ai(client, endpoint_url=ENDPOINT)
+
+    body = client.get("/api/settings").json()
+    assert (body["preferred_format"], body["language"]) == ("EXP", "de")
+
+
+def test_extra_params_may_come_as_json_text(client):
+    response = patch_ai(client, extra_params='{"model": "m", "temperature": 0.2}')
+
+    assert response.status_code == 200, response.json()
+    assert ai_of(client)["extra_params"] == {"model": "m", "temperature": 0.2}
+
+
+def test_empty_extra_params_clear_them(client):
+    patch_ai(client, extra_params={"model": "m"})
+
+    patch_ai(client, extra_params={})
+
+    assert ai_of(client)["extra_params"] is None
+
+
+@pytest.mark.parametrize(
+    "extra_params", ["[1]", [1], "not json", 5, '{"temperature": NaN}', "null", True]
+)
+def test_extra_params_must_be_a_json_object(client, extra_params):
+    patch_ai(client, extra_params={"model": "kept"})
+
+    response = patch_ai(client, extra_params=extra_params)
+
+    assert_error(response, 422, "invalid_extra_params")
+    assert ai_of(client)["extra_params"] == {"model": "kept"}
+
+
+@pytest.mark.parametrize(
+    "endpoint_url",
+    [
+        "ftp://x",
+        "x",
+        "https://",
+        "http:///path",
+        "https://host:99999/",
+        "https://exa mple.test/",
+        "javascript:alert(1)",
+        "https://example.test/a\nb",
+    ],
+)
+def test_the_endpoint_must_be_an_http_url(client, endpoint_url):
+    response = patch_ai(client, endpoint_url=endpoint_url)
+
+    assert_error(response, 422, "invalid_endpoint_url")
+    assert ai_of(client)["endpoint_url"] is None
+
+
+def test_a_plain_http_endpoint_in_the_home_network_is_fine(client):
+    response = patch_ai(client, endpoint_url="http://192.168.1.20:11434/v1/chat/completions")
+
+    assert response.status_code == 200, response.json()
+
+
+def test_enabling_needs_an_endpoint(client):
+    assert_error(patch_ai(client, enabled=True), 422, "ai_endpoint_required")
+    assert ai_of(client)["enabled"] is False
+
+
+def test_the_endpoint_cannot_be_removed_while_ai_is_on(client):
+    patch_ai(client, enabled=True, endpoint_url=ENDPOINT)
+
+    assert_error(patch_ai(client, endpoint_url=""), 422, "ai_endpoint_required")
+
+    patch_ai(client, enabled=False, endpoint_url="")
+    assert ai_of(client)["endpoint_url"] is None
+
+
+@pytest.mark.parametrize("api_key", ["schlüssel-1234", "key\nwith-newline", "tab\tkey", "\x00"])
+def test_a_key_that_cannot_be_sent_as_a_header_is_refused(client, api_key):
+    assert_error(patch_ai(client, api_key=api_key), 422, "invalid_api_key")
+    assert ai_of(client)["api_key_set"] is False
+
+
+def test_unknown_ai_fields_are_refused(client):
+    response = patch_ai(client, model="m")
+
+    assert response.status_code == 422
+
+
+class TestConnectionTest:
+    def check(self, client, **fields):
+        return client.post("/api/settings/ai/test", json=fields)
+
+    def test_reports_ok_against_a_working_service(self, client, ai_service):
+        response = self.check(client, endpoint_url=ai_service.url, api_key="sk-unsaved-key")
+
+        assert response.status_code == 200, response.json()
+        body = response.json()
+        assert body["ok"] is True
+        assert body["error_code"] is None
+        assert isinstance(body["latency_ms"], int)
+        assert ai_service.requests[0]["headers"]["Authorization"] == "Bearer sk-unsaved-key"
+
+    def test_unsaved_values_are_not_stored(self, client, ai_service):
+        self.check(client, enabled=True, endpoint_url=ai_service.url, api_key="sk-unsaved-key")
+
+        assert ai_of(client) == {
+            "enabled": False,
+            "endpoint_url": None,
+            "api_key_set": False,
+            "api_key_last4": None,
+            "extra_params": None,
+        }
+
+    def test_stored_values_fill_the_fields_left_out(self, client, ai_service):
+        patch_ai(
+            client, endpoint_url=ai_service.url, api_key="sk-stored-key", extra_params={"a": 1}
+        )
+
+        response = self.check(client)
+
+        assert response.json()["ok"] is True
+        [request] = ai_service.requests
+        assert request["headers"]["Authorization"] == "Bearer sk-stored-key"
+        assert request["body"]["a"] == 1
+
+    def test_reports_unreachable_for_a_closed_port(self, client):
+        response = self.check(client, endpoint_url=closed_port_url())
+
+        assert response.status_code == 200
+        assert response.json() == {
+            "ok": False,
+            "latency_ms": None,
+            "error_code": "unreachable",
+            "status": None,
+        }
+
+    def test_reports_the_status_of_a_refusal(self, client, ai_service):
+        ai_service.status = 401
+
+        response = self.check(client, endpoint_url=ai_service.url)
+
+        assert response.json()["error_code"] == "http_error"
+        assert response.json()["status"] == 401
+
+    def test_needs_an_endpoint(self, client):
+        assert_error(self.check(client), 422, "ai_endpoint_required")
+
+    def test_checks_the_fields_like_saving_does(self, client):
+        assert_error(self.check(client, endpoint_url="ftp://x"), 422, "invalid_endpoint_url")
+        assert_error(
+            self.check(client, endpoint_url=ENDPOINT, extra_params="[1]"),
+            422,
+            "invalid_extra_params",
+        )
+        assert_error(
+            self.check(client, endpoint_url=ENDPOINT, api_key="schlüssel"), 422, "invalid_api_key"
+        )

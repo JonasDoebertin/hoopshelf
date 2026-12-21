@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.requests import ClientDisconnect
 
+from hoopshelf.ai.job import AI_STEP, ai_config_from
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
 from hoopshelf.api.presenters import present_job, present_pattern_summaries
@@ -40,7 +41,7 @@ logger = logging.getLogger(__name__)
 
 ZIP_SUFFIX = ".zip"
 BYTES_PER_MB = 1024 * 1024
-INGEST_STEP_KEYS = tuple(key for key in STEP_KEYS if key != "ai_suggestions")
+INGEST_STEP_KEYS = tuple(key for key in STEP_KEYS if key != AI_STEP)
 ZIP_REQUEST_BODY = {
     "requestBody": {
         "required": True,
@@ -172,7 +173,7 @@ def _register_upload(paths: Paths, worker: Worker, upload: _ReceivedUpload) -> U
                     conn,
                     job_id=upload.job_id,
                     kind="ingest",
-                    step_keys=INGEST_STEP_KEYS,
+                    step_keys=_ingest_step_keys(conn),
                     done_step_keys=("uploading",),
                     filename=upload.filename,
                     size_bytes=upload.size_bytes,
@@ -183,6 +184,12 @@ def _register_upload(paths: Paths, worker: Worker, upload: _ReceivedUpload) -> U
             raise
     worker.wake()
     return UploadAccepted(outcome="accepted", job=present_job(job))
+
+
+def _ingest_step_keys(conn: sqlite3.Connection) -> tuple[str, ...]:
+    if ai_config_from(load_settings(conn)) is None:
+        return INGEST_STEP_KEYS
+    return (*INGEST_STEP_KEYS, AI_STEP)
 
 
 def _earlier_upload(conn: sqlite3.Connection, zip_sha256: str) -> UploadOutcome | None:

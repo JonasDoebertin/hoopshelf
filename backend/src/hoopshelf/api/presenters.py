@@ -159,7 +159,11 @@ def present_job(job: Job) -> JobOut:
             JobStepOut(key=step.key, state=step.state, detail=step.detail) for step in job.steps
         ],
         pattern_id=job.pattern_id,
-        result=JobResult.model_validate(job.result) if job.result is not None else None,
+        result=(
+            JobResult.model_validate(job.result)
+            if job.kind == "ingest" and job.result is not None
+            else None
+        ),
         error=ErrorBody.model_validate(job.error) if job.error is not None else None,
     )
 

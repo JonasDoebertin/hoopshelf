@@ -40,6 +40,15 @@ class AiSettingsOut(BaseModel):
     extra_params: dict[str, Any] | None
 
 
+class AiConnectionTestOut(BaseModel):
+    """`status` is the HTTP status of a refusal (`error_code` `http_error`)."""
+
+    ok: bool
+    latency_ms: int | None
+    error_code: Literal["unreachable", "timeout", "http_error", "invalid_response"] | None
+    status: int | None
+
+
 class SettingsOut(BaseModel):
     preferred_format: PreferredFormatCode
     preferred_format_choices: list[PreferredFormatChoice]
@@ -325,6 +334,8 @@ class JobResult(BaseModel):
 
 
 class JobOut(BaseModel):
+    """Only an ingest job has a `result`."""
+
     id: str
     kind: Literal["ingest", "ai_suggest"]
     state: Literal["queued", "running", "done", "failed"]

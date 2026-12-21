@@ -2,9 +2,11 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Annotated
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request
 
+from hoopshelf.ai.job import AI_STEP, ai_config_from
 from hoopshelf.ai.suggestions import (
     InvalidSuggestion,
     PatternBusy,
@@ -17,15 +19,48 @@ from hoopshelf.ai.suggestions import (
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
 from hoopshelf.api.patterns import existing_pattern
-from hoopshelf.api.presenters import present_pattern_detail
-from hoopshelf.api.schemas import PatternDetail, SuggestionUpdate, TagSuggestionsDismissal
+from hoopshelf.api.presenters import present_job, present_pattern_detail
+from hoopshelf.api.schemas import JobOut, PatternDetail, SuggestionUpdate, TagSuggestionsDismissal
 from hoopshelf.db.connection import transaction
+from hoopshelf.db.jobs import Job, create_job, list_active_jobs_of_pattern
 from hoopshelf.db.patterns import get_pattern
 from hoopshelf.ingest.library import FolderNameTaken, rename_pattern_folder
 from hoopshelf.paths import Paths
 from hoopshelf.settings.store import load_settings
 
+AI_JOB_KIND = "ai_suggest"
+
 router = APIRouter(prefix="/api/patterns/{pattern_id}/suggestions")
+
+
+@router.post("", operation_id="ask_for_suggestions", status_code=202, response_model=JobOut)
+def ask_for_suggestions(
+    pattern_id: int, request: Request, conn: Annotated[sqlite3.Connection, Depends(get_db)]
+) -> JobOut:
+    """Queues a job that asks the AI service again; one already waiting is returned instead.
+
+    The worker runs one job at a time, so the job waits for any other job of the pattern.
+    """
+    with transaction(conn):
+        existing_pattern(conn, pattern_id)
+        if ai_config_from(load_settings(conn)) is None:
+            raise ApiError(409, "ai_not_configured")
+        job = _active_suggestion_job(conn, pattern_id) or create_job(
+            conn,
+            job_id=uuid4().hex,
+            kind=AI_JOB_KIND,
+            step_keys=(AI_STEP,),
+            pattern_id=pattern_id,
+        )
+    request.app.state.worker.wake()
+    return present_job(job)
+
+
+def _active_suggestion_job(conn: sqlite3.Connection, pattern_id: int) -> Job | None:
+    return next(
+        (job for job in list_active_jobs_of_pattern(conn, pattern_id) if job.kind == AI_JOB_KIND),
+        None,
+    )
 
 
 @router.put("/title", operation_id="set_title_suggestion_state", response_model=PatternDetail)

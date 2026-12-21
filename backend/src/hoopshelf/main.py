@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from starlette.routing import Match
 
+from hoopshelf.ai.job import make_ai_handler
 from hoopshelf.api import (
     designs,
     downloads,
@@ -76,7 +77,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     prepare_storage(paths)
     prepare_sessions(paths, app.state.config, app.state.clock())
     app.state.password_state.forget()
-    worker = Worker(paths.db_file, {"ingest": make_ingest_handler(paths, IngestLimits())})
+    worker = Worker(
+        paths.db_file,
+        {
+            "ingest": make_ingest_handler(paths, IngestLimits()),
+            "ai_suggest": make_ai_handler(paths),
+        },
+    )
     app.state.worker = worker
     if app.state.start_worker:
         worker.start()

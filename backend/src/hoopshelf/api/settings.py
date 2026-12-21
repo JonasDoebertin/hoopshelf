@@ -1,12 +1,18 @@
+import json
+import math
 import sqlite3
-from typing import Annotated
+from dataclasses import replace
+from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import AfterValidator, BaseModel, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints, WithJsonSchema
 
+from hoopshelf.ai.client import AiConfig, test_connection
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
 from hoopshelf.api.schemas import (
+    AiConnectionTestOut,
     AiSettingsOut,
     PasswordStatus,
     PreferredFormatChoice,
@@ -22,6 +28,10 @@ from hoopshelf.settings.password import hash_password, store_password_fingerprin
 from hoopshelf.settings.store import Settings, load_settings, save_settings
 
 API_KEY_HINT_LENGTH = 4
+API_KEY_MIN_LENGTH_FOR_HINT = 9
+API_KEY_MAX_LENGTH = 4096
+ENDPOINT_URL_MAX_LENGTH = 2048
+ENDPOINT_URL_SCHEMES = {"http", "https"}
 PASSWORD_MAX_LENGTH = 200
 
 router = APIRouter(prefix="/api")
@@ -46,9 +56,32 @@ class NewPassword(BaseModel):
     password: NewPasswordText
 
 
+ExtraParamsInput = Annotated[
+    Any,
+    WithJsonSchema(
+        {
+            "anyOf": [{"type": "object", "additionalProperties": True}, {"type": "string"}],
+            "description": "A JSON object, or text that holds one; empty text removes them.",
+        }
+    ),
+]
+
+
+class AiSettingsPatch(BaseModel):
+    """The AI fields to change; a field left out keeps its stored value."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool | None = None
+    endpoint_url: str | None = None
+    api_key: str | None = None
+    extra_params: ExtraParamsInput = None
+
+
 class SettingsPatch(BaseModel):
     preferred_format: PreferredFormatCode | None = None
     language: LanguageCode | None = None
+    ai: AiSettingsPatch | None = None
 
 
 @router.get("/settings", operation_id="get_settings", response_model=SettingsOut)
@@ -62,10 +95,39 @@ def get_settings(
 def update_settings(
     body: SettingsPatch, request: Request, conn: Annotated[sqlite3.Connection, Depends(get_db)]
 ) -> SettingsOut:
-    changes = {key: value for key, value in body.model_dump().items() if value is not None}
+    changes = {
+        key: value for key, value in body.model_dump(exclude={"ai"}).items() if value is not None
+    }
     with transaction(conn):
+        if body.ai is not None:
+            changes |= _ai_changes(load_settings(conn), body.ai)
         settings = save_settings(conn, changes)
     return _settings_out(settings, request.app.state.config)
+
+
+@router.post(
+    "/settings/ai/test", operation_id="test_ai_connection", response_model=AiConnectionTestOut
+)
+def test_ai_connection(
+    body: AiSettingsPatch, conn: Annotated[sqlite3.Connection, Depends(get_db)]
+) -> AiConnectionTestOut:
+    """Sends a tiny request with the given fields, filled up from the stored ones.
+
+    Nothing is stored, so values can be tried before they are saved.
+    """
+    stored = load_settings(conn)
+    settings = replace(stored, **_ai_changes(stored, body))
+    if not settings.ai_endpoint_url:
+        raise ApiError(422, "ai_endpoint_required")
+    result = test_connection(
+        AiConfig(settings.ai_endpoint_url, settings.ai_api_key, settings.ai_extra_params)
+    )
+    return AiConnectionTestOut(
+        ok=result.ok,
+        latency_ms=result.latency_ms,
+        error_code=result.error_code,
+        status=result.status,
+    )
 
 
 @router.put("/settings/password", operation_id="set_password", response_model=SettingsOut)
@@ -102,6 +164,81 @@ def remove_password(
     return _settings_out(settings, config)
 
 
+def _ai_changes(settings: Settings, fields: AiSettingsPatch) -> dict[str, object]:
+    """Checked settings changes for the given fields; AI switched on needs an endpoint."""
+    changes: dict[str, object] = {}
+    if fields.enabled is not None:
+        changes["ai_enabled"] = fields.enabled
+    if fields.endpoint_url is not None:
+        changes["ai_endpoint_url"] = _endpoint_url(fields.endpoint_url)
+    if fields.api_key is not None:
+        changes["ai_api_key"] = _api_key(fields.api_key)
+    if fields.extra_params is not None:
+        changes["ai_extra_params"] = _extra_params(fields.extra_params)
+    merged = replace(settings, **changes)
+    if merged.ai_enabled and not merged.ai_endpoint_url:
+        raise ApiError(422, "ai_endpoint_required")
+    return changes
+
+
+def _endpoint_url(text: str) -> str:
+    """An http or https URL with a host; empty text removes the endpoint."""
+    url = text.strip()
+    if not url:
+        return ""
+    if len(url) > ENDPOINT_URL_MAX_LENGTH or not _is_visible_without_spaces(url):
+        raise ApiError(422, "invalid_endpoint_url")
+    try:
+        parts = urlsplit(url)
+        valid = (
+            parts.scheme.lower() in ENDPOINT_URL_SCHEMES
+            and bool(parts.hostname)
+            and (parts.port is None or parts.port > 0)
+        )
+    except ValueError:
+        valid = False
+    if not valid:
+        raise ApiError(422, "invalid_endpoint_url")
+    return url
+
+
+def _is_visible_without_spaces(text: str) -> bool:
+    return all(character.isprintable() and not character.isspace() for character in text)
+
+
+def _api_key(text: str) -> str:
+    """A key that can be sent in a header: printable ASCII; empty text removes the key."""
+    key = text.strip()
+    if len(key) > API_KEY_MAX_LENGTH or not (key.isascii() and key.isprintable()):
+        raise ApiError(422, "invalid_api_key")
+    return key
+
+
+def _extra_params(value: object) -> dict:
+    invalid = ApiError(422, "invalid_extra_params")
+    if isinstance(value, str):
+        if not value.strip():
+            return {}
+        try:
+            value = json.loads(value)
+        except ValueError, RecursionError:
+            raise invalid from None
+    if not isinstance(value, dict) or not _has_only_finite_numbers(value):
+        raise invalid
+    return value
+
+
+def _has_only_finite_numbers(value: object) -> bool:
+    """JSON cannot carry NaN or infinity, although the Python parser accepts them."""
+    if isinstance(value, float):
+        return math.isfinite(value)
+    if isinstance(value, dict):
+        return all(_has_only_finite_numbers(item) for item in value.values())
+    if isinstance(value, list):
+        return all(_has_only_finite_numbers(item) for item in value)
+    return True
+
+
 def _unlocked_config(request: Request) -> Config:
     config: Config = request.app.state.config
     if config.password is not None:
@@ -126,7 +263,14 @@ def _settings_out(settings: Settings, config: Config) -> SettingsOut:
             enabled=settings.ai_enabled,
             endpoint_url=settings.ai_endpoint_url or None,
             api_key_set=bool(settings.ai_api_key),
-            api_key_last4=settings.ai_api_key[-API_KEY_HINT_LENGTH:] or None,
+            api_key_last4=_api_key_hint(settings.ai_api_key),
             extra_params=settings.ai_extra_params or None,
         ),
     )
+
+
+def _api_key_hint(api_key: str) -> str | None:
+    """The last characters of the key, unless they would give away most of a short key."""
+    if len(api_key) < API_KEY_MIN_LENGTH_FOR_HINT:
+        return None
+    return api_key[-API_KEY_HINT_LENGTH:]

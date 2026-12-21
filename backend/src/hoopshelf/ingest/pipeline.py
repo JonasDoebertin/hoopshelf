@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from hoopshelf.ai.job import AI_STEP, run_suggestion_step
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import Job, attach_pattern, ensure_running, set_step
 from hoopshelf.db.patterns import (
@@ -97,7 +98,11 @@ class _IngestRun:
             self._resume(pattern_id)
         matches = self._check_duplicates(pattern_id)
         self._draw_previews(pattern_id)
-        return self._result(pattern_id, matches)
+        result = self._result(pattern_id, matches)
+        if any(step.key == AI_STEP for step in self._job.steps):
+            settings = load_settings(self._conn)
+            run_suggestion_step(self._conn, self._paths, settings, self._job, pattern_id)
+        return result
 
     @contextmanager
     def _writing(self) -> Iterator[sqlite3.Connection]:

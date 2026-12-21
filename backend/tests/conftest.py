@@ -12,6 +12,7 @@ from hoopshelf.db.migrate import migrate
 from hoopshelf.main import create_app
 from hoopshelf.paths import Paths
 from hoopshelf.settings.store import save_settings
+from tests.ai.fake_service import FakeAiService
 from tests.builders.scenarios import SCENARIOS
 
 
@@ -108,3 +109,24 @@ def uploaded(client, tmp_path):
         return client.get(f"/api/uploads/{response.json()['job']['id']}").json()["pattern_id"]
 
     return upload
+
+
+@pytest.fixture
+def ai_service():
+    service = FakeAiService()
+    service.start()
+    yield service
+    service.stop()
+
+
+@pytest.fixture
+def enable_ai(client):
+    """Switch AI on through the settings API, pointing at the given endpoint."""
+
+    def enable(endpoint_url: str, **fields) -> None:
+        response = client.patch(
+            "/api/settings", json={"ai": {"enabled": True, "endpoint_url": endpoint_url, **fields}}
+        )
+        assert response.status_code == 200, response.json()
+
+    return enable
