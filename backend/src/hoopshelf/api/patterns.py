@@ -22,10 +22,11 @@ from hoopshelf.db.patterns import (
 )
 from hoopshelf.db.taxonomy import find_tag_id, get_category, set_pattern_tags
 from hoopshelf.ingest.library import (
+    FolderNameTaken,
     can_rename_pattern_folder,
     delete_pattern_folder,
     is_plain_component,
-    pattern_folder_name,
+    move_folder_for_title,
     rename_pattern_folder,
 )
 from hoopshelf.paths import Paths
@@ -92,13 +93,14 @@ def patch_pattern(
     renamed: tuple[str, str] | None = None
     try:
         with transaction(conn):
-            pattern = _existing_pattern(conn, pattern_id)
+            pattern = existing_pattern(conn, pattern_id)
             if changes.get("title") == pattern["title"]:
                 del changes["title"]
             _check_update(conn, paths, pattern, changes)
             if "title" in changes:
-                changes["folder_name"] = pattern_folder_name(changes["title"], pattern_id)
-                renamed = _rename_folder(paths, pattern["folder_name"], changes["folder_name"])
+                changes["folder_name"] = _move_folder(paths, pattern, changes["title"])
+                if changes["folder_name"] != pattern["folder_name"]:
+                    renamed = pattern["folder_name"], changes["folder_name"]
             if changes or tags is not None:
                 update_pattern(conn, pattern_id, changes)
             if tags is not None:
@@ -118,7 +120,7 @@ def delete_pattern(
     pattern_id: int, request: Request, conn: Annotated[sqlite3.Connection, Depends(get_db)]
 ) -> Response:
     with transaction(conn):
-        pattern = _existing_pattern(conn, pattern_id)
+        pattern = existing_pattern(conn, pattern_id)
         folder_name = pattern["folder_name"]
         active_jobs = list_active_jobs_of_pattern(conn, pattern_id)
         for job in active_jobs:
@@ -143,7 +145,7 @@ def _forget_tombstone(conn: sqlite3.Connection, folder_name: str) -> None:
         )
 
 
-def _existing_pattern(conn: sqlite3.Connection, pattern_id: int) -> sqlite3.Row:
+def existing_pattern(conn: sqlite3.Connection, pattern_id: int) -> sqlite3.Row:
     pattern = get_pattern(conn, pattern_id)
     if pattern is None:
         raise ApiError(404, "pattern_not_found")
@@ -172,15 +174,11 @@ def _check_update(
         raise ApiError(422, "invalid_cover")
 
 
-def _rename_folder(paths: Paths, old_name: str, new_name: str) -> tuple[str, str] | None:
-    """Rename the folder on disk; returns the names when there was something to rename."""
-    if new_name == old_name:
-        return None
+def _move_folder(paths: Paths, pattern: sqlite3.Row, title: str) -> str:
     try:
-        rename_pattern_folder(paths, old_name, new_name)
-    except FileExistsError:
-        raise ApiError(409, "folder_exists", {"folder_name": new_name}) from None
-    return old_name, new_name
+        return move_folder_for_title(paths, pattern["id"], pattern["folder_name"], title)
+    except FolderNameTaken as taken:
+        raise ApiError(409, "folder_exists", {"folder_name": taken.folder_name}) from None
 
 
 def _set_tags(conn: sqlite3.Connection, pattern_id: int, tags: list[str]) -> None:

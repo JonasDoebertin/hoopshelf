@@ -17,7 +17,7 @@ from hoopshelf.db.taxonomy import (
 )
 from hoopshelf.ingest.library import (
     can_rename_pattern_folder,
-    pattern_folder_name,
+    move_folder_for_title,
     rename_pattern_folder,
 )
 from hoopshelf.paths import Paths
@@ -38,12 +38,6 @@ class SuggestionNotFound(Exception):
 
 class PatternBusy(Exception):
     pass
-
-
-class FolderTaken(Exception):
-    def __init__(self, folder_name: str):
-        super().__init__(folder_name)
-        self.folder_name = folder_name
 
 
 class InvalidSuggestion(Exception):
@@ -207,18 +201,12 @@ def _retitle(conn: sqlite3.Connection, paths: Paths, pattern: sqlite3.Row, title
         return
     if not can_rename_pattern_folder(conn, paths, pattern_id, old_folder_name):
         raise PatternBusy(pattern_id)
-    folder_name = pattern_folder_name(title, pattern_id)
-    renamed = folder_name != old_folder_name
-    if renamed:
-        try:
-            rename_pattern_folder(paths, old_folder_name, folder_name)
-        except FileExistsError:
-            raise FolderTaken(folder_name) from None
+    folder_name = move_folder_for_title(paths, pattern_id, old_folder_name, title)
     try:
         update_pattern(conn, pattern_id, {"title": title, "folder_name": folder_name})
         reindex_pattern(conn, pattern_id)
     except BaseException:
-        if renamed:
+        if folder_name != old_folder_name:
             rename_pattern_folder(paths, folder_name, old_folder_name)
         raise
 

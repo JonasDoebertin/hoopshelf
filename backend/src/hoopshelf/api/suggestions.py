@@ -6,7 +6,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 
 from hoopshelf.ai.suggestions import (
-    FolderTaken,
     InvalidSuggestion,
     PatternBusy,
     SuggestionNotFound,
@@ -17,11 +16,12 @@ from hoopshelf.ai.suggestions import (
 )
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
+from hoopshelf.api.patterns import existing_pattern
 from hoopshelf.api.presenters import present_pattern_detail
 from hoopshelf.api.schemas import PatternDetail, SuggestionUpdate, TagSuggestionsDismissal
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.patterns import get_pattern
-from hoopshelf.ingest.library import rename_pattern_folder
+from hoopshelf.ingest.library import FolderNameTaken, rename_pattern_folder
 from hoopshelf.paths import Paths
 from hoopshelf.settings.store import load_settings
 
@@ -39,7 +39,7 @@ def put_title_suggestion(
     renamed: tuple[str, str] | None = None
     try:
         with _suggestion_errors(), transaction(conn):
-            old_folder_name = _existing_pattern(conn, pattern_id)["folder_name"]
+            old_folder_name = existing_pattern(conn, pattern_id)["folder_name"]
             set_title_state(conn, paths, pattern_id, body.state)
             new_folder_name = get_pattern(conn, pattern_id)["folder_name"]
             if new_folder_name != old_folder_name:
@@ -59,7 +59,7 @@ def put_category_suggestion(
     conn: Annotated[sqlite3.Connection, Depends(get_db)],
 ) -> PatternDetail:
     with _suggestion_errors(), transaction(conn):
-        _existing_pattern(conn, pattern_id)
+        existing_pattern(conn, pattern_id)
         set_category_state(conn, pattern_id, body.state)
     return present_pattern_detail(conn, pattern_id, load_settings(conn))
 
@@ -71,7 +71,7 @@ def put_tag_suggestions(
     conn: Annotated[sqlite3.Connection, Depends(get_db)],
 ) -> PatternDetail:
     with _suggestion_errors(), transaction(conn):
-        _existing_pattern(conn, pattern_id)
+        existing_pattern(conn, pattern_id)
         dismiss_pending_tags(conn, pattern_id)
     return present_pattern_detail(conn, pattern_id, load_settings(conn))
 
@@ -86,16 +86,9 @@ def put_tag_suggestion(
     conn: Annotated[sqlite3.Connection, Depends(get_db)],
 ) -> PatternDetail:
     with _suggestion_errors(), transaction(conn):
-        _existing_pattern(conn, pattern_id)
+        existing_pattern(conn, pattern_id)
         set_tag_state(conn, pattern_id, tag, body.state)
     return present_pattern_detail(conn, pattern_id, load_settings(conn))
-
-
-def _existing_pattern(conn: sqlite3.Connection, pattern_id: int) -> sqlite3.Row:
-    pattern = get_pattern(conn, pattern_id)
-    if pattern is None:
-        raise ApiError(404, "pattern_not_found")
-    return pattern
 
 
 @contextmanager
@@ -106,7 +99,7 @@ def _suggestion_errors() -> Iterator[None]:
         raise ApiError(404, "suggestion_not_found") from None
     except PatternBusy:
         raise ApiError(409, "pattern_busy") from None
-    except FolderTaken as taken:
+    except FolderNameTaken as taken:
         raise ApiError(409, "folder_exists", {"folder_name": taken.folder_name}) from None
     except InvalidSuggestion as invalid:
         raise ApiError(

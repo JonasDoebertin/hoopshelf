@@ -5,7 +5,6 @@ import pytest
 
 from hoopshelf.ai.client import Suggestion
 from hoopshelf.ai.suggestions import (
-    FolderTaken,
     InvalidSuggestion,
     PatternBusy,
     SuggestionNotFound,
@@ -19,7 +18,7 @@ from hoopshelf.ai.suggestions import (
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import STEP_KEYS, create_job
 from hoopshelf.db.taxonomy import get_or_create_category, set_pattern_tags
-from hoopshelf.ingest.library import pattern_folder_name
+from hoopshelf.ingest.library import FolderNameTaken, pattern_folder_name
 
 
 @pytest.fixture
@@ -210,7 +209,7 @@ def test_a_taken_folder_name_keeps_the_title(conn, paths, fox):
     before = row_of(conn, fox)
     paths.pattern_dir(pattern_folder_name("Taken", fox)).mkdir()
 
-    with pytest.raises(FolderTaken) as raised, transaction(conn):
+    with pytest.raises(FolderNameTaken) as raised, transaction(conn):
         set_title_state(conn, paths, fox, "accepted")
 
     assert raised.value.folder_name == pattern_folder_name("Taken", fox)
