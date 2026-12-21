@@ -25,6 +25,8 @@ from tests.builders.rows import add_design, add_pattern
         ("oak-leaf", SearchQuery('"oak" AND "leaf"', ())),
         ("T-Shirt", SearchQuery('"Shirt"', ("T",))),
         ("A&B", SearchQuery(None, ("A", "B"))),
+        ("ﬁnish", SearchQuery('"finish"', ())),
+        ("stick\u00addatei", SearchQuery('"stickdatei"', ())),
         ('"*', None),
         ("", None),
     ],
@@ -194,7 +196,7 @@ def test_snippet_centres_on_the_earliest_hit_even_when_it_is_the_second_term(con
 
 @pytest.mark.parametrize(
     ("prefix", "term"),
-    [("Straße " * 12, "needle"), ("ﬁsch " * 12, "needle"), ("İstanbul " * 12, "needle")],
+    [("Straße " * 12, "needle"), ("GROẞ " * 12, "needle"), ("İstanbul " * 12, "needle")],
 )
 def test_snippet_stays_correct_after_length_changing_folds(conn, prefix, term):
     pattern_id = indexed_notes(conn, f"{prefix}{term} end")
@@ -204,5 +206,15 @@ def test_snippet_stays_correct_after_length_changing_folds(conn, prefix, term):
 
 
 def test_hit_inside_a_length_changing_fold_is_located(conn):
-    pattern_id = indexed_notes(conn, "Straße " * 12 + "ﬁsch Garn")
-    assert "ﬁsch Garn" in match_for(conn, pattern_id, "fisch").text
+    pattern_id = indexed_notes(conn, "Garn " * 12 + "Straße Garn")
+    assert "Straße Garn" in match_for(conn, pattern_id, "strasse").text
+
+
+@pytest.mark.parametrize(
+    ("notes", "text"),
+    [("ﬁnish", "finish"), ("stick\u00addatei", "stickdatei"), ("finish", "ﬁnish")],
+)
+def test_compatibility_forms_and_soft_hyphens_do_not_stop_a_search(conn, notes, text):
+    pattern_id = indexed_notes(conn, notes)
+
+    assert filtered_ids(conn, text) == [pattern_id]

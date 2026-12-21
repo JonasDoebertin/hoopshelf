@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from hoopshelf.search.folding import fold_text
+from hoopshelf.search.folding import fold_text, normalize_text
 
 MIN_TRIGRAM_LENGTH = 3
 SNIPPET_RADIUS = 40
@@ -57,7 +57,7 @@ _ALL_COLUMNS_FOLDED = (
 
 def _words(text: str) -> list[str]:
     """The runs of letters and digits, so `HB_eiche_100` gives `HB`, `eiche` and `100`."""
-    return "".join(c if c.isalnum() else " " for c in text).split()
+    return "".join(c if c.isalnum() else " " for c in normalize_text(text)).split()
 
 
 def build_search_query(text: str) -> SearchQuery | None:

@@ -32,6 +32,7 @@ from hoopshelf.ingest.limits import IngestLimits
 from hoopshelf.ingest.pipeline import make_ingest_handler
 from hoopshelf.jobs.worker import Worker
 from hoopshelf.paths import Paths
+from hoopshelf.search.index import rebuild_outdated_search_index
 
 ALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 API_ROOT_PATH = "/api"
@@ -69,6 +70,8 @@ def prepare_storage(paths: Paths) -> None:
     paths.ensure_directories()
     with closing(connect(paths.db_file)) as conn:
         migrate(conn)
+        with transaction(conn):
+            rebuild_outdated_search_index(conn)
         with transaction(conn):
             reconcile_folders(paths, conn)
         with transaction(conn):
