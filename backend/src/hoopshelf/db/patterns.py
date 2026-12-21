@@ -327,7 +327,10 @@ def list_pattern_ids(
     tags: Sequence[str] = (),
     search: SearchQuery | None = None,
 ) -> tuple[list[int], int]:
-    """The ids of one page of patterns in the chosen order, and the number of all matching patterns."""
+    """The ids of one page of patterns in the chosen order, and the number of all matching patterns.
+
+    The matching ids are read once and the page is cut from them, so a search scans the index once.
+    """
     conditions: list[str] = []
     parameters: list[object] = []
     if status is not None:
@@ -347,10 +350,11 @@ def list_pattern_ids(
         conditions.append(f"patterns.id IN (SELECT rowid FROM pattern_search WHERE {fragment})")
         parameters.extend(search_parameters)
     where = " AND ".join(conditions) or "1"
-    total = conn.execute(f"SELECT COUNT(*) FROM patterns WHERE {where}", parameters).fetchone()[0]
-    rows = conn.execute(
-        f"SELECT patterns.id FROM patterns WHERE {where} ORDER BY {_PATTERN_ORDERS[sort]}"
-        " LIMIT ? OFFSET ?",
-        [*parameters, limit, offset],
-    )
-    return [row["id"] for row in rows], total
+    matching_ids = [
+        row["id"]
+        for row in conn.execute(
+            f"SELECT patterns.id FROM patterns WHERE {where} ORDER BY {_PATTERN_ORDERS[sort]}",
+            parameters,
+        )
+    ]
+    return matching_ids[offset : offset + limit], len(matching_ids)

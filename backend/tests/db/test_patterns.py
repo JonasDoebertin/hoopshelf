@@ -7,10 +7,13 @@ from hoopshelf.db.patterns import (
     list_designs,
     list_files,
     list_images,
+    list_pattern_ids,
     set_cover,
     touch_pattern,
 )
 from hoopshelf.db.taxonomy import set_pattern_tags
+from hoopshelf.search.index import reindex_pattern
+from hoopshelf.search.query import build_search_query
 from tests.builders.rows import add_design, add_file, add_pattern
 
 
@@ -99,3 +102,38 @@ def test_deleting_a_pattern_removes_its_rows(conn):
     assert list_images(conn, pattern_id) == []
     assert [row[0] for row in conn.execute("SELECT rowid FROM pattern_search")] == [other_id]
     assert [row["name"] for row in conn.execute("SELECT name FROM tags")] == ["Autumn"]
+
+
+def indexed_pattern(conn, title, created_at):
+    pattern_id = add_pattern(conn, title=title)
+    conn.execute("UPDATE patterns SET created_at = ? WHERE id = ?", (created_at, pattern_id))
+    reindex_pattern(conn, pattern_id)
+    return pattern_id
+
+
+def test_a_search_scans_the_index_once_for_page_and_total(conn):
+    with transaction(conn):
+        for number in range(5):
+            indexed_pattern(conn, f"Fox {number}", f"2026-01-0{number + 1}")
+    statements = []
+    conn.set_trace_callback(statements.append)
+
+    ids, total = list_pattern_ids(
+        conn, sort="newest", limit=2, offset=1, search=build_search_query("fo")
+    )
+
+    conn.set_trace_callback(None)
+    assert total == 5
+    assert len(ids) == 2
+    assert sum("FROM pattern_search WHERE" in statement for statement in statements) == 1
+
+
+def test_equal_titles_and_times_keep_a_stable_order_by_id(conn):
+    with transaction(conn):
+        ids = [indexed_pattern(conn, "Fox", "2026-01-01") for _ in range(3)]
+
+    def page(sort):
+        return list_pattern_ids(conn, sort=sort, limit=10, offset=0)[0]
+
+    assert page("newest") == page("title_desc") == ids[::-1]
+    assert page("oldest") == page("title_asc") == ids
