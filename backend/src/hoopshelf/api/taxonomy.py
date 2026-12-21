@@ -9,6 +9,7 @@ from hoopshelf.api.errors import ApiError
 from hoopshelf.api.schemas import CategoryList, CategoryOut, TagList, TagOut
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.taxonomy import (
+    TAG_NAME_MAX_LENGTH,
     CategoryNameTaken,
     CategoryNotFound,
     delete_category,
@@ -96,7 +97,8 @@ def remove_category(
 
 @router.get("/tags", operation_id="list_tags", response_model=TagList)
 def get_tags(
-    conn: Annotated[sqlite3.Connection, Depends(get_db)], q: Annotated[str, Query()] = ""
+    conn: Annotated[sqlite3.Connection, Depends(get_db)],
+    q: Annotated[str, Query(max_length=TAG_NAME_MAX_LENGTH)] = "",
 ) -> TagList:
     return TagList(
         tags=[

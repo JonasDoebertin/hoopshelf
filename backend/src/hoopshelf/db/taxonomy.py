@@ -1,9 +1,11 @@
 import sqlite3
+import unicodedata
 from collections.abc import Sequence
 
 from hoopshelf.search.index import reindex_pattern
 
 DEFAULT_TAG_SUGGESTION_LIMIT = 20
+TAG_NAME_MAX_LENGTH = 50
 
 
 class CategoryNotFound(Exception):
@@ -15,7 +17,13 @@ class CategoryNameTaken(Exception):
 
 
 def normalize_name(name: str) -> str:
-    return " ".join(name.split())
+    return " ".join(unicodedata.normalize("NFC", name).split())
+
+
+def _sort_key(name: str) -> tuple[str, str]:
+    decomposed = unicodedata.normalize("NFKD", name)
+    without_marks = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return without_marks.casefold(), name.casefold()
 
 
 def _same_name(left: str, right: str) -> bool:
@@ -28,7 +36,7 @@ def list_categories(conn: sqlite3.Connection) -> list[sqlite3.Row]:
         " (SELECT COUNT(*) FROM patterns WHERE patterns.category_id = categories.id)"
         " AS pattern_count FROM categories"
     ).fetchall()
-    return sorted(rows, key=lambda row: (row["name"].casefold(), row["name"]))
+    return sorted(rows, key=lambda row: _sort_key(row["name"]))
 
 
 def get_category(conn: sqlite3.Connection, category_id: int) -> sqlite3.Row | None:
@@ -81,6 +89,8 @@ def set_pattern_tags(conn: sqlite3.Connection, pattern_id: int, names: Sequence[
     conn.execute("DELETE FROM pattern_tags WHERE pattern_id = ?", (pattern_id,))
     tag_ids: dict[str, int] = {}
     for name in map(normalize_name, names):
+        if len(name) > TAG_NAME_MAX_LENGTH:
+            raise ValueError(f"Tag name longer than {TAG_NAME_MAX_LENGTH} characters")
         if name and name.casefold() not in tag_ids:
             tag_ids[name.casefold()] = _get_or_create_tag(conn, name)
     conn.executemany(
@@ -88,6 +98,7 @@ def set_pattern_tags(conn: sqlite3.Connection, pattern_id: int, names: Sequence[
         [(pattern_id, tag_id) for tag_id in tag_ids.values()],
     )
     delete_unused_tags(conn)
+    reindex_pattern(conn, pattern_id)
 
 
 def _get_or_create_tag(conn: sqlite3.Connection, name: str) -> int:

@@ -65,15 +65,19 @@ def test_categories_are_listed_by_name_with_pattern_counts(client, conn_for_clie
     kids = client.post("/api/categories", json={"name": "Kids"}).json()["id"]
     client.post("/api/categories", json={"name": "Ärmel"})
     client.post("/api/categories", json={"name": "fonts"})
+    client.post("/api/categories", json={"name": "Animals"})
+    client.post("/api/categories", json={"name": "Bags"})
     make_pattern_in_category(conn_for_client, kids)
     make_pattern_in_category(conn_for_client, kids)
 
     categories = client.get("/api/categories").json()["categories"]
 
     assert [(c["name"], c["pattern_count"]) for c in categories] == [
+        ("Animals", 0),
+        ("Ärmel", 0),
+        ("Bags", 0),
         ("fonts", 0),
         ("Kids", 2),
-        ("Ärmel", 0),
     ]
 
 
@@ -207,3 +211,30 @@ def test_tag_suggestions_without_a_query_are_the_twenty_most_used(client, conn_f
         set_pattern_tags(conn_for_client, pattern_id, [f"tag{i:02}" for i in range(25)])
 
     assert len(client.get("/api/tags").json()["tags"]) == 20
+
+
+def test_a_tag_set_on_a_pattern_is_searchable(conn):
+    with transaction(conn):
+        pattern_id = add_pattern(conn)
+        set_pattern_tags(conn, pattern_id, ["Weihnachten"])
+
+    assert search_hits(conn, "Weihnachten") == [pattern_id]
+
+
+def test_a_tag_over_the_length_limit_is_refused(conn):
+    with transaction(conn):
+        pattern_id = add_pattern(conn)
+        with pytest.raises(ValueError):
+            set_pattern_tags(conn, pattern_id, ["x" * 51])
+
+
+def test_decomposed_and_composed_names_are_the_same(client):
+    client.post("/api/categories", json={"name": "A\u0308rmel"})
+
+    again = client.post("/api/categories", json={"name": "\u00c4rmel"})
+
+    assert again.status_code == 200
+
+
+def test_tag_query_over_the_length_limit_is_rejected(client):
+    assert client.get("/api/tags", params={"q": "x" * 51}).status_code == 422
