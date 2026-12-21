@@ -22,6 +22,7 @@
 		currentEmptiesOut = false,
 		likelyMatchId = null,
 		likelyMatchNote = null,
+		selecting = false,
 		selected,
 		focusFilter = true,
 		onchoose
@@ -52,11 +53,15 @@
 		});
 	});
 
+	/** A name she typed in full comes first, ahead of the pinned likely match. */
 	const options = $derived.by((): Option[] => {
 		const needle = query.trim().toLocaleLowerCase();
+		const isExact = (option: Option) =>
+			needle !== '' && !option.disabled && option.name.toLocaleLowerCase() === needle;
 		const matching = designOptions.filter((option) =>
 			option.name.toLocaleLowerCase().includes(needle)
 		);
+		matching.sort((a, b) => Number(isExact(b)) - Number(isExact(a)));
 		if (currentDesignId === null) return matching;
 		return [
 			...matching,
@@ -74,10 +79,10 @@
 	const firstEnabled = $derived(options.findIndex((option) => !option.disabled));
 	const selectedIndex = $derived(options.findIndex((option) => option.target === selected));
 	const shownActive = $derived(
-		options[activeIndex] && !options[activeIndex].disabled
-			? activeIndex
-			: selectedIndex !== -1
-				? selectedIndex
+		selecting
+			? selectedIndex
+			: options[activeIndex] && !options[activeIndex].disabled
+				? activeIndex
 				: firstEnabled
 	);
 
@@ -87,12 +92,15 @@
 
 	function move(step: 1 | -1) {
 		const count = options.length;
-		let index = shownActive;
+		if (count === 0) return;
+		let index = shownActive === -1 && step === -1 ? 0 : shownActive;
 		for (let tries = 0; tries < count; tries += 1) {
 			index = (index + step + count) % count;
 			if (!options[index].disabled) break;
 		}
-		activeIndex = index;
+		if (options[index].disabled) return;
+		if (selecting) onchoose(options[index].target);
+		else activeIndex = index;
 		document.getElementById(optionId(index))?.scrollIntoView({ block: 'nearest' });
 	}
 
@@ -139,7 +147,7 @@
 				aria-disabled={option.disabled}
 				onclick={() => !option.disabled && onchoose(option.target)}
 				onpointermove={() => {
-					if (!option.disabled) activeIndex = index;
+					if (!option.disabled && !selecting) activeIndex = index;
 				}}
 				onkeydown={() => undefined}
 			>

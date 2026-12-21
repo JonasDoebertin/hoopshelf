@@ -16,6 +16,11 @@ export type DesignPickerProps = {
 	likelyMatchId?: number | null;
 	/** What the likely match lacks, shown under its name. */
 	likelyMatchNote?: string | null;
+	/**
+	 * A sheet on the phone: a tap or an arrow key only selects, and the sheet's own button moves
+	 * the file. The highlight then always shows `selected`, the option that button names.
+	 */
+	selecting?: boolean;
 	/** The option she picked last; the sheet moves the file there on confirm. */
 	selected?: PickTarget;
 	/** A popover focuses the filter at once; a sheet on the phone keeps the keyboard closed. */

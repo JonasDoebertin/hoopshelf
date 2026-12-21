@@ -47,7 +47,7 @@
 	oncancel={onclose}
 >
 	<div class="picker">
-		<DesignPicker {...picker} selected={target} focusFilter={false} onchoose={choose} />
+		<DesignPicker {...picker} selecting selected={target} focusFilter={false} onchoose={choose} />
 	</div>
 </BottomSheet>
 
