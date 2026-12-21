@@ -1,0 +1,140 @@
+import { page } from 'vitest/browser';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import type { PatternUpdate } from '#lib/api/editing.js';
+import type { PatternDetail } from '#lib/api/patterns.js';
+import type { components } from '#lib/api/schema.js';
+import { setLocale } from '#lib/i18n/index.svelte.js';
+import Page from './+page.svelte';
+import { load } from './+page';
+
+const autumnLeaves: PatternDetail = {
+	id: 1,
+	title: 'Autumn Leaves Set',
+	status: 'saved',
+	category: null,
+	tags: [],
+	notes: '',
+	cover: null,
+	created_at: '2026-12-18T10:00:00Z',
+	design_count: 0,
+	file_count: 0,
+	formats: [],
+	preferred_format: 'EXP',
+	has_preferred_format: false,
+	hoop_sizes: [],
+	match: null,
+	zip_name: 'Herbstblaetter_2026.zip',
+	title_suggestion: {
+		value: 'Autumn Leaves Set',
+		source: 'zip_name',
+		detail: 'Herbstblaetter_2026.zip'
+	},
+	images: [],
+	designs: [],
+	instructions: [],
+	other_files: [],
+	needs_look_count: 0,
+	duplicate_matches: [],
+	downloads: []
+};
+
+const herbstBasics = {
+	pattern: { id: 2, title: 'Herbst Basics' },
+	files: [{ file_id: 7, design_id: null, design_name: null, format: 'EXP' }]
+} as unknown as components['schemas']['DuplicateMatch'];
+
+const goto = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const updatePattern = vi.hoisted(() =>
+	vi.fn((_: number, body: PatternUpdate) => Promise.resolve(body))
+);
+const patternDetail = vi.hoisted(() => ({ current: null as PatternDetail | null }));
+
+vi.mock('$app/navigation', () => ({
+	goto,
+	invalidate: vi.fn(() => Promise.resolve()),
+	beforeNavigate: vi.fn(),
+	afterNavigate: vi.fn()
+}));
+
+vi.mock('#lib/api/editing.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/api/editing.js')>()),
+	updatePattern: (patternId: number, body: PatternUpdate) =>
+		updatePattern(patternId, body).then((change) => ({ ...autumnLeaves, ...change })),
+	suggestTags: () => Promise.resolve([]),
+	listCategories: () => Promise.resolve([])
+}));
+
+vi.mock('#lib/api/patterns.js', () => ({
+	getPatternDetail: () => Promise.resolve(patternDetail.current)
+}));
+
+function pageData(pattern: PatternDetail) {
+	return { data: { pattern, categories: [] }, params: { id: String(pattern.id) } } as never;
+}
+
+describe('edit page', () => {
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		updatePattern.mockImplementation((_: number, body: PatternUpdate) => Promise.resolve(body));
+		setLocale('en');
+		await page.viewport(1280, 900);
+	});
+
+	it('has one way back to the pattern and none of the upload decisions', async () => {
+		await render(Page, pageData({ ...autumnLeaves, duplicate_matches: [herbstBasics] }));
+
+		await expect
+			.element(page.getByRole('heading', { level: 1, name: 'Edit pattern' }))
+			.toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Done' })).toBeVisible();
+		for (const name of ['Discard upload', 'Finish later', 'Save to library', 'Save anyway']) {
+			await expect.element(page.getByRole('button', { name })).not.toBeInTheDocument();
+		}
+		await expect.element(page.getByText('marked To review')).not.toBeInTheDocument();
+		await expect.element(page.getByText('Herbst Basics')).not.toBeInTheDocument();
+	});
+
+	it('stores the last change before it returns to the pattern', async () => {
+		await render(Page, pageData(autumnLeaves));
+
+		await page.getByRole('textbox', { name: 'Title' }).fill('Autumn Leaves');
+		await page.getByRole('button', { name: 'Done' }).click();
+
+		await expect.poll(() => goto.mock.calls).toEqual([['/patterns/1', { invalidateAll: true }]]);
+		expect(updatePattern.mock.calls).toEqual([[1, { title: 'Autumn Leaves' }]]);
+	});
+
+	it('stays when the last change could not be stored', async () => {
+		updatePattern.mockRejectedValue(new Error('offline'));
+		await render(Page, pageData(autumnLeaves));
+
+		await page.getByRole('textbox', { name: 'Title' }).fill('Autumn Leaves');
+		await page.getByRole('button', { name: 'Done' }).click();
+
+		await expect.poll(() => updatePattern.mock.calls.length).toBeGreaterThan(0);
+		await expect.element(page.getByRole('button', { name: 'Done' })).toBeEnabled();
+		expect(goto).not.toHaveBeenCalled();
+	});
+
+	it('offers only "Done" at the bottom of the phone', async () => {
+		await page.viewport(390, 844);
+		await render(Page, pageData(autumnLeaves));
+
+		await expect.element(page.getByRole('button', { name: 'Done' })).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: 'More actions' }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('link', { name: 'Back' }))
+			.toHaveAttribute('href', '/patterns/1');
+	});
+
+	it('sends a pattern still to review to its review', async () => {
+		patternDetail.current = { ...autumnLeaves, status: 'to_review' };
+
+		await expect(
+			load({ params: { id: '1' }, fetch } as unknown as Parameters<typeof load>[0])
+		).rejects.toMatchObject({ status: 307, location: '/patterns/1/review' });
+	});
+});

@@ -6,9 +6,8 @@
 	import Button from '#lib/components/Button.svelte';
 	import { formatBytes } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
-	import { toasts } from '#lib/stores/toasts.svelte.js';
 	import { formatDownloadHref } from '#lib/api/downloads.js';
-	import { downloadFileName } from './download-name.js';
+	import { announceDownload, downloadFileCount, splitDownloads } from './download-choice.js';
 
 	type DownloadOut = components['schemas']['DownloadOut'];
 
@@ -22,21 +21,10 @@
 
 	let { patternId, title, preferredFormat, downloads }: Props = $props();
 
-	const preferred = $derived(downloads.find((entry) => entry.is_preferred));
-	const primary = $derived(preferred ?? downloads[0]);
-	const others = $derived(downloads.filter((entry) => entry !== primary));
+	const { preferred, primary, others } = $derived(splitDownloads(downloads));
 
-	const files = (entry: DownloadOut) => t('editor.fileCount', { count: entry.file_count });
-
-	/** The browser downloads the archive by itself; the toast names what arrives. */
-	function announce(entry: DownloadOut) {
-		toasts.show(
-			t('detail.downloadToast', {
-				name: downloadFileName(title, entry.format),
-				files: files(entry)
-			})
-		);
-	}
+	const files = downloadFileCount;
+	const announce = (entry: DownloadOut) => announceDownload(title, entry);
 </script>
 
 <section class="download-actions">
@@ -132,12 +120,6 @@
 	.other-format:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
-	}
-
-	@media (max-width: 639px) {
-		.row {
-			flex-direction: column;
-		}
 	}
 
 	.detail {

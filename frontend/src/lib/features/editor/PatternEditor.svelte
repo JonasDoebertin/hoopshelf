@@ -14,18 +14,19 @@
 	import type { PickTarget } from '#lib/components/design-picker.js';
 	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
 	import StickyActionBar from '#lib/components/StickyActionBar.svelte';
+	import ActionSheet from '#lib/features/ActionSheet.svelte';
 	import ConfirmPrompt from '#lib/features/ConfirmPrompt.svelte';
 	import DeletePatternPrompt from '#lib/features/DeletePatternPrompt.svelte';
 	import { formatBytes } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
+	import type { EditorMode } from './editor-mode.js';
 	import CoverSection from './CoverSection.svelte';
 	import { designIssue, isOnlyFile } from './design-status.js';
 	import DesignsSection from './DesignsSection.svelte';
 	import DetailsSection from './DetailsSection.svelte';
 	import DuplicateFilesBanner from './DuplicateFilesBanner.svelte';
 	import { fileActions } from './file-actions.js';
-	import FileSheet from './FileSheet.svelte';
 	import FilesSection from './FilesSection.svelte';
 	import MoveFileDialog from './MoveFileDialog.svelte';
 	import MoveFileSheet from './MoveFileSheet.svelte';
@@ -36,11 +37,12 @@
 	type Props = {
 		editor: Editor;
 		categories: CategoryRef[];
+		mode?: EditorMode;
 	};
 
-	let { editor, categories }: Props = $props();
+	let { editor, categories, mode = 'review' }: Props = $props();
 
-	let busy = $state<'save' | 'later' | null>(null);
+	let busy = $state<'save' | 'later' | 'done' | null>(null);
 	let confirmingDiscard = $state(false);
 	let moving = $state<{ file: FileOut; design: DesignOut | null; anchor: Element | null } | null>(
 		null
@@ -56,7 +58,11 @@
 
 	const phone = new MediaQuery('max-width: 639px');
 	const pattern = $derived(editor.pattern);
-	const hasDuplicates = $derived(pattern.duplicate_matches.length > 0);
+	const editing = $derived(mode === 'edit');
+	const heading = $derived(editing ? t('edit.title') : t('review.title'));
+	const patternHref = $derived(resolve('/patterns/[id]', { id: String(pattern.id) }));
+	/** Duplicates matter while she decides about an upload, not once the pattern is saved. */
+	const hasDuplicates = $derived(!editing && pattern.duplicate_matches.length > 0);
 	const fileCount = $derived(t('editor.fileCount', { count: pattern.file_count }));
 
 	const nameOf = (design: DesignOut) => editor.designName(design.id);
@@ -121,7 +127,7 @@
 		busy = 'save';
 		try {
 			if (await editor.save()) {
-				await goto(resolve('/patterns/[id]', { id: String(pattern.id) }));
+				await goto(patternHref);
 			}
 		} finally {
 			busy = null;
@@ -137,6 +143,16 @@
 		}
 	}
 
+	/** Edits are stored as she makes them; "Done" waits for the last one and shows the pattern. */
+	async function finishEditing() {
+		busy = 'done';
+		try {
+			if (await editor.flush()) await goto(patternHref, { invalidateAll: true });
+		} finally {
+			busy = null;
+		}
+	}
+
 	async function discard(): Promise<boolean> {
 		if (!(await editor.discard())) return false;
 		await goto(resolve('/'));
@@ -144,33 +160,34 @@
 	}
 </script>
 
+{#snippet reviewMenu()}
+	<ActionMenu
+		label={t('editor.moreActions')}
+		items={hasDuplicates
+			? [{ label: t('editor.later'), onselect: () => void finishLater() }]
+			: [
+					{
+						label: t('editor.discard'),
+						icon: Trash2,
+						tone: 'danger',
+						onselect: () => (confirmingDiscard = true)
+					}
+				]}
+	/>
+{/snippet}
+
 <PhonePageHeader
-	title={t('review.title')}
-	subtitle={t('editor.phoneSubtitle', { zip: pattern.zip_name })}
-	backHref={resolve('/')}
->
-	{#snippet actions()}
-		<ActionMenu
-			label={t('editor.moreActions')}
-			items={hasDuplicates
-				? [{ label: t('editor.later'), onselect: () => void finishLater() }]
-				: [
-						{
-							label: t('editor.discard'),
-							icon: Trash2,
-							tone: 'danger',
-							onselect: () => (confirmingDiscard = true)
-						}
-					]}
-		/>
-	{/snippet}
-</PhonePageHeader>
+	title={heading}
+	subtitle={editing ? pattern.zip_name : t('editor.phoneSubtitle', { zip: pattern.zip_name })}
+	backHref={editing ? patternHref : resolve('/')}
+	actions={editing ? undefined : reviewMenu}
+/>
 
 <div class="pattern-editor">
 	<header class="header">
 		<div class="head-text">
 			<div class="head-row">
-				<h1 class="title">{t('review.title')}</h1>
+				<h1 class="title">{heading}</h1>
 				{#if pattern.status === 'to_review'}
 					<Badge tone="review">{t('pattern.toReview')}</Badge>
 				{/if}
@@ -180,28 +197,32 @@
 			</p>
 		</div>
 		<div class="actions">
-			<span class="discard">
+			{#if editing}
+				<Button loading={busy === 'done'} onclick={finishEditing}>{t('edit.done')}</Button>
+			{:else}
+				<span class="discard">
+					<Button
+						type="ghost"
+						icon={Trash2}
+						disabled={busy !== null}
+						aria-label={t('editor.discard')}
+						onclick={() => (confirmingDiscard = true)}
+					>
+						<span class="discard-label">{t('editor.discard')}</span>
+					</Button>
+				</span>
 				<Button
-					type="ghost"
-					icon={Trash2}
-					disabled={busy !== null}
-					aria-label={t('editor.discard')}
-					onclick={() => (confirmingDiscard = true)}
+					type="secondary"
+					loading={busy === 'later'}
+					disabled={busy === 'save'}
+					onclick={finishLater}
 				>
-					<span class="discard-label">{t('editor.discard')}</span>
+					{t('editor.later')}
 				</Button>
-			</span>
-			<Button
-				type="secondary"
-				loading={busy === 'later'}
-				disabled={busy === 'save'}
-				onclick={finishLater}
-			>
-				{t('editor.later')}
-			</Button>
-			<Button loading={busy === 'save'} disabled={busy === 'later'} onclick={saveToLibrary}>
-				{hasDuplicates ? t('editor.saveAnyway') : t('editor.save')}
-			</Button>
+				<Button loading={busy === 'save'} disabled={busy === 'later'} onclick={saveToLibrary}>
+					{hasDuplicates ? t('editor.saveAnyway') : t('editor.save')}
+				</Button>
+			{/if}
 		</div>
 	</header>
 
@@ -215,12 +236,15 @@
 		<div class="details"><DetailsSection {editor} {categories} /></div>
 		<div class="side">
 			<CoverSection {editor} />
-			<span class="later-note"><Banner tone="info">{t('editor.laterNote')}</Banner></span>
+			{#if !editing}
+				<span class="later-note"><Banner tone="info">{t('editor.laterNote')}</Banner></span>
+			{/if}
 		</div>
 		<div class="designs">
 			<DesignsSection
 				{editor}
 				phone={phone.current}
+				showDuplicates={!editing}
 				headingId={designHeadingId}
 				fileActions={actionsFor}
 				onfileactions={phone.current
@@ -242,7 +266,9 @@
 
 	{#if phone.current}
 		<StickyActionBar>
-			{#if hasDuplicates}
+			{#if editing}
+				<Button wide loading={busy === 'done'} onclick={finishEditing}>{t('edit.done')}</Button>
+			{:else if hasDuplicates}
 				<span class="discard">
 					<Button
 						type="secondary"
@@ -268,17 +294,20 @@
 					<span class="later-caption">{t('editor.laterNoteShort')}</span>
 				</span>
 			{/if}
-			<Button wide loading={busy === 'save'} disabled={busy === 'later'} onclick={saveToLibrary}>
-				{hasDuplicates ? t('editor.saveAnyway') : t('editor.phoneSave')}
-			</Button>
+			{#if !editing}
+				<Button wide loading={busy === 'save'} disabled={busy === 'later'} onclick={saveToLibrary}>
+					{hasDuplicates ? t('editor.saveAnyway') : t('editor.phoneSave')}
+				</Button>
+			{/if}
 		</StickyActionBar>
 	{/if}
 </div>
 
 {#if sheetFile}
 	{@const { file, design } = sheetFile}
-	<FileSheet
-		fileName={file.name}
+	<ActionSheet
+		title={file.name}
+		fileTitle
 		text={sheetText(file, design)}
 		actions={actionsFor(file, design)}
 		suggestFirst={likelyMatchOf(design) !== null && isOnlyFile(design ?? undefined, file.id)}

@@ -20,16 +20,25 @@
 		headingId: (designId: number) => string;
 		fileActions: (file: FileOut, design: DesignOut) => ActionMenuItem[];
 		onfileactions?: (file: FileOut, design: DesignOut) => void;
+		/** Marks designs whose files are already in another pattern, while she decides about an upload. */
+		showDuplicates?: boolean;
 	};
 
-	let { editor, phone, headingId, fileActions, onfileactions }: Props = $props();
+	let {
+		editor,
+		phone,
+		headingId,
+		fileActions,
+		onfileactions,
+		showDuplicates = true
+	}: Props = $props();
 
 	const designs = $derived(editor.pattern.designs);
 	const fileCount = $derived(designs.reduce((count, design) => count + design.files.length, 0));
 	const largeSet = $derived(designs.length > LARGE_SET);
 	const duplicateOf = $derived(
 		new Map(
-			editor.pattern.duplicate_matches.flatMap((match) =>
+			(showDuplicates ? editor.pattern.duplicate_matches : []).flatMap((match) =>
 				match.files.flatMap((file) =>
 					file.design_id === null ? [] : [[file.design_id, match.pattern.title] as const]
 				)

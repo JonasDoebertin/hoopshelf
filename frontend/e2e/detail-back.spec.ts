@@ -10,7 +10,7 @@ const title = (page: Page, text: string) => page.getByRole('heading', { level: 1
 
 async function backToLibrary(page: Page, testInfo: TestInfo) {
 	if (isPhone(testInfo)) {
-		await page.getByTestId('phone-page-header').getByRole('link', { name: 'Back' }).click();
+		await page.getByTestId('phone-page-header').getByRole('link', { name: 'Library' }).click();
 	} else {
 		await page
 			.getByRole('navigation', { name: 'Breadcrumb' })

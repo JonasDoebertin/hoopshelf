@@ -1,3 +1,5 @@
+import type { components } from '#lib/api/schema.js';
+
 export type DesignsView = 'tiles' | 'details';
 
 export const DESIGNS_VIEW_STORAGE_KEY = 'hoopshelf.detail.designsView';
@@ -24,4 +26,19 @@ export function storeDesignsView(view: DesignsView): void {
 	} catch {
 		// Without storage the choice lasts as long as the page.
 	}
+}
+
+type DesignOut = components['schemas']['DesignOut'];
+type FileOut = components['schemas']['FileOut'];
+
+/** Designs whose name contains the query, ignoring case; all of them for an empty query. */
+export function filterDesigns(designs: DesignOut[], query: string): DesignOut[] {
+	const needle = query.trim().toLocaleLowerCase();
+	if (!needle) return designs;
+	return designs.filter((design) => design.name.toLocaleLowerCase().includes(needle));
+}
+
+/** The design's files with the one in her machine's format first. */
+export function filesPreferredFirst(design: DesignOut): FileOut[] {
+	return [...design.files].sort((a, b) => Number(b.is_preferred) - Number(a.is_preferred));
 }

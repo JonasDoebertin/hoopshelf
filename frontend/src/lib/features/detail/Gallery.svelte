@@ -2,6 +2,7 @@
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import type { components } from '#lib/api/schema.js';
 	import { t } from '#lib/i18n/index.svelte.js';
+	import { galleryCaption, galleryOrder, imageLabel } from './gallery.js';
 
 	type ImageOut = components['schemas']['ImageOut'];
 	type DesignOut = components['schemas']['DesignOut'];
@@ -15,14 +16,7 @@
 
 	const STRIP_TILES = 7;
 
-	/** The cover first, then the photos, then the stitch previews. */
-	const ordered = $derived(
-		[...images].sort(
-			(a, b) =>
-				Number(b.is_cover) - Number(a.is_cover) ||
-				Number(b.kind === 'photo') - Number(a.kind === 'photo')
-		)
-	);
+	const ordered = $derived(galleryOrder(images));
 	let selectedId = $state<number | null>(null);
 	let showingAll = $state(false);
 
@@ -30,21 +24,9 @@
 	const overflows = $derived(!showingAll && ordered.length > STRIP_TILES);
 	const stripImages = $derived(overflows ? ordered.slice(0, STRIP_TILES - 1) : ordered);
 	const hiddenCount = $derived(ordered.length - stripImages.length);
-	const photoCount = $derived(images.filter(({ kind }) => kind === 'photo').length);
-	const caption = $derived(
-		[
-			photoCount > 0 && t('detail.gallery.photos', { count: photoCount }),
-			images.length > photoCount &&
-				t('detail.gallery.stitches', { count: images.length - photoCount })
-		]
-			.filter(Boolean)
-			.join(' · ')
-	);
+	const caption = $derived(galleryCaption(images));
 
-	function labelOf(image: ImageOut): string {
-		if (image.kind === 'photo') return t('galleryThumb.photo');
-		return designs.find(({ id }) => id === image.design_id)?.name ?? t('galleryThumb.stitch');
-	}
+	const labelOf = (image: ImageOut) => imageLabel(image, designs);
 </script>
 
 <div class="gallery">
@@ -193,16 +175,6 @@
 	@media (max-width: 1199px) {
 		.large {
 			height: 420px;
-		}
-	}
-
-	@media (max-width: 639px) {
-		.large {
-			height: 280px;
-		}
-
-		.strip {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
 		}
 	}
 </style>

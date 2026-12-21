@@ -4,15 +4,17 @@
 	import { t } from '#lib/i18n/index.svelte.js';
 
 	type Props = {
-		fileName: string;
-		text: string;
+		title: string;
+		text?: string;
+		/** A file name as the title, set in the monospace font. */
+		fileTitle?: boolean;
 		actions: ActionMenuItem[];
 		/** Marks the first action as the one she most likely wants. */
 		suggestFirst?: boolean;
 		onclose: () => void;
 	};
 
-	let { fileName, text, actions, suggestFirst = false, onclose }: Props = $props();
+	let { title, text, fileTitle = false, actions, suggestFirst = false, onclose }: Props = $props();
 
 	let open = $state(true);
 
@@ -25,13 +27,13 @@
 
 <BottomSheet
 	bind:open
-	title={fileName}
+	{title}
 	{text}
-	fileTitle
+	{fileTitle}
 	cancelLabel={t('common.cancel')}
 	oncancel={onclose}
 >
-	<ul class="file-actions">
+	<ul class="actions">
 		{#each actions as action, index (action.label)}
 			<li>
 				{#if action.href}
@@ -65,7 +67,7 @@
 </BottomSheet>
 
 <style>
-	.file-actions {
+	.actions {
 		display: flex;
 		flex-direction: column;
 		margin: 0;

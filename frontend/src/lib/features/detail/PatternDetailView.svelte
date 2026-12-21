@@ -1,23 +1,17 @@
 <script lang="ts">
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import { goto, invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { LIBRARY_SUMMARY_DEPENDENCY, PATTERN_LIST_DEPENDENCY } from '#lib/api/dependencies.js';
 	import { originalZipHref } from '#lib/api/downloads.js';
-	import { ApiFailure, deletePattern } from '#lib/api/editing.js';
-	import { errorMessage } from '#lib/api/errors.js';
 	import type { PatternDetail } from '#lib/api/patterns.js';
 	import Badge from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import FileRow from '#lib/components/FileRow.svelte';
-	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
 	import { DEFAULT_LIBRARY_QUERY, libraryHref } from '#lib/features/library/libraryQuery.js';
 	import { formatDate } from '#lib/format/format.js';
 	import { intlLocale, t } from '#lib/i18n/index.svelte.js';
-	import { toasts } from '#lib/stores/toasts.svelte.js';
-	import { upload } from '#lib/stores/upload.svelte.js';
 	import { backToLibrary } from './back-to-library.svelte.js';
+	import { deletePatternAndLeave } from './delete-pattern.js';
 	import DeletePatternPrompt from '#lib/features/DeletePatternPrompt.svelte';
 	import DesignsPanel from './DesignsPanel.svelte';
 	import DownloadActions from './DownloadActions.svelte';
@@ -30,14 +24,11 @@
 
 	let { pattern }: Props = $props();
 
-	const NOT_FOUND = 404;
-
 	let confirmingDelete = $state(false);
 
 	const goBack = backToLibrary();
 	const headingIds = $props.id();
-	// The edit route arrives with Task 8.3; until then the link is built on the resolved detail path.
-	const editHref = $derived(`${resolve('/patterns/[id]', { id: String(pattern.id) })}/edit`);
+	const editHref = $derived(resolve('/patterns/[id]/edit', { id: String(pattern.id) }));
 	const categoryHref = $derived(
 		pattern.category &&
 			libraryHref(resolve('/'), { ...DEFAULT_LIBRARY_QUERY, category: pattern.category.id })
@@ -53,29 +44,7 @@
 	});
 	const hasNotes = $derived(pattern.notes.trim() !== '');
 	const hasInstructions = $derived(pattern.instructions.length > 0);
-
-	async function removePattern(): Promise<boolean> {
-		try {
-			await deletePattern(pattern.id);
-		} catch (error) {
-			const alreadyGone = error instanceof ApiFailure && error.status === NOT_FOUND;
-			if (!alreadyGone) {
-				const text = error instanceof ApiFailure ? errorMessage(error.body) : t('error.unknown');
-				toasts.show(text, { tone: 'danger' });
-				return false;
-			}
-		}
-		upload.forgetPattern(pattern.id);
-		await Promise.all([
-			invalidate(LIBRARY_SUMMARY_DEPENDENCY),
-			invalidate(PATTERN_LIST_DEPENDENCY)
-		]).catch(() => undefined);
-		await goto(resolve('/'));
-		return true;
-	}
 </script>
-
-<PhonePageHeader title={pattern.title} backHref={resolve('/')} onback={goBack} />
 
 <article class="pattern-detail" aria-labelledby="{headingIds}-title">
 	<nav class="breadcrumb" aria-label={t('detail.breadcrumb')}>
@@ -169,7 +138,7 @@
 	title={pattern.title}
 	designCount={pattern.design_count}
 	fileCount={pattern.file_count}
-	ondelete={removePattern}
+	ondelete={() => deletePatternAndLeave(pattern.id)}
 />
 
 <style>
@@ -336,29 +305,6 @@
 		.title {
 			font-size: 44px;
 			line-height: 1.25;
-		}
-	}
-
-	@media (max-width: 639px) {
-		.pattern-detail {
-			gap: 24px;
-			padding: 16px 16px 32px;
-		}
-
-		.breadcrumb {
-			display: none;
-		}
-
-		.title {
-			font-size: 26px;
-		}
-
-		.notes-and-docs.side-by-side {
-			grid-template-columns: minmax(0, 1fr);
-		}
-
-		.docs {
-			max-width: none;
 		}
 	}
 </style>

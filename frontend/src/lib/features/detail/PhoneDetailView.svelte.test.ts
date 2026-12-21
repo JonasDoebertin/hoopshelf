@@ -1,0 +1,196 @@
+import { page, userEvent } from 'vitest/browser';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import type { PatternDetail } from '#lib/api/patterns.js';
+import type { components } from '#lib/api/schema.js';
+import { setLocale } from '#lib/i18n/index.svelte.js';
+import { toasts } from '#lib/stores/toasts.svelte.js';
+import PhoneDetailView from './PhoneDetailView.svelte';
+
+const navigation = vi.hoisted(() => ({
+	goto: vi.fn(() => Promise.resolve()),
+	invalidate: vi.fn(() => Promise.resolve())
+}));
+const deletePattern = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+
+vi.mock('$app/navigation', () => navigation);
+vi.mock('./back-to-library.svelte.js', () => ({ backToLibrary: () => () => undefined }));
+vi.mock('#lib/api/editing.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/api/editing.js')>()),
+	deletePattern
+}));
+
+type DesignOut = components['schemas']['DesignOut'];
+type FileOut = components['schemas']['FileOut'];
+
+const KB = 1024;
+
+function file(id: number, name: string, format: string, isPreferred: boolean): FileOut {
+	return {
+		id,
+		name,
+		format,
+		kind: 'embroidery',
+		is_preferred: isPreferred,
+		size_bytes: 42 * KB,
+		download_url: `/api/files/${id}/download`
+	};
+}
+
+const oakLeaf: DesignOut = {
+	id: 1,
+	name: 'Oak leaf 10x10',
+	comment: '',
+	width_mm: 94,
+	height_mm: 98,
+	stitch_count: 11204,
+	color_count: 4,
+	formats: ['EXP', 'PES'],
+	missing_formats: [],
+	duplicate_formats: [],
+	needs_look: false,
+	likely_match_design_id: null,
+	image_id: null,
+	thumb_url: null,
+	files: [file(11, 'HB_eiche_100.pes', 'PES', false), file(12, 'HB_eiche_100.exp', 'EXP', true)]
+};
+
+const autumnLeaves: PatternDetail = {
+	id: 1,
+	title: 'Autumn Leaves Set',
+	status: 'saved',
+	category: { id: 2, name: 'Seasons' },
+	tags: ['towel', 'gift'],
+	notes: 'Linen, 30 wt',
+	cover: null,
+	created_at: '2026-12-18T10:00:00Z',
+	design_count: 6,
+	file_count: 27,
+	formats: ['EXP', 'PES'],
+	preferred_format: 'EXP',
+	has_preferred_format: true,
+	hoop_sizes: ['10x10'],
+	match: null,
+	zip_name: 'Herbstblaetter_2026.zip',
+	title_suggestion: {
+		value: 'Autumn Leaves Set',
+		source: 'zip_name',
+		detail: 'Herbstblaetter_2026.zip'
+	},
+	images: [],
+	designs: [oakLeaf],
+	instructions: [],
+	other_files: [],
+	needs_look_count: 0,
+	duplicate_matches: [],
+	downloads: [
+		{ format: 'EXP', file_count: 6, total_bytes: 254 * KB, is_preferred: true },
+		{ format: 'PES', file_count: 6, total_bytes: 260 * KB, is_preferred: false }
+	]
+};
+
+function keepDownloadsInTheTest(event: MouseEvent) {
+	if ((event.target as Element).closest('a[download]')) event.preventDefault();
+}
+
+describe('PhoneDetailView', () => {
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		setLocale('en');
+		await page.viewport(390, 844);
+		document.addEventListener('click', keepDownloadsInTheTest, { capture: true });
+	});
+
+	afterEach(() => {
+		toasts.clear();
+		document.removeEventListener('click', keepDownloadsInTheTest, { capture: true });
+	});
+
+	it('shows the category and tags under the title', async () => {
+		await render(PhoneDetailView, { pattern: autumnLeaves });
+
+		await expect
+			.element(page.getByRole('heading', { level: 1, name: 'Autumn Leaves Set' }))
+			.toBeVisible();
+		await expect.element(page.getByText('Seasons · towel, gift')).toBeVisible();
+		await expect
+			.element(page.getByRole('link', { name: 'Edit' }))
+			.toHaveAttribute('href', '/patterns/1/edit');
+	});
+
+	it('lists each design with its size, stitches and a download in her format', async () => {
+		await render(PhoneDetailView, { pattern: autumnLeaves });
+
+		const row = page.getByRole('article', { name: 'Oak leaf 10x10' });
+		await expect.element(row.getByText('9.4 x 9.8 cm · 11,204 st.')).toBeVisible();
+		const download = row.getByRole('link', { name: 'Download HB_eiche_100.exp' });
+		await expect.element(download).toHaveAttribute('href', '/api/files/12/download');
+		await expect.element(download).toHaveTextContent('EXP');
+	});
+
+	it('downloads all files of her format from the bar at the bottom', async () => {
+		await render(PhoneDetailView, { pattern: autumnLeaves });
+
+		const all = page.getByRole('link', { name: 'Download all as EXP' });
+		await expect.element(all).toHaveAttribute('href', '/api/patterns/1/download?format=EXP');
+		await expect.element(page.getByText('6 files · 254 KB')).toBeVisible();
+		await all.click();
+
+		expect(toasts.items.map((toast) => toast.text)).toEqual([
+			'Autumn-Leaves-Set_EXP.zip · 6 files'
+		]);
+	});
+
+	it('switches between designs, notes and instructions as tabs', async () => {
+		await render(PhoneDetailView, { pattern: autumnLeaves });
+
+		const designs = page.getByRole('tab', { name: 'Designs · 1' });
+		const notes = page.getByRole('tab', { name: 'Notes' });
+		const instructions = page.getByRole('tab', { name: 'Instructions' });
+		await expect.element(designs).toHaveAttribute('aria-selected', 'true');
+		await expect.element(notes).toHaveAttribute('tabindex', '-1');
+		await expect.element(page.getByRole('tabpanel')).toHaveAccessibleName('Designs · 1');
+
+		await notes.click();
+		await expect.element(page.getByRole('tabpanel')).toHaveTextContent('Linen, 30 wt');
+
+		await userEvent.keyboard('{ArrowRight}');
+		await expect.element(instructions).toHaveFocus();
+		await expect
+			.element(page.getByRole('tabpanel'))
+			.toHaveTextContent('The ZIP came without instructions.');
+
+		await userEvent.keyboard('{ArrowRight}');
+		await expect.element(designs).toHaveFocus();
+		await userEvent.keyboard('{ArrowLeft}');
+		await expect.element(instructions).toHaveAttribute('aria-selected', 'true');
+		await userEvent.keyboard('{Home}');
+		await expect.element(designs).toHaveAttribute('aria-selected', 'true');
+	});
+
+	it('offers the other formats, the original ZIP and delete in a sheet', async () => {
+		await render(PhoneDetailView, { pattern: autumnLeaves });
+
+		await page.getByRole('button', { name: 'More actions' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Autumn Leaves Set' });
+		await expect
+			.element(sheet.getByRole('link', { name: 'PES · 6 files · 260 KB' }))
+			.toHaveAttribute('href', '/api/patterns/1/download?format=PES');
+		await expect
+			.element(sheet.getByRole('link', { name: 'Original ZIP' }))
+			.toHaveAttribute('href', '/api/patterns/1/original');
+
+		await sheet.getByRole('button', { name: 'Delete' }).click();
+		const prompt = page.getByRole('dialog', { name: 'Delete “Autumn Leaves Set”?' });
+		await expect
+			.element(prompt)
+			.toHaveAccessibleDescription(
+				'6 designs, 27 files and the original ZIP are deleted. This can’t be undone.'
+			);
+		await prompt.getByRole('button', { name: 'Confirm' }).click();
+
+		expect(deletePattern).toHaveBeenCalledExactlyOnceWith(1);
+		await expect.poll(() => navigation.goto.mock.calls).toEqual([['/']]);
+		expect(navigation.invalidate.mock.calls).toEqual([['app:summary'], ['app:patterns']]);
+	});
+});

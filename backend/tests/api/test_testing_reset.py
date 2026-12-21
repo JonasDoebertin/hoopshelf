@@ -98,3 +98,23 @@ def test_bare_patterns_fill_a_long_library(e2e_client):
 
 def test_bare_patterns_do_not_exist_without_end_to_end_mode(client):
     assert client.post("/api/testing/bare-patterns", json={"count": 1}).status_code == 404
+
+
+def test_preferred_format_can_be_set_for_end_to_end_runs(e2e_client, conn_for_client):
+    response = e2e_client.post("/api/testing/settings", json={"preferred_format": "EXP"})
+
+    assert response.status_code == 204
+    assert load_settings(conn_for_client).preferred_format == "EXP"
+
+
+def test_an_unknown_preferred_format_is_refused(e2e_client, conn_for_client):
+    response = e2e_client.post("/api/testing/settings", json={"preferred_format": "XYZ"})
+
+    assert response.status_code == 422
+    assert load_settings(conn_for_client) == Settings()
+
+
+def test_settings_cannot_be_set_without_end_to_end_mode(client):
+    response = client.post("/api/testing/settings", json={"preferred_format": "EXP"})
+
+    assert response.status_code == 404

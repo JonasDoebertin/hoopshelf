@@ -4,14 +4,16 @@
 	import type { CategoryRef } from '#lib/api/editing.js';
 	import type { PatternDetail } from '#lib/api/patterns.js';
 	import { createEditor } from '#lib/stores/editor.svelte.js';
+	import type { EditorMode } from './editor-mode.js';
 	import PatternEditor from './PatternEditor.svelte';
 
 	type Props = {
 		pattern: PatternDetail;
 		categories: CategoryRef[];
+		mode?: EditorMode;
 	};
 
-	let { pattern, categories }: Props = $props();
+	let { pattern, categories, mode = 'review' }: Props = $props();
 
 	// The editor owns the pattern from here on: later load data for the same pattern is older
 	// than what she has edited, so it must never replace the editor.
@@ -50,4 +52,4 @@
 
 <svelte:document onvisibilitychange={storeBeforeHidden} />
 
-<PatternEditor {editor} {categories} />
+<PatternEditor {editor} {categories} {mode} />

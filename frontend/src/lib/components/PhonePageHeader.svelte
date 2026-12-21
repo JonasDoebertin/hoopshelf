@@ -5,27 +5,39 @@
 	import IconButton from './IconButton.svelte';
 
 	type Props = {
-		title: string;
+		title?: string;
 		subtitle?: string;
 		backHref: string;
+		/** Names the page the back link leads to, next to its arrow. */
+		backLabel?: string;
 		/** Runs before the back link is followed, and may go back in history instead. */
 		onback?: (event: MouseEvent) => void;
 		actions?: Snippet;
 	};
 
-	let { title, subtitle, backHref, onback, actions }: Props = $props();
+	let { title, subtitle, backHref, backLabel, onback, actions }: Props = $props();
 </script>
 
 <header class="phone-page-header" data-testid="phone-page-header">
-	<IconButton
-		icon={ChevronLeft}
-		label={t('nav.back')}
-		variant="plain"
-		href={backHref}
-		onclick={onback}
-	/>
+	{#if backLabel}
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- callers pass resolved paths -->
+		<a class="back-link" href={backHref} onclick={onback}>
+			<ChevronLeft size={20} aria-hidden="true" />
+			{backLabel}
+		</a>
+	{:else}
+		<IconButton
+			icon={ChevronLeft}
+			label={t('nav.back')}
+			variant="plain"
+			href={backHref}
+			onclick={onback}
+		/>
+	{/if}
 	<span class="text">
-		<span class="title">{title}</span>
+		{#if title}
+			<span class="title">{title}</span>
+		{/if}
 		{#if subtitle}
 			<span class="subtitle">{subtitle}</span>
 		{/if}
@@ -47,6 +59,23 @@
 		padding: 0 4px;
 		border-bottom: 1px solid var(--border);
 		background: var(--surface);
+	}
+
+	.back-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		min-height: 44px;
+		padding: 0 8px 0 12px;
+		border-radius: 10px;
+		color: var(--accent-ink);
+		font: 600 16px/1.3 var(--font-body);
+		text-decoration: none;
+	}
+
+	.back-link:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
 	}
 
 	.text {

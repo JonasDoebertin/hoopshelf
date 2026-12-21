@@ -49,6 +49,12 @@ async function leaveForTheLibrary(page: Page, testInfo: TestInfo) {
 	}
 }
 
+/** The phone's bottom sheet confirms with a shorter label than the dialog. */
+async function confirmDelete(page: Page, testInfo: TestInfo) {
+	const confirm = isPhone(testInfo) ? 'Confirm' : 'Delete pattern';
+	await page.getByRole('dialog').getByRole('button', { name: confirm }).click();
+}
+
 function designRow(page: Page, name: string) {
 	return page.getByRole('article', { name, exact: true });
 }
@@ -173,7 +179,7 @@ test('a duplicate upload can be saved anyway or discarded', async ({
 	}
 
 	await page.getByRole('button', { name: 'Discard upload' }).click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Delete pattern' }).click();
+	await confirmDelete(page, testInfo);
 
 	await expect(page).toHaveURL(/\/$/);
 	await expect(page.getByTestId('pattern-grid').getByRole('link')).toHaveCount(1);
@@ -188,7 +194,7 @@ test('a discarded upload leaves the library empty again', async ({ page, sampleZ
 	} else {
 		await page.getByRole('button', { name: 'Discard upload' }).click();
 	}
-	await page.getByRole('dialog').getByRole('button', { name: 'Delete pattern' }).click();
+	await confirmDelete(page, testInfo);
 
 	await expect(page).toHaveURL(/\/$/);
 	await expect(page.getByRole('heading', { name: 'No patterns yet' })).toBeVisible();

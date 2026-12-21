@@ -10,6 +10,8 @@
 	import { t } from '#lib/i18n/index.svelte.js';
 	import {
 		type DesignsView,
+		filesPreferredFirst,
+		filterDesigns,
 		isLargeSet,
 		storeDesignsView,
 		storedDesignsView
@@ -29,11 +31,7 @@
 	let query = $state('');
 
 	const view = $derived<DesignsView>(largeSet ? (chosenView ?? 'tiles') : 'details');
-	const shown = $derived.by(() => {
-		const needle = query.trim().toLocaleLowerCase();
-		if (!largeSet || !needle) return designs;
-		return designs.filter((design) => design.name.toLocaleLowerCase().includes(needle));
-	});
+	const shown = $derived(largeSet ? filterDesigns(designs, query) : designs);
 	const views: { value: DesignsView; label: () => string }[] = [
 		{ value: 'tiles', label: () => t('detail.designs.tiles') },
 		{ value: 'details', label: () => t('detail.designs.details') }
@@ -51,9 +49,10 @@
 	}
 
 	function fileItems(design: DesignOut) {
-		return [...design.files]
-			.sort((a, b) => Number(b.is_preferred) - Number(a.is_preferred))
-			.map((file) => ({ label: file.name, href: file.download_url }));
+		return filesPreferredFirst(design).map((file) => ({
+			label: file.name,
+			href: file.download_url
+		}));
 	}
 </script>
 
