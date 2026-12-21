@@ -227,7 +227,7 @@ def test_connection_test_reports_an_error_status():
     result = client.test_connection(
         make_config(), transport=Recorder(httpx2.Response(401)).transport
     )
-    assert result == ConnectionTest(False, None, "http_error")
+    assert result == ConnectionTest(False, None, "http_error", 401)
 
 
 def test_connection_test_rejects_an_answer_without_choices():
@@ -235,3 +235,65 @@ def test_connection_test_rejects_an_answer_without_choices():
         make_config(), transport=Recorder(httpx2.Response(200, json={"ok": True})).transport
     )
     assert result == ConnectionTest(False, None, "invalid_response")
+
+
+def bad_gzip_response() -> httpx2.Response:
+    return httpx2.Response(
+        200, headers={"content-encoding": "gzip"}, stream=httpx2.ByteStream(b"not gzip")
+    )
+
+
+def test_undecodable_body_is_an_invalid_response():
+    with pytest.raises(AiError) as raised:
+        suggest(Recorder(bad_gzip_response()))
+    assert raised.value.code == "invalid_response"
+
+
+def test_connection_test_reports_an_undecodable_body():
+    result = client.test_connection(
+        make_config(), transport=Recorder(bad_gzip_response()).transport
+    )
+    assert result == ConnectionTest(False, None, "invalid_response")
+
+
+@pytest.mark.parametrize("api_key", ["schlüssel", "line\nbreak", "tab\tkey"])
+def test_key_that_cannot_be_a_header_is_unreachable_without_a_request(api_key):
+    recorder = Recorder(json_reply())
+    with pytest.raises(AiError) as raised:
+        suggest(recorder, make_config(api_key=api_key))
+    assert raised.value.code == "unreachable"
+    assert recorder.requests == []
+    result = client.test_connection(make_config(api_key=api_key), transport=recorder.transport)
+    assert result == ConnectionTest(False, None, "unreachable")
+
+
+def test_deeply_nested_reply_is_an_invalid_response():
+    nested = "{" + '"a":{' * 100_000 + "}" * 100_001
+    with pytest.raises(AiError) as raised:
+        suggest(Recorder(httpx2.Response(200, json=chat_reply(nested))))
+    assert raised.value.code == "invalid_response"
+
+
+def test_deeply_nested_body_is_an_invalid_response():
+    body = httpx2.Response(200, content=b"[" * 100_000 + b"]" * 100_000)
+    with pytest.raises(AiError) as raised:
+        suggest(Recorder(body))
+    assert raised.value.code == "invalid_response"
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (httpx2.ConnectTimeout("t"), "timeout"),
+        (httpx2.WriteTimeout("t"), "timeout"),
+        (httpx2.PoolTimeout("t"), "timeout"),
+        (httpx2.ReadError("e"), "unreachable"),
+        (httpx2.RemoteProtocolError("e"), "unreachable"),
+    ],
+)
+def test_transport_failures_map_to_a_code(error, code):
+    with pytest.raises(AiError) as raised:
+        suggest(Recorder(error))
+    assert raised.value.code == code
+    result = client.test_connection(make_config(), transport=Recorder(error).transport)
+    assert result == ConnectionTest(False, None, code)

@@ -38,7 +38,8 @@ class Suggestion:
 class ConnectionTest:
     ok: bool
     latency_ms: int | None
-    error_code: str | None
+    error_code: ErrorCode | None
+    status: int | None = None
 
 
 class AiError(Exception):
@@ -70,7 +71,7 @@ def test_connection(
     try:
         reply = _post(config, CONNECTION_TEST_MESSAGES, transport)
     except AiError as error:
-        return ConnectionTest(False, None, error.code)
+        return ConnectionTest(False, None, error.code, error.params.get("status"))
     if not (isinstance(reply, dict) and isinstance(reply.get("choices"), list)):
         return ConnectionTest(False, None, "invalid_response")
     return ConnectionTest(True, round((time.monotonic() - started) * 1000), None)
@@ -88,11 +89,13 @@ def parse_reply(body: object) -> Suggestion:
             category=_optional_text(data.get("category"), MAX_CATEGORY_CHARS),
             tags=_tags(data.get("tags")),
         )
-    except KeyError, IndexError, TypeError, ValueError, AttributeError:
+    except KeyError, IndexError, TypeError, ValueError, AttributeError, RecursionError:
         raise AiError("invalid_response") from None
 
 
 def _post(config: AiConfig, messages: list[dict], transport: httpx2.BaseTransport | None) -> object:
+    if config.api_key and not (config.api_key.isascii() and config.api_key.isprintable()):
+        raise AiError("unreachable")
     headers = {"Authorization": f"Bearer {config.api_key}"} if config.api_key else {}
     body = build_body(config.extra_params, messages)
     try:
@@ -102,13 +105,15 @@ def _post(config: AiConfig, messages: list[dict], transport: httpx2.BaseTranspor
             response = client.post(config.endpoint_url, json=body, headers=headers)
     except httpx2.TimeoutException:
         raise AiError("timeout") from None
-    except httpx2.TransportError, httpx2.InvalidURL:
+    except httpx2.DecodingError:
+        raise AiError("invalid_response") from None
+    except httpx2.RequestError, httpx2.InvalidURL:
         raise AiError("unreachable") from None
     if response.status_code != 200:
         raise AiError("http_error", {"status": response.status_code})
     try:
         return response.json()
-    except ValueError:
+    except ValueError, RecursionError:
         raise AiError("invalid_response") from None
 
 
