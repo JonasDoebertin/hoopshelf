@@ -12,6 +12,8 @@
 		disabled?: boolean;
 		submit?: boolean;
 		href?: string;
+		/** Makes a link download its target instead of opening it. */
+		download?: boolean;
 		wide?: boolean;
 		onclick?: (event: MouseEvent) => void;
 	};
@@ -25,6 +27,7 @@
 		disabled = false,
 		submit = false,
 		href,
+		download = false,
 		wide = false,
 		onclick,
 		...rest
@@ -48,6 +51,7 @@
 		class:wide
 		class:touch-target={size === 'sm'}
 		{href}
+		download={download || undefined}
 		{onclick}
 	>
 		{@render content()}

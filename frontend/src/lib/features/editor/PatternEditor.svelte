@@ -15,6 +15,7 @@
 	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
 	import StickyActionBar from '#lib/components/StickyActionBar.svelte';
 	import ConfirmPrompt from '#lib/features/ConfirmPrompt.svelte';
+	import DeletePatternPrompt from '#lib/features/detail/DeletePatternPrompt.svelte';
 	import { formatBytes } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
@@ -41,7 +42,6 @@
 
 	let busy = $state<'save' | 'later' | null>(null);
 	let confirmingDiscard = $state(false);
-	let discarding = $state(false);
 	let moving = $state<{ file: FileOut; design: DesignOut | null; anchor: Element | null } | null>(
 		null
 	);
@@ -57,7 +57,6 @@
 	const phone = new MediaQuery('max-width: 639px');
 	const pattern = $derived(editor.pattern);
 	const hasDuplicates = $derived(pattern.duplicate_matches.length > 0);
-	const designCount = $derived(t('pattern.designs', { count: pattern.design_count }));
 	const fileCount = $derived(t('editor.fileCount', { count: pattern.file_count }));
 
 	const nameOf = (design: DesignOut) => editor.designName(design.id);
@@ -138,16 +137,10 @@
 		}
 	}
 
-	async function discard() {
-		discarding = true;
-		try {
-			if (await editor.discard()) {
-				confirmingDiscard = false;
-				await goto(resolve('/'));
-			}
-		} finally {
-			discarding = false;
-		}
+	async function discard(): Promise<boolean> {
+		if (!(await editor.discard())) return false;
+		await goto(resolve('/'));
+		return true;
 	}
 </script>
 
@@ -314,15 +307,12 @@
 	{/if}
 {/if}
 
-<ConfirmPrompt
+<DeletePatternPrompt
 	bind:open={confirmingDiscard}
-	tone="danger"
-	title={t('editor.discardPrompt.title', { title: editor.title })}
-	text={t('editor.discardPrompt.text', { designs: designCount, files: fileCount })}
-	confirmLabel={t('editor.discardPrompt.confirm')}
-	cancelLabel={t('common.cancel')}
-	confirming={discarding}
-	onconfirm={discard}
+	title={editor.title}
+	designCount={pattern.design_count}
+	fileCount={pattern.file_count}
+	ondelete={discard}
 />
 
 <ConfirmPrompt

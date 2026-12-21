@@ -8,14 +8,22 @@
 		title: string;
 		subtitle?: string;
 		backHref: string;
+		/** Runs before the back link is followed, and may go back in history instead. */
+		onback?: (event: MouseEvent) => void;
 		actions?: Snippet;
 	};
 
-	let { title, subtitle, backHref, actions }: Props = $props();
+	let { title, subtitle, backHref, onback, actions }: Props = $props();
 </script>
 
 <header class="phone-page-header" data-testid="phone-page-header">
-	<IconButton icon={ChevronLeft} label={t('nav.back')} variant="plain" href={backHref} />
+	<IconButton
+		icon={ChevronLeft}
+		label={t('nav.back')}
+		variant="plain"
+		href={backHref}
+		onclick={onback}
+	/>
 	<span class="text">
 		<span class="title">{title}</span>
 		{#if subtitle}
