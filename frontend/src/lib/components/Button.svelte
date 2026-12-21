@@ -51,7 +51,7 @@
 		class:wide
 		class:touch-target={size === 'sm'}
 		{href}
-		download={download || undefined}
+		download={download ? '' : undefined}
 		{onclick}
 	>
 		{@render content()}
