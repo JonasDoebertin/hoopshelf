@@ -249,6 +249,18 @@ def test_design_comment_is_searchable(client, conn_for_client, fox):
     assert search_hits(conn_for_client, "fleece") == [fox]
 
 
+def test_decomposed_design_name_and_comment_are_stored_composed(client, fox):
+    design_id = detail_of(client, fox)["designs"][0]["id"]
+
+    response = client.patch(
+        f"/api/designs/{design_id}",
+        json={"name": "Bla\u0308tter", "comment": "Auf Fleece sticken, Ra\u0308nder zuerst"},
+    )
+
+    [design] = response.json()["designs"]
+    assert (design["name"], design["comment"]) == ("Blätter", "Auf Fleece sticken, Ränder zuerst")
+
+
 def updated_at_of(conn, pattern_id):
     return conn.execute("SELECT updated_at FROM patterns WHERE id = ?", (pattern_id,)).fetchone()[0]
 

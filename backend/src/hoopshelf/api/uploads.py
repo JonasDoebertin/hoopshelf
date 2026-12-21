@@ -2,6 +2,7 @@ import hashlib
 import logging
 import os
 import sqlite3
+import unicodedata
 import zipfile
 from contextlib import closing
 from dataclasses import dataclass
@@ -63,7 +64,7 @@ def upload_filename(filename: str) -> str:
     """Check that the name is a ZIP name and turn it into one safe to store."""
     if not filename.lower().endswith(ZIP_SUFFIX):
         raise ApiError(400, "not_a_zip")
-    name = sanitize_component(filename).lstrip(". ")
+    name = sanitize_component(unicodedata.normalize("NFC", filename)).lstrip(". ")
     if name.lower().endswith(ZIP_SUFFIX) and is_plain_component(name):
         return name
     return FALLBACK_ZIP_NAME

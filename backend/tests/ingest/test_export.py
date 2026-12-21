@@ -17,6 +17,7 @@ from hoopshelf.ingest.export import (
         ("Herbstblätter – Autumn Leaves Set", "Herbstblätter-Autumn-Leaves-Set_EXP.zip"),
         ("  ", "Pattern_EXP.zip"),
         ("Fox_Baby (v2)", "Fox-Baby-v2_EXP.zip"),
+        ("Herbstbla\u0308tter A\u0308pfel", "Herbstblätter-Äpfel_EXP.zip"),
     ],
 )
 def test_download_file_name(title, expected):

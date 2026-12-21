@@ -1,5 +1,6 @@
 import re
 import shutil
+import unicodedata
 import zipfile
 from collections.abc import Iterable, Sequence
 from pathlib import Path, PurePosixPath
@@ -11,7 +12,8 @@ _NON_ALPHANUMERIC_RUNS = re.compile(r"[\W_]+")
 
 
 def download_file_name(title: str, fmt: str) -> str:
-    words = [word for word in _NON_ALPHANUMERIC_RUNS.split(title) if word]
+    composed = unicodedata.normalize("NFC", title)
+    words = [word for word in _NON_ALPHANUMERIC_RUNS.split(composed) if word]
     return f"{'-'.join(words) or FALLBACK_ARCHIVE_TITLE}_{fmt}.zip"
 
 
