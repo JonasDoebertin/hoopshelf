@@ -73,6 +73,36 @@ def set_preview_source(conn: sqlite3.Connection, design_id: int, file_id: int | 
     conn.execute("UPDATE designs SET preview_source_file_id = ? WHERE id = ?", (file_id, design_id))
 
 
+DESIGN_COLUMNS = frozenset(
+    {
+        "name",
+        "comment",
+        "width_mm",
+        "height_mm",
+        "stitch_count",
+        "color_count",
+        "preview_source_file_id",
+    }
+)
+
+
+def get_design(conn: sqlite3.Connection, design_id: int) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM designs WHERE id = ?", (design_id,)).fetchone()
+
+
+def update_design(conn: sqlite3.Connection, design_id: int, values: Mapping[str, object]) -> None:
+    unknown = set(values) - DESIGN_COLUMNS
+    if unknown:
+        raise ValueError(f"Columns that cannot be edited: {sorted(unknown)}")
+    assignments = ", ".join(f"{column} = ?" for column in values)
+    conn.execute(f"UPDATE designs SET {assignments} WHERE id = ?", (*values.values(), design_id))
+
+
+def delete_design(conn: sqlite3.Connection, design_id: int) -> None:
+    """Delete the design with its stitch image; its files stay without a design."""
+    conn.execute("DELETE FROM designs WHERE id = ?", (design_id,))
+
+
 def insert_file(
     conn: sqlite3.Connection,
     *,
@@ -111,6 +141,29 @@ def insert_file(
     return cursor.lastrowid
 
 
+def get_file(conn: sqlite3.Connection, file_id: int) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM files WHERE id = ?", (file_id,)).fetchone()
+
+
+def list_design_files(conn: sqlite3.Connection, design_id: int) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM files WHERE design_id = ? ORDER BY id", (design_id,)
+    ).fetchall()
+
+
+def set_file_design(
+    conn: sqlite3.Connection, file_id: int, design_id: int | None, file_format: str | None
+) -> None:
+    conn.execute(
+        "UPDATE files SET design_id = ?, format = ? WHERE id = ?", (design_id, file_format, file_id)
+    )
+
+
+def delete_file_row(conn: sqlite3.Connection, file_id: int) -> None:
+    """Delete the file; the image of a photo goes with it."""
+    conn.execute("DELETE FROM files WHERE id = ?", (file_id,))
+
+
 def insert_image(
     conn: sqlite3.Connection,
     *,
@@ -128,6 +181,17 @@ def insert_image(
 
 def delete_image(conn: sqlite3.Connection, image_id: int) -> None:
     conn.execute("DELETE FROM images WHERE id = ?", (image_id,))
+
+
+def bump_image_version(conn: sqlite3.Connection, image_id: int) -> None:
+    conn.execute("UPDATE images SET version = version + 1 WHERE id = ?", (image_id,))
+
+
+def get_stitch_image(conn: sqlite3.Connection, design_id: int) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT * FROM images WHERE design_id = ? AND kind = 'stitch' ORDER BY id DESC",
+        (design_id,),
+    ).fetchone()
 
 
 def delete_images(conn: sqlite3.Connection, pattern_id: int) -> None:

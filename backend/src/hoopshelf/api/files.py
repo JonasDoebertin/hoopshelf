@@ -6,7 +6,12 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse
 
 from hoopshelf.api.deps import get_db
+from hoopshelf.api.designs import rejections_as_api_errors
 from hoopshelf.api.errors import ApiError
+from hoopshelf.api.presenters import present_pattern_detail
+from hoopshelf.api.schemas import FileUpdate, PatternDetail
+from hoopshelf.ingest.corrections import delete_file, move_file
+from hoopshelf.settings.store import load_settings
 
 router = APIRouter(prefix="/api/files")
 
@@ -55,6 +60,29 @@ def view_file(
         filename=_own_name(row),
         content_disposition_type="inline",
     )
+
+
+@router.patch("/{file_id}", operation_id="update_file", response_model=PatternDetail)
+def patch_file(
+    file_id: int,
+    body: FileUpdate,
+    request: Request,
+    conn: Annotated[sqlite3.Connection, Depends(get_db)],
+) -> PatternDetail:
+    settings = load_settings(conn)
+    with rejections_as_api_errors():
+        pattern_id = move_file(conn, request.app.state.paths, settings, file_id, body.design_id)
+    return present_pattern_detail(conn, pattern_id, settings)
+
+
+@router.delete("/{file_id}", operation_id="delete_file", response_model=PatternDetail)
+def remove_file(
+    file_id: int, request: Request, conn: Annotated[sqlite3.Connection, Depends(get_db)]
+) -> PatternDetail:
+    settings = load_settings(conn)
+    with rejections_as_api_errors():
+        pattern_id = delete_file(conn, request.app.state.paths, settings, file_id)
+    return present_pattern_detail(conn, pattern_id, settings)
 
 
 def _own_name(row: sqlite3.Row) -> str:

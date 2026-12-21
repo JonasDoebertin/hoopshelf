@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from starlette.routing import Match
 
 from hoopshelf.api import (
+    designs,
     files,
     health,
     images,
@@ -41,6 +42,7 @@ API_ROUTERS = [
     library.router,
     patterns.router,
     files.router,
+    designs.router,
     images.router,
     uploads.router,
     taxonomy.router,

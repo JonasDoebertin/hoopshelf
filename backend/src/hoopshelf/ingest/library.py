@@ -102,6 +102,11 @@ def is_plain_component(name: str) -> bool:
     )
 
 
+def has_pattern_folder(paths: Paths, folder_name: str) -> bool:
+    """Whether the files of the pattern are in place; staging and failed moves have none yet."""
+    return is_plain_component(folder_name) and paths.pattern_dir(folder_name).is_dir()
+
+
 def _require_plain_component(name: str) -> None:
     if not is_plain_component(name):
         raise ValueError(f"Not a plain name: {name!r}")

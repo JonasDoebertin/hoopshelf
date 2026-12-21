@@ -1,0 +1,308 @@
+"""Corrections to how the files of a pattern are grouped into designs.
+
+`rename_design` and `set_design_comment` only change rows and run inside the caller's
+transaction. `move_file` and `delete_file` own their transaction, because files on disk are
+removed only after it commits: a crash leaves orphaned files, never rows without their files.
+"""
+
+import logging
+import sqlite3
+import tempfile
+from pathlib import Path, PurePosixPath
+
+from pyembroidery import EmbPattern
+
+from hoopshelf.db.connection import transaction
+from hoopshelf.db.jobs import list_active_jobs_of_pattern
+from hoopshelf.db.patterns import (
+    bump_image_version,
+    choose_default_cover,
+    delete_design,
+    delete_file_row,
+    delete_image,
+    get_design,
+    get_file,
+    get_pattern,
+    get_stitch_image,
+    image_belongs_to,
+    insert_image,
+    list_design_files,
+    list_designs,
+    list_images,
+    set_cover,
+    set_file_design,
+    touch_pattern,
+    update_design,
+)
+from hoopshelf.db.taxonomy import normalize_name
+from hoopshelf.ingest.grouping import DesignGroup, EmbroideryFile
+from hoopshelf.ingest.library import has_pattern_folder
+from hoopshelf.ingest.reading import measurement_columns, read_design
+from hoopshelf.paths import Paths
+from hoopshelf.previews.embroidery import render_stitch_preview
+from hoopshelf.previews.images import write_derivatives
+from hoopshelf.search.index import reindex_pattern
+from hoopshelf.settings.store import Settings
+
+DESIGN_NAME_MAX_LENGTH = 120
+DESIGN_COMMENT_MAX_LENGTH = 2000
+MOVABLE_KINDS = frozenset({"embroidery", "other"})
+
+logger = logging.getLogger(__name__)
+
+
+class CorrectionRejected(Exception):
+    """A correction the rules do not allow; `code` names the rule."""
+
+    code: str
+
+
+class FileNotFound(CorrectionRejected):
+    code = "file_not_found"
+
+
+class DesignNotFound(CorrectionRejected):
+    code = "design_not_found"
+
+
+class PatternBusy(CorrectionRejected):
+    """The worker still reads the files of the pattern or draws its previews."""
+
+    code = "pattern_busy"
+
+
+class FileNotMovable(CorrectionRejected):
+    code = "file_not_movable"
+
+
+class DesignNotInPattern(CorrectionRejected):
+    code = "design_not_in_pattern"
+
+
+class DesignNameTaken(CorrectionRejected):
+    code = "design_name_taken"
+
+
+def ensure_pattern_idle(conn: sqlite3.Connection, paths: Paths, pattern_id: int) -> None:
+    """Reject corrections while a job works on the pattern or its files are not in place."""
+    pattern = get_pattern(conn, pattern_id)
+    if list_active_jobs_of_pattern(conn, pattern_id) or not has_pattern_folder(
+        paths, pattern["folder_name"]
+    ):
+        raise PatternBusy(pattern_id)
+
+
+def pattern_of_design(conn: sqlite3.Connection, design_id: int) -> int:
+    design = get_design(conn, design_id)
+    if design is None:
+        raise DesignNotFound(design_id)
+    return design["pattern_id"]
+
+
+def rename_design(conn: sqlite3.Connection, design_id: int, name: str) -> int:
+    pattern_id = pattern_of_design(conn, design_id)
+    name = normalize_name(name)
+    if not 1 <= len(name) <= DESIGN_NAME_MAX_LENGTH:
+        raise ValueError(f"Design names have 1 to {DESIGN_NAME_MAX_LENGTH} characters")
+    if any(
+        other["id"] != design_id and other["name"].casefold() == name.casefold()
+        for other in list_designs(conn, pattern_id)
+    ):
+        raise DesignNameTaken(name)
+    update_design(conn, design_id, {"name": name})
+    return _finish(conn, pattern_id)
+
+
+def set_design_comment(conn: sqlite3.Connection, design_id: int, comment: str) -> int:
+    pattern_id = pattern_of_design(conn, design_id)
+    if len(comment) > DESIGN_COMMENT_MAX_LENGTH:
+        raise ValueError(f"Comments have up to {DESIGN_COMMENT_MAX_LENGTH} characters")
+    update_design(conn, design_id, {"comment": comment})
+    return _finish(conn, pattern_id)
+
+
+def move_file(
+    conn: sqlite3.Connection,
+    paths: Paths,
+    settings: Settings,
+    file_id: int,
+    design_id: int | None,
+) -> int:
+    """Move a file to another design of its pattern, or to "Other files" with None."""
+    with transaction(conn):
+        file = _existing_file(conn, file_id)
+        pattern_id = file["pattern_id"]
+        ensure_pattern_idle(conn, paths, pattern_id)
+        if file["kind"] not in MOVABLE_KINDS:
+            raise FileNotMovable(file_id)
+        if design_id is not None and not _is_design_of(conn, design_id, pattern_id):
+            raise DesignNotInPattern(design_id)
+        if design_id == file["design_id"]:
+            return pattern_id
+        images_before = _image_ids(conn, pattern_id)
+        set_file_design(conn, file_id, design_id, _format_in_design(file, design_id))
+        for affected_design_id in (file["design_id"], design_id):
+            if affected_design_id is not None:
+                refresh_design(conn, paths, settings, affected_design_id)
+        _keep_a_cover(conn, pattern_id)
+        _finish(conn, pattern_id)
+        removed_images = images_before - _image_ids(conn, pattern_id)
+    _remove_derivatives(paths, pattern_id, removed_images)
+    return pattern_id
+
+
+def delete_file(conn: sqlite3.Connection, paths: Paths, settings: Settings, file_id: int) -> int:
+    """Delete a file of any kind from its pattern and from `files/`."""
+    with transaction(conn):
+        file = _existing_file(conn, file_id)
+        pattern_id = file["pattern_id"]
+        ensure_pattern_idle(conn, paths, pattern_id)
+        folder_name = get_pattern(conn, pattern_id)["folder_name"]
+        images_before = _image_ids(conn, pattern_id)
+        delete_file_row(conn, file_id)
+        if file["design_id"] is not None:
+            refresh_design(conn, paths, settings, file["design_id"])
+        _keep_a_cover(conn, pattern_id)
+        _finish(conn, pattern_id)
+        removed_images = images_before - _image_ids(conn, pattern_id)
+    _remove_stored_file(paths, folder_name, file["stored_path"])
+    _remove_derivatives(paths, pattern_id, removed_images)
+    return pattern_id
+
+
+def refresh_design(
+    conn: sqlite3.Connection, paths: Paths, settings: Settings, design_id: int
+) -> None:
+    """Choose the preview source again, measure it and redraw the preview.
+
+    A design without files is deleted with its stitch image. Derivatives are written in
+    place; the image version goes up so their URLs change.
+    """
+    design = get_design(conn, design_id)
+    files = list_design_files(conn, design_id)
+    if not files:
+        delete_design(conn, design_id)
+        return
+    files_dir = paths.pattern_files_dir(get_pattern(conn, design["pattern_id"])["folder_name"])
+    embroidery = [file for file in files if file["kind"] == "embroidery" and file["format"]]
+    reading = read_design(
+        DesignGroup(
+            name=design["name"],
+            files=tuple(
+                EmbroideryFile(
+                    PurePosixPath(file["stored_path"]), file["format"], file["original_path"]
+                )
+                for file in embroidery
+            ),
+        ),
+        files_dir,
+        settings.preferred_format,
+    )
+    source_id = (
+        next(
+            file["id"]
+            for file in embroidery
+            if PurePosixPath(file["stored_path"]) == reading.source.stored_path
+        )
+        if reading.source
+        else None
+    )
+    update_design(
+        conn,
+        design_id,
+        {**measurement_columns(reading.info), "preview_source_file_id": source_id},
+    )
+    _redraw_stitch_image(conn, paths, design, reading.pattern)
+
+
+def _is_design_of(conn: sqlite3.Connection, design_id: int, pattern_id: int) -> bool:
+    design = get_design(conn, design_id)
+    return design is not None and design["pattern_id"] == pattern_id
+
+
+def _existing_file(conn: sqlite3.Connection, file_id: int) -> sqlite3.Row:
+    file = get_file(conn, file_id)
+    if file is None:
+        raise FileNotFound(file_id)
+    return file
+
+
+def _format_in_design(file: sqlite3.Row, design_id: int | None) -> str | None:
+    """Other files carry their extension as format only while they belong to a design."""
+    if file["kind"] != "other":
+        return file["format"]
+    if design_id is None:
+        return None
+    return PurePosixPath(file["name"]).suffix.removeprefix(".").upper() or None
+
+
+def _redraw_stitch_image(
+    conn: sqlite3.Connection, paths: Paths, design: sqlite3.Row, embroidery: EmbPattern | None
+) -> None:
+    image = get_stitch_image(conn, design["id"])
+    if embroidery is None:
+        if image is not None:
+            delete_image(conn, image["id"])
+        return
+    if image is None:
+        image_id = insert_image(
+            conn, pattern_id=design["pattern_id"], kind="stitch", design_id=design["id"]
+        )
+    else:
+        image_id = image["id"]
+    if not _draw(paths, design["pattern_id"], image_id, embroidery):
+        delete_image(conn, image_id)
+    elif image is not None:
+        bump_image_version(conn, image_id)
+
+
+def _draw(paths: Paths, pattern_id: int, image_id: int, embroidery: EmbPattern) -> bool:
+    try:
+        with tempfile.TemporaryDirectory(prefix="hoopshelf-stitches-") as scratch:
+            stitch_png = Path(scratch) / "stitches.png"
+            render_stitch_preview(embroidery, stitch_png)
+            return write_derivatives(
+                stitch_png,
+                paths.image_derivative(pattern_id, image_id, "thumb"),
+                paths.image_derivative(pattern_id, image_id, "full"),
+            )
+    except Exception:
+        logger.warning("Preview of image %d could not be drawn", image_id, exc_info=True)
+        return False
+
+
+def _keep_a_cover(conn: sqlite3.Connection, pattern_id: int) -> None:
+    """Pick the default cover when the current one is gone or there was none yet."""
+    cover_image_id = get_pattern(conn, pattern_id)["cover_image_id"]
+    if cover_image_id is None or not image_belongs_to(conn, cover_image_id, pattern_id):
+        set_cover(conn, pattern_id, choose_default_cover(conn, pattern_id))
+
+
+def _finish(conn: sqlite3.Connection, pattern_id: int) -> int:
+    reindex_pattern(conn, pattern_id)
+    touch_pattern(conn, pattern_id)
+    return pattern_id
+
+
+def _image_ids(conn: sqlite3.Connection, pattern_id: int) -> set[int]:
+    return {image["id"] for image in list_images(conn, pattern_id)}
+
+
+def _remove_stored_file(paths: Paths, folder_name: str, stored_path: str) -> None:
+    files_dir = paths.pattern_files_dir(folder_name).resolve()
+    path = (files_dir / stored_path).resolve()
+    if not path.is_relative_to(files_dir):
+        return
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("Deleted file %s stays on disk", path, exc_info=True)
+
+
+def _remove_derivatives(paths: Paths, pattern_id: int, image_ids: set[int]) -> None:
+    for image_id in image_ids:
+        for size in ("thumb", "full"):
+            try:
+                paths.image_derivative(pattern_id, image_id, size).unlink(missing_ok=True)
+            except OSError:
+                logger.warning("Preview of deleted image %d stays on disk", image_id, exc_info=True)

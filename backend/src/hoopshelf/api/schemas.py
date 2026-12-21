@@ -3,6 +3,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
 
 from hoopshelf.db.taxonomy import TAG_NAME_MAX_LENGTH, normalize_name
+from hoopshelf.ingest.corrections import DESIGN_COMMENT_MAX_LENGTH, DESIGN_NAME_MAX_LENGTH
 
 PATTERN_TITLE_MAX_LENGTH = 200
 PATTERN_NOTES_MAX_LENGTH = 20_000
@@ -189,6 +190,31 @@ class PatternUpdate(BaseModel):
     notes: PatternNotes = None
     cover_image_id: int = None
     status: Literal["saved"] = None
+
+
+DesignName = Annotated[
+    str,
+    BeforeValidator(_normalize_if_text),
+    StringConstraints(min_length=1, max_length=DESIGN_NAME_MAX_LENGTH),
+]
+DesignComment = Annotated[str, StringConstraints(max_length=DESIGN_COMMENT_MAX_LENGTH)]
+
+
+class DesignUpdate(BaseModel):
+    """The fields to change; a field left out stays as it is."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: DesignName = None
+    comment: DesignComment = None
+
+
+class FileUpdate(BaseModel):
+    """The design the file moves to; null moves it to "Other files"."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    design_id: int | None
 
 
 class ErrorBody(BaseModel):

@@ -22,6 +22,7 @@ from hoopshelf.db.patterns import (
 from hoopshelf.db.taxonomy import get_category, set_pattern_tags
 from hoopshelf.ingest.library import (
     delete_pattern_folder,
+    has_pattern_folder,
     is_plain_component,
     pattern_folder_name,
     rename_pattern_folder,
@@ -135,7 +136,7 @@ def _check_update(
     pattern_id = pattern["id"]
     if changes.keys() & {"title", "status"} and list_active_jobs_of_pattern(conn, pattern_id):
         raise ApiError(409, "pattern_busy")
-    if "title" in changes and not _has_folder_on_disk(paths, pattern["folder_name"]):
+    if "title" in changes and not has_pattern_folder(paths, pattern["folder_name"]):
         raise ApiError(409, "pattern_busy")
     category_id = changes.get("category_id")
     if category_id is not None and get_category(conn, category_id) is None:
@@ -147,11 +148,6 @@ def _check_update(
     cover_image_id = changes.get("cover_image_id")
     if cover_image_id is not None and not image_belongs_to(conn, cover_image_id, pattern_id):
         raise ApiError(422, "invalid_cover")
-
-
-def _has_folder_on_disk(paths: Paths, folder_name: str) -> bool:
-    """Whether the files of the pattern are in place; staging and failed moves have none yet."""
-    return is_plain_component(folder_name) and paths.pattern_dir(folder_name).is_dir()
 
 
 def _rename_folder(paths: Paths, old_name: str, new_name: str) -> tuple[str, str] | None:

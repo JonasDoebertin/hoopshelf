@@ -39,6 +39,7 @@ from hoopshelf.ingest.reading import (
     classify_unpacked,
     embroidery_files,
     instruction_paths,
+    measurement_columns,
     read_design,
     suggest_title_from_files,
 )
@@ -188,7 +189,10 @@ class _IngestRun:
         design_of_preview_source: dict[PurePosixPath, int] = {}
         for design in content.designs:
             design_id = insert_design(
-                conn, pattern_id=pattern_id, name=design.group.name, **_measurements(design.info)
+                conn,
+                pattern_id=pattern_id,
+                name=design.group.name,
+                **measurement_columns(design.info),
             )
             design_of_file.update({file.stored_path: design_id for file in design.group.files})
             if design.preview_source is not None:
@@ -324,17 +328,6 @@ class _IngestRun:
             ),
             "has_duplicate_files": bool(matches),
         }
-
-
-def _measurements(info: DesignInfo | None) -> dict:
-    if info is None:
-        return {}
-    return {
-        "width_mm": info.width_mm,
-        "height_mm": info.height_mm,
-        "stitch_count": info.stitch_count,
-        "color_count": info.color_count,
-    }
 
 
 def _document_fields(document: DocumentText | None) -> dict:
