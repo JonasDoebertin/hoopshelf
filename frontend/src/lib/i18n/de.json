@@ -164,7 +164,7 @@
 	"error.not_a_zip": "Du kannst nur ZIP-Dateien hochladen.",
 	"error.not_found": "Wir konnten nicht finden, wonach du suchst.",
 	"error.not_viewable": "Diese Datei lässt sich nicht im Browser öffnen. Lade sie stattdessen herunter.",
-	"error.password_locked": "Das Passwort ist in deiner Docker-Einrichtung gesetzt (HOOPSHELF_PASSWORD) und lässt sich hier nicht ändern.",
+	"error.password_locked": "Das Passwort ist in deinem Docker-Setup gesetzt (HOOPSHELF_PASSWORD) und lässt sich hier nicht ändern.",
 	"error.pattern_busy": "Warte, bis dieses Muster fertig verarbeitet ist.",
 	"error.pattern_not_found": "Wir konnten dieses Muster nicht finden.",
 	"error.request_too_large": "Diese Anfrage ist zu groß.",
