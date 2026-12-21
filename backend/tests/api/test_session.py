@@ -9,6 +9,7 @@ def test_session_is_open_with_default_language(client):
     assert response.json() == {
         "password_required": False,
         "signed_in": True,
+        "password_source": None,
         "language": "en",
         "version": hoopshelf.__version__,
     }

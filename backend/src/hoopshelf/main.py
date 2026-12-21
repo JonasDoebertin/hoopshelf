@@ -1,5 +1,5 @@
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -24,11 +24,13 @@ from hoopshelf.api import (
 from hoopshelf.api.caching import AddCacheHeaders
 from hoopshelf.api.errors import ApiError, register_error_handlers
 from hoopshelf.api.schemas import ERROR_RESPONSES
-from hoopshelf.api.security import AddSecurityHeaders, RequireRequestHeader
+from hoopshelf.api.security import AddSecurityHeaders, RequireRequestHeader, RequireSession
+from hoopshelf.api.session import SignInLimiter
 from hoopshelf.config import Config, load_config
 from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.jobs import delete_finished_before, requeue_interrupted
 from hoopshelf.db.migrate import migrate
+from hoopshelf.db.sessions import delete_expired_sessions
 from hoopshelf.ingest.export import remove_leftover_archives
 from hoopshelf.ingest.library import reconcile_folders, staged_job_ids
 from hoopshelf.ingest.limits import IngestLimits
@@ -36,6 +38,7 @@ from hoopshelf.ingest.pipeline import make_ingest_handler
 from hoopshelf.jobs.worker import Worker
 from hoopshelf.paths import Paths
 from hoopshelf.search.index import rebuild_outdated_search_index
+from hoopshelf.settings.password import end_sessions_if_password_changed
 
 ALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 API_ROOT_PATH = "/api"
@@ -60,6 +63,7 @@ FINISHED_JOB_RETENTION = timedelta(days=7)
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     paths: Paths = app.state.paths
     prepare_storage(paths)
+    prepare_sessions(paths, app.state.config, app.state.clock())
     worker = Worker(paths.db_file, {"ingest": make_ingest_handler(paths, IngestLimits())})
     app.state.worker = worker
     if app.state.start_worker:
@@ -91,7 +95,22 @@ def prepare_storage(paths: Paths) -> None:
             )
 
 
-def create_app(config: Config, *, start_worker: bool = True) -> FastAPI:
+def prepare_sessions(paths: Paths, config: Config, now: datetime) -> None:
+    with closing(connect(paths.db_file)) as conn, transaction(conn):
+        end_sessions_if_password_changed(conn, config)
+        delete_expired_sessions(conn, now)
+
+
+def current_time() -> datetime:
+    return datetime.now(UTC)
+
+
+def create_app(
+    config: Config,
+    *,
+    start_worker: bool = True,
+    clock: Callable[[], datetime] = current_time,
+) -> FastAPI:
     app = FastAPI(
         title="Hoopshelf",
         docs_url=None,
@@ -102,8 +121,11 @@ def create_app(config: Config, *, start_worker: bool = True) -> FastAPI:
     app.state.config = config
     app.state.paths = Paths(config)
     app.state.start_worker = start_worker
+    app.state.clock = clock
+    app.state.sign_in_limiter = SignInLimiter()
     register_error_handlers(app)
     app.add_middleware(RequireRequestHeader)
+    app.add_middleware(RequireSession)
     app.add_middleware(AddSecurityHeaders)
     app.add_middleware(AddCacheHeaders)
     for router in API_ROUTERS:

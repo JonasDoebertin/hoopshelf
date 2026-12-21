@@ -13,6 +13,7 @@ PATTERN_NOTES_MAX_LENGTH = 20_000
 class SessionOut(BaseModel):
     password_required: bool
     signed_in: bool
+    password_source: Literal["env", "settings"] | None
     language: str
     version: str
 

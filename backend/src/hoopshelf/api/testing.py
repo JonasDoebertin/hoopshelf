@@ -16,6 +16,7 @@ from hoopshelf.db.jobs import list_active_jobs
 from hoopshelf.db.patterns import insert_pattern
 from hoopshelf.paths import INTERNAL_DIR_NAME, Paths
 from hoopshelf.search.index import reindex_pattern
+from hoopshelf.settings.password import store_password_fingerprint
 
 router = APIRouter(prefix="/api/testing")
 
@@ -25,6 +26,7 @@ LIBRARY_TABLES = (
     "tags",
     "jobs",
     "settings",
+    "sessions",
     "pattern_search",
     "deleted_folders",
 )
@@ -41,6 +43,7 @@ def reset_library(
         for table in LIBRARY_TABLES:
             conn.execute(f"DELETE FROM {table}")
         conn.execute("DELETE FROM sqlite_sequence")
+        store_password_fingerprint(conn, request.app.state.config)
         _empty_directory(paths.previews_dir)
         _empty_directory(paths.incoming_dir)
         _empty_directory(paths.library_dir, keep=INTERNAL_DIR_NAME)

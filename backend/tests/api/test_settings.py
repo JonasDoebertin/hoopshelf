@@ -93,7 +93,8 @@ def test_settings_cannot_be_changed_without_the_request_header(bare_client):
 
 def test_the_password_from_the_environment_is_reported_as_locked(config):
     app = create_app(dataclasses.replace(config, password="secret"), start_worker=False)
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Hoopshelf-Request": "1"}) as client:
+        client.post("/api/session", json={"password": "secret"})
         body = client.get("/api/settings").json()
 
     assert body["password"] == {"set": True, "locked_by_env": True}
