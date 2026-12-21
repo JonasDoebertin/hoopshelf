@@ -39,6 +39,7 @@ _TEXT_COLUMNS: tuple[tuple[str, SearchField], ...] = (
     ("pdf_text", "pdf"),
     ("docx_text", "docx"),
 )
+_NAME_SEARCH_FIELDS = {search_field for _, search_field in _NAME_COLUMNS}
 _INDEX_COLUMNS = (
     "title",
     "category",
@@ -95,15 +96,27 @@ def _find_match(conn: sqlite3.Connection, terms: list[str], pattern_id: int) -> 
     folded_title = fold_text(row["title"])
     if all(term in folded_title for term in terms):
         return None
-    for column, search_field in _NAME_COLUMNS:
-        for line in row[column].split("\n"):
-            if _contains_any(line, terms):
-                return SearchMatch(search_field, line)
-    for column, search_field in _TEXT_COLUMNS:
-        snippet = _snippet(row[column], terms)
-        if snippet is not None:
-            return SearchMatch(search_field, snippet)
+    fields = [*_NAME_COLUMNS, *_TEXT_COLUMNS]
+    for requires_every_term in (True, False):
+        for column, search_field in fields:
+            text = row[column]
+            if requires_every_term and not _contains_every(text, terms):
+                continue
+            hit = _hit_in(text, terms, search_field in _NAME_SEARCH_FIELDS)
+            if hit is not None:
+                return SearchMatch(search_field, hit)
     return None
+
+
+def _hit_in(text: str, terms: list[str], is_name_list: bool) -> str | None:
+    if not is_name_list:
+        return _snippet(text, terms)
+    return next((line for line in text.split("\n") if _contains_any(line, terms)), None)
+
+
+def _contains_every(text: str, terms: list[str]) -> bool:
+    folded = fold_text(text)
+    return all(term in folded for term in terms)
 
 
 def _contains_any(text: str, terms: list[str]) -> bool:

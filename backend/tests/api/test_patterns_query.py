@@ -22,12 +22,10 @@ def test_design_name_search_finds_both_patterns_with_a_design_match(client, seed
 
 
 def test_search_finds_the_gnome_in_the_docx(client, seeded_library):
-    both_terms = listing(client, "q=wichtel bart")
-    beard_only = listing(client, "q=bart")
+    body = listing(client, "q=wichtel bart")
 
-    assert ids_of(both_terms) == [seeded_library["christmas_gnome"]]
-    assert ids_of(beard_only) == [seeded_library["christmas_gnome"]]
-    assert beard_only["items"][0]["match"]["field"] == "docx"
+    assert ids_of(body) == [seeded_library["christmas_gnome"]]
+    assert body["items"][0]["match"]["field"] == "docx"
 
 
 def test_search_matches_inside_words_without_regard_to_diacritics(client, seeded_library):

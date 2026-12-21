@@ -10,7 +10,7 @@ from hoopshelf.search.query import (
     find_matches,
     search_filter,
 )
-from tests.builders.rows import add_pattern
+from tests.builders.rows import add_design, add_pattern
 
 
 @pytest.mark.parametrize(
@@ -114,6 +114,32 @@ def test_short_term_filter_ands_with_a_long_term(conn_for_client, pattern_id):
 def test_fold_function_is_registered_on_connections(conn):
     row = conn.execute("SELECT hoopshelf_fold('Blätter'), hoopshelf_fold(NULL)").fetchone()
     assert tuple(row) == ("blatter", None)
+
+
+def test_field_holding_every_term_wins_over_an_earlier_field_holding_one(conn):
+    with transaction(conn):
+        pattern_id = add_pattern(conn, title="Gnome")
+        add_design(conn, pattern_id, "Wichtel gross")
+        conn.execute(
+            "UPDATE patterns SET notes = ? WHERE id = ?",
+            ("Der Wichtel mit langem Bart", pattern_id),
+        )
+        reindex_pattern(conn, pattern_id)
+
+    match = match_for(conn, pattern_id, "wichtel bart")
+
+    assert match.field == "notes"
+    assert "Bart" in match.text
+
+
+def test_first_field_holding_any_term_is_used_when_no_field_holds_every_term(conn):
+    with transaction(conn):
+        pattern_id = add_pattern(conn, title="Gnome")
+        add_design(conn, pattern_id, "Wichtel gross")
+        conn.execute("UPDATE patterns SET notes = ? WHERE id = ?", ("Langer Bart", pattern_id))
+        reindex_pattern(conn, pattern_id)
+
+    assert match_for(conn, pattern_id, "wichtel bart").field == "design"
 
 
 def indexed_notes(conn, notes):
