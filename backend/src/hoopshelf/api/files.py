@@ -5,8 +5,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse
 
+from hoopshelf.api.corrections import rejections_as_api_errors
 from hoopshelf.api.deps import get_db
-from hoopshelf.api.designs import rejections_as_api_errors
 from hoopshelf.api.errors import ApiError
 from hoopshelf.api.presenters import present_pattern_detail
 from hoopshelf.api.schemas import FileUpdate, PatternDetail

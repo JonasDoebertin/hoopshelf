@@ -2,8 +2,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
 
+from hoopshelf.db.patterns import DESIGN_COMMENT_MAX_LENGTH, DESIGN_NAME_MAX_LENGTH
 from hoopshelf.db.taxonomy import TAG_NAME_MAX_LENGTH, normalize_name
-from hoopshelf.ingest.corrections import DESIGN_COMMENT_MAX_LENGTH, DESIGN_NAME_MAX_LENGTH
 
 PATTERN_TITLE_MAX_LENGTH = 200
 PATTERN_NOTES_MAX_LENGTH = 20_000

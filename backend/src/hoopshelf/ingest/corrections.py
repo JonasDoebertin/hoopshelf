@@ -30,6 +30,8 @@ from pyembroidery import EmbPattern
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import list_active_jobs_of_pattern
 from hoopshelf.db.patterns import (
+    DESIGN_COMMENT_MAX_LENGTH,
+    DESIGN_NAME_MAX_LENGTH,
     bump_image_version,
     choose_default_cover,
     delete_design,
@@ -59,8 +61,6 @@ from hoopshelf.previews.images import write_derivatives
 from hoopshelf.search.index import reindex_pattern
 from hoopshelf.settings.store import Settings
 
-DESIGN_NAME_MAX_LENGTH = 120
-DESIGN_COMMENT_MAX_LENGTH = 2000
 MOVABLE_KINDS = frozenset({"embroidery", "other"})
 REFRESH_ATTEMPTS = 2
 DERIVATIVE_SIZES = ("thumb", "full")
@@ -430,6 +430,17 @@ def _remove_stored_file(paths: Paths, folder_name: str, stored_path: str) -> Non
         path.unlink(missing_ok=True)
     except OSError:
         logger.warning("Deleted file %s stays on disk", path, exc_info=True)
+        return
+    _remove_empty_folders(path.parent, files_dir)
+
+
+def _remove_empty_folders(folder: Path, files_dir: Path) -> None:
+    while folder != files_dir and folder.is_relative_to(files_dir):
+        try:
+            folder.rmdir()
+        except OSError:
+            return
+        folder = folder.parent
 
 
 def _remove_derivatives(paths: Paths, pattern_id: int, image_ids: set[int]) -> None:

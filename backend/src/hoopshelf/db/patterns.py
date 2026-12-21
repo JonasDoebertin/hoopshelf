@@ -73,6 +73,8 @@ def set_preview_source(conn: sqlite3.Connection, design_id: int, file_id: int | 
     conn.execute("UPDATE designs SET preview_source_file_id = ? WHERE id = ?", (file_id, design_id))
 
 
+DESIGN_NAME_MAX_LENGTH = 120
+DESIGN_COMMENT_MAX_LENGTH = 2000
 DESIGN_COLUMNS = frozenset(
     {
         "name",

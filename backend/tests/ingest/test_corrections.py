@@ -17,7 +17,12 @@ from hoopshelf.paths import Paths
 from hoopshelf.settings.store import load_settings
 from tests.builders.documents import pdf_bytes
 from tests.builders.embroidery import embroidery_bytes
-from tests.builders.scenarios import autumn_leaves_zip, fox_zip, school_alphabet_zip
+from tests.builders.scenarios import (
+    autumn_leaves_zip,
+    christmas_gnome_zip,
+    fox_zip,
+    school_alphabet_zip,
+)
 from tests.builders.zips import ZipBuilder
 from tests.conftest import stage_upload
 
@@ -515,3 +520,16 @@ def test_crash_before_the_preview_is_stored_leaves_a_consistent_design(
     assert all(left[field] is None for field in MEASUREMENTS)
     assert has_derivatives(paths, stitch_image_of(conn, design["id"]))
     assert stitch_image_of(conn, design["id"])["id"] == image["id"]
+
+
+def test_deleting_the_last_file_of_a_folder_removes_the_folder(paths, conn, settings, tmp_path):
+    pattern_id = ingest(paths, conn, christmas_gnome_zip(tmp_path / "gnome.zip"))
+    hus_files = [file for file in list_files(conn, pattern_id) if file["format"] == "HUS"]
+    folder = stored_file(paths, conn, hus_files[0]).parent
+    assert folder.is_dir()
+
+    for file in hus_files:
+        delete_file(conn, paths, settings, file["id"])
+
+    assert not folder.exists()
+    assert folder.parent.is_dir()
