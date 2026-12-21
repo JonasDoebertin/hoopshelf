@@ -1,0 +1,237 @@
+import json
+
+import httpx2
+import pytest
+
+from hoopshelf.ai import client
+from hoopshelf.ai.client import AiConfig, AiError, ConnectionTest, Suggestion
+from tests.ai.test_prompt import make_request
+
+ENDPOINT = "https://ai.example.test/custom/path?x=1"
+REPLY = {"title": "Rose", "category": "Flowers", "tags": ["rose", "floral"]}
+
+
+def make_config(**overrides) -> AiConfig:
+    fields = {"endpoint_url": ENDPOINT, "api_key": "secret", "extra_params": {"model": "m"}}
+    return AiConfig(**{**fields, **overrides})
+
+
+def chat_reply(content: str | None, finish_reason: str = "stop") -> dict:
+    return {"choices": [{"message": {"content": content}, "finish_reason": finish_reason}]}
+
+
+def json_reply(payload: dict = REPLY) -> httpx2.Response:
+    return httpx2.Response(200, json=chat_reply(json.dumps(payload)))
+
+
+class Recorder:
+    def __init__(self, *responses: httpx2.Response | Exception):
+        self.responses = list(responses)
+        self.requests: list[httpx2.Request] = []
+        self.transport = httpx2.MockTransport(self.handle)
+
+    def handle(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        response = self.responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    def body(self, index: int = 0) -> dict:
+        return json.loads(self.requests[index].content)
+
+
+def suggest(recorder: Recorder, config: AiConfig | None = None, **request_overrides):
+    return client.request_suggestions(
+        config or make_config(), make_request(**request_overrides), transport=recorder.transport
+    )
+
+
+def test_normal_answer_yields_the_suggestion():
+    assert suggest(Recorder(json_reply())) == Suggestion("Rose", "Flowers", ("rose", "floral"))
+
+
+def test_posts_to_the_endpoint_exactly_as_entered_with_json_content_type():
+    recorder = Recorder(json_reply())
+    suggest(recorder)
+    request = recorder.requests[0]
+    assert request.method == "POST"
+    assert str(request.url) == ENDPOINT
+    assert request.headers["content-type"] == "application/json"
+
+
+def test_bearer_header_is_sent_with_a_key():
+    recorder = Recorder(json_reply())
+    suggest(recorder)
+    assert recorder.requests[0].headers["authorization"] == "Bearer secret"
+
+
+def test_bearer_header_is_absent_without_a_key():
+    recorder = Recorder(json_reply())
+    suggest(recorder, make_config(api_key=""))
+    assert "authorization" not in recorder.requests[0].headers
+
+
+def test_extra_params_are_part_of_the_body():
+    recorder = Recorder(json_reply())
+    suggest(recorder, make_config(extra_params={"model": "qwen", "temperature": 0.2}))
+    assert recorder.body()["model"] == "qwen"
+    assert recorder.body()["temperature"] == 0.2
+
+
+def test_refused_request_with_images_is_retried_once_without_images():
+    recorder = Recorder(httpx2.Response(400, text="no images"), json_reply())
+    assert suggest(recorder).title == "Rose"
+    assert len(recorder.requests) == 2
+    assert "image_url" in recorder.requests[0].content.decode()
+    assert "image_url" not in recorder.requests[1].content.decode()
+
+
+def test_refusal_without_images_raises_http_error():
+    recorder = Recorder(httpx2.Response(400, text="bad"))
+    with pytest.raises(AiError) as raised:
+        suggest(recorder, images_jpeg=())
+    assert raised.value.code == "http_error"
+    assert raised.value.params == {"status": 400}
+    assert len(recorder.requests) == 1
+
+
+def test_refusal_after_the_retry_raises_http_error():
+    recorder = Recorder(httpx2.Response(400), httpx2.Response(422))
+    with pytest.raises(AiError) as raised:
+        suggest(recorder)
+    assert raised.value.params == {"status": 422}
+
+
+@pytest.mark.parametrize("status", [401, 403, 429])
+def test_auth_and_rate_limit_refusals_are_not_retried(status):
+    recorder = Recorder(httpx2.Response(status, text="plain text body"))
+    with pytest.raises(AiError) as raised:
+        suggest(recorder)
+    assert raised.value.code == "http_error"
+    assert raised.value.params == {"status": status}
+    assert len(recorder.requests) == 1
+
+
+def test_server_errors_are_not_retried():
+    recorder = Recorder(httpx2.Response(500))
+    with pytest.raises(AiError) as raised:
+        suggest(recorder)
+    assert raised.value.params == {"status": 500}
+    assert len(recorder.requests) == 1
+
+
+def test_redirect_is_not_followed():
+    recorder = Recorder(httpx2.Response(302, headers={"location": "https://other.test/"}))
+    with pytest.raises(AiError) as raised:
+        suggest(recorder)
+    assert raised.value.code == "http_error"
+    assert raised.value.params == {"status": 302}
+    assert len(recorder.requests) == 1
+
+
+def test_connect_error_is_unreachable():
+    with pytest.raises(AiError) as raised:
+        suggest(Recorder(httpx2.ConnectError("refused")))
+    assert raised.value.code == "unreachable"
+
+
+def test_read_timeout_is_a_timeout():
+    with pytest.raises(AiError) as raised:
+        suggest(Recorder(httpx2.ReadTimeout("slow")))
+    assert raised.value.code == "timeout"
+
+
+def test_reply_wrapped_in_prose_and_a_code_fence_is_parsed():
+    content = f"Sure! Here you go:\n```json\n{json.dumps(REPLY)}\n```\nHope that helps."
+    recorder = Recorder(httpx2.Response(200, json=chat_reply(content)))
+    assert suggest(recorder).title == "Rose"
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx2.Response(200, json=chat_reply("I cannot help")),
+        httpx2.Response(200, json=chat_reply("")),
+        httpx2.Response(200, json=chat_reply(None, finish_reason="length")),
+        httpx2.Response(200, json={"choices": [{"message": {}, "finish_reason": "length"}]}),
+        httpx2.Response(200, json={"choices": []}),
+        httpx2.Response(200, text="not json"),
+    ],
+)
+def test_unusable_answers_raise_invalid_response(response):
+    with pytest.raises(AiError) as raised:
+        suggest(Recorder(response))
+    assert raised.value.code == "invalid_response"
+
+
+def test_truncated_answer_with_length_finish_reason_is_invalid():
+    truncated = chat_reply('{"title": "Ro', finish_reason="length")
+    with pytest.raises(AiError) as raised:
+        suggest(Recorder(httpx2.Response(200, json=truncated)))
+    assert raised.value.code == "invalid_response"
+
+
+def test_parse_reply_trims_cuts_and_deduplicates():
+    content = json.dumps(
+        {
+            "title": "  " + "t" * 300 + "  ",
+            "category": "c" * 100,
+            "tags": [" a ", "a", "", "b" * 80] + [f"x{i}" for i in range(20)],
+        }
+    )
+    suggestion = client.parse_reply(chat_reply(content))
+    assert suggestion.title == "t" * 200
+    assert suggestion.category == "c" * 60
+    assert suggestion.tags[:2] == ("a", "b" * 50)
+    assert len(suggestion.tags) == 10
+
+
+def test_parse_reply_treats_missing_keys_as_empty():
+    assert client.parse_reply(chat_reply("{}")) == Suggestion(None, None, ())
+
+
+@pytest.mark.parametrize(
+    "content",
+    ['{"title": 5}', '{"tags": "rose"}', '{"tags": [1]}', "[1, 2]", "}{"],
+)
+def test_parse_reply_rejects_wrongly_typed_values(content):
+    with pytest.raises(AiError) as raised:
+        client.parse_reply(chat_reply(content))
+    assert raised.value.code == "invalid_response"
+
+
+def test_parse_reply_rejects_a_body_that_is_not_an_object():
+    with pytest.raises(AiError):
+        client.parse_reply("nope")
+
+
+def test_connection_test_reports_ok_with_latency():
+    recorder = Recorder(httpx2.Response(200, json=chat_reply("OK")))
+    result = client.test_connection(make_config(), transport=recorder.transport)
+    assert result.ok is True
+    assert result.error_code is None
+    assert isinstance(result.latency_ms, int)
+    assert recorder.body()["messages"] == [{"role": "user", "content": "Reply with OK."}]
+    assert recorder.body()["model"] == "m"
+
+
+def test_connection_test_reports_a_dead_host():
+    result = client.test_connection(
+        make_config(), transport=Recorder(httpx2.ConnectError("down")).transport
+    )
+    assert result == ConnectionTest(False, None, "unreachable")
+
+
+def test_connection_test_reports_an_error_status():
+    result = client.test_connection(
+        make_config(), transport=Recorder(httpx2.Response(401)).transport
+    )
+    assert result == ConnectionTest(False, None, "http_error")
+
+
+def test_connection_test_rejects_an_answer_without_choices():
+    result = client.test_connection(
+        make_config(), transport=Recorder(httpx2.Response(200, json={"ok": True})).transport
+    )
+    assert result == ConnectionTest(False, None, "invalid_response")
