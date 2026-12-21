@@ -333,3 +333,65 @@ def test_staged_job_ids_name_jobs_with_a_staged_zip_or_unpacked_files(paths):
     paths.incoming_part("uploading").write_bytes(b"part")
 
     assert staged_job_ids(paths) == {"zipped", "unpacked"}
+
+
+def make_pattern_folder(paths, folder_name, entries=("original", "files")):
+    for entry in entries:
+        (paths.pattern_dir(folder_name) / entry).mkdir(parents=True)
+
+
+def deleted_pattern_id(conn):
+    with transaction(conn):
+        pattern_id = insert_pattern(conn, "Deleted (0)")
+        conn.execute("DELETE FROM patterns WHERE id = ?", (pattern_id,))
+    return pattern_id
+
+
+def test_reconcile_removes_previews_of_patterns_that_no_longer_exist(paths, conn):
+    with transaction(conn):
+        kept = insert_pattern(conn, "Set (1)")
+    for name in (str(kept), str(kept + 1), "notes"):
+        (paths.previews_dir / name).mkdir()
+        (paths.previews_dir / name / "image-1-thumb.webp").write_bytes(b"x")
+
+    reconcile_folders(paths, conn)
+
+    assert sorted(entry.name for entry in paths.previews_dir.iterdir()) == sorted(
+        [str(kept), "notes"]
+    )
+
+
+def test_reconcile_removes_the_folder_of_a_deleted_pattern(paths, conn):
+    pattern_id = deleted_pattern_id(conn)
+    make_pattern_folder(paths, f"Deleted ({pattern_id})")
+
+    reconcile_folders(paths, conn)
+
+    assert not paths.pattern_dir(f"Deleted ({pattern_id})").exists()
+
+
+@pytest.mark.parametrize(
+    ("make_folder", "reason"),
+    [
+        (lambda paths, pid: make_pattern_folder(paths, f"Kept ({pid})"), "row exists"),
+        (lambda paths, pid: make_pattern_folder(paths, f"Kept ({pid + 1})"), "id never used"),
+        (lambda paths, pid: make_pattern_folder(paths, "Kept"), "no id suffix"),
+        (lambda paths, pid: make_pattern_folder(paths, f".Kept ({pid - 1})"), "hidden"),
+        (
+            lambda paths, pid: make_pattern_folder(
+                paths, f"Kept ({pid - 1})", ("original", "files", "mine")
+            ),
+            "foreign content",
+        ),
+    ],
+)
+def test_reconcile_keeps_folders_it_cannot_prove_orphaned(paths, conn, make_folder, reason):
+    deleted_pattern_id(conn)
+    with transaction(conn):
+        pattern_id = insert_pattern(conn, "Kept (0)")
+    make_folder(paths, pattern_id)
+    before = sorted(entry.name for entry in paths.library_dir.iterdir())
+
+    reconcile_folders(paths, conn)
+
+    assert sorted(entry.name for entry in paths.library_dir.iterdir()) == before, reason
