@@ -70,6 +70,25 @@ describe('DownloadActions', () => {
 		]);
 	});
 
+	it('names the archive of another format in a toast too', async () => {
+		setLocale('en');
+		document.addEventListener('click', keepDownloadsInTheTest, { capture: true });
+		await render(DownloadActions, {
+			patternId: 1,
+			title: 'Autumn Leaves Set',
+			preferredFormat: 'EXP',
+			downloads: withExp
+		});
+
+		await page.getByRole('button', { name: 'Other format' }).click();
+		await page.getByRole('menuitem', { name: /^JEF/ }).click();
+
+		expect(toasts.items.map((toast) => toast.text)).toEqual([
+			'Autumn-Leaves-Set_JEF.zip · 6 files'
+		]);
+		await expect.element(page.getByRole('menu')).not.toBeInTheDocument();
+	});
+
 	it('marks a pattern without the preferred format and offers the first format instead', async () => {
 		setLocale('en');
 		await render(DownloadActions, {

@@ -4,6 +4,7 @@
 	import { goto, invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { LIBRARY_SUMMARY_DEPENDENCY, PATTERN_LIST_DEPENDENCY } from '#lib/api/dependencies.js';
+	import { originalZipHref } from '#lib/api/downloads.js';
 	import { ApiFailure, deletePattern } from '#lib/api/editing.js';
 	import { errorMessage } from '#lib/api/errors.js';
 	import type { PatternDetail } from '#lib/api/patterns.js';
@@ -17,9 +18,8 @@
 	import { toasts } from '#lib/stores/toasts.svelte.js';
 	import { upload } from '#lib/stores/upload.svelte.js';
 	import { backToLibrary } from './back-to-library.svelte.js';
-	import DeletePatternPrompt from './DeletePatternPrompt.svelte';
+	import DeletePatternPrompt from '#lib/features/DeletePatternPrompt.svelte';
 	import DesignsPanel from './DesignsPanel.svelte';
-	import { originalZipHref } from './download-name.js';
 	import DownloadActions from './DownloadActions.svelte';
 	import Gallery from './Gallery.svelte';
 	import InstructionsPanel from './InstructionsPanel.svelte';
@@ -29,6 +29,8 @@
 	};
 
 	let { pattern }: Props = $props();
+
+	const NOT_FOUND = 404;
 
 	let confirmingDelete = $state(false);
 
@@ -56,9 +58,12 @@
 		try {
 			await deletePattern(pattern.id);
 		} catch (error) {
-			const text = error instanceof ApiFailure ? errorMessage(error.body) : t('error.unknown');
-			toasts.show(text, { tone: 'danger' });
-			return false;
+			const alreadyGone = error instanceof ApiFailure && error.status === NOT_FOUND;
+			if (!alreadyGone) {
+				const text = error instanceof ApiFailure ? errorMessage(error.body) : t('error.unknown');
+				toasts.show(text, { tone: 'danger' });
+				return false;
+			}
 		}
 		upload.forgetPattern(pattern.id);
 		await Promise.all([

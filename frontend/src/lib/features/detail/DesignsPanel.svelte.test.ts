@@ -99,6 +99,19 @@ describe('DesignsPanel', () => {
 		await expect.element(items.nth(0)).toHaveAttribute('download');
 	});
 
+	it('treats 12 designs as a small set and 13 as a large one', async () => {
+		const twelve = await render(DesignsPanel, { designs: letters.slice(0, 12) });
+		expect(page.getByRole('article').elements()).toHaveLength(12);
+		await expect.element(page.getByRole('searchbox')).not.toBeInTheDocument();
+		await twelve.unmount();
+
+		await render(DesignsPanel, { designs: letters.slice(0, 13) });
+		await expect.element(page.getByRole('searchbox', { name: 'Filter designs' })).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: 'Tiles' }))
+			.toHaveAttribute('aria-pressed', 'true');
+	});
+
 	it('shows a small set in details without a filter or a view switch', async () => {
 		localStorage.setItem(DESIGNS_VIEW_STORAGE_KEY, 'tiles');
 		await render(DesignsPanel, { designs: leaves });

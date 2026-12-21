@@ -7,7 +7,8 @@
 	import { formatBytes } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { toasts } from '#lib/stores/toasts.svelte.js';
-	import { downloadFileName, formatDownloadHref } from './download-name.js';
+	import { formatDownloadHref } from '#lib/api/downloads.js';
+	import { downloadFileName } from './download-name.js';
 
 	type DownloadOut = components['schemas']['DownloadOut'];
 

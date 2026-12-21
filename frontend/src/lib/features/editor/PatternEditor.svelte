@@ -15,7 +15,7 @@
 	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
 	import StickyActionBar from '#lib/components/StickyActionBar.svelte';
 	import ConfirmPrompt from '#lib/features/ConfirmPrompt.svelte';
-	import DeletePatternPrompt from '#lib/features/detail/DeletePatternPrompt.svelte';
+	import DeletePatternPrompt from '#lib/features/DeletePatternPrompt.svelte';
 	import { formatBytes } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
