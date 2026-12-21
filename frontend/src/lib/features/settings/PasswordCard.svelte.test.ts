@@ -28,7 +28,8 @@ function settingsWith(password: Settings['password']): Settings {
 const passwordLocked = new ApiFailure({ error: { code: 'password_locked', params: {} } }, 409);
 
 describe('PasswordCard', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
+		await page.viewport(1280, 900);
 		setLocale('en');
 		toasts.clear();
 		vi.mocked(setPassword).mockReset();
@@ -71,13 +72,25 @@ describe('PasswordCard', () => {
 		);
 	});
 
-	it('removes a password', async () => {
+	it('asks before removing a password, then removes it', async () => {
 		vi.mocked(removePassword).mockResolvedValue(settingsWith({ set: false, locked_by_env: false }));
 		await render(PasswordCard, { password: { set: true, locked_by_env: false } });
 
 		await page.getByRole('button', { name: 'Remove password' }).click();
 
-		expect(removePassword).toHaveBeenCalled();
+		const prompt = page.getByRole('dialog', { name: 'Remove the password?' });
+		await expect
+			.element(
+				prompt.getByText(
+					'Anyone on your network can open the library again. Other browsers are signed out.'
+				)
+			)
+			.toBeVisible();
+		expect(removePassword).not.toHaveBeenCalled();
+		await prompt.getByRole('button', { name: 'Remove password' }).click();
+
+		await expect.element(prompt).not.toBeInTheDocument();
+		expect(removePassword).toHaveBeenCalledOnce();
 		await expect
 			.element(page.getByRole('button', { name: 'Remove password' }))
 			.not.toBeInTheDocument();
@@ -87,6 +100,33 @@ describe('PasswordCard', () => {
 		expect(toasts.items.map((toast) => toast.text)).toContain(
 			'Password removed. Hoopshelf opens without asking.'
 		);
+	});
+
+	it('keeps the password when removing is cancelled', async () => {
+		await render(PasswordCard, { password: { set: true, locked_by_env: false } });
+
+		await page.getByRole('button', { name: 'Remove password' }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+		expect(removePassword).not.toHaveBeenCalled();
+		await expect
+			.element(page.getByText('A password is set. Save a new one to change it.'))
+			.toBeVisible();
+	});
+
+	it('asks in a sheet on the phone', async () => {
+		await page.viewport(390, 844);
+		vi.mocked(removePassword).mockResolvedValue(settingsWith({ set: false, locked_by_env: false }));
+		await render(PasswordCard, { password: { set: true, locked_by_env: false } });
+
+		await page.getByRole('button', { name: 'Remove password' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Remove the password?' });
+		await expect.element(sheet).toHaveClass(/bottom-sheet/);
+		await sheet.getByRole('button', { name: 'Remove password' }).click();
+
+		await expect.element(sheet).not.toBeInTheDocument();
+		expect(removePassword).toHaveBeenCalledOnce();
 	});
 
 	it('shows why a password could not be saved and keeps what she typed', async () => {
@@ -113,6 +153,7 @@ describe('PasswordCard', () => {
 		await render(PasswordCard, { password: { set: true, locked_by_env: false } });
 
 		await page.getByRole('button', { name: 'Remove password' }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Remove password' }).click();
 
 		await expect.element(page.getByText('Something went wrong. Please try again.')).toBeVisible();
 		await expect.element(page.getByRole('button', { name: 'Remove password' })).toBeVisible();

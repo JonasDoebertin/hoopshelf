@@ -304,6 +304,8 @@
 	"settings.password.off": "Aus",
 	"settings.password.on": "An",
 	"settings.password.remove": "Passwort entfernen",
+	"settings.password.removeText": "Alle in deinem Netzwerk können die Bibliothek wieder öffnen. Andere Browser werden abgemeldet.",
+	"settings.password.removeTitle": "Passwort entfernen?",
 	"settings.password.removed": "Passwort entfernt. Hoopshelf öffnet sich ohne Nachfrage.",
 	"settings.password.save": "Speichern",
 	"settings.password.saved": "Passwort gespeichert. Andere Browser müssen sich neu anmelden.",

@@ -304,6 +304,8 @@
 	"settings.password.off": "Off",
 	"settings.password.on": "On",
 	"settings.password.remove": "Remove password",
+	"settings.password.removeText": "Anyone on your network can open the library again. Other browsers are signed out.",
+	"settings.password.removeTitle": "Remove the password?",
 	"settings.password.removed": "Password removed. Hoopshelf opens without asking.",
 	"settings.password.save": "Save",
 	"settings.password.saved": "Password saved. Other browsers need to sign in again.",

@@ -4,6 +4,7 @@
 	import { type PasswordStatus, removePassword, setPassword } from '#lib/api/settings.js';
 	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
+	import ConfirmPrompt from '#lib/features/ConfirmPrompt.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { toasts } from '#lib/stores/toasts.svelte.js';
 	import SettingsCard from './SettingsCard.svelte';
@@ -17,6 +18,7 @@
 	let draft = $state('');
 	let busy = $state<'save' | 'remove' | null>(null);
 	let error = $state<string | undefined>();
+	let removePromptOpen = $state(false);
 
 	const canSave = $derived(draft.trim().length > 0 && busy === null);
 
@@ -47,7 +49,9 @@
 	}
 
 	async function remove() {
-		if (await run('remove', removePassword)) {
+		const removed = await run('remove', removePassword);
+		removePromptOpen = false;
+		if (removed) {
 			draft = '';
 			toasts.show(t('settings.password.removed'));
 		}
@@ -86,7 +90,7 @@
 						type="secondary"
 						loading={busy === 'remove'}
 						disabled={busy !== null}
-						onclick={remove}
+						onclick={() => (removePromptOpen = true)}
 					>
 						{t('settings.password.remove')}
 					</Button>
@@ -95,6 +99,16 @@
 		</form>
 	{/if}
 </SettingsCard>
+
+<ConfirmPrompt
+	bind:open={removePromptOpen}
+	title={t('settings.password.removeTitle')}
+	text={t('settings.password.removeText')}
+	confirmLabel={t('settings.password.remove')}
+	tone="danger"
+	confirming={busy === 'remove'}
+	onconfirm={remove}
+/>
 
 <style>
 	.form {
