@@ -9,6 +9,7 @@ from starlette.routing import Match
 
 from hoopshelf.api import (
     designs,
+    downloads,
     files,
     health,
     images,
@@ -27,6 +28,7 @@ from hoopshelf.config import Config, load_config
 from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.jobs import delete_finished_before, requeue_interrupted
 from hoopshelf.db.migrate import migrate
+from hoopshelf.ingest.export import remove_leftover_archives
 from hoopshelf.ingest.library import reconcile_folders, staged_job_ids
 from hoopshelf.ingest.limits import IngestLimits
 from hoopshelf.ingest.pipeline import make_ingest_handler
@@ -42,6 +44,7 @@ API_ROUTERS = [
     session.router,
     library.router,
     patterns.router,
+    downloads.router,
     files.router,
     designs.router,
     images.router,
@@ -68,6 +71,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def prepare_storage(paths: Paths) -> None:
     """Bring the database and the library folders into a consistent state before serving."""
     paths.ensure_directories()
+    remove_leftover_archives(paths)
     with closing(connect(paths.db_file)) as conn:
         migrate(conn)
         with transaction(conn):

@@ -56,3 +56,7 @@ def test_app_lifespan_creates_directories_and_exposes_paths(config):
         paths = client.app.state.paths
         assert paths.previews_dir.is_dir()
         assert paths.incoming_dir.is_dir()
+
+
+def test_outgoing_dir_is_hidden_inside_library(config):
+    assert Paths(config).outgoing_dir == config.library_dir / ".hoopshelf" / "outgoing"

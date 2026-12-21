@@ -115,6 +115,7 @@
 	"error.file_not_found": "We could not find this file.",
 	"error.file_not_movable": "Only embroidery files and other files can move to another design.",
 	"error.folder_exists": "A folder with this name is already in your library. Choose another title.",
+	"error.format_not_in_pattern": "We could not find this format in the pattern.",
 	"error.image_not_found": "We could not find this image.",
 	"error.internal_error": "Something went wrong on our side. Please try again.",
 	"error.invalid_cover": "This image does not belong to the pattern.",

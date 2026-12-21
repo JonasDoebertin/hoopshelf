@@ -115,6 +115,7 @@
 	"error.file_not_found": "Wir konnten diese Datei nicht finden.",
 	"error.file_not_movable": "Nur Stickdateien und andere Dateien können zu einem anderen Design wechseln.",
 	"error.folder_exists": "In deiner Bibliothek gibt es schon einen Ordner mit diesem Namen. Wähl einen anderen Titel.",
+	"error.format_not_in_pattern": "Dieses Format gibt es in diesem Muster nicht.",
 	"error.image_not_found": "Wir konnten dieses Bild nicht finden.",
 	"error.internal_error": "Bei uns ist etwas schiefgelaufen. Versuch es bitte noch einmal.",
 	"error.invalid_cover": "Dieses Bild gehört nicht zu diesem Muster.",
