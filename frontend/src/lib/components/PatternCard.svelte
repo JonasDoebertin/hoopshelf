@@ -19,7 +19,11 @@
 	const otherFormats = $derived(
 		pattern.formats.filter((format) => format !== pattern.preferred_format).join(', ')
 	);
-	const href = $derived(resolve('/patterns/[id]/review', { id: String(pattern.id) }));
+	const href = $derived(
+		pattern.status === 'to_review'
+			? resolve('/patterns/[id]/review', { id: String(pattern.id) })
+			: resolve('/patterns/[id]', { id: String(pattern.id) })
+	);
 </script>
 
 <a class="pattern-card" {href}>

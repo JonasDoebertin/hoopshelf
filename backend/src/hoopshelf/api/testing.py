@@ -4,14 +4,18 @@ import shutil
 import sqlite3
 from pathlib import Path
 from typing import Annotated
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, Field
 
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import list_active_jobs
+from hoopshelf.db.patterns import insert_pattern
 from hoopshelf.paths import INTERNAL_DIR_NAME, Paths
+from hoopshelf.search.index import reindex_pattern
 
 router = APIRouter(prefix="/api/testing")
 
@@ -40,6 +44,34 @@ def reset_library(
         _empty_directory(paths.previews_dir)
         _empty_directory(paths.incoming_dir)
         _empty_directory(paths.library_dir, keep=INTERNAL_DIR_NAME)
+    return Response(status_code=204)
+
+
+class BarePatterns(BaseModel):
+    count: int = Field(ge=1, le=500)
+
+
+@router.post("/bare-patterns", status_code=204, include_in_schema=False)
+def add_bare_patterns(
+    body: BarePatterns, conn: Annotated[sqlite3.Connection, Depends(get_db)]
+) -> Response:
+    """Adds saved patterns without files, titled `Pattern 001` and up, for long library lists."""
+    with transaction(conn):
+        for number in range(1, body.count + 1):
+            title = f"Pattern {number:03d}"
+            pattern_id = insert_pattern(
+                conn,
+                title=title,
+                folder_name=f"{title} {uuid4().hex}",
+                zip_name=f"{title}.zip",
+                zip_size_bytes=0,
+                zip_sha256=uuid4().hex,
+                title_suggestion=title,
+                title_suggestion_source="zip_name",
+                title_suggestion_detail=f"{title}.zip",
+            )
+            conn.execute("UPDATE patterns SET status = 'saved' WHERE id = ?", (pattern_id,))
+            reindex_pattern(conn, pattern_id)
     return Response(status_code=204)
 
 

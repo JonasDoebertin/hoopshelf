@@ -1,8 +1,9 @@
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 
 from hoopshelf.naturalsort import natural_sort_key
+from hoopshelf.search.query import SearchQuery, search_filter
 
 
 def path_order_key(stored_path: str) -> tuple:
@@ -304,3 +305,55 @@ def choose_default_cover(conn: sqlite3.Connection, pattern_id: int) -> int | Non
         ),
         None,
     )
+
+
+_PATTERN_ORDERS = {
+    "newest": "patterns.created_at DESC, patterns.id DESC",
+    "oldest": "patterns.created_at ASC, patterns.id ASC",
+    "title_asc": "hoopshelf_fold(patterns.title) ASC, patterns.title ASC, patterns.id ASC",
+    "title_desc": "hoopshelf_fold(patterns.title) DESC, patterns.title DESC, patterns.id DESC",
+}
+
+
+def list_pattern_ids(
+    conn: sqlite3.Connection,
+    *,
+    sort: str,
+    limit: int,
+    offset: int,
+    status: str | None = None,
+    category_id: int | None = None,
+    tag_ids: Sequence[int] = (),
+    search: SearchQuery | None = None,
+) -> tuple[list[int], int]:
+    """The ids of one page of patterns in the chosen order, and the number of all matching patterns.
+
+    The matching ids are read once and the page is cut from them, so a search scans the index once.
+    """
+    conditions: list[str] = []
+    parameters: list[object] = []
+    if status is not None:
+        conditions.append("patterns.status = ?")
+        parameters.append(status)
+    if category_id is not None:
+        conditions.append("patterns.category_id = ?")
+        parameters.append(category_id)
+    for tag_id in tag_ids:
+        conditions.append(
+            "EXISTS (SELECT 1 FROM pattern_tags"
+            " WHERE pattern_tags.pattern_id = patterns.id AND pattern_tags.tag_id = ?)"
+        )
+        parameters.append(tag_id)
+    if search is not None:
+        fragment, search_parameters = search_filter(search)
+        conditions.append(f"patterns.id IN (SELECT rowid FROM pattern_search WHERE {fragment})")
+        parameters.extend(search_parameters)
+    where = " AND ".join(conditions) or "1"
+    matching_ids = [
+        row["id"]
+        for row in conn.execute(
+            f"SELECT patterns.id FROM patterns WHERE {where} ORDER BY {_PATTERN_ORDERS[sort]}",
+            parameters,
+        )
+    ]
+    return matching_ids[offset : offset + limit], len(matching_ids)

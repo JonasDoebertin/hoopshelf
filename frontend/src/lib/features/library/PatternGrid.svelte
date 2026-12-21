@@ -5,14 +5,19 @@
 
 	type Props = {
 		patterns: PatternSummary[] | null;
+		/** The patterns shown are about to be replaced. */
+		busy?: boolean;
+		/** The next page is on its way. */
+		loadingMore?: boolean;
 	};
 
-	let { patterns }: Props = $props();
+	let { patterns, busy = false, loadingMore = false }: Props = $props();
 
 	const SKELETON_COUNT = 8;
+	const MORE_SKELETON_COUNT = 4;
 </script>
 
-<ul class="pattern-grid" aria-busy={patterns === null} data-testid="pattern-grid">
+<ul class="pattern-grid" aria-busy={patterns === null || busy} data-testid="pattern-grid">
 	{#if patterns === null}
 		{#each { length: SKELETON_COUNT }, index (index)}
 			<li><SkeletonCard /></li>
@@ -21,6 +26,11 @@
 		{#each patterns as pattern (pattern.id)}
 			<li><PatternCard {pattern} /></li>
 		{/each}
+		{#if loadingMore}
+			{#each { length: MORE_SKELETON_COUNT }, index (index)}
+				<li><SkeletonCard /></li>
+			{/each}
+		{/if}
 	{/if}
 </ul>
 

@@ -1,5 +1,13 @@
-from hoopshelf.db.connection import transaction
-from hoopshelf.search.index import reindex_pattern, remove_from_index
+from contextlib import closing
+
+from hoopshelf.db.connection import connect, transaction
+from hoopshelf.main import prepare_storage
+from hoopshelf.search.index import (
+    SEARCH_INDEX_VERSION,
+    rebuild_outdated_search_index,
+    reindex_pattern,
+    remove_from_index,
+)
 from tests.builders.rows import add_design, add_file, add_pattern
 
 
@@ -81,3 +89,66 @@ def test_removed_pattern_has_no_row(conn):
         remove_from_index(conn, removed)
 
     assert [row["rowid"] for row in index_rows(conn)] == [kept]
+
+
+def test_compatibility_forms_and_soft_hyphens_are_normalized(conn):
+    with transaction(conn):
+        pattern_id = add_pattern(conn, title="ﬁsh")
+        conn.execute(
+            "UPDATE patterns SET notes = ? WHERE id = ?", ("ﬁnish die Stick\u00addatei", pattern_id)
+        )
+        add_design(conn, pattern_id, "ＨＢ ﬂower")
+        reindex_pattern(conn, pattern_id)
+
+    (row,) = index_rows(conn)
+    assert (row["title"], row["notes"], row["design_names"]) == (
+        "fish",
+        "finish die Stickdatei",
+        "HB flower",
+    )
+
+
+def index_version(conn):
+    row = conn.execute("SELECT value FROM settings WHERE key = 'search_index_version'").fetchone()
+    return None if row is None else int(row["value"])
+
+
+def add_stale_index_row(conn, notes):
+    with transaction(conn):
+        pattern_id = add_pattern(conn, title="Fox")
+        conn.execute("UPDATE patterns SET notes = ? WHERE id = ?", (notes, pattern_id))
+        conn.execute(
+            "INSERT INTO pattern_search (rowid, title, notes) VALUES (?, 'Fox', ?)",
+            (pattern_id, notes),
+        )
+    return pattern_id
+
+
+def test_an_index_built_before_normalization_is_rebuilt_once(conn):
+    add_stale_index_row(conn, "ﬁnish")
+
+    with transaction(conn):
+        assert rebuild_outdated_search_index(conn) is True
+
+    assert [row["notes"] for row in index_rows(conn)] == ["finish"]
+    assert index_version(conn) == SEARCH_INDEX_VERSION
+    with transaction(conn):
+        assert rebuild_outdated_search_index(conn) is False
+
+
+def test_an_up_to_date_index_is_left_alone(conn):
+    with transaction(conn):
+        rebuild_outdated_search_index(conn)
+    add_stale_index_row(conn, "ﬁnish")
+
+    with transaction(conn):
+        assert rebuild_outdated_search_index(conn) is False
+
+    assert [row["notes"] for row in index_rows(conn)] == ["ﬁnish"]
+
+
+def test_startup_brings_the_index_up_to_date(paths):
+    prepare_storage(paths)
+
+    with closing(connect(paths.db_file)) as conn:
+        assert index_version(conn) == SEARCH_INDEX_VERSION

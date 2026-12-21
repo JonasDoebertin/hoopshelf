@@ -1385,7 +1385,11 @@ export interface operations {
     list_patterns: {
         parameters: {
             query?: {
+                q?: string | null;
                 status?: ("to_review" | "saved") | null;
+                category_id?: number | null;
+                tag?: string[] | null;
+                sort?: "newest" | "oldest" | "title_asc" | "title_desc";
                 limit?: number;
                 offset?: number;
             };

@@ -9,10 +9,13 @@
 	import PhoneHeader from '#lib/components/PhoneHeader.svelte';
 	import PhoneTabBar from '#lib/components/PhoneTabBar.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
+	import LibrarySearchField from '#lib/features/library/LibrarySearchField.svelte';
+	import { librarySearch } from '#lib/features/library/search.svelte.js';
 	import ToastRegion from '#lib/features/ToastRegion.svelte';
 	import { announceFinishedUploads } from '#lib/features/upload/ready-toast.svelte.js';
 	import UploadCorner from '#lib/features/upload/UploadCorner.svelte';
 	import WindowDropTarget from '#lib/features/upload/WindowDropTarget.svelte';
+	import { t } from '#lib/i18n/index.svelte.js';
 	import { upload } from '#lib/stores/upload.svelte.js';
 	import type { LayoutProps } from './$types';
 
@@ -43,9 +46,13 @@
 </svelte:head>
 
 <div class="app" class:with-tab-bar={!withOwnPhoneHeader}>
-	<TopBar toReviewCount={data.summary?.to_review_count ?? 0} onupload={startUpload} />
+	<TopBar toReviewCount={data.summary?.to_review_count ?? 0} onupload={startUpload}>
+		{#snippet search()}
+			<LibrarySearchField placeholder={t('search.placeholder')} />
+		{/snippet}
+	</TopBar>
 	{#if !withOwnPhoneHeader}
-		<PhoneHeader />
+		<PhoneHeader onsearch={() => void librarySearch.requestFocus()} />
 	{/if}
 	<main>
 		{@render children()}

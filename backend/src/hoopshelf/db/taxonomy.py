@@ -2,6 +2,7 @@ import sqlite3
 import unicodedata
 from collections.abc import Sequence
 
+from hoopshelf.search.folding import fold_text
 from hoopshelf.search.index import reindex_pattern
 
 DEFAULT_TAG_SUGGESTION_LIMIT = 20
@@ -21,9 +22,7 @@ def normalize_name(name: str) -> str:
 
 
 def _sort_key(name: str) -> tuple[str, str]:
-    decomposed = unicodedata.normalize("NFKD", name)
-    without_marks = "".join(c for c in decomposed if not unicodedata.combining(c))
-    return without_marks.casefold(), name.casefold()
+    return fold_text(name), name.casefold()
 
 
 def _same_name(left: str, right: str) -> bool:
@@ -101,10 +100,19 @@ def set_pattern_tags(conn: sqlite3.Connection, pattern_id: int, names: Sequence[
     reindex_pattern(conn, pattern_id)
 
 
-def _get_or_create_tag(conn: sqlite3.Connection, name: str) -> int:
+def find_tag_id(conn: sqlite3.Connection, name: str) -> int | None:
+    """The tag with this name, by the same rule that keeps tag names unique."""
+    name = normalize_name(name)
     for row in conn.execute("SELECT id, name FROM tags"):
         if _same_name(row["name"], name):
             return row["id"]
+    return None
+
+
+def _get_or_create_tag(conn: sqlite3.Connection, name: str) -> int:
+    existing_id = find_tag_id(conn, name)
+    if existing_id is not None:
+        return existing_id
     return conn.execute("INSERT INTO tags (name) VALUES (?)", (name,)).lastrowid
 
 

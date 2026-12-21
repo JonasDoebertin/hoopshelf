@@ -1,9 +1,15 @@
+import json
 import sqlite3
 from pathlib import PurePosixPath
 
 from hoopshelf.db.patterns import list_designs, list_files
+from hoopshelf.search.folding import normalize_text
 
 _DOCUMENT_TEXT_COLUMNS = {".pdf": "pdf_text", ".docx": "docx_text"}
+
+SEARCH_INDEX_VERSION = 2
+"""Raised whenever the text written into the index changes; 2 normalizes compatibility forms."""
+_INDEX_VERSION_KEY = "search_index_version"
 
 
 def reindex_pattern(conn: sqlite3.Connection, pattern_id: int) -> None:
@@ -21,15 +27,38 @@ def reindex_pattern(conn: sqlite3.Connection, pattern_id: int) -> None:
         " design_comments, pdf_text, docx_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             pattern_id,
-            pattern["title"],
-            pattern["category"] or "",
-            _lines(_tag_names(conn, pattern_id)),
-            _lines(design["name"] for design in designs),
-            pattern["notes"],
-            _lines(design["comment"] for design in designs),
-            *_document_texts(conn, pattern_id),
+            *map(
+                normalize_text,
+                (
+                    pattern["title"],
+                    pattern["category"] or "",
+                    _lines(_tag_names(conn, pattern_id)),
+                    _lines(design["name"] for design in designs),
+                    pattern["notes"],
+                    _lines(design["comment"] for design in designs),
+                    *_document_texts(conn, pattern_id),
+                ),
+            ),
         ),
     )
+
+
+def rebuild_outdated_search_index(conn: sqlite3.Connection) -> bool:
+    """Rebuild every index row once when they were written by an older index version."""
+    stored = conn.execute(
+        "SELECT value FROM settings WHERE key = ?", (_INDEX_VERSION_KEY,)
+    ).fetchone()
+    if stored is not None and json.loads(stored["value"]) >= SEARCH_INDEX_VERSION:
+        return False
+    conn.execute("DELETE FROM pattern_search")
+    for row in conn.execute("SELECT id FROM patterns").fetchall():
+        reindex_pattern(conn, row["id"])
+    conn.execute(
+        "INSERT INTO settings (key, value) VALUES (?, ?)"
+        " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        (_INDEX_VERSION_KEY, json.dumps(SEARCH_INDEX_VERSION)),
+    )
+    return True
 
 
 def remove_from_index(conn: sqlite3.Connection, pattern_id: int) -> None:

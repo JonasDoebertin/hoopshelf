@@ -2090,8 +2090,8 @@ def build_search_query(text: str) -> SearchQuery | None: ...
 def find_matches(conn, query: SearchQuery, pattern_ids: Sequence[int]) -> dict[int, SearchMatch | None]: ...
 ```
 
-- `build_search_query` splits at whitespace, removes every character that is not a letter or digit from each word and drops empty words. Words of three or more characters become `"word"` terms joined with ` AND ` in `match_expression`; shorter words go to `short_terms` and are matched with `LIKE '%word%'`. No usable word gives `None`, which callers treat as "no search".
-- `find_matches` decides what the result row says. A pattern whose title contains every term gets `None`. Otherwise the first column, in the order `design_names`, `tags`, `category`, `notes`, `design_comments`, `pdf_text`, `docx_text`, that contains any term supplies the match: for the name columns the full line with the hit, for the text columns about 80 characters around the first hit, cut at word boundaries, with `…` at cut ends. Hits are located in Python with the same folding as the index (NFKD, combining marks removed, casefolded).
+- `build_search_query` splits the text into words at every character that is not a letter or digit, so `HB_eiche_100` gives `HB`, `eiche` and `100` and `oak-leaf` gives `oak` and `leaf`. Before that the text is normalized to NFKC and soft hyphens are removed, the same way `reindex_pattern` normalizes what it writes into the index; a stored `search_index_version` below the current one rebuilds every index row once at startup. Words of three or more characters become `"word"` terms joined with ` AND ` in `match_expression`; shorter words go to `short_terms` and are matched with `LIKE '%word%'`. No usable word gives `None`, which callers treat as "no search".
+- `find_matches` decides what the result row says. A pattern whose title contains every term gets `None`. Otherwise the first column, in the order `design_names`, `tags`, `category`, `notes`, `design_comments`, `pdf_text`, `docx_text`, that contains any term supplies the match: for the name columns the full line holding the most terms, for the text columns at most 80 characters that start at most 20 characters before the first hit, cut at the nearest word boundary inside those limits and otherwise inside the word, with `…` at cut ends. Hits are located in Python with the same folding as the index (NFKD, combining marks removed, casefolded), folding a document chunk by chunk only up to the hit.
 
 - [ ] **Step 1: Write failing tests.**
 
@@ -2102,6 +2102,9 @@ def find_matches(conn, query: SearchQuery, pattern_ids: Sequence[int]) -> dict[i
     ('"oak" OR x*', SearchQuery('"oak"', ("OR", "x"))),
     ("10x10", SearchQuery('"10x10"', ())),
     ("ab", SearchQuery(None, ("ab",))),
+    ("HB_eiche_100", SearchQuery('"eiche" AND "100"', ("HB",))),
+    ("oak-leaf", SearchQuery('"oak" AND "leaf"', ())),
+    ("T-Shirt", SearchQuery('"Shirt"', ("T",))),
     ('"*', None),
     ("", None),
 ])

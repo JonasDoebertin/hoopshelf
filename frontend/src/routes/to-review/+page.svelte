@@ -1,12 +1,14 @@
 <script lang="ts">
-	import { t } from '#lib/i18n/index.svelte.js';
+	import LibraryView from '#lib/features/library/LibraryView.svelte';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 </script>
 
-<h1 class="type-h1 page-title">{t('nav.toReview')}</h1>
-
-<style>
-	.page-title {
-		margin: 0;
-		padding: 32px 24px;
-	}
-</style>
+<LibraryView
+	firstPage={data.firstPage}
+	listParams={data.listParams}
+	cancelFirstPage={data.cancelFirstPage}
+	summary={data.summary}
+	fixedStatus="to_review"
+/>

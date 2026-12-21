@@ -1,19 +1,27 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import type { HTMLButtonAttributes } from 'svelte/elements';
 	import type { LucideIcon } from '@lucide/svelte';
 
-	type Props = {
+	type Props = Omit<HTMLButtonAttributes, 'children' | 'type'> & {
 		children: Snippet;
 		active: boolean;
 		icon?: LucideIcon;
 		iconTone?: 'default' | 'warning';
-		onclick: () => void;
 	};
 
-	let { children, active, icon: Icon, iconTone = 'default', onclick }: Props = $props();
+	let { children, active, icon: Icon, iconTone = 'default', ...rest }: Props = $props();
+
+	const opensMenu = $derived(rest['aria-haspopup'] !== undefined);
 </script>
 
-<button type="button" class="filter-chip" class:active aria-pressed={active} {onclick}>
+<button
+	{...rest}
+	type="button"
+	class="filter-chip"
+	class:active
+	aria-pressed={opensMenu ? undefined : active}
+>
 	{#if Icon}
 		<Icon class="icon {iconTone}" size={15} aria-hidden="true" />
 	{/if}

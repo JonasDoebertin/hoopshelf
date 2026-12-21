@@ -6,6 +6,7 @@
 	import { tick, type Snippet } from 'svelte';
 	import { createAttachmentKey } from 'svelte/attachments';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
+	import Check from '@lucide/svelte/icons/check';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { ActionMenuItem } from './action-menu.js';
@@ -16,8 +17,15 @@
 		label?: string;
 		triggerVariant?: 'outlined' | 'plain';
 		align?: 'start' | 'end';
+		/** A menu that picks values marks the picked ones: one of them, or any number. */
+		selection?: 'single' | 'multiple';
 		/** Draws its own trigger: spread `props` on a button. */
 		trigger?: Snippet<[{ props: HTMLButtonAttributes; open: boolean }]>;
+		/** Drawn above the items, for example a field that narrows them down. It takes the focus. */
+		header?: Snippet;
+		/** Drawn below the items. */
+		footer?: Snippet;
+		onclose?: () => void;
 	};
 
 	let {
@@ -25,26 +33,37 @@
 		label,
 		triggerVariant = 'plain',
 		align = 'end',
-		trigger: customTrigger
+		selection,
+		trigger: customTrigger,
+		header,
+		footer,
+		onclose
 	}: Props = $props();
 
 	const id = $props.id();
 	let open = $state(false);
 	let root = $state<HTMLElement>();
 	let trigger = $state<HTMLButtonElement>();
+	let headerElement = $state<HTMLElement>();
 	let itemElements = $state<HTMLElement[]>([]);
 
 	const accessibleLabel = $derived(label ?? t('actionMenu.label'));
+	const itemRole = $derived(
+		{ single: 'menuitemradio', multiple: 'menuitemcheckbox', none: 'menuitem' }[selection ?? 'none']
+	);
 
 	async function openAt(index: number) {
 		open = true;
 		await tick();
-		focusItem(index);
+		const headerField = headerElement?.querySelector<HTMLElement>('input, button');
+		if (headerField) headerField.focus();
+		else focusItem(index);
 	}
 
 	function close({ restoreFocus }: { restoreFocus: boolean }) {
 		open = false;
 		if (restoreFocus) trigger?.focus();
+		onclose?.();
 	}
 
 	function focusItem(index: number) {
@@ -56,9 +75,20 @@
 		return itemElements.findIndex((element) => element === document.activeElement);
 	}
 
+	/** A menu that picks any number of values stays open, so she can pick several. */
 	function select(item: ActionMenuItem) {
-		close({ restoreFocus: true });
+		if (selection !== 'multiple') close({ restoreFocus: true });
 		item.onselect?.();
+	}
+
+	function onHeaderKeydown(event: KeyboardEvent) {
+		if (event.key === 'ArrowDown') {
+			event.preventDefault();
+			focusItem(0);
+		} else if (event.key === 'Escape') {
+			event.preventDefault();
+			close({ restoreFocus: true });
+		}
 	}
 
 	function onTriggerClick() {
@@ -124,50 +154,69 @@
 		/>
 	{/if}
 	{#if open}
-		<div
-			class="menu {align}"
-			id="{id}-menu"
-			role="menu"
-			tabindex="-1"
-			aria-label={accessibleLabel}
-			onkeydown={onMenuKeydown}
-		>
-			{#each items as item, index (index)}
-				{#snippet content()}
-					{#if item.icon}
-						<item.icon class="icon" size={18} aria-hidden="true" />
+		<div class="popover {align}">
+			{#if header}
+				<div
+					class="header"
+					bind:this={headerElement}
+					onkeydown={onHeaderKeydown}
+					role="presentation"
+				>
+					{@render header()}
+				</div>
+			{/if}
+			<div
+				class="menu"
+				id="{id}-menu"
+				role="menu"
+				tabindex="-1"
+				aria-label={accessibleLabel}
+				onkeydown={onMenuKeydown}
+			>
+				{#each items as item, index (index)}
+					{#snippet content()}
+						{#if item.icon}
+							<item.icon class="icon" size={18} aria-hidden="true" />
+						{/if}
+						<span class="label">{item.label}</span>
+						{#if item.checked}
+							<Check class="check" size={18} aria-hidden="true" />
+						{/if}
+					{/snippet}
+					{#if item.href}
+						<!-- eslint-disable svelte/no-navigation-without-resolve -- download links point at the API, not at a route -->
+						<a
+							bind:this={itemElements[index]}
+							class="item"
+							class:danger={item.tone === 'danger'}
+							role="menuitem"
+							tabindex="-1"
+							href={item.href}
+							download
+							onclick={() => select(item)}
+						>
+							{@render content()}
+						</a>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
+					{:else}
+						<button
+							bind:this={itemElements[index]}
+							type="button"
+							class="item"
+							class:danger={item.tone === 'danger'}
+							role={itemRole}
+							aria-checked={selection ? (item.checked ?? false) : undefined}
+							tabindex="-1"
+							onclick={() => select(item)}
+						>
+							{@render content()}
+						</button>
 					{/if}
-					{item.label}
-				{/snippet}
-				{#if item.href}
-					<!-- eslint-disable svelte/no-navigation-without-resolve -- download links point at the API, not at a route -->
-					<a
-						bind:this={itemElements[index]}
-						class="item"
-						class:danger={item.tone === 'danger'}
-						role="menuitem"
-						tabindex="-1"
-						href={item.href}
-						download
-						onclick={() => select(item)}
-					>
-						{@render content()}
-					</a>
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
-				{:else}
-					<button
-						bind:this={itemElements[index]}
-						type="button"
-						class="item"
-						class:danger={item.tone === 'danger'}
-						role="menuitem"
-						tabindex="-1"
-						onclick={() => select(item)}
-					>
-						{@render content()}
-					</button>
-				{/if}
-			{/each}
+				{/each}
+			</div>
+			{#if footer}
+				<div class="footer">{@render footer()}</div>
+			{/if}
 		</div>
 	{/if}
 </div>
@@ -178,30 +227,49 @@
 		display: inline-flex;
 	}
 
-	.menu {
+	.popover {
 		position: absolute;
 		top: calc(100% + 4px);
 		z-index: 20;
 		display: flex;
 		flex-direction: column;
 		width: 240px;
-		padding: 6px;
+		max-height: min(420px, 60dvh);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface);
 		box-shadow: var(--shadow-lg);
 	}
 
-	.menu.end {
+	.popover.end {
 		right: 0;
 	}
 
-	.menu.start {
+	.popover.start {
 		left: 0;
+	}
+
+	.header {
+		padding: 8px 8px 2px;
+	}
+
+	.menu {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		padding: 6px;
+		overflow-y: auto;
+	}
+
+	.footer {
+		padding: 0 16px 12px;
+		color: var(--text-muted);
+		font: 400 13px/1.4 var(--font-body);
 	}
 
 	.item {
 		display: flex;
+		flex-shrink: 0;
 		align-items: center;
 		gap: 10px;
 		height: 44px;
@@ -219,6 +287,18 @@
 	.item :global(.icon) {
 		flex-shrink: 0;
 		color: var(--text-muted);
+	}
+
+	.label {
+		flex: 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.item :global(.check) {
+		flex-shrink: 0;
+		color: var(--accent);
 	}
 
 	.item:hover,
