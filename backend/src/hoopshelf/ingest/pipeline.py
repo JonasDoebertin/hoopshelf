@@ -302,9 +302,11 @@ class _IngestRun:
             self._paths.image_derivative(pattern_id, image_id, "thumb"),
             self._paths.image_derivative(pattern_id, image_id, "full"),
         )
-        if not written:
-            with self._writing() as conn:
+        with self._writing() as conn:
+            if not written:
                 delete_image(conn, image_id)
+            elif get_pattern(conn, pattern_id)["cover_image_id"] is None:
+                set_cover(conn, pattern_id, choose_default_cover(conn, pattern_id))
 
     def _result(self, pattern_id: int, matches: list[MatchingFile]) -> dict:
         return {

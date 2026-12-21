@@ -340,6 +340,30 @@ def test_restart_after_the_pattern_exists(paths, conn, tmp_path, monkeypatch, mo
     assert list(paths.incoming_dir.iterdir()) == []
 
 
+def test_pattern_has_a_cover_as_soon_as_its_first_image_is_drawn(
+    paths, conn, tmp_path, monkeypatch
+):
+    job = stage_upload(paths, conn, autumn_leaves_zip(tmp_path / "Herbstblaetter_2026.zip"))
+    write = pipeline.write_derivatives
+    written = []
+
+    def fail_on_third_image(source, thumb, full):
+        if len(written) == 2:
+            raise RuntimeError("decoder crashed")
+        written.append(thumb)
+        return write(source, thumb, full)
+
+    monkeypatch.setattr(pipeline, "write_derivatives", fail_on_third_image)
+    run_worker(paths)
+
+    job = get_job(conn, job.id)
+    assert job.state == "failed"
+    pattern = get_pattern(conn, job.pattern_id)
+    first_image = list_images(conn, job.pattern_id)[0]
+    assert pattern["cover_image_id"] == first_image["id"]
+    assert paths.image_derivative(job.pattern_id, first_image["id"], "thumb") == written[0]
+
+
 def test_restart_while_drawing_previews_draws_them_again(paths, conn, tmp_path, monkeypatch):
     job = stage_upload(paths, conn, autumn_leaves_zip(tmp_path / "Herbstblaetter_2026.zip"))
     write = pipeline.write_derivatives
