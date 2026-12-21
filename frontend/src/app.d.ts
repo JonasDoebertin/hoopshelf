@@ -5,6 +5,8 @@ declare global {
 			searchStartedFrom?: string;
 			/** On a pattern page entry: the entry before it is a library view. */
 			libraryBehind?: boolean;
+			/** On a pattern's edit page entry: the entry before it is that pattern's page. */
+			patternBehind?: boolean;
 		}
 	}
 }

@@ -190,7 +190,8 @@ describe('PhoneDetailView', () => {
 		await prompt.getByRole('button', { name: 'Confirm' }).click();
 
 		expect(deletePattern).toHaveBeenCalledExactlyOnceWith(1);
-		await expect.poll(() => navigation.goto.mock.calls).toEqual([['/']]);
-		expect(navigation.invalidate.mock.calls).toEqual([['app:summary'], ['app:patterns']]);
+		await expect
+			.poll(() => navigation.goto.mock.calls)
+			.toEqual([['/', { replace: true, invalidate: ['app:summary', 'app:patterns'] }]]);
 	});
 });

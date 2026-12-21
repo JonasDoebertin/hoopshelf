@@ -45,6 +45,8 @@ const herbstBasics = {
 } as unknown as components['schemas']['DuplicateMatch'];
 
 const goto = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const invalidate = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const appPage: { state: App.PageState } = vi.hoisted(() => ({ state: {} }));
 const updatePattern = vi.hoisted(() =>
 	vi.fn((_: number, body: PatternUpdate) => Promise.resolve(body))
 );
@@ -52,10 +54,12 @@ const patternDetail = vi.hoisted(() => ({ current: null as PatternDetail | null 
 
 vi.mock('$app/navigation', () => ({
 	goto,
-	invalidate: vi.fn(() => Promise.resolve()),
+	invalidate,
 	beforeNavigate: vi.fn(),
 	afterNavigate: vi.fn()
 }));
+
+vi.mock('$app/state', () => ({ page: appPage }));
 
 vi.mock('#lib/api/editing.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/api/editing.js')>()),
@@ -76,6 +80,7 @@ function pageData(pattern: PatternDetail) {
 describe('edit page', () => {
 	beforeEach(async () => {
 		vi.clearAllMocks();
+		appPage.state = {};
 		updatePattern.mockImplementation((_: number, body: PatternUpdate) => Promise.resolve(body));
 		setLocale('en');
 		await page.viewport(1280, 900);
@@ -110,8 +115,23 @@ describe('edit page', () => {
 		await page.getByRole('textbox', { name: 'Title' }).fill('Autumn Leaves');
 		await page.getByRole('button', { name: 'Done' }).click();
 
-		await expect.poll(() => goto.mock.calls).toEqual([['/patterns/1', { invalidateAll: true }]]);
+		await expect
+			.poll(() => goto.mock.calls)
+			.toEqual([['/patterns/1', { replace: true, invalidate: ['app:summary'] }]]);
 		expect(updatePattern.mock.calls).toEqual([[1, { title: 'Autumn Leaves' }]]);
+	});
+
+	it('goes back to the pattern page when it is the page behind', async () => {
+		appPage.state = { patternBehind: true };
+		const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+		await render(Page, pageData(autumnLeaves));
+
+		await page.getByRole('button', { name: 'Done' }).click();
+
+		await expect.poll(() => back.mock.calls.length).toBe(1);
+		expect(invalidate.mock.calls).toEqual([['app:summary', true]]);
+		expect(goto).not.toHaveBeenCalled();
+		back.mockRestore();
 	});
 
 	it('stays when the last change could not be stored', async () => {
@@ -137,6 +157,19 @@ describe('edit page', () => {
 		await expect
 			.element(page.getByRole('link', { name: 'Back' }))
 			.toHaveAttribute('href', '/patterns/1');
+	});
+
+	it('leaves by the phone back link the way "Done" does', async () => {
+		await page.viewport(390, 844);
+		await render(Page, pageData(autumnLeaves));
+
+		await page.getByRole('textbox', { name: 'Title' }).fill('Autumn Leaves');
+		await page.getByRole('link', { name: 'Back' }).click();
+
+		await expect
+			.poll(() => goto.mock.calls)
+			.toEqual([['/patterns/1', { replace: true, invalidate: ['app:summary'] }]]);
+		expect(updatePattern.mock.calls).toEqual([[1, { title: 'Autumn Leaves' }]]);
 	});
 
 	it('sends a pattern still to review to its review', async () => {

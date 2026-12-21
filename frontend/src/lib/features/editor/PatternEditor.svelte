@@ -4,6 +4,8 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { LIBRARY_SUMMARY_DEPENDENCY } from '#lib/api/dependencies.js';
 	import type { CategoryRef } from '#lib/api/editing.js';
 	import type { components } from '#lib/api/schema.js';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
@@ -17,6 +19,7 @@
 	import ActionSheet from '#lib/features/ActionSheet.svelte';
 	import ConfirmPrompt from '#lib/features/ConfirmPrompt.svelte';
 	import DeletePatternPrompt from '#lib/features/DeletePatternPrompt.svelte';
+	import { isPlainClick, leavePage } from '#lib/features/detail/page-behind.svelte.js';
 	import { formatBytes } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
@@ -126,9 +129,7 @@
 	async function saveToLibrary() {
 		busy = 'save';
 		try {
-			if (await editor.save()) {
-				await goto(patternHref);
-			}
+			if (await editor.save()) await leavePage(patternHref);
 		} finally {
 			busy = null;
 		}
@@ -147,10 +148,20 @@
 	async function finishEditing() {
 		busy = 'done';
 		try {
-			if (await editor.flush()) await goto(patternHref, { invalidateAll: true });
+			if (!(await editor.flush())) return;
+			await leavePage(patternHref, {
+				pageBehind: page.state.patternBehind,
+				refresh: [LIBRARY_SUMMARY_DEPENDENCY]
+			});
 		} finally {
 			busy = null;
 		}
+	}
+
+	function backToPattern(event: MouseEvent) {
+		if (!isPlainClick(event)) return;
+		event.preventDefault();
+		void finishEditing();
 	}
 
 	async function discard(): Promise<boolean> {
@@ -180,6 +191,7 @@
 	title={heading}
 	subtitle={editing ? pattern.zip_name : t('editor.phoneSubtitle', { zip: pattern.zip_name })}
 	backHref={editing ? patternHref : resolve('/')}
+	onback={editing ? backToPattern : undefined}
 	actions={editing ? undefined : reviewMenu}
 />
 
