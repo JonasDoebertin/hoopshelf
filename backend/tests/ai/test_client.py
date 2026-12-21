@@ -297,3 +297,14 @@ def test_transport_failures_map_to_a_code(error, code):
     assert raised.value.code == code
     result = client.test_connection(make_config(), transport=Recorder(error).transport)
     assert result == ConnectionTest(False, None, code)
+
+
+@pytest.mark.parametrize("endpoint", ["http://a..b/", f"http://{'a' * 70}.example/"])
+def test_host_with_an_invalid_label_is_unreachable_before_any_connection(endpoint):
+    config = make_config(endpoint_url=endpoint)
+    transport = httpx2.HTTPTransport()
+    with pytest.raises(AiError) as raised:
+        client.request_suggestions(config, make_request(), transport=transport)
+    assert raised.value.code == "unreachable"
+    result = client.test_connection(config, transport=transport)
+    assert result == ConnectionTest(False, None, "unreachable")

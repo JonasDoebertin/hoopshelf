@@ -107,7 +107,7 @@ def _post(config: AiConfig, messages: list[dict], transport: httpx2.BaseTranspor
         raise AiError("timeout") from None
     except httpx2.DecodingError:
         raise AiError("invalid_response") from None
-    except httpx2.RequestError, httpx2.InvalidURL:
+    except httpx2.RequestError, httpx2.InvalidURL, UnicodeError:
         raise AiError("unreachable") from None
     if response.status_code != 200:
         raise AiError("http_error", {"status": response.status_code})
