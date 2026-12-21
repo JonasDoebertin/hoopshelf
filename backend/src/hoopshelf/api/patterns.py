@@ -118,9 +118,19 @@ def delete_pattern(
             add_folder_tombstone(conn, folder_name)
     removed = _remove_from_disk(request.app.state.paths, folder_name, pattern_id)
     if removed and not active_jobs and is_plain_component(folder_name):
+        _forget_tombstone(conn, folder_name)
+    return Response(status_code=204)
+
+
+def _forget_tombstone(conn: sqlite3.Connection, folder_name: str) -> None:
+    """The pattern is gone either way; a tombstone left behind is cleared at the next start."""
+    try:
         with transaction(conn):
             remove_folder_tombstone(conn, folder_name)
-    return Response(status_code=204)
+    except sqlite3.Error:
+        logger.warning(
+            "The tombstone of folder %r stays until the next start", folder_name, exc_info=True
+        )
 
 
 def _existing_pattern(conn: sqlite3.Connection, pattern_id: int) -> sqlite3.Row:

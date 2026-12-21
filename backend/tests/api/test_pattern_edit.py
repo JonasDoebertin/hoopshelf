@@ -1,4 +1,5 @@
 import hashlib
+import sqlite3
 from uuid import uuid4
 
 import pytest
@@ -463,6 +464,25 @@ def test_startup_clears_the_folder_a_failed_removal_left_behind(
     assert paths.pattern_dir(folder_name).is_dir()
     prepare_storage(paths)
     assert not paths.pattern_dir(folder_name).exists()
+    assert tombstones(conn_for_client) == []
+
+
+def test_deleting_answers_no_content_when_the_tombstone_cannot_be_cleared(
+    client, conn_for_client, paths, fox, monkeypatch, caplog
+):
+    folder_name = row_of(conn_for_client, fox)["folder_name"]
+
+    def locked(*args):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr("hoopshelf.api.patterns.remove_folder_tombstone", locked)
+
+    assert client.delete(f"/api/patterns/{fox}").status_code == 204
+    assert client.get(f"/api/patterns/{fox}").status_code == 404
+    assert tombstones(conn_for_client) == [folder_name]
+    assert "tombstone" in caplog.text
+    monkeypatch.undo()
+    prepare_storage(paths)
     assert tombstones(conn_for_client) == []
 
 
