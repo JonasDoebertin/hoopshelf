@@ -32,7 +32,8 @@
 		if (!target) return;
 		navigation.cancel();
 		const delta = navigation.type === 'popstate' ? navigation.delta : null;
-		void flushed.then(() => {
+		void flushed.then((stored) => {
+			if (!stored) return;
 			resuming = true;
 			if (delta !== null) history.go(delta);
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- resumes a navigation SvelteKit already resolved

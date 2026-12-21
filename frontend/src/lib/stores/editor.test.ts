@@ -170,10 +170,11 @@ describe('editor store', () => {
 		const client = fakeClient({ updatePattern: vi.fn(() => Promise.reject(busy)) });
 		const editor = createEditor(autumnLeaves, client);
 
+		editor.focusField('title');
 		editor.setTitle('Autumn');
-		const flushed = await editor.flush();
+		const stored = await editor.blurField('title');
 
-		expect(flushed).toBe(false);
+		expect(stored).toBe(false);
 		expect(editor.title).toBe('Autumn');
 		expect(editor.pattern.title).toBe('Autumn Leaves Set');
 		expect(toasts.items).toEqual([
@@ -183,6 +184,36 @@ describe('editor store', () => {
 			})
 		]);
 		expect(editor.hasUnsavedChanges).toBe(true);
+	});
+
+	it('tells her she stays on the page when a flush fails', async () => {
+		const client = fakeClient({ updatePattern: vi.fn(() => Promise.reject(busy)) });
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.setTitle('Autumn');
+		const flushed = await editor.flush();
+
+		expect(flushed).toBe(false);
+		expect(editor.title).toBe('Autumn');
+		expect(toasts.items).toEqual([
+			expect.objectContaining({
+				text: 'Wait until this pattern has finished processing. Your change was not stored, so you stay on this page.',
+				tone: 'danger'
+			})
+		]);
+	});
+
+	it('shows a cleared category before the answer arrives', async () => {
+		const answer = deferred<PatternDetail>();
+		const client = fakeClient({ updatePattern: vi.fn(() => answer.promise) });
+		const editor = createEditor({ ...autumnLeaves, category: { id: 4, name: 'Seasons' } }, client);
+
+		editor.setCategory(null);
+
+		expect(editor.category).toBeNull();
+		answer.resolve({ ...autumnLeaves, category: null });
+		await editor.flush();
+		expect(editor.category).toBeNull();
 	});
 
 	it('replaces the designs with the answer of a move', async () => {

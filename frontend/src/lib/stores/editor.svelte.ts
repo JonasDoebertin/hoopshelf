@@ -82,6 +82,7 @@ export class Editor {
 	#queuedFields = new SvelteSet<Field>();
 	#queue: Promise<void> = Promise.resolve();
 	#failures = 0;
+	#flushing = 0;
 
 	constructor(detail: PatternDetail, client: EditorClient = defaultClient) {
 		this.pattern = detail;
@@ -185,12 +186,20 @@ export class Editor {
 		);
 	}
 
-	/** Sends every change that is still waiting and resolves once all requests are answered. */
-	flush(): Promise<boolean> {
-		return this.#trackFailures(async () => {
-			await Promise.all(this.#unsentFields().map((field) => this.#send(field)));
-			await this.#settled();
-		});
+	/**
+	 * Sends every change that is still waiting and resolves once all requests are answered. She
+	 * flushes to leave the page, so a failure tells her that she stays because it was not stored.
+	 */
+	async flush(): Promise<boolean> {
+		this.#flushing += 1;
+		try {
+			return await this.#trackFailures(async () => {
+				await Promise.all(this.#unsentFields().map((field) => this.#send(field)));
+				await this.#settled();
+			});
+		} finally {
+			this.#flushing -= 1;
+		}
 	}
 
 	async save(): Promise<boolean> {
@@ -221,11 +230,15 @@ export class Editor {
 	}
 
 	#value<K extends keyof FieldValues>(field: K): FieldValues[K] {
-		return (this.#drafts[field] ?? this.#storedValue(field)) as FieldValues[K];
+		return this.#current(field) as FieldValues[K];
 	}
 
 	#designValue(field: TextField): string {
-		return (this.#drafts[field] ?? this.#storedValue(field)) as string;
+		return this.#current(field) as string;
+	}
+
+	#current(field: Field): DraftValue {
+		return field in this.#drafts ? (this.#drafts[field] as DraftValue) : this.#storedValue(field);
 	}
 
 	#storedValue(field: Field): DraftValue {
@@ -357,7 +370,10 @@ export class Editor {
 
 	#report(error: unknown): void {
 		this.#failures += 1;
-		toasts.show(failureText(error), { tone: 'danger' });
+		const text = failureText(error);
+		toasts.show(this.#flushing > 0 ? t('editor.notStored', { error: text }) : text, {
+			tone: 'danger'
+		});
 	}
 
 	async #trackFailures(work: () => Promise<unknown>): Promise<boolean> {
