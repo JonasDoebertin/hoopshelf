@@ -14,6 +14,8 @@
 		hint?: string;
 		error?: string;
 		locked?: boolean;
+		/** Keeps the label for assistive technology only, where the context already names the field. */
+		labelHidden?: boolean;
 		element?: HTMLInputElement;
 		/** Offers a button that empties a search field. */
 		onclear?: () => void;
@@ -26,6 +28,7 @@
 		hint,
 		error,
 		locked = false,
+		labelHidden = false,
 		element = $bindable(),
 		onclear,
 		...rest
@@ -45,7 +48,9 @@
 </script>
 
 <div class="field">
-	<label class="label" class:visually-hidden={kind === 'search'} for="{id}-input">{label}</label>
+	<label class="label" class:visually-hidden={kind === 'search' || labelHidden} for="{id}-input">
+		{label}
+	</label>
 	<div class="box" class:search={kind === 'search'} class:locked class:invalid>
 		{#if kind === 'search'}
 			<Search class="leading" size={18} aria-hidden="true" />

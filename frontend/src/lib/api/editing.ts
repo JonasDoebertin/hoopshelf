@@ -21,7 +21,7 @@ export class ApiFailure extends Error {
 
 type Answer<T> = { data?: T; error?: unknown; response: Response };
 
-async function dataOrFailure<T>(request: Promise<Answer<T>>): Promise<T> {
+export async function dataOrFailure<T>(request: Promise<Answer<T>>): Promise<T> {
 	let answer: Answer<T>;
 	try {
 		answer = await request;
@@ -80,6 +80,28 @@ export function deleteFile(fileId: number): Promise<PatternDetail> {
 
 export function createCategory(name: string): Promise<CategoryOut> {
 	return dataOrFailure(api.POST('/api/categories', { body: { name } }));
+}
+
+export function renameCategory(categoryId: number, name: string): Promise<CategoryOut> {
+	return dataOrFailure(
+		api.PATCH('/api/categories/{category_id}', {
+			params: { path: { category_id: categoryId } },
+			body: { name }
+		})
+	);
+}
+
+export async function deleteCategory(categoryId: number): Promise<void> {
+	let response: Response;
+	let error: unknown;
+	try {
+		({ response, error } = await api.DELETE('/api/categories/{category_id}', {
+			params: { path: { category_id: categoryId } }
+		}));
+	} catch {
+		throw new ApiFailure(undefined, null);
+	}
+	if (!response.ok) throw new ApiFailure(error as ErrorOut | undefined, response.status);
 }
 
 export async function listCategories(fetch: typeof globalThis.fetch): Promise<CategoryOut[]> {

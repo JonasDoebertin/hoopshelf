@@ -1,12 +1,8 @@
 <script lang="ts">
-	import { t } from '#lib/i18n/index.svelte.js';
+	import SettingsPage from '#lib/features/settings/SettingsPage.svelte';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 </script>
 
-<h1 class="type-h1 page-title">{t('nav.settings')}</h1>
-
-<style>
-	.page-title {
-		margin: 0;
-		padding: 32px 24px;
-	}
-</style>
+<SettingsPage settings={data.settings} categories={data.categories} section={data.section} />

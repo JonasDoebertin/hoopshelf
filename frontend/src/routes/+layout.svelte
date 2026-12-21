@@ -23,9 +23,12 @@
 
 	const tabletOrLaptop = new MediaQuery('min-width: 640px');
 	const startUpload = (files: File[]) => void upload.start(files);
-	const withOwnPhoneHeader = $derived(
-		!page.error && (page.route.id?.startsWith('/patterns/') ?? false)
+	const onPatternPage = $derived(!page.error && (page.route.id?.startsWith('/patterns/') ?? false));
+	const onSettingsSection = $derived(
+		!page.error && page.route.id === '/settings/[[section]]' && Boolean(page.params.section)
 	);
+	const withPhoneHeader = $derived(!onPatternPage && !onSettingsSection);
+	const withTabBar = $derived(!onPatternPage);
 
 	announceFinishedUploads(
 		upload,
@@ -45,19 +48,19 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-<div class="app" class:with-tab-bar={!withOwnPhoneHeader}>
+<div class="app" class:with-tab-bar={withTabBar}>
 	<TopBar toReviewCount={data.summary?.to_review_count ?? 0} onupload={startUpload}>
 		{#snippet search()}
 			<LibrarySearchField placeholder={t('search.placeholder')} />
 		{/snippet}
 	</TopBar>
-	{#if !withOwnPhoneHeader}
+	{#if withPhoneHeader}
 		<PhoneHeader onsearch={() => void librarySearch.requestFocus()} />
 	{/if}
 	<main>
 		{@render children()}
 	</main>
-	{#if !withOwnPhoneHeader}
+	{#if withTabBar}
 		<PhoneTabBar />
 	{/if}
 </div>
