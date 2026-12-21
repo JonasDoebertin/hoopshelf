@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
 import { api, REQUEST_HEADER_NAME, REQUEST_HEADER_VALUE } from './client';
 
+const pendingNavigation = vi.hoisted(() => ({ to: null as { url: URL } | null }));
+
 vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }));
+vi.mock('$app/state', () => ({ navigating: pendingNavigation }));
 
 function errorAnswer(status: number, code: string) {
 	return Response.json({ error: { code, params: {} } }, { status });
@@ -25,6 +28,7 @@ describe('api middleware', () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
 		history.replaceState(null, '', '/');
+		pendingNavigation.to = null;
 	});
 
 	it('adds the request header to every request', async () => {
@@ -47,6 +51,25 @@ describe('api middleware', () => {
 			replace: true,
 			refreshAll: true
 		});
+	});
+
+	it('leads back to the page she was opening when its load is turned away', async () => {
+		pendingNavigation.to = { url: new URL('/settings/language?from=menu', location.origin) };
+		stubFetch(signInRequired);
+		await api.GET('/api/settings');
+
+		expect(goto).toHaveBeenCalledExactlyOnceWith('/sign-in?next=/settings/language%3Ffrom%3Dmenu', {
+			replace: true,
+			refreshAll: true
+		});
+	});
+
+	it('does not redirect while the sign-in page is opening', async () => {
+		pendingNavigation.to = { url: new URL('/sign-in?next=/', location.origin) };
+		stubFetch(signInRequired);
+		await api.GET('/api/library/summary');
+
+		expect(goto).not.toHaveBeenCalled();
 	});
 
 	it('redirects once while several requests are turned away', async () => {

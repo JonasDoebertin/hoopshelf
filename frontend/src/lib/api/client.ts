@@ -1,4 +1,5 @@
 import { goto } from '$app/navigation';
+import { navigating } from '$app/state';
 import createClient, { type Middleware } from 'openapi-fetch';
 import { isSignInPath, signInPath } from '#lib/sign-in.js';
 import type { paths } from './schema';
@@ -12,14 +13,19 @@ const SIGN_IN_REQUIRED = 'sign_in_required';
 
 let pendingSignInRedirect: Promise<void> | null = null;
 
+/** The page she is opening while a navigation is under way, else the page she is on. */
+function pageSheWants(): URL | Location | undefined {
+	return navigating.to?.url ?? globalThis.location;
+}
+
 /**
- * Sends the browser to the sign-in page, which leads back to the current page afterwards.
+ * Sends the browser to the sign-in page, which leads back to the page she wants afterwards.
  * Requests turned away together lead there once, and the sign-in page never sends to itself.
  */
 export function redirectToSignIn(): void {
-	const location = globalThis.location;
-	if (!location || isSignInPath(location.pathname) || pendingSignInRedirect) return;
-	const target = signInPath(`${location.pathname}${location.search}${location.hash}`);
+	const wanted = pageSheWants();
+	if (!wanted || isSignInPath(wanted.pathname) || pendingSignInRedirect) return;
+	const target = signInPath(`${wanted.pathname}${wanted.search}${wanted.hash}`);
 	// eslint-disable-next-line svelte/no-navigation-without-resolve -- signInPath builds on the resolved sign-in route
 	pendingSignInRedirect = goto(target, { replace: true, refreshAll: true })
 		.catch(() => undefined)
