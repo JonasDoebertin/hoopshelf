@@ -280,7 +280,7 @@
 	},
 	"settings.categories.rename": "Rename {name}",
 	"settings.categories.renameText": {
-		"one": "The {count} pattern in this category moves with it.",
+		"one": "The only pattern in this category moves with it.",
 		"other": "All {count} patterns in this category move with it."
 	},
 	"settings.categories.renameTextEmpty": "No pattern uses this category yet.",

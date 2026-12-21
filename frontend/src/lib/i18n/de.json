@@ -280,7 +280,7 @@
 	},
 	"settings.categories.rename": "{name} umbenennen",
 	"settings.categories.renameText": {
-		"one": "Das {count} Muster in dieser Kategorie zieht mit um.",
+		"one": "Das eine Muster in dieser Kategorie zieht mit um.",
 		"other": "Alle {count} Muster in dieser Kategorie ziehen mit um."
 	},
 	"settings.categories.renameTextEmpty": "Noch kein Muster nutzt diese Kategorie.",

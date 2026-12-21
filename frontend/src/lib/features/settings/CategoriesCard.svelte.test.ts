@@ -157,4 +157,21 @@ describe('CategoriesCard', () => {
 		await expect.element(page.getByText('Kids & Baby')).toBeVisible();
 		expect(renameCategory).toHaveBeenLastCalledWith(3, 'Kids & Baby');
 	});
+
+	it('names a single pattern in words in the rename sheet', async () => {
+		await page.viewport(390, 844);
+		await render(CategoriesCard, { categories: [{ id: 4, name: 'Fonts', pattern_count: 1 }] });
+
+		await page.getByRole('button', { name: 'Rename Fonts' }).click();
+		await expect
+			.element(page.getByText('The only pattern in this category moves with it.'))
+			.toBeVisible();
+		await page.getByRole('button', { name: 'Cancel' }).click();
+
+		setLocale('de');
+		await page.getByRole('button', { name: 'Fonts umbenennen' }).click();
+		await expect
+			.element(page.getByText('Das eine Muster in dieser Kategorie zieht mit um.'))
+			.toBeVisible();
+	});
 });

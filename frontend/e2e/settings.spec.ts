@@ -118,7 +118,7 @@ test('a category is renamed in place, or through a sheet on the phone', async ({
 	await page.getByRole('button', { name: 'Rename Kids' }).click();
 	if (isPhone(testInfo)) {
 		const sheet = page.getByRole('dialog', { name: 'Rename “Kids”' });
-		await expect(sheet).toContainText('The 1 pattern in this category moves with it.');
+		await expect(sheet).toContainText('The only pattern in this category moves with it.');
 		await sheet.getByRole('textbox', { name: 'Category name' }).fill('Kids & Baby');
 		await sheet.getByRole('button', { name: 'Save name' }).click();
 		await expect(sheet).toBeHidden();
