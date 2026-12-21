@@ -12,9 +12,9 @@ import hoopshelf
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
 from hoopshelf.api.schemas import SessionOut
-from hoopshelf.api.security import is_signed_in, set_session_cookie
+from hoopshelf.api.security import SESSION_COOKIE, session_use, set_session_cookie
 from hoopshelf.db.connection import transaction
-from hoopshelf.db.sessions import create_session, delete_expired_sessions
+from hoopshelf.db.sessions import SessionUse, create_session, delete_expired_sessions
 from hoopshelf.settings.password import check_password, password_source
 from hoopshelf.settings.store import load_settings
 
@@ -58,13 +58,16 @@ class SignIn(BaseModel):
 
 @router.get("/session", operation_id="get_session", response_model=SessionOut)
 def get_session(
-    request: Request, conn: Annotated[sqlite3.Connection, Depends(get_db)]
+    request: Request, response: Response, conn: Annotated[sqlite3.Connection, Depends(get_db)]
 ) -> SessionOut:
     settings = load_settings(conn)
     source = password_source(request.app.state.config, settings)
+    use = SessionUse.VALID if source is None else session_use(conn, request)
+    if use is SessionUse.REFRESHED:
+        set_session_cookie(response, request, request.cookies[SESSION_COOKIE])
     return SessionOut(
         password_required=source is not None,
-        signed_in=source is None or is_signed_in(conn, request),
+        signed_in=use is not SessionUse.INVALID,
         password_source=source,
         language=settings.language,
         version=hoopshelf.__version__,

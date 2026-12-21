@@ -1,15 +1,18 @@
 import sqlite3
-from contextlib import closing
+import threading
 
+from starlette import status
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
-from starlette.requests import Request
+from starlette.requests import HTTPConnection, Request
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from starlette.websockets import WebSocketClose
 
+from hoopshelf.api.deps import SHARED_CONNECTION_KEY
 from hoopshelf.api.error_shape import error_response
 from hoopshelf.db.connection import connect
-from hoopshelf.db.sessions import SESSION_LIFETIME, touch_session
+from hoopshelf.db.sessions import SESSION_LIFETIME, SessionUse, use_session
 from hoopshelf.settings.password import password_source
 from hoopshelf.settings.store import load_settings
 
@@ -17,7 +20,13 @@ REQUEST_HEADER = "x-hoopshelf-request"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 SESSION_COOKIE = "hoopshelf_session"
 OPEN_API_ROUTES = frozenset(
-    {("GET", "/api/health"), ("GET", "/api/session"), ("POST", "/api/session")}
+    {
+        ("GET", "/api/health"),
+        ("HEAD", "/api/health"),
+        ("GET", "/api/session"),
+        ("HEAD", "/api/session"),
+        ("POST", "/api/session"),
+    }
 )
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -67,44 +76,126 @@ class AddSecurityHeaders:
         await self.app(scope, receive, send_with_headers)
 
 
+class PasswordState:
+    """Remembers whether a password is active, so an open instance skips the database.
+
+    Every change of the password forgets the answer. A lookup that started before the
+    change cannot store its outdated answer afterwards."""
+
+    def __init__(self) -> None:
+        self._active: bool | None = None
+        self._generation = 0
+        self._lock = threading.Lock()
+
+    @property
+    def active(self) -> bool | None:
+        return self._active
+
+    @property
+    def generation(self) -> int:
+        return self._generation
+
+    def remember(self, generation: int, active: bool) -> None:
+        with self._lock:
+            if generation == self._generation:
+                self._active = active
+
+    def forget(self) -> None:
+        with self._lock:
+            self._generation += 1
+            self._active = None
+
+
 class RequireSession:
-    """While a password is active, every API route but the open ones needs a signed-in browser."""
+    """While a password is active, every API route but the open ones needs a signed-in browser.
+
+    A request that passes hands its connection on to the route (see `get_db`), and a session
+    refreshed on the way gets its cookie issued again with a fresh lifetime."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and self.needs_session(scope):
-            request = Request(scope)
-            if not await run_in_threadpool(has_access, request):
-                response = error_response(401, "sign_in_required")
-                await response(scope, receive, send)
+        if not self.needs_session(scope):
+            await self.app(scope, receive, send)
+            return
+        connection = HTTPConnection(scope)
+        if connection.app.state.password_state.active is False:
+            await self.app(scope, receive, send)
+            return
+        conn = await run_in_threadpool(connect, connection.app.state.paths.db_file)
+        try:
+            use = await run_in_threadpool(check_access, conn, connection)
+            if use is SessionUse.INVALID:
+                await self.reject(scope, receive, send)
                 return
-        await self.app(scope, receive, send)
+            scope.setdefault("state", {})[SHARED_CONNECTION_KEY] = conn
+            if use is SessionUse.REFRESHED and scope["type"] == "http":
+                send = with_session_cookie(send, connection, connection.cookies[SESSION_COOKIE])
+            await self.app(scope, receive, send)
+        finally:
+            conn.close()
 
     @staticmethod
     def needs_session(scope: Scope) -> bool:
-        return (
-            is_api_path(scope["path"]) and (scope["method"], scope["path"]) not in OPEN_API_ROUTES
-        )
+        if scope["type"] not in ("http", "websocket") or not is_api_path(scope["path"]):
+            return False
+        return (scope.get("method"), scope["path"]) not in OPEN_API_ROUTES
+
+    @staticmethod
+    async def reject(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "websocket":
+            await WebSocketClose(code=status.WS_1008_POLICY_VIOLATION)(scope, receive, send)
+        else:
+            await error_response(401, "sign_in_required")(scope, receive, send)
 
 
-def has_access(request: Request) -> bool:
-    with closing(connect(request.app.state.paths.db_file)) as conn:
-        settings = load_settings(conn)
-        if password_source(request.app.state.config, settings) is None:
-            return True
-        return is_signed_in(conn, request)
+def check_access(conn: sqlite3.Connection, connection: HTTPConnection) -> SessionUse:
+    """Whether the request may pass: always without a password, else with a valid session."""
+    state: PasswordState = connection.app.state.password_state
+    if state.active is None:
+        generation = state.generation
+        active = password_source(connection.app.state.config, load_settings(conn)) is not None
+        state.remember(generation, active)
+        if not active:
+            return SessionUse.VALID
+    return session_use(conn, connection)
 
 
-def is_signed_in(conn: sqlite3.Connection, request: Request) -> bool:
-    """Whether the request carries a valid session cookie. Runs outside a transaction on
-    purpose: its only write is one statement, and most calls only read."""
-    token = request.cookies.get(SESSION_COOKIE)
-    return bool(token) and touch_session(conn, token, request.app.state.clock())
+def session_use(conn: sqlite3.Connection, connection: HTTPConnection) -> SessionUse:
+    """Checks the session cookie of the request. Runs outside a transaction on purpose: its
+    only write is one statement at most once an hour, and most calls only read."""
+    token = connection.cookies.get(SESSION_COOKIE)
+    if not token:
+        return SessionUse.INVALID
+    return use_session(conn, token, connection.app.state.clock())
 
 
-def set_session_cookie(response: Response, request: Request, token: str) -> None:
+def with_session_cookie(send: Send, connection: HTTPConnection, token: str) -> Send:
+    """Adds the session cookie to the response unless the route set or cleared it itself."""
+
+    async def send_with_cookie(message: Message) -> None:
+        if message["type"] == "http.response.start":
+            headers = MutableHeaders(scope=message)
+            if not any(
+                value.startswith(f"{SESSION_COOKIE}=") for value in headers.getlist("set-cookie")
+            ):
+                for value in session_cookie_values(connection, token):
+                    headers.append("set-cookie", value)
+        await send(message)
+
+    return send_with_cookie
+
+
+def session_cookie_values(connection: HTTPConnection, token: str) -> list[str]:
+    response = Response()
+    set_session_cookie(response, connection, token)
+    return [
+        value.decode("latin-1") for name, value in response.raw_headers if name == b"set-cookie"
+    ]
+
+
+def set_session_cookie(response: Response, request: HTTPConnection, token: str) -> None:
     response.set_cookie(
         SESSION_COOKIE,
         token,
@@ -116,12 +207,12 @@ def set_session_cookie(response: Response, request: Request, token: str) -> None
     )
 
 
-def clear_session_cookie(response: Response, request: Request) -> None:
+def clear_session_cookie(response: Response, request: HTTPConnection) -> None:
     response.delete_cookie(
         SESSION_COOKIE, path="/", secure=is_https(request), httponly=True, samesite="lax"
     )
 
 
-def is_https(request: Request) -> bool:
+def is_https(request: HTTPConnection) -> bool:
     forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip()
     return request.url.scheme == "https" or forwarded_proto.lower() == "https"

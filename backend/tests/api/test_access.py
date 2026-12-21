@@ -1,18 +1,22 @@
+import json
 import re
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from fastapi import WebSocket
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
-from hoopshelf.api import testing
-from hoopshelf.api.security import OPEN_API_ROUTES, is_api_path
+from hoopshelf.api import deps, security, testing
+from hoopshelf.api.security import OPEN_API_ROUTES, PasswordState, is_api_path
 from hoopshelf.api.session import SignInLimiter
 from hoopshelf.config import Config
-from hoopshelf.db.connection import connect
+from hoopshelf.db.connection import connect, transaction
 from hoopshelf.main import API_ROUTERS, create_app
+from hoopshelf.settings.password import FINGERPRINT_KEY
 
 REQUEST_HEADERS = {"X-Hoopshelf-Request": "1"}
 SESSION_COOKIE = "hoopshelf_session"
@@ -438,7 +442,9 @@ def test_every_api_route_is_listed():
 def test_only_health_and_session_are_open():
     assert OPEN_API_ROUTES == {
         ("GET", "/api/health"),
+        ("HEAD", "/api/health"),
         ("GET", "/api/session"),
+        ("HEAD", "/api/session"),
         ("POST", "/api/session"),
     }
 
@@ -463,3 +469,185 @@ def test_route_added_later_needs_a_session(env_config):
 
     assert response.status_code == 401
     assert "secret" not in response.text
+
+
+def test_websocket_on_an_api_path_needs_a_session(env_config):
+    app = create_app(env_config, start_worker=False)
+
+    async def echo(websocket: WebSocket) -> None:
+        await websocket.accept()
+        await websocket.send_text("secret")
+        await websocket.close()
+
+    app.add_api_websocket_route("/api/socket", echo)
+
+    with (
+        TestClient(app) as client,
+        pytest.raises(WebSocketDisconnect) as refused,
+        client.websocket_connect("/api/socket") as websocket,
+    ):
+        websocket.receive_text()
+
+    assert refused.value.code == 1008
+
+
+@pytest.mark.parametrize("path", ["/api/health", "/api/session"])
+def test_head_of_health_and_session_needs_no_session(env_app, path):
+    assert browser(env_app).head(path).status_code != 401
+
+
+def token_of(response) -> str:
+    return response.cookies[SESSION_COOKIE]
+
+
+def session_cookies(response) -> list[str]:
+    return [
+        value
+        for value in response.headers.get_list("set-cookie")
+        if value.startswith(f"{SESSION_COOKIE}=")
+    ]
+
+
+def with_cookie(token: str) -> dict[str, str]:
+    """Sends the cookie by hand, so the test client's own cookie expiry plays no part."""
+    return {"cookie": f"{SESSION_COOKIE}={token}"}
+
+
+@pytest.mark.parametrize("path", ["/api/patterns", "/api/session"])
+def test_use_after_an_hour_issues_the_cookie_again(env_app, clock, path):
+    token = token_of(sign_in(browser(env_app)))
+    client = TestClient(env_app)
+
+    clock.advance(minutes=59)
+    assert session_cookies(client.get(path, headers=with_cookie(token))) == []
+
+    clock.advance(minutes=2)
+    response = client.get(path, headers=with_cookie(token))
+
+    [cookie] = session_cookies(response)
+    assert cookie.startswith(f"{SESSION_COOKIE}={token};")
+    assert f"Max-Age={ONE_YEAR_SECONDS}" in cookie
+    assert "HttpOnly" in cookie
+    assert "SameSite=lax" in cookie
+    assert "Path=/" in cookie
+    assert "Secure" not in cookie
+    assert session_cookies(client.get(path, headers=with_cookie(token))) == []
+
+
+@pytest.mark.parametrize("path", ["/api/patterns", "/api/session"])
+def test_cookie_issued_again_behind_an_https_proxy_is_secure(env_app, clock, path):
+    token = token_of(sign_in(browser(env_app)))
+    clock.advance(hours=2)
+
+    response = TestClient(env_app).get(
+        path, headers={**with_cookie(token), "X-Forwarded-Proto": "https"}
+    )
+
+    [cookie] = session_cookies(response)
+    assert "Secure" in cookie
+
+
+def test_session_used_every_few_months_outlives_its_first_cookie(env_app, clock):
+    token = token_of(sign_in(browser(env_app)))
+    client = TestClient(env_app)
+
+    for _ in range(3):
+        clock.advance(days=300)
+        response = client.get("/api/patterns", headers=with_cookie(token))
+        assert response.status_code == 200
+        assert f"Max-Age={ONE_YEAR_SECONDS}" in session_cookies(response)[0]
+
+
+def test_new_password_after_an_hour_keeps_only_the_new_cookie(open_app, clock):
+    owner = browser(open_app)
+    old_token = token_of(owner.put("/api/settings/password", json={"password": "hoop"}))
+    clock.advance(hours=2)
+
+    response = owner.put(
+        "/api/settings/password", json={"password": "loop"}, headers=with_cookie(old_token)
+    )
+
+    [cookie] = session_cookies(response)
+    new_token = token_of(response)
+    assert new_token != old_token
+    assert cookie.startswith(f"{SESSION_COOKIE}={new_token};")
+    assert (
+        TestClient(open_app).get("/api/patterns", headers=with_cookie(new_token)).status_code == 200
+    )
+
+
+def test_removed_password_after_an_hour_only_clears_the_cookie(open_app, clock):
+    owner = browser(open_app)
+    token = token_of(owner.put("/api/settings/password", json={"password": "hoop"}))
+    clock.advance(hours=2)
+
+    response = owner.delete("/api/settings/password", headers=with_cookie(token))
+
+    [cookie] = session_cookies(response)
+    assert cookie.startswith(f'{SESSION_COOKIE}="";')
+
+
+def test_open_instance_skips_the_session_check(open_app, monkeypatch):
+    client = browser(open_app)
+    assert client.get("/api/patterns").status_code == 200
+
+    def no_connection(*args):
+        raise AssertionError("The session check opened a connection")
+
+    monkeypatch.setattr(security, "connect", no_connection)
+
+    assert client.get("/api/patterns").status_code == 200
+
+
+def test_route_uses_the_connection_of_the_session_check(env_app, monkeypatch):
+    client = signed_in_browser(env_app)
+
+    def no_connection(*args):
+        raise AssertionError("The route opened a second connection")
+
+    monkeypatch.setattr(deps, "connect", no_connection)
+
+    assert client.get("/api/patterns").status_code == 200
+
+
+def test_password_set_after_the_app_was_open_closes_it(open_app):
+    assert browser(open_app).get("/api/patterns").status_code == 200
+
+    browser(open_app).put("/api/settings/password", json={"password": "hoop"})
+
+    assert browser(open_app).get("/api/patterns").status_code == 401
+
+
+def test_password_state_keeps_no_answer_from_before_a_change():
+    state = PasswordState()
+    generation = state.generation
+
+    state.forget()
+    state.remember(generation, False)
+
+    assert state.active is None
+    state.remember(state.generation, True)
+    assert state.active is True
+
+
+def test_fingerprint_without_salt_from_an_older_version_ends_sessions_once(env_config, clock):
+    with TestClient(create_app(env_config, start_worker=False, clock=clock)) as first:
+        token = token_of(
+            first.post("/api/session", json={"password": "hoop"}, headers=REQUEST_HEADERS)
+        )
+    conn = connect(env_config.data_dir / "hoopshelf.db")
+    try:
+        with transaction(conn):
+            conn.execute(
+                "UPDATE settings SET value = ? WHERE key = ?",
+                (json.dumps("env:c29tZSBvbGQga2V5"), FINGERPRINT_KEY),
+            )
+    finally:
+        conn.close()
+
+    with TestClient(create_app(env_config, start_worker=False, clock=clock)) as client:
+        assert client.get("/api/patterns", headers=with_cookie(token)).status_code == 401
+        token = token_of(sign_in(browser(client.app)))
+
+    with TestClient(create_app(env_config, start_worker=False, clock=clock)) as client:
+        assert client.get("/api/patterns", headers=with_cookie(token)).status_code == 200

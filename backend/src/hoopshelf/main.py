@@ -24,7 +24,12 @@ from hoopshelf.api import (
 from hoopshelf.api.caching import AddCacheHeaders
 from hoopshelf.api.errors import ApiError, register_error_handlers
 from hoopshelf.api.schemas import ERROR_RESPONSES
-from hoopshelf.api.security import AddSecurityHeaders, RequireRequestHeader, RequireSession
+from hoopshelf.api.security import (
+    AddSecurityHeaders,
+    PasswordState,
+    RequireRequestHeader,
+    RequireSession,
+)
 from hoopshelf.api.session import SignInLimiter
 from hoopshelf.config import Config, load_config
 from hoopshelf.db.connection import connect, transaction
@@ -64,6 +69,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     paths: Paths = app.state.paths
     prepare_storage(paths)
     prepare_sessions(paths, app.state.config, app.state.clock())
+    app.state.password_state.forget()
     worker = Worker(paths.db_file, {"ingest": make_ingest_handler(paths, IngestLimits())})
     app.state.worker = worker
     if app.state.start_worker:
@@ -123,6 +129,7 @@ def create_app(
     app.state.start_worker = start_worker
     app.state.clock = clock
     app.state.sign_in_limiter = SignInLimiter()
+    app.state.password_state = PasswordState()
     register_error_handlers(app)
     app.add_middleware(RequireRequestHeader)
     app.add_middleware(RequireSession)

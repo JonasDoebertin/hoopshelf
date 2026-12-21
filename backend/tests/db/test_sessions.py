@@ -1,12 +1,14 @@
 import hashlib
 from datetime import UTC, datetime, timedelta
 
-from hoopshelf.db.connection import transaction
+from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.sessions import (
+    SessionUse,
     create_session,
     delete_expired_sessions,
     delete_other_sessions,
     touch_session,
+    use_session,
 )
 
 START = datetime(2027, 1, 1, tzinfo=UTC)
@@ -105,3 +107,33 @@ def test_expired_sessions_are_deleted(conn):
 
     [row] = session_rows(conn)
     assert row["token_hash"] == hashlib.sha256(fresh.encode()).hexdigest()
+
+
+def use(conn, token, now):
+    with transaction(conn):
+        return use_session(conn, token, now)
+
+
+def test_use_tells_when_the_session_was_refreshed(conn):
+    token = new_session(conn)
+
+    assert use(conn, token, START + timedelta(minutes=59)) is SessionUse.VALID
+    assert use(conn, token, START + timedelta(hours=1)) is SessionUse.REFRESHED
+    assert use(conn, token, START + timedelta(hours=1, minutes=1)) is SessionUse.VALID
+    assert use(conn, "unknown", START) is SessionUse.INVALID
+
+
+def test_refresh_blocked_by_another_writer_keeps_the_session_valid(conn, tmp_path):
+    token = new_session(conn)
+    conn.execute("PRAGMA busy_timeout = 0")
+    writer = connect(tmp_path / "test.db")
+    try:
+        writer.execute("BEGIN IMMEDIATE")
+
+        assert use_session(conn, token, START + timedelta(hours=2)) is SessionUse.VALID
+
+        writer.execute("ROLLBACK")
+    finally:
+        writer.close()
+    [row] = session_rows(conn)
+    assert datetime.fromisoformat(row["last_seen_at"]) == START

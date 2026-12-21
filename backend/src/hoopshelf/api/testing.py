@@ -47,6 +47,7 @@ def reset_library(
         _empty_directory(paths.previews_dir)
         _empty_directory(paths.incoming_dir)
         _empty_directory(paths.library_dir, keep=INTERNAL_DIR_NAME)
+    request.app.state.password_state.forget()
     return Response(status_code=204)
 
 

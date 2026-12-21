@@ -78,6 +78,7 @@ def set_password(
         token = create_session(conn, request.app.state.clock())
         delete_other_sessions(conn, token)
         store_password_fingerprint(conn, config)
+    request.app.state.password_state.forget()
     set_session_cookie(response, request, token)
     return _settings_out(settings, config)
 
@@ -91,6 +92,7 @@ def remove_password(
         settings = save_settings(conn, {"password_hash": None})
         delete_other_sessions(conn, None)
         store_password_fingerprint(conn, config)
+    request.app.state.password_state.forget()
     clear_session_cookie(response, request)
     return _settings_out(settings, config)
 
