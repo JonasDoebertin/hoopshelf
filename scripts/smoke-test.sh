@@ -14,6 +14,7 @@ request_timeout_seconds=5
 run_id="hoopshelf-smoke-$$-$RANDOM"
 root_start_container="$run_id-root-start"
 user_start_container="$run_id-user-start"
+spelled_paths_container="$run_id-spelled-paths"
 root_data_dir_container="$run_id-root-data-dir"
 nested_dirs_container="$run_id-nested-dirs"
 data_volume="$run_id-data"
@@ -21,7 +22,7 @@ library_volume="$run_id-library"
 current_container=""
 
 cleanup() {
-  docker rm --force --volumes "$root_start_container" "$user_start_container" \
+  docker rm --force --volumes "$root_start_container" "$user_start_container" "$spelled_paths_container" \
     "$root_data_dir_container" "$nested_dirs_container" >/dev/null 2>&1 || true
   docker volume rm --force "$data_volume" "$library_volume" >/dev/null 2>&1 || true
 }
@@ -168,7 +169,15 @@ wait_for_health
 assert_health_ok
 assert_no_startup_warnings
 
-echo "Run 3: storage folders that must not be handed to the app user"
+echo "Run 3: storage folders with a trailing slash and below the mount point"
+start_container "$spelled_paths_container" \
+  --env "PUID=$app_uid" --env "PGID=$app_gid" \
+  --env HOOPSHELF_DATA_DIR=/data/hoopshelf/ --env HOOPSHELF_LIBRARY_DIR=/library/
+wait_for_health
+assert_health_ok
+assert_no_startup_warnings
+
+echo "Run 4: storage folders that must not be handed to the app user"
 assert_refuses_to_start "$root_data_dir_container" "HOOPSHELF_DATA_DIR is /" --env HOOPSHELF_DATA_DIR=/
 assert_refuses_to_start "$nested_dirs_container" "HOOPSHELF_LIBRARY_DIR is inside HOOPSHELF_DATA_DIR" \
   --env HOOPSHELF_LIBRARY_DIR=/data/library

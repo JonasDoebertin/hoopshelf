@@ -49,8 +49,13 @@ refuse_overlapping_storage_dirs() {
   esac
 }
 
-mount_root_of() {
-  awk -v dir="$1" '$5 == dir { print $4 }' /proc/self/mountinfo 2>/dev/null | tail -n 1
+nearest_mount_root_of() {
+  awk -v dir="$1" '
+    $5 == "/" || $5 == dir || index(dir, $5 "/") == 1 {
+      if (length($5) >= length(mount_point)) { mount_point = $5; root = $4 }
+    }
+    END { if (mount_point != "/") print root }
+  ' /proc/self/mountinfo 2>/dev/null
 }
 
 is_anonymous_volume_root() {
@@ -62,7 +67,7 @@ warn_unless_mapped_to_host() {
   dir="$1"
   contents="$2"
   example="$3"
-  root="$(mount_root_of "$dir")"
+  root="$(nearest_mount_root_of "$dir")"
   if [ -z "$root" ]; then
     warn "$dir is not a mounted volume. Hoopshelf stores $contents there, inside the container."
   elif is_anonymous_volume_root "$root"; then
