@@ -92,10 +92,12 @@ test('every section of a pattern on the phone meets WCAG AA', async ({
 	}
 });
 
-test('every overlay meets WCAG AA', async ({ page, seedLibrary }, testInfo) => {
-	await seedLibrary();
+test.describe('every overlay meets WCAG AA', () => {
+	test.beforeEach(async ({ seedLibrary }) => {
+		await seedLibrary();
+	});
 
-	await test.step('delete prompt', async () => {
+	test('the delete prompt and the phone action sheet', async ({ page }, testInfo) => {
 		await open(page, `/patterns/${SAVED_PATTERN}`);
 		if (isPhone(testInfo)) {
 			await page.getByRole('button', { name: 'More actions' }).click();
@@ -108,19 +110,18 @@ test('every overlay meets WCAG AA', async ({ page, seedLibrary }, testInfo) => {
 		}
 		await expect(page.getByRole('dialog', { name: /^Delete/ })).toBeVisible();
 		await checkScreen(page, testInfo, 'delete prompt');
-		await page.keyboard.press('Escape');
 	});
 
-	await test.step('download menu', async () => {
+	test('the download menu', async ({ page }, testInfo) => {
 		test.skip(isPhone(testInfo), 'The phone offers other formats in the action sheet');
+		await open(page, `/patterns/${SAVED_PATTERN}`);
 		await page.getByRole('button', { name: 'Other format' }).click();
 		const menu = page.getByRole('menu');
 		await expect(menu).toBeVisible();
 		await checkScreen(page, testInfo, 'download menu', menu);
-		await page.keyboard.press('Escape');
 	});
 
-	await test.step('filter menu', async () => {
+	test('the filter menu or sheet', async ({ page }, testInfo) => {
 		await open(page, '/');
 		await page
 			.getByRole('group', { name: 'Filters' })
@@ -129,33 +130,32 @@ test('every overlay meets WCAG AA', async ({ page, seedLibrary }, testInfo) => {
 		const menu = page.getByRole(isPhone(testInfo) ? 'dialog' : 'menu');
 		await expect(menu).toBeVisible();
 		await checkScreen(page, testInfo, 'filter menu', menu);
-		await page.keyboard.press('Escape');
 	});
 
-	await test.step('category combobox', async () => {
+	test('the category combobox', async ({ page }, testInfo) => {
 		await open(page, `/patterns/${SAVED_PATTERN}/edit`);
-		const category = page.getByRole('combobox', { name: 'Category' });
-		await category.fill('S');
+		await page.getByRole('combobox', { name: 'Category' }).fill('S');
 		const options = page.getByRole('listbox');
 		await expect(options).toBeVisible();
 		await checkScreen(page, testInfo, 'category combobox', options);
-		await category.press('Escape');
 	});
 
-	await test.step('design picker', async () => {
+	test('the design picker', async ({ page }, testInfo) => {
 		await open(page, `/patterns/${SAVED_PATTERN}/edit`);
-		const files = page.getByRole('button', { name: /^Actions for / });
+		const files = page.getByRole('button', { name: /^Actions for .+\.\w+$/ });
 		if (isPhone(testInfo)) {
 			await page.getByRole('article').first().getByRole('button', { expanded: false }).click();
 			await files.first().click();
-			await page.getByRole('dialog').getByRole('button', { name: 'Move to design…' }).click();
+			const sheet = page.getByRole('dialog');
+			await expect(sheet).toBeVisible();
+			await checkScreen(page, testInfo, 'file action sheet');
+			await sheet.getByRole('button', { name: 'Move to design…' }).click();
 		} else {
 			await files.first().click();
 			await page.getByRole('menuitem', { name: 'Move to design…' }).click();
 		}
 		await expect(page.getByRole('dialog', { name: /^Move/ })).toBeVisible();
 		await checkScreen(page, testInfo, 'design picker');
-		await page.keyboard.press('Escape');
 	});
 });
 
