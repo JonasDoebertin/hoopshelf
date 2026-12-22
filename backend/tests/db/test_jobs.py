@@ -133,6 +133,16 @@ def test_a_result_is_not_stored_for_a_job_that_does_not_run(conn):
     assert get_job(conn, job.id).result is None
 
 
+def test_a_requeued_job_drops_the_result_it_showed_while_running(conn):
+    job = make_job(conn)
+    with transaction(conn):
+        claim_next_job(conn)
+        store_job_result(conn, job.id, {"pattern_id": 7})
+        requeue_interrupted(conn)
+
+    assert get_job(conn, job.id).result is None
+
+
 def test_fail_job_marks_active_step_failed_and_ignores_later_calls(conn):
     job = make_job(conn)
     with transaction(conn):
