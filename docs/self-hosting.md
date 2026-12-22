@@ -126,9 +126,10 @@ On each start, while it still runs as root, the container:
 
 - hands the data folder and everything in it to `PUID`:`PGID`,
 - hands the top level of the library folder and its internal `.hoopshelf` folder to `PUID`:`PGID`, but not the pattern folders inside it,
-- checks that `PUID`:`PGID` can write to both folders and to the places the app writes uploads and previews, and logs a warning if not.
+- checks that `PUID`:`PGID` can write to both folders and to the places the app writes uploads and previews, and logs a warning if not,
+- counts the pattern folders in the library that belong to another user and logs one warning with the `chown` command that fixes it. It never changes them itself.
 
-If you change `PUID` or `PGID` later, the existing pattern folders keep their old owner. Hand them to the new user yourself, for example `sudo chown -R 1000:1000 library`, or the app cannot change or delete those patterns. Uploads keep working, because the internal folder is handed over on every start.
+If you change `PUID` or `PGID` later, the existing pattern folders keep their old owner. Hand them to the new user yourself from the host, for example `sudo chown -R 1000:1000 library`, or the app cannot edit, rename or delete those patterns. The container logs a warning with this command at every start until you do. Uploads keep working, because the internal folder is handed over on every start.
 
 ## Password
 

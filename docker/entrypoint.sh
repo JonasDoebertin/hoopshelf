@@ -91,6 +91,15 @@ warn_unless_writable() {
   done
 }
 
+warn_about_pattern_folders_of_other_owners() {
+  uid="$1"
+  gid="$2"
+  count="$(find "$library_dir" -mindepth 1 -maxdepth 1 ! -name .hoopshelf ! -user "$uid" 2>/dev/null | wc -l | tr -d ' ')"
+  if [ "$count" != "0" ]; then
+    warn "$count entries in $library_dir do not belong to user $uid, so the app cannot edit or delete those patterns. Run 'chown -R $uid:$gid' on the library share from the host to fix this."
+  fi
+}
+
 data_dir="$(storage_dir_from HOOPSHELF_DATA_DIR "${HOOPSHELF_DATA_DIR:-/data}")"
 library_dir="$(storage_dir_from HOOPSHELF_LIBRARY_DIR "${HOOPSHELF_LIBRARY_DIR:-/library}")"
 refuse_overlapping_storage_dirs
@@ -100,6 +109,7 @@ warn_unless_mapped_to_host "$library_dir" "the original ZIPs and pattern files" 
 
 if [ "$(id -u)" != "0" ]; then
   warn_unless_writable "$(id -u):$(id -g)" "Give this user write access to the host folder mapped there." env
+  warn_about_pattern_folders_of_other_owners "$(id -u)" "$(id -g)"
   exec "$@"
 fi
 
@@ -118,4 +128,5 @@ run_as_app_user() {
 }
 
 warn_unless_writable "$PUID:$PGID" "Give this user write access to the host folder mapped there, or set PUID and PGID to the owner of that folder." run_as_app_user
+warn_about_pattern_folders_of_other_owners "$PUID" "$PGID"
 exec setpriv --no-new-privs --reuid "$PUID" --regid "$PGID" --clear-groups "$@"

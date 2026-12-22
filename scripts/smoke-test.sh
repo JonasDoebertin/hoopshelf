@@ -19,13 +19,14 @@ root_data_dir_container="$run_id-root-data-dir"
 nested_dirs_container="$run_id-nested-dirs"
 changed_ids_container="$run_id-changed-ids"
 foreign_owner_container="$run_id-foreign-owner"
+other_owner_container="$run_id-other-owner"
 data_volume="$run_id-data"
 library_volume="$run_id-library"
 current_container=""
 
 cleanup() {
   docker rm --force --volumes "$root_start_container" "$user_start_container" "$spelled_paths_container" \
-    "$root_data_dir_container" "$nested_dirs_container" "$changed_ids_container" "$foreign_owner_container" >/dev/null 2>&1 || true
+    "$root_data_dir_container" "$nested_dirs_container" "$changed_ids_container" "$foreign_owner_container" "$other_owner_container" >/dev/null 2>&1 || true
   docker volume rm --force "$data_volume" "$library_volume" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -194,8 +195,21 @@ for folder in /library/.hoopshelf /library/.hoopshelf/incoming /data/previews; d
   pass "$folder is owned by $new_app_uid:$new_app_gid"
 done
 
-echo "Run 5: --user start on folders owned by another user"
+echo "Run 5: pattern folders owned by another user"
+docker exec "$changed_ids_container" mkdir /library/pattern-of-another-owner ||
+  fail "could not create a folder owned by root"
 docker rm --force "$changed_ids_container" >/dev/null || fail "could not remove $changed_ids_container"
+start_container "$other_owner_container" --env "PUID=$new_app_uid" --env "PGID=$new_app_gid"
+wait_for_health
+other_owner_logs="$(docker logs "$other_owner_container" 2>&1)"
+[[ "$other_owner_logs" == *"WARNING: 1 entries in /library do not belong to user $new_app_uid"*"chown -R $new_app_uid:$new_app_gid"* ]] ||
+  fail "no warning about the pattern folder of another owner"
+pass "warns once about pattern folders of another owner and names the fix"
+[[ "$(owner_of /library/pattern-of-another-owner)" == "0:0" ]] || fail "the pattern folder was handed over automatically"
+pass "does not change the owner of pattern folders"
+
+echo "Run 6: --user start on folders owned by another user"
+docker rm --force "$other_owner_container" >/dev/null || fail "could not remove $other_owner_container"
 current_container="$foreign_owner_container"
 docker run --name "$foreign_owner_container" --user "$app_uid:$app_gid" \
   --volume "$data_volume:/data" --volume "$library_volume:/library" \
@@ -205,7 +219,7 @@ foreign_owner_logs="$(docker logs "$foreign_owner_container" 2>&1)"
   fail "no warning about the unwritable /library/.hoopshelf/incoming"
 pass "warns when the app folders belong to another user"
 
-echo "Run 6: storage folders that must not be handed to the app user"
+echo "Run 7: storage folders that must not be handed to the app user"
 assert_refuses_to_start "$root_data_dir_container" "HOOPSHELF_DATA_DIR is /" --env HOOPSHELF_DATA_DIR=/
 assert_refuses_to_start "$nested_dirs_container" "HOOPSHELF_LIBRARY_DIR is inside HOOPSHELF_DATA_DIR" \
   --env HOOPSHELF_LIBRARY_DIR=/data/library
