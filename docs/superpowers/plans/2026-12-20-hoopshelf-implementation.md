@@ -6,7 +6,7 @@
 
 **Architecture:** One repository, one image, one process. A FastAPI backend (`backend/`) owns ZIP ingest, SQLite, previews, search and the optional AI call, and serves a SvelteKit single-page app (`frontend/`) built to static files. Long work runs in one worker thread fed by a job queue stored in SQLite, and the browser polls job state.
 
-**Tech Stack:** Python 3.14, FastAPI 0.168, uvicorn, stdlib `sqlite3` with FTS5, pyembroidery 1.5, pypdf 7, python-docx 1.2, Pillow 13, httpx2, uv, pytest, ruff. SvelteKit 3 with `@sveltejs/adapter-static` 4, Svelte 5, Vite 8, TypeScript 7, openapi-typescript 7 with openapi-fetch, Vitest 5, Playwright. Docker Buildx, GitHub Actions, GHCR.
+**Tech Stack:** Python 3.14, FastAPI 0.168, uvicorn, stdlib `sqlite3` with FTS5, pyembroidery 1.5, pypdf 7, python-docx 1.2, Pillow 13, httpx2, uv, pytest, ruff. SvelteKit 3 with `@sveltejs/adapter-static` 4, Svelte 5, Vite 8, TypeScript 6, openapi-typescript 7 with openapi-fetch, Vitest 5, Playwright. Docker Buildx, GitHub Actions, GHCR.
 
 **Spec:** `docs/superpowers/specs/2026-12-18-hoopshelf-design.md` (German, source of truth for scope). UI brief: `docs/ui/ui-design-prompt.md`. UI design: `docs/ui/hoopshelf.pen` (pages "Design System" and "Flows", read only through the pencil MCP tools). `docs/ui/scripts/stitch.js` only draws mock previews and is not app code.
 

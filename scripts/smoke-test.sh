@@ -14,12 +14,19 @@ request_timeout_seconds=5
 run_id="hoopshelf-smoke-$$-$RANDOM"
 root_start_container="$run_id-root-start"
 user_start_container="$run_id-user-start"
+spelled_paths_container="$run_id-spelled-paths"
+root_data_dir_container="$run_id-root-data-dir"
+nested_dirs_container="$run_id-nested-dirs"
+changed_ids_container="$run_id-changed-ids"
+foreign_owner_container="$run_id-foreign-owner"
+other_owner_container="$run_id-other-owner"
 data_volume="$run_id-data"
 library_volume="$run_id-library"
 current_container=""
 
 cleanup() {
-  docker rm --force --volumes "$root_start_container" "$user_start_container" >/dev/null 2>&1 || true
+  docker rm --force --volumes "$root_start_container" "$user_start_container" "$spelled_paths_container" \
+    "$root_data_dir_container" "$nested_dirs_container" "$changed_ids_container" "$foreign_owner_container" "$other_owner_container" >/dev/null 2>&1 || true
   docker volume rm --force "$data_volume" "$library_volume" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -56,6 +63,30 @@ start_container() {
   base_url="http://127.0.0.1:${mapping##*:}"
 }
 
+assert_refuses_to_start() {
+  current_container="$1"
+  local expected_error="$2"
+  shift 2
+  docker run --detach --name "$current_container" \
+    --volume "$data_volume:/data" \
+    --volume "$library_volume:/library" \
+    "$@" \
+    "$image" >/dev/null || fail "docker run could not start $current_container"
+  local deadline=$((SECONDS + startup_timeout_seconds))
+  while [[ "$(docker inspect --format '{{.State.Running}}' "$current_container")" == "true" ]]; do
+    ((SECONDS < deadline)) || fail "container kept running, expected it to refuse to start"
+    sleep 1
+  done
+  local exit_code
+  exit_code="$(docker inspect --format '{{.State.ExitCode}}' "$current_container")"
+  [[ "$exit_code" != "0" ]] || fail "container exited with 0, expected a refusal"
+  local logs
+  logs="$(docker logs "$current_container" 2>&1)"
+  [[ "$logs" == *"ERROR: $expected_error"* ]] ||
+    fail "container logs do not contain 'ERROR: $expected_error'"
+  pass "refuses to start with $* (exit $exit_code)"
+}
+
 wait_for_health() {
   local deadline=$((SECONDS + startup_timeout_seconds))
   while ((SECONDS < deadline)); do
@@ -73,6 +104,13 @@ wait_for_health() {
 assert_health_ok() {
   [[ "$health" =~ \"status\":[[:space:]]*\"ok\" ]] || fail "/api/health answered '$health', expected status ok"
   pass "/api/health answers ok ($health)"
+}
+
+assert_no_startup_warnings() {
+  local warnings
+  warnings="$(docker logs "$current_container" 2>&1 | grep '^WARNING:' || true)"
+  [[ -z "$warnings" ]] || fail "startup logged warnings with both volumes mounted: $warnings"
+  pass "startup logs no warnings"
 }
 
 process_status_line() {
@@ -93,6 +131,7 @@ echo "Run 1: root start with PUID=$app_uid PGID=$app_gid"
 start_container "$root_start_container" --env "PUID=$app_uid" --env "PGID=$app_gid"
 wait_for_health
 assert_health_ok
+assert_no_startup_warnings
 
 root_page="$(http_get --fail "$base_url/")" || fail "GET / did not answer with success"
 [[ "$root_page" == *Hoopshelf* ]] || fail "GET / does not contain 'Hoopshelf'"
@@ -131,5 +170,58 @@ echo "Run 2: start with --user $app_uid:$app_gid"
 start_container "$user_start_container" --user "$app_uid:$app_gid"
 wait_for_health
 assert_health_ok
+assert_no_startup_warnings
+
+echo "Run 3: storage folders with a trailing slash and below the mount point"
+start_container "$spelled_paths_container" \
+  --env "PUID=$app_uid" --env "PGID=$app_gid" \
+  --env HOOPSHELF_DATA_DIR=/data/hoopshelf/ --env HOOPSHELF_LIBRARY_DIR=/library/
+wait_for_health
+assert_health_ok
+assert_no_startup_warnings
+
+echo "Run 4: restart on the same folders with another PUID and PGID"
+new_app_uid=$((app_uid + 1))
+new_app_gid=$((app_gid + 1))
+docker rm --force "$spelled_paths_container" >/dev/null || fail "could not remove $spelled_paths_container"
+start_container "$changed_ids_container" --env "PUID=$new_app_uid" --env "PGID=$new_app_gid"
+wait_for_health
+assert_health_ok
+assert_no_startup_warnings
+for folder in /library/.hoopshelf /library/.hoopshelf/incoming /data/previews; do
+  folder_owner="$(owner_of "$folder")" || fail "could not read the owner of $folder"
+  [[ "$folder_owner" == "$new_app_uid:$new_app_gid" ]] ||
+    fail "$folder is owned by $folder_owner, expected $new_app_uid:$new_app_gid"
+  pass "$folder is owned by $new_app_uid:$new_app_gid"
+done
+
+echo "Run 5: pattern folders owned by another user"
+docker exec "$changed_ids_container" mkdir /library/pattern-of-another-owner ||
+  fail "could not create a folder owned by root"
+docker rm --force "$changed_ids_container" >/dev/null || fail "could not remove $changed_ids_container"
+start_container "$other_owner_container" --env "PUID=$new_app_uid" --env "PGID=$new_app_gid"
+wait_for_health
+other_owner_logs="$(docker logs "$other_owner_container" 2>&1)"
+[[ "$other_owner_logs" == *"WARNING: 1 entries in /library do not belong to user $new_app_uid"*"chown -R $new_app_uid:$new_app_gid"* ]] ||
+  fail "no warning about the pattern folder of another owner"
+pass "warns once about pattern folders of another owner and names the fix"
+[[ "$(owner_of /library/pattern-of-another-owner)" == "0:0" ]] || fail "the pattern folder was handed over automatically"
+pass "does not change the owner of pattern folders"
+
+echo "Run 6: --user start on folders owned by another user"
+docker rm --force "$other_owner_container" >/dev/null || fail "could not remove $other_owner_container"
+current_container="$foreign_owner_container"
+docker run --name "$foreign_owner_container" --user "$app_uid:$app_gid" \
+  --volume "$data_volume:/data" --volume "$library_volume:/library" \
+  --entrypoint /usr/local/bin/entrypoint.sh "$image" true >/dev/null 2>&1 || true
+foreign_owner_logs="$(docker logs "$foreign_owner_container" 2>&1)"
+[[ "$foreign_owner_logs" == *"WARNING: User $app_uid:$app_gid cannot write to /library/.hoopshelf/incoming"* ]] ||
+  fail "no warning about the unwritable /library/.hoopshelf/incoming"
+pass "warns when the app folders belong to another user"
+
+echo "Run 7: storage folders that must not be handed to the app user"
+assert_refuses_to_start "$root_data_dir_container" "HOOPSHELF_DATA_DIR is /" --env HOOPSHELF_DATA_DIR=/
+assert_refuses_to_start "$nested_dirs_container" "HOOPSHELF_LIBRARY_DIR is inside HOOPSHELF_DATA_DIR" \
+  --env HOOPSHELF_LIBRARY_DIR=/data/library
 
 echo "Smoke test passed for $image"
