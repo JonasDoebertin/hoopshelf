@@ -1,7 +1,9 @@
 import hashlib
 import sqlite3
+import time
 
 import pytest
+from fastapi.testclient import TestClient
 
 from hoopshelf.api.presenters import present_pattern_detail
 from hoopshelf.db.connection import connect, transaction
@@ -15,11 +17,11 @@ from hoopshelf.db.patterns import (
     list_images,
 )
 from hoopshelf.ingest import corrections
-from hoopshelf.ingest.corrections import delete_file, move_file
+from hoopshelf.ingest.corrections import delete_file, move_file, repair_interrupted_corrections
 from hoopshelf.ingest.limits import IngestLimits
 from hoopshelf.ingest.pipeline import make_ingest_handler
 from hoopshelf.jobs.worker import Worker
-from hoopshelf.main import prepare_storage
+from hoopshelf.main import create_app, prepare_storage
 from hoopshelf.paths import Paths
 from hoopshelf.settings.store import load_settings
 from tests.builders.documents import pdf_bytes
@@ -553,77 +555,227 @@ def test_crash_before_the_preview_is_stored_leaves_a_consistent_design(
     assert stitch_image_of(conn, design["id"])["id"] == image["id"]
 
 
-def test_the_next_start_finishes_a_correction_a_crash_interrupted(
-    paths, conn, settings, fox, monkeypatch
-):
-    [design] = list_designs(conn, fox)
-    image = stitch_image_of(conn, design["id"])
-    pes = file_named(conn, fox, "FX_0423_4x4.pes")
-    exp = file_named(conn, fox, "FX_0423_4x4.exp")
-    previews = paths.pattern_previews_dir(fox)
-    left_behind = [
-        previews / f".design-{design['id']}-0123456789abcdef-thumb.webp",
-        previews / f".image-{image['id']}-full.webp.0123456789abcdef.tmp",
-    ]
-    for temporary in left_behind:
-        temporary.write_bytes(b"half written")
+def interrupt_moving_the_preview_source(paths, conn, settings, fox, monkeypatch):
+    """Move the preview source out of its design; the process stops before the refresh."""
 
     def crash(*args, **kwargs):
         raise SimulatedCrash
 
+    pes = file_named(conn, fox, "FX_0423_4x4.pes")
     with monkeypatch.context() as patch:
         patch.setattr(corrections, "refresh_design", crash)
         with pytest.raises(SimulatedCrash):
             move_file(conn, paths, settings, pes["id"], None)
 
-    prepare_storage(paths)
 
-    repaired = design_by_id(conn, design["id"])
-    assert repaired["preview_source_file_id"] == exp["id"]
-    assert all(repaired[field] is not None for field in MEASUREMENTS)
-    assert stitch_image_of(conn, design["id"])["version"] == image["version"] + 1
-    assert has_derivatives(paths, stitch_image_of(conn, design["id"]))
-    assert scratch_files(paths, fox) == []
+@pytest.fixture
+def design_reads(monkeypatch):
+    """The names of the designs whose embroidery files corrections parse."""
+    names = []
+    read = corrections.read_design
+
+    def reading(group, *args, **kwargs):
+        names.append(group.name)
+        return read(group, *args, **kwargs)
+
+    monkeypatch.setattr(corrections, "read_design", reading)
+    return names
 
 
-def test_the_start_leaves_a_design_alone_while_a_job_works_on_its_pattern(
-    paths, conn, settings, fox
+def refresh_pending(conn, design_id):
+    return design_by_id(conn, design_id)["refresh_pending"]
+
+
+def test_a_correction_marks_its_design_until_the_preview_is_stored(
+    paths, conn, settings, fox, monkeypatch
 ):
     [design] = list_designs(conn, fox)
+    pes = file_named(conn, fox, "FX_0423_4x4.pes")
+    move_file(conn, paths, settings, pes["id"], None)
+    assert refresh_pending(conn, design["id"]) == 0
+
+    def crash(*args, **kwargs):
+        raise SimulatedCrash
+
+    monkeypatch.setattr(corrections, "refresh_design", crash)
+    with pytest.raises(SimulatedCrash):
+        move_file(conn, paths, settings, pes["id"], design["id"])
+
+    assert refresh_pending(conn, design["id"]) == 1
+
+
+def test_the_start_removes_temporary_previews_and_parses_no_design(
+    paths, conn, settings, fox, monkeypatch, design_reads
+):
+    [design] = list_designs(conn, fox)
+    image = stitch_image_of(conn, design["id"])
+    interrupt_moving_the_preview_source(paths, conn, settings, fox, monkeypatch)
+    previews = paths.pattern_previews_dir(fox)
+    for temporary in (
+        previews / f".design-{design['id']}-0123456789abcdef-thumb.webp",
+        previews / f".image-{image['id']}-full.webp.0123456789abcdef.tmp",
+    ):
+        temporary.write_bytes(b"half written")
+    (previews / ".scratch").mkdir()
+    design_reads.clear()
+
+    prepare_storage(paths)
+
+    assert design_reads == []
+    assert [path.name for path in scratch_files(paths, fox)] == [".scratch"]
+    assert refresh_pending(conn, design["id"]) == 1
+
+
+def test_a_half_done_correction_is_repaired_exactly_once(
+    paths, conn, settings, fox, monkeypatch, design_reads
+):
+    [design] = list_designs(conn, fox)
+    image = stitch_image_of(conn, design["id"])
+    interrupt_moving_the_preview_source(paths, conn, settings, fox, monkeypatch)
+    design_reads.clear()
+
+    repair_interrupted_corrections(conn, paths, settings)
+
+    repaired = design_by_id(conn, design["id"])
+    assert repaired["preview_source_file_id"] == file_named(conn, fox, "FX_0423_4x4.exp")["id"]
+    assert all(repaired[field] is not None for field in MEASUREMENTS)
+    assert repaired["refresh_pending"] == 0
+    assert stitch_image_of(conn, design["id"])["version"] == image["version"] + 1
+    assert has_derivatives(paths, stitch_image_of(conn, design["id"]))
+    assert design_reads == [design["name"]]
+
+    repair_interrupted_corrections(conn, paths, settings)
+
+    assert design_reads == [design["name"]]
+
+
+def test_a_design_unreadable_at_ingest_is_never_repaired(
+    paths, conn, settings, tmp_path, design_reads
+):
+    archive = ZipBuilder()
+    archive.add("FX.vip", b"not readable by anyone")
+    pattern_id = ingest(paths, conn, archive.build(tmp_path / "fx.zip"))
+    [design] = list_designs(conn, pattern_id)
+    assert design["preview_source_file_id"] is None
+
+    repair_interrupted_corrections(conn, paths, settings)
+
+    assert refresh_pending(conn, design["id"]) == 0
+    assert design_reads == []
+
+
+def test_a_repair_the_process_dies_in_is_not_tried_again(
+    paths, conn, settings, fox, monkeypatch, design_reads
+):
+    [design] = list_designs(conn, fox)
+    interrupt_moving_the_preview_source(paths, conn, settings, fox, monkeypatch)
+
+    def die(*args, **kwargs):
+        raise SimulatedCrash
+
+    with monkeypatch.context() as patch:
+        patch.setattr(corrections, "refresh_design", die)
+        with pytest.raises(SimulatedCrash):
+            repair_interrupted_corrections(conn, paths, settings)
+    design_reads.clear()
+
+    repair_interrupted_corrections(conn, paths, settings)
+
+    assert refresh_pending(conn, design["id"]) == 0
+    assert design_reads == []
+
+
+def mark_for_refresh(conn, design_ids):
     with transaction(conn):
-        conn.execute(
-            "UPDATE designs SET preview_source_file_id = NULL, width_mm = NULL WHERE id = ?",
-            (design["id"],),
+        conn.executemany(
+            "UPDATE designs SET refresh_pending = 1 WHERE id = ?", [(i,) for i in design_ids]
         )
+
+
+def test_a_repair_that_raises_moves_on_to_the_next_design(
+    paths, conn, settings, school, monkeypatch
+):
+    design_ids = [design["id"] for design in list_designs(conn, school)][:3]
+    mark_for_refresh(conn, design_ids)
+    attempted = []
+
+    def fail_first(conn, paths, settings, design_id):
+        attempted.append(design_id)
+        if len(attempted) == 1:
+            raise OSError("the parser gave up")
+
+    monkeypatch.setattr(corrections, "refresh_design", fail_first)
+
+    repair_interrupted_corrections(conn, paths, settings)
+
+    assert attempted == design_ids
+    assert [refresh_pending(conn, design_id) for design_id in design_ids] == [0, 0, 0]
+
+
+def test_one_repair_run_is_bounded_by_count_and_time(paths, conn, settings, school, monkeypatch):
+    design_ids = [design["id"] for design in list_designs(conn, school)][:3]
+    mark_for_refresh(conn, design_ids)
+    attempted = []
+    monkeypatch.setattr(
+        corrections,
+        "refresh_design",
+        lambda conn, paths, settings, design_id: attempted.append(design_id),
+    )
+
+    monkeypatch.setattr(corrections, "REPAIR_MAX_SECONDS", 0)
+    repair_interrupted_corrections(conn, paths, settings)
+    assert attempted == []
+
+    monkeypatch.setattr(corrections, "REPAIR_MAX_SECONDS", 60)
+    monkeypatch.setattr(corrections, "REPAIR_MAX_DESIGNS", 2)
+    repair_interrupted_corrections(conn, paths, settings)
+    assert attempted == design_ids[:2]
+    assert refresh_pending(conn, design_ids[2]) == 1
+
+
+def test_the_repair_leaves_a_design_alone_while_a_job_works_on_its_pattern(
+    paths, conn, settings, fox, monkeypatch, design_reads
+):
+    [design] = list_designs(conn, fox)
+    interrupt_moving_the_preview_source(paths, conn, settings, fox, monkeypatch)
+    with transaction(conn):
         conn.execute("UPDATE jobs SET state = 'queued' WHERE pattern_id = ?", (fox,))
         conn.execute(
             "UPDATE jobs SET steps = json_set(steps, '$[4].state', 'pending') WHERE pattern_id = ?",
             (fox,),
         )
+    design_reads.clear()
 
-    prepare_storage(paths)
+    repair_interrupted_corrections(conn, paths, settings)
 
-    assert design_by_id(conn, design["id"])["preview_source_file_id"] is None
+    assert design_reads == []
+    assert refresh_pending(conn, design["id"]) == 1
 
 
-def test_a_repair_that_fails_does_not_keep_the_app_from_starting(
-    paths, conn, settings, fox, monkeypatch
+def test_a_repair_that_raises_stops_neither_the_start_nor_the_worker(
+    config, paths, conn, settings, fox, tmp_path, monkeypatch
 ):
     [design] = list_designs(conn, fox)
-    with transaction(conn):
-        conn.execute(
-            "UPDATE designs SET preview_source_file_id = NULL WHERE id = ?", (design["id"],)
-        )
-    (paths.pattern_previews_dir(fox) / ".scratch").mkdir()
+    interrupt_moving_the_preview_source(paths, conn, settings, fox, monkeypatch)
 
     def fail(*args, **kwargs):
-        raise OSError("disk gone")
+        raise RuntimeError("the repair blew up")
 
-    monkeypatch.setattr(corrections, "refresh_design", fail)
+    monkeypatch.setattr(corrections, "repair_interrupted_corrections", fail)
+    zip_bytes = christmas_gnome_zip(tmp_path / "gnome.zip").read_bytes()
+    app = create_app(config)
+    with TestClient(app, headers={"X-Hoopshelf-Request": "1"}) as client:
+        app.state.correction_repair.join(10)
+        assert not app.state.correction_repair.is_alive()
+        upload = client.post("/api/uploads", params={"filename": "gnome.zip"}, content=zip_bytes)
+        assert upload.status_code == 202, upload.json()
+        job_url = f"/api/uploads/{upload.json()['job']['id']}"
+        deadline = time.monotonic() + 30
+        while client.get(job_url).json()["state"] != "done" and time.monotonic() < deadline:
+            time.sleep(0.1)
 
-    prepare_storage(paths)
-
-    assert design_by_id(conn, design["id"])["preview_source_file_id"] is None
+        assert client.get(job_url).json()["state"] == "done"
+    assert refresh_pending(conn, design["id"]) == 1
 
 
 def test_deleting_the_last_file_of_a_folder_removes_the_folder(paths, conn, settings, tmp_path):
