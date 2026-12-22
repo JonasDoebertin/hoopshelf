@@ -443,10 +443,19 @@ export class Editor {
 
 	/** An upload hands its request to a job of its own, which the banner follows next. */
 	async #followNextSuggestionJob(finishedJobId: string): Promise<void> {
-		const next = await this.#client
-			.listActiveJobs()
-			.then((jobs) => this.#suggestionJobAmong(jobs, finishedJobId))
-			.catch(() => undefined);
+		let next: JobOut | undefined;
+		try {
+			next = this.#suggestionJobAmong(await this.#client.listActiveJobs(), finishedJobId);
+		} catch (error) {
+			if (this.#closed || this.#suggestionJob !== finishedJobId) return;
+			if (!(error instanceof ApiFailure && error.status !== null)) {
+				this.#suggestionTimer = setTimeout(
+					() => void this.#followNextSuggestionJob(finishedJobId),
+					SUGGESTION_POLL_MS
+				);
+				return;
+			}
+		}
 		if (this.#closed || this.#suggestionJob !== finishedJobId) return;
 		if (next) {
 			this.#followSuggestions(next);

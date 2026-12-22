@@ -818,6 +818,45 @@ describe('editor store', () => {
 			stop();
 		});
 
+		it('tries again when the request for the handed-on job is lost', async () => {
+			const upload = { ...aiJob('running', 'ingest'), id: 'upload' };
+			upload.steps = [
+				{ key: 'drawing_previews', state: 'active', detail: {} },
+				{ key: 'ai_suggestions', state: 'pending', detail: {} }
+			];
+			const client = fakeClient({
+				listActiveJobs: vi
+					.fn<EditorClient['listActiveJobs']>()
+					.mockResolvedValueOnce([upload])
+					.mockRejectedValueOnce(new ApiFailure(undefined, null))
+					.mockResolvedValueOnce([aiJob('running')])
+					.mockResolvedValue([]),
+				getJob: vi
+					.fn<EditorClient['getJob']>()
+					.mockResolvedValueOnce({
+						...upload,
+						state: 'done',
+						steps: upload.steps.map((step) => ({ ...step, state: 'done' }))
+					})
+					.mockResolvedValueOnce(aiJob('done')),
+				getPattern: vi.fn(() => Promise.resolve(withSuggestions))
+			});
+			const editor = createEditor(autumnLeaves, client);
+
+			const stop = editor.watchSuggestions(true);
+			await vi.advanceTimersByTimeAsync(SUGGESTION_POLL_MS);
+			expect(editor.suggestionsComing).toBe(true);
+			expect(client.getPattern).not.toHaveBeenCalled();
+
+			await vi.advanceTimersByTimeAsync(SUGGESTION_POLL_MS);
+			expect(editor.suggestionsComing).toBe(true);
+
+			await vi.advanceTimersByTimeAsync(SUGGESTION_POLL_MS);
+			expect(editor.suggestionsComing).toBe(false);
+			expect(client.getPattern).toHaveBeenCalledExactlyOnceWith(1);
+			stop();
+		});
+
 		it('asks again and loads the new suggestions once the job ends', async () => {
 			const client = fakeClient({ getPattern: vi.fn(() => Promise.resolve(withSuggestions)) });
 			const editor = createEditor(autumnLeaves, client);
