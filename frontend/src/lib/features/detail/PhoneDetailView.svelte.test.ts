@@ -13,7 +13,14 @@ const navigation = vi.hoisted(() => ({
 }));
 const deletePattern = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 
+const fetchFormatArchive = vi.hoisted(() => vi.fn(() => Promise.resolve(new Blob(['PK']))));
+
 vi.mock('$app/navigation', () => navigation);
+vi.mock('#lib/api/downloads.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/api/downloads.js')>()),
+	fetchFormatArchive
+}));
+vi.mock('./save-file.js', () => ({ saveFile: vi.fn() }));
 vi.mock('./back-to-library.svelte.js', () => ({ backToLibrary: () => () => undefined }));
 vi.mock('#lib/api/editing.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/api/editing.js')>()),
@@ -99,12 +106,12 @@ describe('PhoneDetailView', () => {
 		vi.clearAllMocks();
 		setLocale('en');
 		await page.viewport(390, 844);
-		document.addEventListener('click', keepDownloadsInTheTest, { capture: true });
+		document.addEventListener('click', keepDownloadsInTheTest);
 	});
 
 	afterEach(() => {
 		toasts.clear();
-		document.removeEventListener('click', keepDownloadsInTheTest, { capture: true });
+		document.removeEventListener('click', keepDownloadsInTheTest);
 	});
 
 	it('shows the category and tags under the title', async () => {
@@ -137,9 +144,10 @@ describe('PhoneDetailView', () => {
 		await expect.element(page.getByText('6 files · 254 KB')).toBeVisible();
 		await all.click();
 
-		expect(toasts.items.map((toast) => toast.text)).toEqual([
-			'Autumn-Leaves-Set_EXP.zip · 6 files'
-		]);
+		await expect
+			.poll(() => toasts.items.map((toast) => toast.text))
+			.toEqual(['Autumn-Leaves-Set_EXP.zip · 6 files']);
+		expect(fetchFormatArchive).toHaveBeenCalledExactlyOnceWith(1, 'EXP');
 	});
 
 	it('switches between designs, notes and instructions as tabs', async () => {

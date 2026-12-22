@@ -1,7 +1,12 @@
+import { fetchFormatArchive } from '#lib/api/downloads.js';
+import { errorMessage } from '#lib/api/errors.js';
+import { ApiFailure, isSignInRequired } from '#lib/api/failure.js';
 import type { components } from '#lib/api/schema.js';
 import { t } from '#lib/i18n/index.svelte.js';
 import { toasts } from '#lib/stores/toasts.svelte.js';
 import { downloadFileName } from './download-name.js';
+import { isPlainClick } from './page-behind.svelte.js';
+import { saveFile } from './save-file.js';
 
 type DownloadOut = components['schemas']['DownloadOut'];
 
@@ -15,12 +20,32 @@ export function splitDownloads(downloads: DownloadOut[]) {
 export const downloadFileCount = (entry: DownloadOut) =>
 	t('editor.fileCount', { count: entry.file_count });
 
-/** The browser downloads the archive by itself; the toast names what arrives. */
-export function announceDownload(title: string, entry: DownloadOut): void {
-	toasts.show(
-		t('detail.downloadToast', {
-			name: downloadFileName(title, entry.format),
-			files: downloadFileCount(entry)
-		})
-	);
+function failureMessage(failure: unknown): string {
+	const body = failure instanceof ApiFailure ? failure.body : undefined;
+	return body ? errorMessage(body) : t('loadFailed.text');
+}
+
+/**
+ * Fetches the archive before the browser saves it, so the toast names the archive only once it
+ * has arrived, and says what went wrong otherwise. A click that opens the link in a new tab or
+ * window stays with the browser.
+ */
+export async function downloadArchive(
+	event: MouseEvent,
+	patternId: number,
+	title: string,
+	entry: DownloadOut
+): Promise<void> {
+	if (!isPlainClick(event)) return;
+	event.preventDefault();
+	let archive: Blob;
+	try {
+		archive = await fetchFormatArchive(patternId, entry.format);
+	} catch (failure) {
+		if (!isSignInRequired(failure)) toasts.show(failureMessage(failure), { tone: 'danger' });
+		return;
+	}
+	const name = downloadFileName(title, entry.format);
+	saveFile(archive, name);
+	toasts.show(t('detail.downloadToast', { name, files: downloadFileCount(entry) }));
 }

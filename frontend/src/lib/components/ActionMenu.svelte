@@ -93,9 +93,9 @@
 	}
 
 	/** A menu that picks any number of values stays open, so she can pick several. */
-	function select(item: ActionMenuItem) {
+	function select(item: ActionMenuItem, event: MouseEvent) {
 		if (selection !== 'multiple') close({ restoreFocus: true });
-		item.onselect?.();
+		item.onselect?.(event);
 	}
 
 	function onHeaderKeydown(event: KeyboardEvent) {
@@ -220,7 +220,7 @@
 							tabindex="-1"
 							href={item.href}
 							download
-							onclick={() => select(item)}
+							onclick={(event) => select(item, event)}
 						>
 							{@render content()}
 						</a>
@@ -234,7 +234,7 @@
 							role={itemRole}
 							aria-checked={selection ? (item.checked ?? false) : undefined}
 							tabindex="-1"
-							onclick={() => select(item)}
+							onclick={(event) => select(item, event)}
 						>
 							{@render content()}
 						</button>

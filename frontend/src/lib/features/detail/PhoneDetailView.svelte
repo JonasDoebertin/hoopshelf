@@ -22,7 +22,7 @@
 	import { backToLibrary } from './back-to-library.svelte.js';
 	import { deletePatternAndLeave } from './delete-pattern.js';
 	import { filterDesigns, isLargeSet } from './designs-view.js';
-	import { announceDownload, downloadFileCount, splitDownloads } from './download-choice.js';
+	import { downloadArchive, downloadFileCount, splitDownloads } from './download-choice.js';
 	import InstructionsPanel from './InstructionsPanel.svelte';
 	import PhoneDesignRow from './PhoneDesignRow.svelte';
 	import PhoneGallery from './PhoneGallery.svelte';
@@ -68,7 +68,7 @@
 			}),
 			icon: Download,
 			href: formatDownloadHref(pattern.id, entry.format),
-			onselect: () => announceDownload(pattern.title, entry)
+			onselect: (event: MouseEvent) => void downloadArchive(event, pattern.id, pattern.title, entry)
 		})),
 		{ label: t('detail.originalZip'), icon: FileArchive, href: originalZipHref(pattern.id) },
 		{
@@ -215,7 +215,8 @@
 					wide
 					href={formatDownloadHref(pattern.id, primary.format)}
 					download
-					onclick={() => announceDownload(pattern.title, primary)}
+					onclick={(event: MouseEvent) =>
+						void downloadArchive(event, pattern.id, pattern.title, primary)}
 				>
 					{t('detail.downloadAll', { format: primary.format })}
 				</Button>

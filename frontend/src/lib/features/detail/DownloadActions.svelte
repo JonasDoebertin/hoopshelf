@@ -7,7 +7,7 @@
 	import { formatBytes } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { formatDownloadHref } from '#lib/api/downloads.js';
-	import { announceDownload, downloadFileCount, splitDownloads } from './download-choice.js';
+	import { downloadArchive, downloadFileCount, splitDownloads } from './download-choice.js';
 
 	type DownloadOut = components['schemas']['DownloadOut'];
 
@@ -32,7 +32,7 @@
 				wide
 				href={formatDownloadHref(patternId, primary.format)}
 				download
-				onclick={() => announceDownload(title, primary)}
+				onclick={(event: MouseEvent) => void downloadArchive(event, patternId, title, primary)}
 			>
 				{t('detail.downloadAll', { format: primary.format })}
 			</Button>
@@ -48,7 +48,7 @@
 							size: formatBytes(entry.total_bytes)
 						}),
 						href: formatDownloadHref(patternId, entry.format),
-						onselect: () => announceDownload(title, entry)
+						onselect: (event: MouseEvent) => void downloadArchive(event, patternId, title, entry)
 					}))}
 				>
 					{#snippet trigger({ props })}
