@@ -24,6 +24,7 @@ from hoopshelf.api.schemas import (
     PatternSummary,
     TitleSuggestion,
 )
+from hoopshelf.db.connection import read_snapshot
 from hoopshelf.db.jobs import Job
 from hoopshelf.db.patterns import get_pattern, list_designs, list_files, list_images
 from hoopshelf.ingest.duplicates import find_matching_files
@@ -174,7 +175,18 @@ _DOCUMENT_TYPES = {"pdf", "docx", "doc"}
 def present_pattern_detail(
     conn: sqlite3.Connection, pattern_id: int, settings: Settings
 ) -> PatternDetail:
-    """The pattern as the editor shows it; a pattern deleted meanwhile is not found."""
+    """The pattern as the editor shows it, read from one state of the database.
+
+    A pattern deleted before the read starts is not found; one deleted during it is still
+    described in full. Call it outside a transaction.
+    """
+    with read_snapshot(conn):
+        return _present_pattern_detail(conn, pattern_id, settings)
+
+
+def _present_pattern_detail(
+    conn: sqlite3.Connection, pattern_id: int, settings: Settings
+) -> PatternDetail:
     pattern = get_pattern(conn, pattern_id)
     if pattern is None:
         raise ApiError(404, "pattern_not_found")
