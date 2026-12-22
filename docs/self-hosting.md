@@ -2,8 +2,6 @@
 
 Hoopshelf runs as one container from the image `ghcr.io/jonasdoebertin/hoopshelf`, for `linux/amd64` and `linux/arm64`. It listens on port 8080 and keeps everything in two folders that you map from the host. It needs no database server and no other container.
 
-> **Before the first release:** the `latest` tag appears with version 0.1.0. Until then, replace `latest` with `edge` in every example below.
-
 - [Install with Docker Compose](#install-with-docker-compose)
 - [Install on Unraid](#install-on-unraid)
 - [Folders and backups](#folders-and-backups)
