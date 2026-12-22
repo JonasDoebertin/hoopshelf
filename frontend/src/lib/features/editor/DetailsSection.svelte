@@ -52,8 +52,10 @@
 	const changing = new SvelteSet<string>();
 
 	let titleInput = $state<HTMLInputElement>();
+	let titleBox = $state<HTMLElement>();
 	let titleAction = $state<HTMLElement>();
 	let categoryInput = $state<HTMLInputElement>();
+	let categoryBox = $state<HTMLElement>();
 	let categoryAction = $state<HTMLElement>();
 	let tagInput = $state<HTMLInputElement>();
 	let suggestedTagsGroup = $state<HTMLElement>();
@@ -67,7 +69,16 @@
 		return { value: suggestion.value, state: suggestion.state };
 	}
 
-	async function change(what: string, action: () => Promise<boolean>, focusNext: () => void) {
+	/**
+	 * Focus follows the suggestion she acted on, unless she went on elsewhere while the answer
+	 * was on its way.
+	 */
+	async function change(
+		what: string,
+		action: () => Promise<boolean>,
+		focusNext: () => void,
+		suggestionBox: HTMLElement | undefined
+	) {
 		if (changing.has(what)) return;
 		changing.add(what);
 		try {
@@ -76,7 +87,8 @@
 			changing.delete(what);
 		}
 		await tick();
-		focusNext();
+		const focused = document.activeElement;
+		if (!focused || focused === document.body || suggestionBox?.contains(focused)) focusNext();
 	}
 
 	function focusTitle() {
@@ -182,14 +194,17 @@
 				onblur={() => void editor.blurField('title')}
 			/>
 			{#if titleSuggestion}
-				<SuggestionField
-					bind:action={titleAction}
-					{...titleSuggestion}
-					busy={changing.has('title')}
-					onaccept={() => void change('title', () => editor.acceptTitle(), focusTitle)}
-					ondismiss={() => void change('title', () => editor.dismissTitle(), focusTitle)}
-					onundo={() => void change('title', () => editor.undoTitle(), focusTitle)}
-				/>
+				<div class="suggestion" bind:this={titleBox}>
+					<SuggestionField
+						bind:action={titleAction}
+						{...titleSuggestion}
+						busy={changing.has('title')}
+						onaccept={() => void change('title', () => editor.acceptTitle(), focusTitle, titleBox)}
+						ondismiss={() =>
+							void change('title', () => editor.dismissTitle(), focusTitle, titleBox)}
+						onundo={() => void change('title', () => editor.undoTitle(), focusTitle, titleBox)}
+					/>
+				</div>
 			{/if}
 		</div>
 		<div class="category-field">
@@ -206,14 +221,19 @@
 				onclear={() => editor.setCategory(null)}
 			/>
 			{#if categorySuggestion}
-				<SuggestionField
-					bind:action={categoryAction}
-					{...categorySuggestion}
-					busy={changing.has('category')}
-					onaccept={() => void change('category', () => editor.acceptCategory(), focusCategory)}
-					ondismiss={() => void change('category', () => editor.dismissCategory(), focusCategory)}
-					onundo={() => void change('category', () => editor.undoCategory(), focusCategory)}
-				/>
+				<div class="suggestion" bind:this={categoryBox}>
+					<SuggestionField
+						bind:action={categoryAction}
+						{...categorySuggestion}
+						busy={changing.has('category')}
+						onaccept={() =>
+							void change('category', () => editor.acceptCategory(), focusCategory, categoryBox)}
+						ondismiss={() =>
+							void change('category', () => editor.dismissCategory(), focusCategory, categoryBox)}
+						onundo={() =>
+							void change('category', () => editor.undoCategory(), focusCategory, categoryBox)}
+					/>
+				</div>
 			{/if}
 		</div>
 	</div>
@@ -246,7 +266,8 @@
 							void change(
 								`tag:${tag}`,
 								() => editor.acceptTag(tag),
-								() => focusSuggestedTag(index)
+								() => focusSuggestedTag(index),
+								suggestedTagsGroup
 							)}
 					>
 						<Plus size={14} aria-hidden="true" />
@@ -257,7 +278,8 @@
 					type="button"
 					class="dismiss-all touch-target"
 					disabled={changing.has('tags')}
-					onclick={() => void change('tags', () => editor.dismissAllTags(), focusDismissAll)}
+					onclick={() =>
+						void change('tags', () => editor.dismissAllTags(), focusDismissAll, suggestedTagsGroup)}
 				>
 					{t('editor.ai.dismissAll')}
 				</button>
@@ -276,6 +298,10 @@
 </EditorSection>
 
 <style>
+	.suggestion {
+		display: contents;
+	}
+
 	.row {
 		display: grid;
 		gap: 20px;

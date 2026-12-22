@@ -394,6 +394,30 @@ describe('review page', () => {
 		await expect.element(page.getByRole('combobox', { name: 'Category' })).toHaveFocus();
 	});
 
+	it('leaves focus where she went while the answer was on its way', async () => {
+		const accepted: PatternDetail = {
+			...withSuggestions,
+			title: 'Autumn Leaves Set',
+			ai: { ...withSuggestions.ai!, title: { value: 'Autumn Leaves Set', state: 'accepted' } }
+		};
+		let answer!: (pattern: PatternDetail) => void;
+		suggestionClient.setSuggestionState.mockReturnValueOnce(
+			new Promise((resolve) => (answer = resolve))
+		);
+		await render(Page, pageData(withSuggestions));
+		const notes = page.getByRole('textbox', { name: 'Notes (your own instructions)' });
+
+		await page
+			.getByRole('group', { name: 'Suggested Autumn Leaves Set' })
+			.getByRole('button', { name: 'Accept' })
+			.click();
+		await notes.click();
+		answer(accepted);
+
+		await expect.element(page.getByText('Suggestion accepted ·')).toBeVisible();
+		await expect.element(notes).toHaveFocus();
+	});
+
 	it('moves focus to the tags once she added the last suggested tag', async () => {
 		const onlyLeaf: PatternDetail = {
 			...withSuggestions,
