@@ -303,10 +303,15 @@ class TestPatternBusy:
 
         assert not is_pattern_busy(conn, pattern_id)
 
-    def test_a_queued_ingest_is_busy_because_a_resumed_run_redraws_previews(self, conn):
-        pattern_id, _ = self.job_of(conn, done=STEP_KEYS[:5], claim=False)
+    def test_a_queued_ingest_that_still_draws_previews_is_busy(self, conn):
+        pattern_id, _ = self.job_of(conn, done=STEP_KEYS[:4], claim=False)
 
         assert is_pattern_busy(conn, pattern_id)
+
+    def test_a_queued_ingest_with_its_previews_drawn_is_not_busy(self, conn):
+        pattern_id, _ = self.job_of(conn, done=STEP_KEYS[:5], claim=False)
+
+        assert not is_pattern_busy(conn, pattern_id)
 
     def test_asking_for_suggestions_is_not_busy(self, conn):
         pattern_id, _ = self.job_of(conn, kind="ai_suggest", steps=("ai_suggestions",))
@@ -321,7 +326,8 @@ class TestPatternBusy:
         assert not is_pattern_busy(conn, pattern_id)
 
 
-def test_a_requeued_ingest_with_a_pattern_draws_its_previews_again(conn):
+def requeued_ingest_with_pattern(conn, done_step_keys):
+    """Claim, interrupt and claim again an ingest whose pattern exists."""
     with transaction(conn):
         pattern_id = add_pattern(conn)
         job = create_job(
@@ -329,13 +335,34 @@ def test_a_requeued_ingest_with_a_pattern_draws_its_previews_again(conn):
             job_id=uuid4().hex,
             kind="ingest",
             step_keys=STEP_KEYS,
-            done_step_keys=STEP_KEYS[:5],
+            done_step_keys=done_step_keys,
             pattern_id=pattern_id,
         )
         claim_next_job(conn)
         requeue_interrupted(conn)
+    assert get_job(conn, job.id).state == "queued"
+    with transaction(conn):
         claimed = claim_next_job(conn)
+    assert claimed.id == job.id
+    return pattern_id, claimed
 
-    assert {step.key: step.state for step in claimed.steps}["drawing_previews"] == "active"
+
+def test_a_requeued_ingest_draws_unfinished_previews_again(conn):
+    pattern_id, claimed = requeued_ingest_with_pattern(conn, STEP_KEYS[:4])
+
+    assert step_states(claimed)["drawing_previews"] == "active"
     assert is_pattern_busy(conn, pattern_id)
-    assert job.id == claimed.id
+
+
+def test_a_requeued_ingest_keeps_the_previews_it_had_drawn(conn):
+    pattern_id, claimed = requeued_ingest_with_pattern(conn, STEP_KEYS[:5])
+
+    assert step_states(claimed)["drawing_previews"] == "done"
+    assert step_states(claimed)["ai_suggestions"] == "active"
+    assert not is_pattern_busy(conn, pattern_id)
+
+
+def test_a_requeued_ingest_keeps_a_finished_ai_step(conn):
+    _, claimed = requeued_ingest_with_pattern(conn, STEP_KEYS)
+
+    assert set(step_states(claimed).values()) == {"done"}
