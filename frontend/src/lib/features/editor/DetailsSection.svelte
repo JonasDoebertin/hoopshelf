@@ -168,7 +168,7 @@
 	phoneHeading={false}
 	actions={aiEnabled ? askAgain : undefined}
 >
-	<AiSuggestions {editor} />
+	<AiSuggestions {editor} showFailure={aiEnabled || showTitleOrigin} />
 	<div class="row">
 		<div class="title-field">
 			<Field

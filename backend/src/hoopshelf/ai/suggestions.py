@@ -97,7 +97,17 @@ def store_suggestion(conn: sqlite3.Connection, pattern_id: int, suggestion: Sugg
 
 
 def store_failure(conn: sqlite3.Connection, pattern_id: int, error_code: str) -> None:
-    """Record why there are no suggestions; a deleted pattern is left alone."""
+    """Record why the AI service made no suggestions; a deleted pattern is left alone.
+
+    Suggestions from an earlier answer stay, so a failed "Ask AI again" takes none of them away.
+    """
+    pattern = get_pattern(conn, pattern_id)
+    if pattern is None:
+        return
+    earlier = json.loads(pattern["ai_state"]) if pattern["ai_state"] is not None else None
+    if earlier is not None and earlier["status"] == "ready":
+        _write(conn, pattern_id, {**earlier, "error_code": error_code})
+        return
     _write(
         conn,
         pattern_id,

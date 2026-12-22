@@ -133,8 +133,6 @@ def test_values_that_a_user_could_not_enter_are_dropped(conn, fox):
 
 
 def test_a_failure_is_stored_with_its_code(conn, fox):
-    store(conn, fox, title="Fox in the forest")
-
     with transaction(conn):
         store_failure(conn, fox, "unreachable")
 
@@ -145,6 +143,28 @@ def test_a_failure_is_stored_with_its_code(conn, fox):
         "category": None,
         "tags": [],
     }
+
+
+def test_a_failure_after_suggestions_keeps_them_and_records_its_code(conn, paths, fox):
+    store(conn, fox, title="Fox in the forest", category="Animals", tags=["Forest", "Red"])
+    accept_title(conn, paths, fox)
+    before = ai_state(conn, fox)
+
+    with transaction(conn):
+        store_failure(conn, fox, "unreachable")
+
+    assert ai_state(conn, fox) == {**before, "error_code": "unreachable"}
+    assert states(conn, fox, "tags") == [("Forest", "pending"), ("Red", "pending")]
+
+
+def test_suggestions_after_a_failure_clear_its_code(conn, fox):
+    store(conn, fox, title="Fox in the forest")
+    with transaction(conn):
+        store_failure(conn, fox, "timeout")
+
+    store(conn, fox, title="Red fox")
+
+    assert ai_state(conn, fox)["error_code"] is None
 
 
 def test_accepting_the_title_renames_the_folder_and_undo_restores_both(conn, paths, fox):

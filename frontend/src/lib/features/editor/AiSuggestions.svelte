@@ -4,14 +4,20 @@
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
 
-	type Props = { editor: Editor };
+	type Props = {
+		editor: Editor;
+		/** A failed request matters while she can ask again, and in the review that made it. */
+		showFailure: boolean;
+	};
 
-	let { editor }: Props = $props();
+	let { editor, showFailure }: Props = $props();
 
 	const ai = $derived(editor.pattern.ai);
 	const notice = $derived.by(() => {
 		if (editor.suggestionsComing) return { tone: 'info' as const, text: t('editor.ai.coming') };
-		if (ai?.status === 'failed') return { tone: 'warning' as const, text: t('editor.ai.failed') };
+		if (showFailure && ai?.error_code) {
+			return { tone: 'warning' as const, text: t('editor.ai.failed') };
+		}
 		if (hasPendingSuggestion(ai)) return { tone: 'info' as const, text: t('editor.ai.banner') };
 		return null;
 	});
