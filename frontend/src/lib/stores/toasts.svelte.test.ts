@@ -98,4 +98,15 @@ describe('toasts', () => {
 		vi.advanceTimersByTime(1000);
 		expect(toasts.items).toEqual([]);
 	});
+
+	it('forgets a hold when the last toast goes, so a later toast still expires', () => {
+		const id = toasts.show('Pattern deleted.', { duration: 0 });
+		toasts.hold('focus');
+		toasts.dismiss(id);
+
+		toasts.show('Pattern saved to your library.', { duration: 1000 });
+		vi.advanceTimersByTime(1000);
+
+		expect(toasts.items).toEqual([]);
+	});
 });

@@ -52,6 +52,7 @@ class Toasts {
 		clearTimeout(this.#timers.get(id)?.handle);
 		this.#timers.delete(id);
 		this.items = this.items.filter((toast) => toast.id !== id);
+		if (this.items.length === 0) this.#holds.clear();
 	}
 
 	clear(): void {
