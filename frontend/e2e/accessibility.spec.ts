@@ -286,6 +286,7 @@ test('upload, review, save, search, download and delete work by keyboard alone',
 		await expect(
 			page.getByRole('heading', { level: 1, name: 'Results for “eiche”' })
 		).toBeVisible();
+		await expect(page.getByRole('status').filter({ hasText: /^1 pattern$/ })).toBeAttached();
 		await pressOn(
 			page,
 			page.getByTestId('pattern-list').getByRole('link', { name: /Oak leaves/ }),

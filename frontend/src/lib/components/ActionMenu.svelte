@@ -64,12 +64,16 @@
 		return right - POPOVER_WIDTH < WINDOW_MARGIN ? 'start' : 'end';
 	}
 
+	function headerField(): HTMLElement | null {
+		return headerElement?.querySelector<HTMLElement>('input, button') ?? null;
+	}
+
 	async function openAt(index: number) {
 		placement = placementFor();
 		open = true;
 		await tick();
-		const headerField = headerElement?.querySelector<HTMLElement>('input, button');
-		if (headerField) headerField.focus();
+		const field = headerField();
+		if (field) field.focus();
 		else focusItem(index);
 	}
 
@@ -101,7 +105,17 @@
 		} else if (event.key === 'Escape') {
 			event.preventDefault();
 			close({ restoreFocus: true });
+		} else if (event.key === 'Tab') {
+			close({ restoreFocus: false });
 		}
+	}
+
+	/** Above the first item lies the field of the header, when there is one. */
+	function focusAbove() {
+		const index = focusedIndex();
+		const field = headerField();
+		if (index === 0 && field) field.focus();
+		else focusItem(index - 1);
 	}
 
 	function onTriggerClick() {
@@ -119,7 +133,7 @@
 	function onMenuKeydown(event: KeyboardEvent) {
 		const moves: Record<string, () => void> = {
 			ArrowDown: () => focusItem(focusedIndex() + 1),
-			ArrowUp: () => focusItem(focusedIndex() - 1),
+			ArrowUp: focusAbove,
 			Home: () => focusItem(0),
 			End: () => focusItem(items.length - 1),
 			Escape: () => close({ restoreFocus: true })
@@ -228,7 +242,7 @@
 				{/each}
 			</div>
 			{#if footer}
-				<div class="footer">{@render footer()}</div>
+				<div class="footer" role="status">{@render footer()}</div>
 			{/if}
 		</div>
 	{/if}

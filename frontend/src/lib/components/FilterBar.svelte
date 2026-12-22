@@ -154,9 +154,11 @@
 				</li>
 			{/each}
 		</ul>
-		{#if menu.note}
-			<p class="note">{menu.note}</p>
-		{/if}
+		<div class="sheet-note" role="status">
+			{#if menu.note}
+				<p class="note">{menu.note}</p>
+			{/if}
+		</div>
 	</BottomSheet>
 {/if}
 
@@ -215,6 +217,10 @@
 		margin: 0;
 		color: var(--text-muted);
 		font: 400 13px/1.4 var(--font-body);
+	}
+
+	.sheet-note {
+		display: contents;
 	}
 
 	.sheet-search {

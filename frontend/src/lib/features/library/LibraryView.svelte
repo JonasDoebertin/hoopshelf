@@ -247,6 +247,12 @@
 		Boolean(firstRun) && summary?.pattern_count === 0 && !pages.items?.length && !filtered
 	);
 	const nothingFound = $derived(pages.items?.length === 0 && !pages.loading);
+	/** Read out once the results of a search or filter are in, as the list itself stays silent. */
+	const resultCount = $derived(
+		filtered && pages.items !== null && !pages.loading
+			? t('library.patterns', { count: pages.total })
+			: ''
+	);
 </script>
 
 {#if libraryIsEmpty && firstRun}
@@ -259,6 +265,7 @@
 			{#if subline}
 				<p class="page-sub">{subline}</p>
 			{/if}
+			<p class="visually-hidden" role="status">{resultCount}</p>
 		</header>
 		<div class="page-search">
 			<LibrarySearchField
