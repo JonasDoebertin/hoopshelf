@@ -8,8 +8,8 @@
 	import Button from '#lib/components/Button.svelte';
 	import FileRow from '#lib/components/FileRow.svelte';
 	import { DEFAULT_LIBRARY_QUERY, libraryHref } from '#lib/features/library/libraryQuery.js';
-	import { formatDate } from '#lib/format/format.js';
-	import { intlLocale, t } from '#lib/i18n/index.svelte.js';
+	import { formatDate, formatList } from '#lib/format/format.js';
+	import { t } from '#lib/i18n/index.svelte.js';
 	import { backToLibrary } from './back-to-library.svelte.js';
 	import { deletePatternAndLeave } from './delete-pattern.js';
 	import DeletePatternPrompt from '#lib/features/DeletePatternPrompt.svelte';
@@ -37,9 +37,7 @@
 		const designs = t('pattern.designs', { count: pattern.design_count });
 		const added = t('detail.added', { date: formatDate(pattern.created_at) });
 		if (pattern.hoop_sizes.length === 0) return t('detail.meta', { designs, added });
-		const hoops = new Intl.ListFormat(intlLocale(), { type: 'conjunction' }).format(
-			pattern.hoop_sizes
-		);
+		const hoops = formatList(pattern.hoop_sizes);
 		return t('detail.metaWithHoops', { designs, hoops, added });
 	});
 	const hasNotes = $derived(pattern.notes.trim() !== '');

@@ -8,7 +8,8 @@ import {
 	testAiConnection,
 	updateSettings
 } from '#lib/api/settings.js';
-import { intlLocale, t } from '#lib/i18n/index.svelte.js';
+import { formatNumber } from '#lib/format/format.js';
+import { t } from '#lib/i18n/index.svelte.js';
 import { toasts } from '#lib/stores/toasts.svelte.js';
 
 export type AiFormClient = {
@@ -115,10 +116,7 @@ function parseParams(text: string): ExtraParams | null | undefined {
 export function connectionTestText(result: AiConnectionTest): string {
 	if (result.ok) {
 		const latencyMs = Math.max(result.latency_ms ?? 0, SHORTEST_SHOWN_LATENCY_MS);
-		const seconds = new Intl.NumberFormat(intlLocale(), {
-			minimumFractionDigits: 1,
-			maximumFractionDigits: 1
-		}).format(latencyMs / MILLISECONDS_PER_SECOND);
+		const seconds = formatNumber(latencyMs / MILLISECONDS_PER_SECOND, 1);
 		return t('settings.ai.connected', { seconds });
 	}
 	switch (result.error_code) {
