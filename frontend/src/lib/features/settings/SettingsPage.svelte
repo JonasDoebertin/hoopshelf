@@ -70,6 +70,7 @@
 			subtitle={phoneSubtitle}
 			backHref={resolve('/settings/[[section=settingsSection]]', {})}
 		/>
+		<h1 class="visually-hidden">{titles[section]}</h1>
 	{/if}
 	<div class="settings-page">
 		<div class="side">

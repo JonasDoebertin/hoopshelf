@@ -69,6 +69,9 @@ test('every screen meets WCAG AA and has touch-sized targets', async ({
 		await test.step(screen.name, async () => {
 			await open(page, screen.path);
 			await checkScreen(page, testInfo, screen.name);
+			await expect
+				.soft(page.getByRole('heading', { level: 1 }), `${screen.name} has one main heading`)
+				.toHaveCount(1);
 		});
 	}
 });
