@@ -21,32 +21,67 @@ type ShowOptions = {
 	tone?: ToastTone;
 };
 
+/** Why the toasts wait: the pointer rests on them or focus is inside them. */
+export type ToastHold = 'hover' | 'focus';
+
+type Timer = {
+	remaining: number;
+	startedAt: number;
+	handle?: ReturnType<typeof setTimeout>;
+};
+
 class Toasts {
 	items = $state<ToastMessage[]>([]);
 	#nextId = 1;
-	#timers = new Map<number, ReturnType<typeof setTimeout>>();
+	#timers = new Map<number, Timer>();
+	#holds = new Set<ToastHold>();
 
 	show(text: string, { action, duration, tone = 'default' }: ShowOptions = {}): number {
 		const id = this.#nextId++;
 		const timeout = duration ?? (action ? DEFAULT_DURATION_WITH_ACTION_MS : DEFAULT_DURATION_MS);
 		this.items.push({ id, text, tone, action });
 		if (timeout > 0) {
-			this.#timers.set(
-				id,
-				setTimeout(() => this.dismiss(id), timeout)
-			);
+			const timer: Timer = { remaining: timeout, startedAt: 0 };
+			this.#timers.set(id, timer);
+			if (this.#holds.size === 0) this.#start(id, timer);
 		}
 		return id;
 	}
 
 	dismiss(id: number): void {
-		clearTimeout(this.#timers.get(id));
+		clearTimeout(this.#timers.get(id)?.handle);
 		this.#timers.delete(id);
 		this.items = this.items.filter((toast) => toast.id !== id);
 	}
 
 	clear(): void {
 		for (const toast of this.items) this.dismiss(toast.id);
+		this.#holds.clear();
+	}
+
+	/** Stops every toast from going away while she reads or uses it. */
+	hold(reason: ToastHold): void {
+		if (this.#holds.size === 0) {
+			for (const timer of this.#timers.values()) this.#stop(timer);
+		}
+		this.#holds.add(reason);
+	}
+
+	/** Lets the toasts go away again, each after the time it had left. */
+	release(reason: ToastHold): void {
+		if (!this.#holds.delete(reason) || this.#holds.size > 0) return;
+		for (const [id, timer] of this.#timers) this.#start(id, timer);
+	}
+
+	#start(id: number, timer: Timer): void {
+		timer.startedAt = Date.now();
+		timer.handle = setTimeout(() => this.dismiss(id), timer.remaining);
+	}
+
+	#stop(timer: Timer): void {
+		clearTimeout(timer.handle);
+		timer.handle = undefined;
+		timer.remaining -= Date.now() - timer.startedAt;
 	}
 }
 
