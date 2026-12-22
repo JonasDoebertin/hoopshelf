@@ -223,6 +223,16 @@ def test_the_title_waits_for_an_active_job(client, conn_for_client, suggested):
     assert tag.status_code == 200
 
 
+def test_the_title_names_a_missing_folder(client, conn_for_client, paths, suggested):
+    folder_name = row_of(conn_for_client, suggested)["folder_name"]
+    paths.pattern_dir(folder_name).rename(paths.library_dir / "elsewhere")
+
+    title = client.put(f"/api/patterns/{suggested}/suggestions/title", json={"state": "accepted"})
+
+    assert_error(title, 409, "pattern_folder_missing")
+    assert row_of(conn_for_client, suggested)["folder_name"] == folder_name
+
+
 def test_a_taken_folder_name_is_a_conflict(client, paths, suggested):
     folder_name = pattern_folder_name("Fox in the forest", suggested)
     paths.pattern_dir(folder_name).mkdir()

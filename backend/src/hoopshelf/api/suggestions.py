@@ -10,6 +10,7 @@ from hoopshelf.ai.job import ai_config_from
 from hoopshelf.ai.suggestions import (
     InvalidSuggestion,
     PatternBusy,
+    PatternFolderMissing,
     SuggestionNotFound,
     dismiss_pending_tags,
     set_category_state,
@@ -134,6 +135,8 @@ def _suggestion_errors() -> Iterator[None]:
         raise ApiError(404, "suggestion_not_found") from None
     except PatternBusy:
         raise ApiError(409, "pattern_busy") from None
+    except PatternFolderMissing:
+        raise ApiError(409, "pattern_folder_missing") from None
     except FolderNameTaken as taken:
         raise ApiError(409, "folder_exists", {"folder_name": taken.folder_name}) from None
     except InvalidSuggestion as invalid:

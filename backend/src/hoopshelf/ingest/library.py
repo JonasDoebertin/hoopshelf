@@ -4,6 +4,7 @@ import re
 import shutil
 import sqlite3
 from pathlib import Path
+from typing import Literal
 
 from hoopshelf.db.jobs import is_pattern_busy
 from hoopshelf.db.patterns import list_folder_tombstones, remove_folder_tombstone
@@ -125,11 +126,22 @@ def has_pattern_folder(paths: Paths, folder_name: str) -> bool:
     return is_plain_component(folder_name) and paths.pattern_dir(folder_name).is_dir()
 
 
-def can_rename_pattern_folder(
+FolderState = Literal["in_place", "busy", "missing"]
+
+
+def pattern_folder_state(
     conn: sqlite3.Connection, paths: Paths, pattern_id: int, folder_name: str
-) -> bool:
-    """A job of the pattern may still move its files, and an unfinished pattern has no folder."""
-    return not is_pattern_busy(conn, pattern_id) and has_pattern_folder(paths, folder_name)
+) -> FolderState:
+    """Whether the files of the pattern can change now.
+
+    A job of the pattern may still move its files, and an unfinished pattern has no folder yet:
+    both pass with time. A finished pattern whose folder is gone from the library stays so.
+    """
+    if is_pattern_busy(conn, pattern_id) or not is_plain_component(folder_name):
+        return "busy"
+    if not paths.pattern_dir(folder_name).is_dir():
+        return "missing"
+    return "in_place"
 
 
 def _require_plain_component(name: str) -> None:

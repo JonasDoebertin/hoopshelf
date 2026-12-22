@@ -178,6 +178,7 @@
 	"error.not_viewable": "Diese Datei lässt sich nicht im Browser öffnen. Lade sie stattdessen herunter.",
 	"error.password_locked": "Das Passwort ist in deinem Docker-Setup gesetzt (HOOPSHELF_PASSWORD) und lässt sich hier nicht ändern.",
 	"error.pattern_busy": "Warte, bis dieses Muster fertig verarbeitet ist.",
+	"error.pattern_folder_missing": "Der Ordner dieses Musters fehlt in deiner Bibliothek. Prüf, ob das Bibliotheks-Volume eingebunden ist.",
 	"error.pattern_not_found": "Wir konnten dieses Muster nicht finden.",
 	"error.request_too_large": "Diese Anfrage ist zu groß.",
 	"error.sign_in_required": "Gib das Passwort ein, um weiterzumachen.",

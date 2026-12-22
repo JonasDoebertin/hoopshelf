@@ -178,6 +178,7 @@
 	"error.not_viewable": "This file cannot be opened in the browser. Download it instead.",
 	"error.password_locked": "The password is set in your Docker setup (HOOPSHELF_PASSWORD) and can’t be changed here.",
 	"error.pattern_busy": "Wait until this pattern has finished processing.",
+	"error.pattern_folder_missing": "The folder of this pattern is missing from your library. Check that the library volume is mounted.",
 	"error.pattern_not_found": "We could not find this pattern.",
 	"error.request_too_large": "This request is too large.",
 	"error.sign_in_required": "Enter the password to continue.",

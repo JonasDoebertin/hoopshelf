@@ -10,6 +10,7 @@ from hoopshelf.ingest.corrections import (
     FileNotFound,
     FileNotMovable,
     PatternBusy,
+    PatternFolderMissing,
     PatternNotFound,
 )
 
@@ -18,6 +19,7 @@ _STATUS_OF_REJECTION: dict[type[CorrectionRejected], int] = {
     FileNotFound: 404,
     DesignNotFound: 404,
     PatternBusy: 409,
+    PatternFolderMissing: 409,
     DesignNameTaken: 409,
     FileNotMovable: 422,
     DesignNotInPattern: 422,

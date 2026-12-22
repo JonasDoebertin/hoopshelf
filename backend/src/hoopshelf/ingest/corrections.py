@@ -28,7 +28,6 @@ from pathlib import Path, PurePosixPath
 from pyembroidery import EmbPattern
 
 from hoopshelf.db.connection import transaction
-from hoopshelf.db.jobs import is_pattern_busy
 from hoopshelf.db.patterns import (
     DESIGN_COMMENT_MAX_LENGTH,
     DESIGN_NAME_MAX_LENGTH,
@@ -53,7 +52,7 @@ from hoopshelf.db.patterns import (
 )
 from hoopshelf.db.taxonomy import normalize_name
 from hoopshelf.ingest.grouping import DesignGroup, EmbroideryFile
-from hoopshelf.ingest.library import has_pattern_folder
+from hoopshelf.ingest.library import pattern_folder_state
 from hoopshelf.ingest.reading import measurement_columns, read_design
 from hoopshelf.paths import Paths
 from hoopshelf.previews.embroidery import DesignInfo, render_stitch_preview
@@ -94,6 +93,12 @@ class PatternBusy(CorrectionRejected):
     code = "pattern_busy"
 
 
+class PatternFolderMissing(CorrectionRejected):
+    """The folder of a finished pattern is gone from the library; waiting does not bring it back."""
+
+    code = "pattern_folder_missing"
+
+
 class FileNotMovable(CorrectionRejected):
     code = "file_not_movable"
 
@@ -111,8 +116,11 @@ def ensure_pattern_idle(conn: sqlite3.Connection, paths: Paths, pattern_id: int)
     pattern = get_pattern(conn, pattern_id)
     if pattern is None:
         raise PatternNotFound(pattern_id)
-    if not _is_idle(conn, paths, pattern):
+    state = pattern_folder_state(conn, paths, pattern_id, pattern["folder_name"])
+    if state == "busy":
         raise PatternBusy(pattern_id)
+    if state == "missing":
+        raise PatternFolderMissing(pattern_id)
 
 
 def pattern_of_design(conn: sqlite3.Connection, design_id: int) -> int:
@@ -388,9 +396,7 @@ def _settle_designs(conn: sqlite3.Connection, design_ids: tuple[int | None, ...]
 
 
 def _is_idle(conn: sqlite3.Connection, paths: Paths, pattern: sqlite3.Row) -> bool:
-    return not is_pattern_busy(conn, pattern["id"]) and has_pattern_folder(
-        paths, pattern["folder_name"]
-    )
+    return pattern_folder_state(conn, paths, pattern["id"], pattern["folder_name"]) == "in_place"
 
 
 def _is_design_of(conn: sqlite3.Connection, design_id: int, pattern_id: int) -> bool:
