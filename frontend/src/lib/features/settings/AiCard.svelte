@@ -64,6 +64,7 @@
 				bind:value={form.endpoint}
 				bind:element={endpointInput}
 				error={form.errors.endpoint}
+				hint={form.endpointHint}
 				monospace
 				inputmode="url"
 				autocomplete="off"

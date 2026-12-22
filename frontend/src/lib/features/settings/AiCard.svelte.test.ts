@@ -240,6 +240,21 @@ describe('AiCard', () => {
 			.toBeVisible();
 	});
 
+	it('warns at the endpoint when it would travel unencrypted', async () => {
+		await render(AiCard, { form: new AiForm(connected, fakeClient()) });
+		const warning = page.getByText(
+			'This address sends your API key and pattern details unencrypted.',
+			{ exact: false }
+		);
+
+		await endpointField().fill('http://inference.example.com/v1/chat/completions');
+		await expect.element(warning).toBeVisible();
+		await expect.element(endpointField()).toHaveAccessibleDescription(/unencrypted/);
+
+		await endpointField().fill('http://192.168.1.20:11434/v1/chat/completions');
+		await expect.element(warning).not.toBeInTheDocument();
+	});
+
 	it('keeps the fields and the refused endpoint during the first setup', async () => {
 		const refused = new ApiFailure({ error: { code: 'invalid_endpoint_url', params: {} } }, 422);
 		const client = fakeClient({ update: vi.fn(() => Promise.reject(refused)) });

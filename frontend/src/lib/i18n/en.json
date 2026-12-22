@@ -298,6 +298,7 @@
 	"settings.ai.title": "AI suggestions",
 	"settings.ai.toggle": "Use an AI service for suggestions",
 	"settings.ai.toggleShort": "Use an AI service",
+	"settings.ai.unencrypted": "This address sends your API key and pattern details unencrypted. Use https:// unless the service runs in your home network.",
 	"settings.categories.delete": "Delete {name}",
 	"settings.categories.deleteConfirm": "Delete category",
 	"settings.categories.deleteText": {

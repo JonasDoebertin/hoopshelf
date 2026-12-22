@@ -298,6 +298,7 @@
 	"settings.ai.title": "KI-Vorschläge",
 	"settings.ai.toggle": "KI-Dienst für Vorschläge nutzen",
 	"settings.ai.toggleShort": "KI-Dienst nutzen",
+	"settings.ai.unencrypted": "Diese Adresse überträgt deinen API-Schlüssel und die Angaben zu deinen Mustern unverschlüsselt. Nutze https://, außer der Dienst läuft in deinem Heimnetz.",
 	"settings.categories.delete": "{name} löschen",
 	"settings.categories.deleteConfirm": "Kategorie löschen",
 	"settings.categories.deleteText": {

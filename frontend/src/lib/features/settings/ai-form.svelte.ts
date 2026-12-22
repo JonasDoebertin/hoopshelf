@@ -49,6 +49,48 @@ function originOf(url: string): string | null {
 	}
 }
 
+/** A plain http:// endpoint beyond the home network sends the key and the prompt in the clear. */
+function isUnencryptedBeyondHome(url: string): boolean {
+	try {
+		const parsed = new URL(url.trim());
+		return parsed.protocol === 'http:' && !isLocalHost(parsed.hostname);
+	} catch {
+		return false;
+	}
+}
+
+const IPV4_ADDRESS = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/;
+
+/** Only this machine or the home network can reach the host, so plain http:// stays there. */
+function isLocalHost(hostname: string): boolean {
+	if (hostname.startsWith('[')) return isLocalIpv6(hostname.slice(1, -1));
+	const ipv4 = IPV4_ADDRESS.exec(hostname);
+	if (ipv4) return isLocalIpv4(Number(ipv4[1]), Number(ipv4[2]));
+	return (
+		!hostname.includes('.') ||
+		hostname === 'localhost' ||
+		hostname.endsWith('.localhost') ||
+		hostname.endsWith('.local')
+	);
+}
+
+function isLocalIpv4(first: number, second: number): boolean {
+	return (
+		first === 127 ||
+		first === 10 ||
+		(first === 172 && second >= 16 && second <= 31) ||
+		(first === 192 && second === 168) ||
+		(first === 169 && second === 254)
+	);
+}
+
+function isLocalIpv6(address: string): boolean {
+	const firstGroup = Number.parseInt(address.split(':')[0] || '0', 16);
+	const uniqueLocal = (firstGroup & 0xfe00) === 0xfc00;
+	const linkLocal = (firstGroup & 0xffc0) === 0xfe80;
+	return address === '::1' || uniqueLocal || linkLocal;
+}
+
 function failureBody(error: unknown) {
 	return error instanceof ApiFailure ? error.body : undefined;
 }
@@ -156,6 +198,10 @@ export class AiForm {
 	get keyPlaceholder(): string {
 		if (!this.stored.api_key_set || this.movesKey) return '';
 		return KEY_HINT_MASK + (this.stored.api_key_last4 ?? '');
+	}
+
+	get endpointHint(): string | undefined {
+		return isUnencryptedBeyondHome(this.endpoint) ? t('settings.ai.unencrypted') : undefined;
 	}
 
 	get keyHint(): string | undefined {

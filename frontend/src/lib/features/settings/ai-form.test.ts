@@ -318,6 +318,45 @@ describe('AiForm', () => {
 	});
 });
 
+describe('AiForm.endpointHint', () => {
+	const UNENCRYPTED =
+		'This address sends your API key and pattern details unencrypted. Use https:// unless the service runs in your home network.';
+
+	it.each([
+		'http://inference.example.com/v1/chat/completions',
+		'http://203.0.113.7:8080/v1/chat/completions',
+		'http://[2001:db8::1]/v1/chat/completions',
+		'http://172.32.0.1/v1'
+	])('warns that %s travels unencrypted', (endpoint) => {
+		const form = new AiForm(connected, fakeClient());
+		form.endpoint = endpoint;
+
+		expect(form.endpointHint).toBe(UNENCRYPTED);
+	});
+
+	it.each([
+		'https://inference.example.com/v1/chat/completions',
+		'http://localhost:11434/v1/chat/completions',
+		'http://127.0.0.1:8080/v1',
+		'http://[::1]:8080/v1',
+		'http://10.0.0.5/v1',
+		'http://172.16.4.2/v1',
+		'http://192.168.1.20:11434/v1/chat/completions',
+		'http://169.254.10.1/v1',
+		'http://[fd12:3456::1]/v1',
+		'http://[fe80::1]/v1',
+		'http://ollama:11434/v1',
+		'http://tower.local:11434/v1',
+		'not a url',
+		''
+	])('says nothing about %s', (endpoint) => {
+		const form = new AiForm(connected, fakeClient());
+		form.endpoint = endpoint;
+
+		expect(form.endpointHint).toBeUndefined();
+	});
+});
+
 describe('connectionTestText', () => {
 	it('rounds a very fast answer up to a tenth of a second', () => {
 		expect(connectionTestText({ ok: true, latency_ms: 20, error_code: null, status: null })).toBe(
