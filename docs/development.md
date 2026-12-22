@@ -126,7 +126,7 @@ docker build -t hoopshelf:local .
 scripts/smoke-test.sh hoopshelf:local
 ```
 
-The smoke test starts the image in several ways and checks the health endpoint, the user the app runs as, the folder owners and the refused folder settings. The image reports the version `0.0.0-dev` unless you pass one with `--build-arg HOOPSHELF_VERSION=0.1.0`. CI passes the version from the Git tag.
+The smoke test starts the image in several ways and checks the health endpoint, the user the app runs as, the folder owners and the refused folder settings. The image reports the version `0.0.0-dev` unless you pass one with `--build-arg HOOPSHELF_VERSION=0.1.0`. CI passes the version from the Git tag for releases. Images built from the main branch report `edge`, and pull request images report `pr-<number>`.
 
 To run your build like a real installation, use the compose file from the [self-hosting guide](self-hosting.md#install-with-docker-compose) with `image: hoopshelf:local`.
 
