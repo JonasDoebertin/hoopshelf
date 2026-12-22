@@ -34,7 +34,7 @@ from hoopshelf.api.security import (
     RequireSession,
 )
 from hoopshelf.api.session import SignInLimiter
-from hoopshelf.config import Config, load_config
+from hoopshelf.config import Config, ConfigError, load_config
 from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.jobs import delete_finished_before, requeue_interrupted
 from hoopshelf.db.migrate import migrate
@@ -194,4 +194,8 @@ def serve_frontend(app: FastAPI, frontend_dir: Path) -> None:
 
 
 def create_default_app() -> FastAPI:
-    return create_app(load_config(os.environ))
+    try:
+        config = load_config(os.environ)
+    except ConfigError as error:
+        raise SystemExit(f"Configuration error: {error}") from error
+    return create_app(config)

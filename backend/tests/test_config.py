@@ -1,6 +1,9 @@
 from pathlib import Path
 
-from hoopshelf.config import load_config
+import pytest
+
+from hoopshelf.config import DEFAULT_MAX_UPLOAD_MB, ConfigError, load_config
+from hoopshelf.main import create_default_app
 
 
 def test_defaults():
@@ -20,3 +23,25 @@ def test_empty_password_means_no_password():
 def test_end_to_end_mode_needs_the_variable_set_to_one():
     assert load_config({"HOOPSHELF_E2E": "1"}).e2e is True
     assert load_config({"HOOPSHELF_E2E": "0"}).e2e is False
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "abc", "1.5", "5 MB"])
+def test_upload_limit_must_be_a_positive_whole_number(value):
+    with pytest.raises(ConfigError, match="HOOPSHELF_MAX_UPLOAD_MB"):
+        load_config({"HOOPSHELF_MAX_UPLOAD_MB": value})
+
+
+def test_upload_limit_is_read_in_megabytes():
+    assert load_config({"HOOPSHELF_MAX_UPLOAD_MB": "20"}).max_upload_bytes == 20 * 1024 * 1024
+
+
+def test_empty_upload_limit_means_the_default():
+    config = load_config({"HOOPSHELF_MAX_UPLOAD_MB": ""})
+    assert config.max_upload_bytes == DEFAULT_MAX_UPLOAD_MB * 1024 * 1024
+
+
+def test_default_app_stops_with_a_readable_message_on_invalid_configuration(monkeypatch):
+    monkeypatch.setenv("HOOPSHELF_MAX_UPLOAD_MB", "0")
+    with pytest.raises(SystemExit) as stop:
+        create_default_app()
+    assert "HOOPSHELF_MAX_UPLOAD_MB" in str(stop.value.code)
