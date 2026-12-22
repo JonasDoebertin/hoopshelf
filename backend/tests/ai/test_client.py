@@ -373,10 +373,23 @@ def test_key_that_cannot_be_a_header_is_unreachable_without_a_request(api_key):
     assert result == ConnectionTest(False, None, "unreachable")
 
 
-def test_deeply_nested_reply_is_an_invalid_response():
+def test_deeply_nested_reply_never_escapes_the_client():
     nested = "{" + '"a":{' * 100_000 + "}" * 100_001
+    try:
+        suggestion = suggest(Recorder(httpx2.Response(200, json=chat_reply(nested))))
+    except AiError as error:
+        assert error.code == "invalid_response"
+    else:
+        assert suggestion == Suggestion(title=None, category=None, tags=())
+
+
+def test_reply_too_deep_for_the_stack_is_an_invalid_response(monkeypatch):
+    def exhaust_the_stack(_text):
+        raise RecursionError
+
+    monkeypatch.setattr(client.json, "loads", exhaust_the_stack)
     with pytest.raises(AiError) as raised:
-        suggest(Recorder(httpx2.Response(200, json=chat_reply(nested))))
+        client.parse_reply(chat_reply('{"title": "Fox"}'))
     assert raised.value.code == "invalid_response"
 
 
