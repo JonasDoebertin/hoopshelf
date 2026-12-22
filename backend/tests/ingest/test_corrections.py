@@ -19,6 +19,7 @@ from hoopshelf.ingest.corrections import delete_file, move_file
 from hoopshelf.ingest.limits import IngestLimits
 from hoopshelf.ingest.pipeline import make_ingest_handler
 from hoopshelf.jobs.worker import Worker
+from hoopshelf.main import prepare_storage
 from hoopshelf.paths import Paths
 from hoopshelf.settings.store import load_settings
 from tests.builders.documents import pdf_bytes
@@ -550,6 +551,59 @@ def test_crash_before_the_preview_is_stored_leaves_a_consistent_design(
     assert all(left[field] is None for field in MEASUREMENTS)
     assert has_derivatives(paths, stitch_image_of(conn, design["id"]))
     assert stitch_image_of(conn, design["id"])["id"] == image["id"]
+
+
+def test_the_next_start_finishes_a_correction_a_crash_interrupted(
+    paths, conn, settings, fox, monkeypatch
+):
+    [design] = list_designs(conn, fox)
+    image = stitch_image_of(conn, design["id"])
+    pes = file_named(conn, fox, "FX_0423_4x4.pes")
+    exp = file_named(conn, fox, "FX_0423_4x4.exp")
+    previews = paths.pattern_previews_dir(fox)
+    left_behind = [
+        previews / f".design-{design['id']}-0123456789abcdef-thumb.webp",
+        previews / f".image-{image['id']}-full.webp.0123456789abcdef.tmp",
+    ]
+    for temporary in left_behind:
+        temporary.write_bytes(b"half written")
+
+    def crash(*args, **kwargs):
+        raise SimulatedCrash
+
+    with monkeypatch.context() as patch:
+        patch.setattr(corrections, "refresh_design", crash)
+        with pytest.raises(SimulatedCrash):
+            move_file(conn, paths, settings, pes["id"], None)
+
+    prepare_storage(paths)
+
+    repaired = design_by_id(conn, design["id"])
+    assert repaired["preview_source_file_id"] == exp["id"]
+    assert all(repaired[field] is not None for field in MEASUREMENTS)
+    assert stitch_image_of(conn, design["id"])["version"] == image["version"] + 1
+    assert has_derivatives(paths, stitch_image_of(conn, design["id"]))
+    assert scratch_files(paths, fox) == []
+
+
+def test_the_start_leaves_a_design_alone_while_a_job_works_on_its_pattern(
+    paths, conn, settings, fox
+):
+    [design] = list_designs(conn, fox)
+    with transaction(conn):
+        conn.execute(
+            "UPDATE designs SET preview_source_file_id = NULL, width_mm = NULL WHERE id = ?",
+            (design["id"],),
+        )
+        conn.execute("UPDATE jobs SET state = 'queued' WHERE pattern_id = ?", (fox,))
+        conn.execute(
+            "UPDATE jobs SET steps = json_set(steps, '$[4].state', 'pending') WHERE pattern_id = ?",
+            (fox,),
+        )
+
+    prepare_storage(paths)
+
+    assert design_by_id(conn, design["id"])["preview_source_file_id"] is None
 
 
 def test_deleting_the_last_file_of_a_folder_removes_the_folder(paths, conn, settings, tmp_path):

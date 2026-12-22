@@ -39,6 +39,7 @@ from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.jobs import delete_finished_before, requeue_interrupted
 from hoopshelf.db.migrate import migrate
 from hoopshelf.db.sessions import delete_expired_sessions
+from hoopshelf.ingest.corrections import repair_interrupted_corrections
 from hoopshelf.ingest.export import remove_leftover_archives
 from hoopshelf.ingest.library import reconcile_folders, staged_job_ids
 from hoopshelf.ingest.limits import IngestLimits
@@ -50,6 +51,7 @@ from hoopshelf.settings.password import (
     end_sessions_if_password_changed,
     forget_stored_password_if_env_set,
 )
+from hoopshelf.settings.store import load_settings
 
 ALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 API_ROOT_PATH = "/api"
@@ -105,6 +107,7 @@ def prepare_storage(paths: Paths) -> None:
             reconcile_folders(paths, conn)
         with transaction(conn):
             requeue_interrupted(conn)
+        repair_interrupted_corrections(conn, paths, load_settings(conn))
         cutoff = datetime.now(UTC) - FINISHED_JOB_RETENTION
         with transaction(conn):
             delete_finished_before(

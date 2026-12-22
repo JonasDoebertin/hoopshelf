@@ -14,7 +14,8 @@ Who owns which transaction:
   that first checks the snapshot still holds. Old files are removed after that commit.
 
 A crash between the two transactions leaves a design without measurements and with its last
-preview, never a row that points at a missing file.
+preview, never a row that points at a missing file. `repair_interrupted_corrections` refreshes
+such designs at the next start.
 """
 
 import logging
@@ -44,6 +45,7 @@ from hoopshelf.db.patterns import (
     insert_image,
     list_design_files,
     list_designs,
+    list_designs_without_preview_source,
     list_images,
     set_cover,
     set_file_design,
@@ -226,6 +228,23 @@ def refresh_design(
             _remove_derivatives(paths, snapshot.pattern_id, removed_images)
             return
     logger.info("Design %d changed while its preview was drawn; it keeps its preview", design_id)
+
+
+def repair_interrupted_corrections(
+    conn: sqlite3.Connection, paths: Paths, settings: Settings
+) -> None:
+    """Finish what a process stopped between the two transactions of a correction left undone.
+
+    Runs at startup, before the worker: the temporary previews left behind are removed, and
+    every design that lost its preview source is refreshed unless a job still works on it.
+    Designs whose files cannot be read are read again at every start; there are few of them.
+    """
+    for temporary in paths.previews_dir.glob("*/.*"):
+        temporary.unlink(missing_ok=True)
+    for design in list_designs_without_preview_source(conn):
+        pattern = get_pattern(conn, design["pattern_id"])
+        if _is_idle(conn, paths, pattern):
+            refresh_design(conn, paths, settings, design["id"])
 
 
 @dataclass(frozen=True)

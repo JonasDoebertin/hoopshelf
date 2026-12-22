@@ -144,6 +144,15 @@ def insert_file(
     return cursor.lastrowid
 
 
+def list_designs_without_preview_source(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    """Designs with an embroidery file of a known format but no file to draw the preview from."""
+    return conn.execute(
+        "SELECT * FROM designs WHERE preview_source_file_id IS NULL AND EXISTS ("
+        "SELECT 1 FROM files WHERE files.design_id = designs.id"
+        " AND files.kind = 'embroidery' AND files.format IS NOT NULL) ORDER BY id"
+    ).fetchall()
+
+
 def get_file(conn: sqlite3.Connection, file_id: int) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM files WHERE id = ?", (file_id,)).fetchone()
 
