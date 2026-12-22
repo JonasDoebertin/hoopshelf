@@ -63,6 +63,7 @@
 	"detail.meta": "{designs} · {added}",
 	"detail.metaWithHoops": "{designs} in {hoops} cm · {added}",
 	"detail.moreActions": "Weitere Aktionen",
+	"detail.noDesigns": "Dieses Muster hat keine Stickdesigns.",
 	"detail.noInstructions": "In der ZIP war keine Anleitung.",
 	"detail.noNotes": "Noch keine Notizen. Du kannst sie unter Bearbeiten ergänzen.",
 	"detail.notes": "Meine Notizen",

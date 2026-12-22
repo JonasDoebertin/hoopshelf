@@ -163,6 +163,8 @@
 				</ul>
 			{:else if largeSet}
 				<p class="empty">{t('picker.none')}</p>
+			{:else if pattern.other_files.length === 0}
+				<p class="empty">{t('detail.noDesigns')}</p>
 			{/if}
 			{#if pattern.other_files.length > 0}
 				<section class="other-files" aria-labelledby="{ids}-other">

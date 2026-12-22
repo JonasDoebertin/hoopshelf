@@ -63,6 +63,7 @@
 	"detail.meta": "{designs} · {added}",
 	"detail.metaWithHoops": "{designs} in {hoops} cm · {added}",
 	"detail.moreActions": "More actions",
+	"detail.noDesigns": "This pattern has no embroidery designs.",
 	"detail.noInstructions": "The ZIP came without instructions.",
 	"detail.noNotes": "No notes yet. Add them under Edit.",
 	"detail.notes": "My notes",
