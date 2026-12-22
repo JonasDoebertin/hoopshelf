@@ -1126,7 +1126,7 @@
                               "name": "Field Box",
                               "width": "fill_container",
                               "height": 44,
-                              "stroke": "$border-strong",
+                              "stroke": "$border-input",
                               "strokeWidth": 1,
                               "fill": "$surface",
                               "cornerRadius": 10,
@@ -1307,7 +1307,7 @@
                               "name": "Field Box",
                               "width": "fill_container",
                               "height": 104,
-                              "stroke": "$border-strong",
+                              "stroke": "$border-input",
                               "strokeWidth": 1,
                               "fill": "$surface",
                               "cornerRadius": 10,
@@ -1589,7 +1589,7 @@
                               "id": "eTw32",
                               "name": "Field Box",
                               "width": "fill_container",
-                              "stroke": "$border-strong",
+                              "stroke": "$border-input",
                               "strokeWidth": 1,
                               "fill": "$surface",
                               "cornerRadius": 10,
@@ -6912,6 +6912,47 @@
                           "fontSize": 12,
                           "fontWeight": "normal",
                           "content": "CFC6BA"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "tGwkw",
+                      "name": "Swatch border-input",
+                      "width": 110,
+                      "layout": "vertical",
+                      "gap": 6,
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "I5CQMP",
+                          "name": "Chip",
+                          "width": "fill_container",
+                          "height": 56,
+                          "stroke": "$border",
+                          "strokeWidth": 1,
+                          "fill": "$border-input",
+                          "cornerRadius": 12
+                        },
+                        {
+                          "type": "text",
+                          "id": "f125F4",
+                          "name": "Swatch Name",
+                          "fill": "$text",
+                          "fontFamily": "$font-body",
+                          "fontSize": 13,
+                          "fontWeight": "600",
+                          "content": "border-input"
+                        },
+                        {
+                          "type": "text",
+                          "id": "sUGSQ",
+                          "name": "Swatch Hex",
+                          "fill": "$text-muted",
+                          "fontFamily": "$font-mono",
+                          "fontSize": 12,
+                          "fontWeight": "normal",
+                          "content": "#8F857A"
                         }
                       ]
                     },
@@ -35489,7 +35530,7 @@
                                               "name": "Radio",
                                               "width": 18,
                                               "height": 18,
-                                              "stroke": "$border-strong",
+                                              "stroke": "$border-input",
                                               "strokeWidth": 1.5,
                                               "fill": "#FFFFFF"
                                             }
@@ -35547,7 +35588,7 @@
                                               "name": "Radio",
                                               "width": 18,
                                               "height": 18,
-                                              "stroke": "$border-strong",
+                                              "stroke": "$border-input",
                                               "strokeWidth": 1.5,
                                               "fill": "#FFFFFF"
                                             }
@@ -35605,7 +35646,7 @@
                                               "name": "Radio",
                                               "width": 18,
                                               "height": 18,
-                                              "stroke": "$border-strong",
+                                              "stroke": "$border-input",
                                               "strokeWidth": 1.5,
                                               "fill": "#FFFFFF"
                                             }
@@ -35672,7 +35713,7 @@
                                               "name": "Radio",
                                               "width": 18,
                                               "height": 18,
-                                              "stroke": "$border-strong",
+                                              "stroke": "$border-input",
                                               "strokeWidth": 1.5,
                                               "fill": "#FFFFFF"
                                             }
@@ -35730,7 +35771,7 @@
                                               "name": "Radio",
                                               "width": 18,
                                               "height": 18,
-                                              "stroke": "$border-strong",
+                                              "stroke": "$border-input",
                                               "strokeWidth": 1.5,
                                               "fill": "#FFFFFF"
                                             }
@@ -35788,7 +35829,7 @@
                                               "name": "Radio",
                                               "width": 18,
                                               "height": 18,
-                                              "stroke": "$border-strong",
+                                              "stroke": "$border-input",
                                               "strokeWidth": 1.5,
                                               "fill": "#FFFFFF"
                                             }
@@ -35846,7 +35887,7 @@
                                               "name": "Radio",
                                               "width": 18,
                                               "height": 18,
-                                              "stroke": "$border-strong",
+                                              "stroke": "$border-input",
                                               "strokeWidth": 1.5,
                                               "fill": "#FFFFFF"
                                             }
@@ -37488,7 +37529,7 @@
                                               "name": "Radio",
                                               "width": 18,
                                               "height": 18,
-                                              "stroke": "$border-strong",
+                                              "stroke": "$border-input",
                                               "strokeWidth": 1.5,
                                               "fill": "#FFFFFF"
                                             }
@@ -37546,7 +37587,7 @@
                                               "name": "Radio",
                                               "width": 18,
                                               "height": 18,
-                                              "stroke": "$border-strong",
+                                              "stroke": "$border-input",
                                               "strokeWidth": 1.5,
                                               "fill": "#FFFFFF"
                                             }
@@ -37604,7 +37645,7 @@
                                               "name": "Radio",
                                               "width": 18,
                                               "height": 18,
-                                              "stroke": "$border-strong",
+                                              "stroke": "$border-input",
                                               "strokeWidth": 1.5,
                                               "fill": "#FFFFFF"
                                             }
@@ -37671,7 +37712,7 @@
                                               "name": "Radio",
                                               "width": 18,
                                               "height": 18,
-                                              "stroke": "$border-strong",
+                                              "stroke": "$border-input",
                                               "strokeWidth": 1.5,
                                               "fill": "#FFFFFF"
                                             }
@@ -37729,7 +37770,7 @@
                                               "name": "Radio",
                                               "width": 18,
                                               "height": 18,
-                                              "stroke": "$border-strong",
+                                              "stroke": "$border-input",
                                               "strokeWidth": 1.5,
                                               "fill": "#FFFFFF"
                                             }
@@ -37787,7 +37828,7 @@
                                               "name": "Radio",
                                               "width": 18,
                                               "height": 18,
-                                              "stroke": "$border-strong",
+                                              "stroke": "$border-input",
                                               "strokeWidth": 1.5,
                                               "fill": "#FFFFFF"
                                             }
@@ -37845,7 +37886,7 @@
                                               "name": "Radio",
                                               "width": 18,
                                               "height": 18,
-                                              "stroke": "$border-strong",
+                                              "stroke": "$border-input",
                                               "strokeWidth": 1.5,
                                               "fill": "#FFFFFF"
                                             }
@@ -40005,6 +40046,10 @@
     "space-16": {
       "type": "number",
       "value": 64
+    },
+    "border-input": {
+      "type": "color",
+      "value": "#8F857A"
     }
   },
   "fileToken": "4dc3002b-6e36-40e3-ac36-efb9ca2dd374"
