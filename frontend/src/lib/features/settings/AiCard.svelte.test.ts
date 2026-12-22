@@ -239,4 +239,21 @@ describe('AiCard', () => {
 			.element(page.getByText('Enter a URL that starts with http:// or https://.'))
 			.toBeVisible();
 	});
+
+	it('keeps the fields and the refused endpoint during the first setup', async () => {
+		const refused = new ApiFailure({ error: { code: 'invalid_endpoint_url', params: {} } }, 422);
+		const client = fakeClient({ update: vi.fn(() => Promise.reject(refused)) });
+		await render(AiCard, { form: new AiForm(off, client) });
+
+		await toggle().click();
+		await endpointField().fill('127.0.0.1:8197/v1/chat/completions');
+		await keyField().click();
+
+		await expect.element(toggle()).toBeChecked();
+		await expect.element(endpointField()).toHaveValue('127.0.0.1:8197/v1/chat/completions');
+		await expect.element(endpointField()).toHaveAttribute('aria-invalid', 'true');
+		await expect
+			.element(page.getByText('Enter a URL that starts with http:// or https://.'))
+			.toBeVisible();
+	});
 });

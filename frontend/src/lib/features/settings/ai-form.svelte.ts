@@ -257,9 +257,7 @@ export class AiForm {
 		try {
 			const { ai } = await this.#client.update(changes);
 			this.stored = ai;
-			// The switch shows what the server holds; only while no endpoint is stored may it
-			// stay on alone, to show the fields she needs to switch on.
-			this.enabled = ai.enabled || (this.enabled && !ai.endpoint_url);
+			this.enabled = this.#shownSwitch(ai);
 			if (changes.api_key && this.apiKey.trim() === changes.api_key) this.apiKey = '';
 			if ('endpoint_url' in changes || 'enabled' in changes) this.#setError('endpoint', undefined);
 			if ('api_key' in changes) this.#setError('apiKey', undefined);
@@ -268,12 +266,23 @@ export class AiForm {
 			const atField = this.#showFailure(error, (message) =>
 				toasts.show(message, { tone: 'danger' })
 			);
-			// The switch must never show a state the server does not hold.
+			// The switch must never show a state the server does not hold, except that it may wait
+			// for a first endpoint the way it does after a save that went through.
 			if ('enabled' in changes) {
-				this.enabled = this.stored.enabled;
-				if (atField) toasts.show(errorMessage(failureBody(error)), { tone: 'danger' });
+				this.enabled = this.#shownSwitch(this.stored);
+				if (atField && !this.enabled) {
+					toasts.show(errorMessage(failureBody(error)), { tone: 'danger' });
+				}
 			}
 		}
+	}
+
+	/**
+	 * The switch shows what the server holds; only while no endpoint is stored may it stay on
+	 * alone, to show the fields she needs to switch on.
+	 */
+	#shownSwitch(stored: AiSettings): boolean {
+		return stored.enabled || (this.enabled && !stored.endpoint_url);
 	}
 
 	/**

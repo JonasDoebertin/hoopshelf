@@ -100,6 +100,44 @@ describe('AiForm', () => {
 		]);
 	});
 
+	it('keeps the fields and the error when the first endpoint is refused', async () => {
+		const fresh = { ...connected, enabled: false, endpoint_url: null, api_key_set: false };
+		const refused = new ApiFailure({ error: { code: 'invalid_endpoint_url', params: {} } }, 422);
+		const client = fakeClient(fresh, { update: vi.fn(() => Promise.reject(refused)) });
+		const form = new AiForm(fresh, client);
+		await form.setEnabled(true);
+
+		form.endpoint = '127.0.0.1:8197/v1/chat/completions';
+		await form.save();
+
+		expect(client.update).toHaveBeenCalledExactlyOnceWith({
+			endpoint_url: '127.0.0.1:8197/v1/chat/completions',
+			enabled: true
+		});
+		expect(form.enabled).toBe(true);
+		expect(form.endpoint).toBe('127.0.0.1:8197/v1/chat/completions');
+		expect(form.errors.endpoint).toBe('Enter a URL that starts with http:// or https://.');
+		expect(toasts.items).toEqual([]);
+	});
+
+	it('switches back off when the endpoint is refused while one is stored', async () => {
+		const stored = { ...connected, enabled: false };
+		const refused = new ApiFailure({ error: { code: 'invalid_endpoint_url', params: {} } }, 422);
+		const client = fakeClient(stored, { update: vi.fn(() => Promise.reject(refused)) });
+		const form = new AiForm(stored, client);
+		form.endpoint = 'ftp://example.com';
+
+		await form.setEnabled(true);
+
+		expect(form.enabled).toBe(false);
+		expect(toasts.items).toEqual([
+			expect.objectContaining({
+				text: 'Enter a URL that starts with http:// or https://.',
+				tone: 'danger'
+			})
+		]);
+	});
+
 	it('keeps an endpoint on another server as a draft until she types its key', async () => {
 		const client = fakeClient();
 		const form = new AiForm(connected, client);
