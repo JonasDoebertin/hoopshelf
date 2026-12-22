@@ -3,7 +3,7 @@ import json
 import sqlite3
 import threading
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from uuid import uuid4
 
 import httpx2
@@ -13,8 +13,8 @@ from PIL import Image
 from hoopshelf.ai import job as ai_job
 from hoopshelf.ai.client import AiConfig
 from hoopshelf.ai.job import ai_config_from, collect_request, run_suggestion_step
-from hoopshelf.db.connection import transaction
-from hoopshelf.db.jobs import create_job, get_job
+from hoopshelf.db.connection import connect, transaction
+from hoopshelf.db.jobs import STEP_KEYS, create_job, get_job
 from hoopshelf.db.patterns import list_designs, list_images, path_order_key
 from hoopshelf.settings.store import Settings, save_settings
 from tests.ai.fake_service import (
@@ -106,6 +106,17 @@ def run_step(conn, paths, settings, job, pattern_id, transport) -> None:
 
 def step_states(conn, job_id: str) -> dict[str, str]:
     return {step.key: step.state for step in get_job(conn, job_id).steps}
+
+
+def suggestion_jobs_of(client, pattern_id: int) -> list[dict]:
+    """Every job that asked or will ask the AI service for the pattern, oldest first."""
+    with closing(connect(client.app.state.paths.db_file)) as conn:
+        rows = conn.execute(
+            "SELECT id FROM jobs WHERE kind = 'ai_suggest' AND pattern_id = ?"
+            " ORDER BY created_at, rowid",
+            (pattern_id,),
+        ).fetchall()
+    return [client.get(f"/api/uploads/{row['id']}").json() for row in rows]
 
 
 class TestAiConfigFrom:
@@ -397,6 +408,19 @@ class TestIngestWithAi:
         assert request["body"]["model"] == "vision"
         assert len(request["body"]["messages"][1]["content"]) == 5
 
+    def test_the_upload_hands_its_request_to_a_job_of_its_own(
+        self, client, tmp_path, ai_service, enable_ai
+    ):
+        enable_ai(ai_service.url)
+
+        job = self.finish(client, self.upload(client, tmp_path))
+
+        assert job["steps"][-1] == {"key": "ai_suggestions", "state": "done", "detail": {}}
+        [suggestion_job] = suggestion_jobs_of(client, job["pattern_id"])
+        assert suggestion_job["state"] == "done"
+        assert suggestion_job["steps"] == [{"key": "ai_suggestions", "state": "done", "detail": {}}]
+        assert len(ai_service.requests) == 1
+
     def test_an_unreachable_service_leaves_a_complete_pattern(self, client, tmp_path, enable_ai):
         enable_ai(closed_port_url())
 
@@ -404,7 +428,9 @@ class TestIngestWithAi:
 
         assert job["state"] == "done"
         assert job["result"]["design_count"] == 6
-        assert job["steps"][-1]["state"] == "failed"
+        [suggestion_job] = suggestion_jobs_of(client, job["pattern_id"])
+        assert suggestion_job["state"] == "done"
+        assert suggestion_job["steps"][0]["state"] == "failed"
         detail = client.get(f"/api/patterns/{job['pattern_id']}").json()
         assert detail["ai"] == {
             "status": "failed",
@@ -441,6 +467,7 @@ class TestIngestWithAi:
 
         assert job["state"] == "done"
         assert job["steps"][-1]["state"] == "skipped"
+        assert suggestion_jobs_of(client, job["pattern_id"]) == []
         assert ai_service.requests == []
 
     def test_ai_switched_on_after_the_upload_adds_no_step(
@@ -453,6 +480,7 @@ class TestIngestWithAi:
 
         assert job["state"] == "done"
         assert len(job["steps"]) == 5
+        assert suggestion_jobs_of(client, job["pattern_id"]) == []
         assert ai_service.requests == []
 
 
@@ -462,19 +490,23 @@ class TestEditingWhileTheServiceAnswers:
     def pattern_of(self, client, job: dict) -> int:
         return client.get(f"/api/uploads/{job['id']}").json()["pattern_id"]
 
-    def test_the_upload_has_its_result_before_the_service_answers(
+    def test_the_upload_is_done_before_the_service_answers(
         self, client, ai_service, enable_ai, tmp_path
     ):
         enable_ai(ai_service.url)
         job = upload_zip(client, tmp_path, "fox")
 
         with service_holding_its_answer(client, ai_service):
-            waiting = client.get(f"/api/uploads/{job['id']}").json()
+            finished = client.get(f"/api/uploads/{job['id']}").json()
+            active = client.get("/api/uploads").json()["jobs"]
 
-        assert waiting["state"] == "running"
-        assert waiting["result"]["design_count"] == 1
-        assert waiting["result"]["title"]
-        assert client.get(f"/api/uploads/{job['id']}").json()["result"] == waiting["result"]
+        assert finished["state"] == "done"
+        assert finished["result"]["design_count"] == 1
+        assert finished["result"]["title"]
+        [asking] = active
+        assert asking["kind"] == "ai_suggest"
+        assert asking["pattern_id"] == finished["pattern_id"]
+        assert asking["steps"] == [{"key": "ai_suggestions", "state": "active", "detail": {}}]
 
     def test_a_title_edit_succeeds_and_drops_the_suggestion_it_equals(
         self, client, ai_service, enable_ai, tmp_path
@@ -537,9 +569,10 @@ class TestEditingWhileTheServiceAnswers:
 
         with service_holding_its_answer(client, ai_service):
             pattern_id = self.pattern_of(client, job)
+            [asking] = client.get("/api/uploads").json()["jobs"]
             assert client.delete(f"/api/patterns/{pattern_id}").status_code == 204
 
-        job = client.get(f"/api/uploads/{job['id']}").json()
+        job = client.get(f"/api/uploads/{asking['id']}").json()
         assert job["state"] == "failed"
         assert job["error"]["code"] == "discarded"
         assert "active" not in {step["state"] for step in job["steps"]}
@@ -624,17 +657,37 @@ class TestAskAgain:
         assert second.status_code == 202
         assert second.json()["id"] == first["id"]
 
-    def test_an_ingest_still_waiting_for_suggestions_counts_as_the_request(
+    def test_an_upload_that_will_still_ask_counts_as_the_request(
+        self, client, conn_for_client, fox, ai_service, enable_ai
+    ):
+        enable_ai(ai_service.url)
+        with transaction(conn_for_client):
+            drawing = create_job(
+                conn_for_client,
+                job_id=uuid4().hex,
+                kind="ingest",
+                step_keys=STEP_KEYS,
+                done_step_keys=STEP_KEYS[:4],
+                pattern_id=fox,
+            )
+
+        response = self.ask(client, fox)
+
+        assert response.status_code == 202
+        assert response.json()["id"] == drawing.id
+
+    def test_the_request_an_upload_queued_counts_as_the_request(
         self, client, tmp_path, ai_service, enable_ai
     ):
         enable_ai(ai_service.url)
         ingest = upload_zip(client, tmp_path, "fox")
         with service_holding_its_answer(client, ai_service):
             pattern_id = client.get(f"/api/uploads/{ingest['id']}").json()["pattern_id"]
+            [asking] = suggestion_jobs_of(client, pattern_id)
             response = self.ask(client, pattern_id)
 
         assert response.status_code == 202
-        assert response.json()["id"] == ingest["id"]
+        assert response.json()["id"] == asking["id"]
         assert len(ai_service.requests) == 1
 
     def test_after_the_ingest_a_new_request_is_queued(
@@ -649,6 +702,18 @@ class TestAskAgain:
 
         assert response.json()["id"] != ingest["id"]
         assert response.json()["kind"] == "ai_suggest"
+
+    def test_a_later_upload_goes_before_the_request(
+        self, client, fox, tmp_path, ai_service, enable_ai
+    ):
+        enable_ai(ai_service.url)
+        self.ask(client, fox)
+        upload = upload_zip(client, tmp_path, "christmas_gnome")
+
+        with service_holding_its_answer(client, ai_service):
+            assert client.get(f"/api/uploads/{upload['id']}").json()["state"] == "done"
+
+        assert len(ai_service.requests) == 2
 
     def test_without_a_configuration_it_is_refused(self, client, fox):
         response = self.ask(client, fox)

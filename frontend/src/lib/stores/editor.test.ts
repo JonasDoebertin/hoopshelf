@@ -748,7 +748,10 @@ describe('editor store', () => {
 				{ key: 'ai_suggestions', state: 'active', detail: {} }
 			];
 			const client = fakeClient({
-				listActiveJobs: vi.fn(() => Promise.resolve([{ ...running, pattern_id: 2 }, running])),
+				listActiveJobs: vi
+					.fn<EditorClient['listActiveJobs']>()
+					.mockResolvedValueOnce([{ ...running, pattern_id: 2 }, running])
+					.mockResolvedValue([]),
 				getJob: vi
 					.fn<EditorClient['getJob']>()
 					.mockResolvedValueOnce(running)
@@ -773,6 +776,45 @@ describe('editor store', () => {
 			expect(client.getPattern).toHaveBeenCalledExactlyOnceWith(1);
 			expect(editor.pattern.ai).toEqual(withSuggestions.ai);
 			expect(editor.notes).toBe('Tear-away');
+			stop();
+		});
+
+		it('follows the request the upload handed on until its suggestions arrive', async () => {
+			const upload = { ...aiJob('running', 'ingest'), id: 'upload' };
+			upload.steps = [
+				{ key: 'drawing_previews', state: 'active', detail: {} },
+				{ key: 'ai_suggestions', state: 'pending', detail: {} }
+			];
+			const handedOn = aiJob('running');
+			const client = fakeClient({
+				listActiveJobs: vi
+					.fn<EditorClient['listActiveJobs']>()
+					.mockResolvedValueOnce([upload])
+					.mockResolvedValueOnce([handedOn])
+					.mockResolvedValue([]),
+				getJob: vi
+					.fn<EditorClient['getJob']>()
+					.mockResolvedValueOnce({
+						...upload,
+						state: 'done',
+						steps: upload.steps.map((step) => ({ ...step, state: 'done' }))
+					})
+					.mockResolvedValueOnce(aiJob('done')),
+				getPattern: vi.fn(() => Promise.resolve(withSuggestions))
+			});
+			const editor = createEditor(autumnLeaves, client);
+
+			const stop = editor.watchSuggestions(true);
+			await vi.advanceTimersByTimeAsync(SUGGESTION_POLL_MS);
+			expect(editor.suggestionsComing).toBe(true);
+			expect(client.getPattern).not.toHaveBeenCalled();
+
+			await vi.advanceTimersByTimeAsync(SUGGESTION_POLL_MS);
+
+			expect(vi.mocked(client.getJob).mock.calls).toEqual([['upload'], ['ai_suggest-job']]);
+			expect(editor.suggestionsComing).toBe(false);
+			expect(client.getPattern).toHaveBeenCalledExactlyOnceWith(1);
+			expect(editor.pattern.ai).toEqual(withSuggestions.ai);
 			stop();
 		});
 

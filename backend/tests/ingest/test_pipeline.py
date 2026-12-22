@@ -511,7 +511,7 @@ def crash(*args, **kwargs):
 
 
 def stop_in_the_ai_step(paths, conn, monkeypatch, zip_path):
-    """Run an upload with the AI step until the process stops inside that step."""
+    """Run an upload with the AI step until the process stops while it queues the request."""
     with transaction(conn):
         save_settings(conn, {"ai_enabled": True, "ai_endpoint_url": "http://127.0.0.1:9/v1"})
     staged = stage_upload(paths, conn, zip_path)
@@ -521,7 +521,7 @@ def stop_in_the_ai_step(paths, conn, monkeypatch, zip_path):
             ('{"key": "ai_suggestions", "state": "pending", "detail": {}}', staged.id),
         )
     with monkeypatch.context() as patch:
-        patch.setattr(pipeline, "run_suggestion_step", crash)
+        patch.setattr(pipeline, "create_job", crash)
         with transaction(conn):
             claimed = claim_next_job(conn)
         with pytest.raises(SimulatedCrash):
@@ -551,7 +551,7 @@ def test_a_resumed_ingest_waiting_only_for_suggestions_leaves_its_pattern_alone(
     assert result["has_duplicate_files"] is False
     assert [image["id"] for image in list_images(conn, pattern_id)] == images
     assert step_details(get_job(conn, job_id)) == step_details(claimed)
-    assert {step.state for step in get_job(conn, job_id).steps} == {"done", "failed"}
+    assert {step.state for step in get_job(conn, job_id).steps} == {"done"}
 
 
 def test_a_resumed_ingest_still_reports_the_matching_files_it_found(

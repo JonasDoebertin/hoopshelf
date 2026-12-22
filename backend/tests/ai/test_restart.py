@@ -1,14 +1,16 @@
-"""A restart while an upload waits for its suggestions keeps what she did meanwhile."""
+"""A restart while the AI service is asked keeps what she did meanwhile and asks no more often."""
 
 import threading
 
 import pytest
 
 from hoopshelf.ai import job as ai_job
+from hoopshelf.ai.job import make_ai_handler
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import (
     MAX_JOB_ATTEMPTS,
     claim_next_job,
+    finish_job,
     get_job,
     is_pattern_busy,
     requeue_interrupted,
@@ -35,24 +37,46 @@ def upload(client, tmp_path, ai_service, enable_ai):
     return response.json()["job"]["id"]
 
 
-def stop_after(conn, paths, monkeypatch, module, name: str) -> None:
-    """Claim the upload and stop the process right after `module.name` has run."""
-    run = getattr(module, name)
+def stop_after(conn, paths, monkeypatch, target, name: str) -> None:
+    """Claim the next job and stop the process right after `target.name` has run."""
+    run = getattr(target, name)
 
     def run_then_stop(*args, **kwargs):
         run(*args, **kwargs)
         raise SimulatedCrash
 
     with monkeypatch.context() as patch:
-        patch.setattr(module, name, run_then_stop)
+        patch.setattr(target, name, run_then_stop)
         with transaction(conn):
             claimed = claim_next_job(conn)
         with pytest.raises(SimulatedCrash):
-            make_ingest_handler(paths, IngestLimits())(conn, claimed)
+            handler_of(paths, claimed.kind)(conn, claimed)
+
+
+def handler_of(paths, kind: str):
+    if kind == "ingest":
+        return make_ingest_handler(paths, IngestLimits())
+    return make_ai_handler(paths)
+
+
+def run_the_upload(conn, paths) -> None:
+    """Run the upload until it has queued its request to the AI service."""
+    with transaction(conn):
+        claimed = claim_next_job(conn)
+    result = handler_of(paths, claimed.kind)(conn, claimed)
+    with transaction(conn):
+        finish_job(conn, claimed.id, result)
 
 
 def stop_while_the_service_answers(conn, paths, monkeypatch) -> None:
     stop_after(conn, paths, monkeypatch, ai_job, "request_suggestions")
+
+
+def suggestion_job_ids(conn, pattern_id: int) -> list[str]:
+    rows = conn.execute(
+        "SELECT id FROM jobs WHERE kind = 'ai_suggest' AND pattern_id = ?", (pattern_id,)
+    )
+    return [row["id"] for row in rows]
 
 
 def requeue(conn) -> None:
@@ -72,6 +96,7 @@ def test_a_restart_while_the_service_answers_keeps_her_edits_and_asks_once_more(
     client, conn_for_client, paths, monkeypatch, ai_service, upload
 ):
     conn = conn_for_client
+    run_the_upload(conn, paths)
     stop_while_the_service_answers(conn, paths, monkeypatch)
     pattern_id = get_job(conn, upload).pattern_id
     before = detail_of(client, pattern_id)
@@ -95,7 +120,8 @@ def test_a_restart_while_the_service_answers_keeps_her_edits_and_asks_once_more(
         ai_service.release()
         worker.join(30)
 
-    assert client.get(f"/api/uploads/{upload}").json()["state"] == "done"
+    [asking] = suggestion_job_ids(conn, pattern_id)
+    assert client.get(f"/api/uploads/{asking}").json()["state"] == "done"
     after = detail_of(client, pattern_id)
     assert [image["id"] for image in after["images"]] == [image["id"] for image in before["images"]]
     assert cover_id(after) == stitch["id"]
@@ -109,7 +135,8 @@ def test_a_restart_after_the_suggestions_were_stored_asks_no_more(
     client, conn_for_client, paths, monkeypatch, ai_service, upload
 ):
     conn = conn_for_client
-    stop_after(conn, paths, monkeypatch, pipeline, "run_suggestion_step")
+    run_the_upload(conn, paths)
+    stop_after(conn, paths, monkeypatch, ai_job, "run_suggestion_step")
     pattern_id = get_job(conn, upload).pattern_id
     accepted = client.put(
         f"/api/patterns/{pattern_id}/suggestions/title", json={"state": "accepted"}
@@ -119,10 +146,10 @@ def test_a_restart_after_the_suggestions_were_stored_asks_no_more(
     requeue(conn)
     client.app.state.worker.run_pending()
 
-    job = client.get(f"/api/uploads/{upload}").json()
+    [asking] = suggestion_job_ids(conn, pattern_id)
+    job = client.get(f"/api/uploads/{asking}").json()
     assert job["state"] == "done"
-    assert job["steps"][-1]["state"] == "done"
-    assert job["result"]["design_count"] == 6
+    assert job["steps"] == [{"key": "ai_suggestions", "state": "done", "detail": {}}]
     detail = detail_of(client, pattern_id)
     assert detail["title"] == DEFAULT_SUGGESTION["title"]
     assert detail["ai"]["title"]["state"] == "accepted"
@@ -133,11 +160,30 @@ def test_an_upload_asks_the_service_at_most_once_per_attempt_across_restarts(
     client, conn_for_client, paths, monkeypatch, ai_service, upload
 ):
     conn = conn_for_client
+    run_the_upload(conn, paths)
     for _ in range(MAX_JOB_ATTEMPTS):
         stop_while_the_service_answers(conn, paths, monkeypatch)
         requeue(conn)
 
-    job = get_job(conn, upload)
-    assert job.state == "failed"
+    pattern_id = get_job(conn, upload).pattern_id
+    [asking] = suggestion_job_ids(conn, pattern_id)
+    assert get_job(conn, asking).state == "failed"
+    assert get_job(conn, upload).state == "done"
     assert len(ai_service.requests) == MAX_JOB_ATTEMPTS
-    assert len(detail_of(client, job.pattern_id)["images"]) == 7
+    assert len(detail_of(client, pattern_id)["images"]) == 7
+
+
+def test_a_restart_after_the_upload_queued_its_request_queues_no_second_one(
+    client, conn_for_client, paths, monkeypatch, ai_service, upload
+):
+    conn = conn_for_client
+    stop_after(conn, paths, monkeypatch, pipeline._IngestRun, "_hand_over_suggestions")
+
+    requeue(conn)
+    client.app.state.worker.run_pending()
+
+    job = get_job(conn, upload)
+    assert job.state == "done"
+    assert job.result["design_count"] == 6
+    assert len(suggestion_job_ids(conn, job.pattern_id)) == 1
+    assert len(ai_service.requests) == 1

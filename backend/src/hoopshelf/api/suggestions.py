@@ -29,13 +29,18 @@ from hoopshelf.api.schemas import (
     TagSuggestionUpdate,
 )
 from hoopshelf.db.connection import transaction
-from hoopshelf.db.jobs import AI_STEP, Job, create_job, list_active_jobs_of_pattern
+from hoopshelf.db.jobs import (
+    AI_JOB_KIND,
+    AI_STEP,
+    Job,
+    create_job,
+    list_active_jobs_of_pattern,
+    will_ask_for_suggestions,
+)
 from hoopshelf.db.patterns import get_pattern
 from hoopshelf.ingest.library import FolderNameTaken, rename_pattern_folder
 from hoopshelf.paths import Paths
 from hoopshelf.settings.store import load_settings
-
-AI_JOB_KIND = "ai_suggest"
 
 router = APIRouter(prefix="/api/patterns/{pattern_id}/suggestions")
 
@@ -66,13 +71,13 @@ def ask_for_suggestions(
 
 def _active_suggestion_job(conn: sqlite3.Connection, pattern_id: int) -> Job | None:
     return next(
-        (job for job in list_active_jobs_of_pattern(conn, pattern_id) if _will_ask(job)),
+        (
+            job
+            for job in list_active_jobs_of_pattern(conn, pattern_id)
+            if will_ask_for_suggestions(job)
+        ),
         None,
     )
-
-
-def _will_ask(job: Job) -> bool:
-    return any(step.key == AI_STEP and step.state in ("pending", "active") for step in job.steps)
 
 
 @router.put("/title", operation_id="set_title_suggestion_state", response_model=PatternDetail)

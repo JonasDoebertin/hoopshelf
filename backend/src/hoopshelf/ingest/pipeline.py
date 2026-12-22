@@ -5,18 +5,21 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from uuid import uuid4
 
-from hoopshelf.ai.job import run_suggestion_step
+from hoopshelf.ai.job import ai_config_from
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import (
+    AI_JOB_KIND,
     AI_STEP,
-    UNFINISHED_STEP_STATES,
     Job,
     Step,
     attach_pattern,
+    create_job,
     ensure_running,
     set_step,
     store_job_result,
+    will_ask_for_suggestions,
 )
 from hoopshelf.db.patterns import (
     choose_default_cover,
@@ -103,7 +106,7 @@ class _IngestRun:
         """Run the steps still to do; a resumed run keeps the previews it had finished.
 
         Once the previews are drawn the pattern is hers to edit, so nothing after a restart
-        may draw them again or ask the AI service a second time for an answer already stored.
+        may draw them again or queue a second request to the AI service.
         """
         pattern_id = self._job.pattern_id
         if pattern_id is not None and self._step("drawing_previews").state == "done":
@@ -118,15 +121,30 @@ class _IngestRun:
             has_duplicate_files = bool(self._check_duplicates(pattern_id))
             self._draw_previews(pattern_id)
         result = self._result(pattern_id, has_duplicate_files)
-        if self._has_step(AI_STEP) and self._step(AI_STEP).state in UNFINISHED_STEP_STATES:
-            with self._writing():
-                store_job_result(self._conn, self._job.id, result)
-            settings = load_settings(self._conn)
-            run_suggestion_step(self._conn, self._paths, settings, self._job, pattern_id)
+        if will_ask_for_suggestions(self._job):
+            self._hand_over_suggestions(pattern_id, result)
         return result
 
-    def _has_step(self, key: str) -> bool:
-        return any(step.key == key for step in self._job.steps)
+    def _hand_over_suggestions(self, pattern_id: int, result: dict) -> None:
+        """Queue the request to the AI service as a job of its own, so the upload ends now.
+
+        The step is done once the job is queued; that job asks the service and shows its
+        progress. Queueing and marking the step happen in one transaction, so a restart can
+        never queue a second request.
+        """
+        with self._writing() as conn:
+            store_job_result(conn, self._job.id, result)
+            if ai_config_from(load_settings(conn)) is None:
+                self._set_step(AI_STEP, "skipped")
+                return
+            create_job(
+                conn,
+                job_id=uuid4().hex,
+                kind=AI_JOB_KIND,
+                step_keys=(AI_STEP,),
+                pattern_id=pattern_id,
+            )
+            self._set_step(AI_STEP, "done")
 
     def _step(self, key: str) -> Step:
         return next(step for step in self._job.steps if step.key == key)

@@ -128,4 +128,4 @@ def test_the_guard_notices_the_ai_service_being_asked(client, tmp_path, monkeypa
 
     assert attempts == ["HTTP client"]
     assert job["state"] == "done"
-    assert job["steps"][-1]["state"] == "failed"
+    assert client.get(f"/api/patterns/{job['pattern_id']}").json()["ai"]["status"] == "failed"

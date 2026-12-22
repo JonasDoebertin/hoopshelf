@@ -322,10 +322,7 @@ export class Editor {
 		void this.#client
 			.listActiveJobs()
 			.then((jobs) => {
-				const job = jobs.find(
-					(candidate) =>
-						candidate.pattern_id === this.pattern.id && willAskForSuggestions(candidate)
-				);
+				const job = this.#suggestionJobAmong(jobs);
 				if (this.suggestionsComing) return;
 				if (job) this.#followSuggestions(job);
 				else if (aiEnabled && this.pattern.ai === null) void this.#reload();
@@ -433,16 +430,39 @@ export class Editor {
 	#followSuggestions(job: JobOut): void {
 		if (this.#closed) return;
 		clearTimeout(this.#suggestionTimer);
+		this.#suggestionJob = job.id;
 		if (willAskForSuggestions(job)) {
-			this.#suggestionJob = job.id;
 			this.#suggestionTimer = setTimeout(
 				() => void this.#pollSuggestions(job.id),
 				SUGGESTION_POLL_MS
 			);
 			return;
 		}
+		void this.#followNextSuggestionJob(job.id);
+	}
+
+	/** An upload hands its request to a job of its own, which the banner follows next. */
+	async #followNextSuggestionJob(finishedJobId: string): Promise<void> {
+		const next = await this.#client
+			.listActiveJobs()
+			.then((jobs) => this.#suggestionJobAmong(jobs, finishedJobId))
+			.catch(() => undefined);
+		if (this.#closed || this.#suggestionJob !== finishedJobId) return;
+		if (next) {
+			this.#followSuggestions(next);
+			return;
+		}
 		this.#suggestionJob = null;
 		void this.#reload();
+	}
+
+	#suggestionJobAmong(jobs: JobOut[], excludedJobId?: string): JobOut | undefined {
+		return jobs.find(
+			(candidate) =>
+				candidate.id !== excludedJobId &&
+				candidate.pattern_id === this.pattern.id &&
+				willAskForSuggestions(candidate)
+		);
 	}
 
 	async #pollSuggestions(jobId: string): Promise<void> {

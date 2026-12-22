@@ -81,6 +81,19 @@ def test_jobs_are_claimed_oldest_first_and_never_twice(conn):
     assert get_job(conn, first.id).state == "running"
 
 
+def test_uploads_are_claimed_before_requests_to_the_ai_service(conn):
+    with transaction(conn):
+        asking = create_job(
+            conn, job_id=uuid4().hex, kind="ai_suggest", step_keys=("ai_suggestions",)
+        )
+    upload = make_job(conn)
+
+    with transaction(conn):
+        claimed = [claim_next_job(conn).id, claim_next_job(conn).id]
+
+    assert claimed == [upload.id, asking.id]
+
+
 def test_set_step_changes_only_that_step(conn):
     job = make_job(conn)
     with transaction(conn):
