@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import type { CategoryRef } from '#lib/api/editing.js';
 	import type { PatternDetail } from '#lib/api/patterns.js';
@@ -12,14 +12,17 @@
 		pattern: PatternDetail;
 		categories: CategoryRef[];
 		mode?: EditorMode;
+		aiEnabled?: boolean;
 	};
 
-	let { pattern, categories, mode = 'review' }: Props = $props();
+	let { pattern, categories, mode = 'review', aiEnabled = false }: Props = $props();
 
 	// The editor owns the pattern from here on: later load data for the same pattern is older
 	// than what she has edited, so it must never replace the editor.
 	const editor = createEditor(untrack(() => pattern));
 	let resuming = false;
+
+	onMount(() => editor.watchSuggestions());
 
 	beforeNavigate((navigation) => {
 		if (resuming || !editor.hasUnsavedChanges) return;
@@ -58,4 +61,4 @@
 
 <svelte:document onvisibilitychange={storeBeforeHidden} />
 
-<PatternEditor {editor} {categories} {mode} />
+<PatternEditor {editor} {categories} {mode} {aiEnabled} />

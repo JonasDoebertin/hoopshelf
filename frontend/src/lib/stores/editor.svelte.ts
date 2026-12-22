@@ -8,8 +8,15 @@ import {
 } from '#lib/api/editing.js';
 import { errorMessage } from '#lib/api/errors.js';
 import { ApiFailure } from '#lib/api/failure.js';
-import type { PatternDetail } from '#lib/api/patterns.js';
+import { getPatternDetail, type PatternDetail } from '#lib/api/patterns.js';
 import { refreshLibrary } from '#lib/api/refresh-library.js';
+import * as suggestions from '#lib/api/suggestions.js';
+import {
+	type JobOut,
+	type SuggestionField,
+	type SuggestionState,
+	willAskForSuggestions
+} from '#lib/api/suggestions.js';
 import { t } from '#lib/i18n/index.svelte.js';
 import { toasts } from '#lib/stores/toasts.svelte.js';
 import { upload } from '#lib/stores/upload.svelte.js';
@@ -23,9 +30,26 @@ export type EditorClient = {
 	createCategory: (name: string) => Promise<CategoryOut>;
 	refreshLibrary: () => Promise<unknown>;
 	forgetUploadOf: (patternId: number) => void;
+	getPattern: (patternId: number) => Promise<PatternDetail | null>;
+	setSuggestionState: (
+		patternId: number,
+		field: SuggestionField,
+		state: SuggestionState
+	) => Promise<PatternDetail>;
+	setTagSuggestionState: (
+		patternId: number,
+		tag: string,
+		state: SuggestionState
+	) => Promise<PatternDetail>;
+	dismissTagSuggestions: (patternId: number) => Promise<PatternDetail>;
+	askForSuggestions: (patternId: number) => Promise<JobOut>;
+	getJob: (jobId: string) => Promise<JobOut>;
+	listActiveJobs: () => Promise<JobOut[]>;
 };
 
 export const TEXT_PAUSE_MS = 600;
+/** How often a page waiting for AI suggestions asks whether they have arrived. */
+export const SUGGESTION_POLL_MS = 1000;
 
 export type TextField = 'title' | 'notes' | `design-name:${number}` | `design-comment:${number}`;
 type ChoiceField = 'category' | 'tags' | 'cover';
@@ -55,7 +79,14 @@ const defaultClient: EditorClient = {
 	deletePattern: editing.deletePattern,
 	createCategory: editing.createCategory,
 	refreshLibrary,
-	forgetUploadOf: (patternId) => upload.forgetPattern(patternId)
+	forgetUploadOf: (patternId) => upload.forgetPattern(patternId),
+	getPattern: (patternId) => getPatternDetail(fetch, patternId),
+	setSuggestionState: suggestions.setSuggestionState,
+	setTagSuggestionState: suggestions.setTagSuggestionState,
+	dismissTagSuggestions: suggestions.dismissTagSuggestions,
+	askForSuggestions: suggestions.askForSuggestions,
+	getJob: suggestions.getJob,
+	listActiveJobs: suggestions.listActiveJobs
 };
 
 function sameValue(a: unknown, b: unknown): boolean {
@@ -105,6 +136,9 @@ export class Editor {
 	#queue: Promise<void> = Promise.resolve();
 	#failures = 0;
 	#flushing = 0;
+	#suggestionJob = $state<string | null>(null);
+	#suggestionTimer: ReturnType<typeof setTimeout> | undefined;
+	#closed = false;
 
 	constructor(detail: PatternDetail, client: EditorClient = defaultClient) {
 		this.pattern = detail;
@@ -137,6 +171,11 @@ export class Editor {
 
 	get coverImageId(): number | null {
 		return this.#value('cover');
+	}
+
+	/** Whether the AI service is still working on suggestions for this pattern. */
+	get suggestionsComing(): boolean {
+		return this.#suggestionJob !== null;
 	}
 
 	designName(designId: number): string {
@@ -209,6 +248,87 @@ export class Editor {
 		return this.#changeFiles(() => this.#client.deleteFile(fileId));
 	}
 
+	/** The suggested title replaces the title, also one she has typed and not yet stored. */
+	acceptTitle(): Promise<boolean> {
+		this.#forgetDraft('title');
+		return this.#changeSuggestion('title', 'accepted');
+	}
+
+	dismissTitle(): Promise<boolean> {
+		return this.#changeSuggestion('title', 'dismissed');
+	}
+
+	/** Brings back the title from before, unless she has changed it since. */
+	undoTitle(): Promise<boolean> {
+		return this.#changeSuggestion('title', 'pending');
+	}
+
+	acceptCategory(): Promise<boolean> {
+		this.#forgetDraft('category');
+		return this.#changeSuggestion('category', 'accepted');
+	}
+
+	dismissCategory(): Promise<boolean> {
+		return this.#changeSuggestion('category', 'dismissed');
+	}
+
+	undoCategory(): Promise<boolean> {
+		return this.#changeSuggestion('category', 'pending');
+	}
+
+	acceptTag(tag: string): Promise<boolean> {
+		return this.#storeSuggestion(() =>
+			this.#client.setTagSuggestionState(this.pattern.id, tag, 'accepted')
+		);
+	}
+
+	dismissTag(tag: string): Promise<boolean> {
+		return this.#storeSuggestion(() =>
+			this.#client.setTagSuggestionState(this.pattern.id, tag, 'dismissed')
+		);
+	}
+
+	dismissAllTags(): Promise<boolean> {
+		return this.#storeSuggestion(() => this.#client.dismissTagSuggestions(this.pattern.id));
+	}
+
+	/** Asks the AI service again; what it suggests replaces the suggestions still pending. */
+	async askAgain(): Promise<boolean> {
+		if (this.suggestionsComing) return true;
+		let job: JobOut;
+		try {
+			job = await this.#client.askForSuggestions(this.pattern.id);
+		} catch (error) {
+			this.#report(error);
+			return false;
+		}
+		this.#followSuggestions(job);
+		return true;
+	}
+
+	/**
+	 * Picks up a request to the AI service that still runs for this pattern, such as the one of
+	 * its upload, and loads the suggestions once it ends. Answers a function that stops it.
+	 */
+	watchSuggestions(): () => void {
+		this.#closed = false;
+		void this.#client
+			.listActiveJobs()
+			.then((jobs) => {
+				const job = jobs.find(
+					(candidate) =>
+						candidate.pattern_id === this.pattern.id && willAskForSuggestions(candidate)
+				);
+				if (job && !this.suggestionsComing) this.#followSuggestions(job);
+			})
+			.catch(() => undefined);
+		return () => {
+			this.#closed = true;
+			clearTimeout(this.#suggestionTimer);
+			this.#suggestionJob = null;
+		};
+	}
+
 	/**
 	 * Sends every change that is still waiting and resolves once all requests are answered. She
 	 * flushes to leave the page, so a failure tells her that she stays because it was not stored.
@@ -276,6 +396,66 @@ export class Editor {
 			if (isTextField(field)) this.#type(field, value as string);
 			else this.#choose(field, value);
 		}
+	}
+
+	#changeSuggestion(field: SuggestionField, state: SuggestionState): Promise<boolean> {
+		return this.#storeSuggestion(() =>
+			this.#client.setSuggestionState(this.pattern.id, field, state)
+		);
+	}
+
+	#storeSuggestion(request: () => Promise<PatternDetail>): Promise<boolean> {
+		return this.#trackFailures(() => this.#enqueue(async () => this.#accept(await request())));
+	}
+
+	#forgetDraft(field: Field): void {
+		clearTimeout(this.#timers.get(field));
+		this.#timers.delete(field);
+		delete this.#drafts[field];
+		delete this.#accepted[field];
+	}
+
+	#followSuggestions(job: JobOut): void {
+		if (this.#closed) return;
+		clearTimeout(this.#suggestionTimer);
+		if (willAskForSuggestions(job)) {
+			this.#suggestionJob = job.id;
+			this.#suggestionTimer = setTimeout(
+				() => void this.#pollSuggestions(job.id),
+				SUGGESTION_POLL_MS
+			);
+			return;
+		}
+		this.#suggestionJob = null;
+		void this.#reload();
+	}
+
+	async #pollSuggestions(jobId: string): Promise<void> {
+		let job: JobOut;
+		try {
+			job = await this.#client.getJob(jobId);
+		} catch (error) {
+			if (this.#closed || this.#suggestionJob !== jobId) return;
+			if (error instanceof ApiFailure && error.status !== null) {
+				this.#suggestionJob = null;
+				if (!isSignInRequired(error)) void this.#reload();
+				return;
+			}
+			this.#suggestionTimer = setTimeout(
+				() => void this.#pollSuggestions(jobId),
+				SUGGESTION_POLL_MS
+			);
+			return;
+		}
+		if (this.#suggestionJob === jobId) this.#followSuggestions(job);
+	}
+
+	/** Takes up what the server holds now; what she has not stored yet stays on screen. */
+	#reload(): Promise<void> {
+		return this.#enqueue(async () => {
+			const fresh = await this.#client.getPattern(this.pattern.id).catch(() => null);
+			if (fresh && !this.#closed) this.#accept(fresh);
+		});
 	}
 
 	/** A file that leaves its design can empty it, which changes the library counts. */

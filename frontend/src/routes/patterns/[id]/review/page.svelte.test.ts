@@ -113,13 +113,52 @@ vi.mock('#lib/api/editing.js', async (importOriginal) => ({
 	listCategories: () => Promise.reject(new Error('offline'))
 }));
 
+const suggestionClient = vi.hoisted(() => ({
+	setSuggestionState: vi.fn(),
+	setTagSuggestionState: vi.fn(),
+	dismissTagSuggestions: vi.fn(),
+	askForSuggestions: vi.fn(),
+	getJob: vi.fn(),
+	listActiveJobs: vi.fn(() => Promise.resolve([]))
+}));
+
+vi.mock('#lib/api/suggestions.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/api/suggestions.js')>()),
+	...suggestionClient
+}));
+
+vi.mock('#lib/api/settings.js', () => ({
+	getSettings: () => Promise.reject(new Error('offline'))
+}));
+
 vi.mock('#lib/api/patterns.js', () => ({
 	getPatternDetail: () => Promise.resolve(autumnLeaves)
 }));
 
-function pageData(pattern: PatternDetail) {
-	return { data: { pattern, categories: [] }, params: { id: String(pattern.id) } } as never;
+function pageData(pattern: PatternDetail, aiEnabled = false) {
+	return {
+		data: { pattern, categories: [], aiEnabled },
+		params: { id: String(pattern.id) }
+	} as never;
 }
+
+const withSuggestions: PatternDetail = {
+	...autumnLeaves,
+	title: 'Herbstblaetter 2026',
+	ai: {
+		status: 'ready',
+		error_code: null,
+		title: { value: 'Autumn Leaves Set', state: 'pending' },
+		category: { value: 'Seasons', state: 'pending' },
+		tags: [
+			{ value: 'leaf', state: 'pending' },
+			{ value: 'autumn', state: 'pending' }
+		]
+	}
+};
+
+const AI_BANNER =
+	'Your AI service suggested a title, a category and tags. Accept the ones you want.';
 
 async function openFileMenu() {
 	await page.getByRole('button', { name: 'Actions for HB_eiche_100.exp' }).click();
@@ -253,11 +292,134 @@ describe('review page', () => {
 		expect(fileClient.moveFile).toHaveBeenCalledExactlyOnceWith(11, 2);
 	});
 
+	it('offers the AI suggestions and undoes an accepted title', async () => {
+		const accepted: PatternDetail = {
+			...withSuggestions,
+			title: 'Autumn Leaves Set',
+			ai: { ...withSuggestions.ai!, title: { value: 'Autumn Leaves Set', state: 'accepted' } }
+		};
+		suggestionClient.setSuggestionState
+			.mockResolvedValueOnce(accepted)
+			.mockResolvedValueOnce(withSuggestions);
+		await render(Page, pageData(withSuggestions));
+		const title = page.getByRole('textbox', { name: 'Title' });
+
+		await expect.element(page.getByText(AI_BANNER)).toBeVisible();
+		await page
+			.getByRole('group', { name: 'Suggested Autumn Leaves Set' })
+			.getByRole('button', { name: 'Accept' })
+			.click();
+
+		await expect.element(title).toHaveValue('Autumn Leaves Set');
+		await expect.element(page.getByText('Suggestion accepted ·')).toBeVisible();
+		await page.getByRole('button', { name: 'Undo' }).click();
+
+		await expect.element(title).toHaveValue('Herbstblaetter 2026');
+		expect(suggestionClient.setSuggestionState.mock.calls).toEqual([
+			[1, 'title', 'accepted'],
+			[1, 'title', 'pending']
+		]);
+	});
+
+	it('adds a suggested tag with a click and dismisses the rest', async () => {
+		const withLeaf: PatternDetail = {
+			...withSuggestions,
+			tags: ['towel', 'leaf'],
+			ai: {
+				...withSuggestions.ai!,
+				tags: [
+					{ value: 'leaf', state: 'accepted' },
+					{ value: 'autumn', state: 'pending' }
+				]
+			}
+		};
+		suggestionClient.setTagSuggestionState.mockResolvedValueOnce(withLeaf);
+		suggestionClient.dismissTagSuggestions.mockResolvedValueOnce({
+			...withLeaf,
+			ai: { ...withLeaf.ai!, tags: [withLeaf.ai!.tags[0], { value: 'autumn', state: 'dismissed' }] }
+		});
+		await render(Page, pageData(withSuggestions));
+		const suggested = page.getByRole('group', { name: 'Suggested tags' });
+
+		await suggested.getByRole('button', { name: 'Add the suggested tag leaf' }).click();
+		await expect.element(page.getByRole('button', { name: 'Remove leaf' })).toBeVisible();
+		await suggested.getByRole('button', { name: 'Dismiss all' }).click();
+
+		await expect.element(suggested).not.toBeInTheDocument();
+		expect(suggestionClient.setTagSuggestionState).toHaveBeenCalledExactlyOnceWith(
+			1,
+			'leaf',
+			'accepted'
+		);
+		expect(suggestionClient.dismissTagSuggestions).toHaveBeenCalledExactlyOnceWith(1);
+	});
+
+	it('shows only a warning when the AI service failed', async () => {
+		await render(
+			Page,
+			pageData(
+				{
+					...autumnLeaves,
+					ai: { status: 'failed', error_code: 'unreachable', title: null, category: null, tags: [] }
+				},
+				true
+			)
+		);
+
+		await expect
+			.element(
+				page.getByText(
+					'Your AI service could not make suggestions this time. Everything else works as usual.'
+				)
+			)
+			.toBeVisible();
+		await expect.element(page.getByText(AI_BANNER)).not.toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: 'Ask AI again' })).toBeVisible();
+	});
+
+	it('offers to ask the AI service again only while AI is on', async () => {
+		await render(Page, pageData(autumnLeaves));
+
+		await expect.element(page.getByRole('heading', { name: 'Details' })).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Ask AI again' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('shows that suggestions are still coming while the AI service answers', async () => {
+		suggestionClient.askForSuggestions.mockResolvedValueOnce({
+			id: 'ask',
+			kind: 'ai_suggest',
+			state: 'queued',
+			filename: null,
+			size_bytes: null,
+			steps: [{ key: 'ai_suggestions', state: 'pending', detail: {} }],
+			pattern_id: 1,
+			result: null,
+			error: null
+		});
+		suggestionClient.getJob.mockReturnValue(new Promise(() => {}));
+		await render(Page, pageData(autumnLeaves, true));
+
+		await page.getByRole('button', { name: 'Ask AI again' }).click();
+
+		await expect
+			.element(
+				page.getByText(
+					'Your AI service is still working on suggestions. You can keep editing meanwhile.'
+				)
+			)
+			.toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: 'Ask AI again' }))
+			.toHaveAttribute('aria-busy', 'true');
+	});
+
 	it('still opens the review when the categories cannot be loaded', async () => {
 		const data = await load({ params: { id: '1' }, fetch } as unknown as Parameters<
 			typeof load
 		>[0]);
 
-		expect(data).toEqual({ pattern: autumnLeaves, categories: [] });
+		expect(data).toEqual({ pattern: autumnLeaves, categories: [], aiEnabled: false });
 	});
 });

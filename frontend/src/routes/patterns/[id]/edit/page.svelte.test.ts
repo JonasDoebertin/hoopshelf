@@ -70,6 +70,15 @@ vi.mock('#lib/api/editing.js', async (importOriginal) => ({
 	listCategories: () => Promise.resolve([])
 }));
 
+vi.mock('#lib/api/suggestions.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/api/suggestions.js')>()),
+	listActiveJobs: () => Promise.resolve([])
+}));
+
+vi.mock('#lib/api/settings.js', () => ({
+	getSettings: () => Promise.reject(new Error('offline'))
+}));
+
 vi.mock('#lib/api/patterns.js', () => ({
 	getPatternDetail: () => Promise.resolve(patternDetail.current)
 }));

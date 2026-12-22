@@ -1,6 +1,7 @@
 import { api } from '#lib/api/client.js';
 import { refreshLibrary } from '#lib/api/refresh-library.js';
 import type { components } from '#lib/api/schema.js';
+import { AI_STEP } from '#lib/api/suggestions.js';
 import {
 	failureFromErrorBody,
 	hasErrorCode,
@@ -51,6 +52,18 @@ function failure(code: string): UploadErrorBody {
 
 function isFinished(job: JobOut): boolean {
 	return job.state === 'done' || job.state === 'failed';
+}
+
+/** Waiting for AI suggestions keeps nothing from her: the review shows them once they come. */
+function onlyAwaitsSuggestions(job: JobOut): boolean {
+	return (
+		job.state === 'running' &&
+		job.pattern_id !== null &&
+		job.result !== null &&
+		job.steps.every(
+			(step) => step.key === AI_STEP || step.state === 'done' || step.state === 'skipped'
+		)
+	);
 }
 
 export async function fetchUploadJob(jobId: string): Promise<JobOut> {
@@ -197,12 +210,12 @@ export class UploadStore {
 	#follow(job: JobOut, run: number): void {
 		this.job = job;
 		this.secondsLeft = null;
-		if (!isFinished(job)) {
+		if (!isFinished(job) && !onlyAwaitsSuggestions(job)) {
 			this.phase = 'processing';
 			this.#pollTimer = setTimeout(() => void this.#poll(job.id, run), POLL_INTERVAL_MS);
 			return;
 		}
-		if (job.state === 'done' && job.pattern_id !== null) {
+		if ((job.state === 'done' || onlyAwaitsSuggestions(job)) && job.pattern_id !== null) {
 			this.phase = 'ready';
 		} else if (job.error?.code === DISCARDED) {
 			this.#reset();

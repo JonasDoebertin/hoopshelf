@@ -3,6 +3,7 @@ export const SETTINGS_SECTIONS = [
 	'preferred-format',
 	'categories',
 	'password',
+	'ai',
 	'language'
 ] as const;
 

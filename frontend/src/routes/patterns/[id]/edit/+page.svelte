@@ -13,5 +13,10 @@
 </script>
 
 {#key data.pattern.id}
-	<PatternReview pattern={data.pattern} categories={data.categories} mode="edit" />
+	<PatternReview
+		pattern={data.pattern}
+		categories={data.categories}
+		aiEnabled={data.aiEnabled}
+		mode="edit"
+	/>
 {/key}

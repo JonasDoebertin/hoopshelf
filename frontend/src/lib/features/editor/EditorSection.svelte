@@ -6,19 +6,24 @@
 		summary?: string;
 		/** The phone shows the section without its heading, as the fields speak for themselves. */
 		phoneHeading?: boolean;
+		/** Buttons at the end of the heading; they stay on the phone. */
+		actions?: Snippet;
 		children: Snippet;
 	};
 
-	let { title, summary, phoneHeading = true, children }: Props = $props();
+	let { title, summary, phoneHeading = true, actions, children }: Props = $props();
 
 	const id = $props.id();
 </script>
 
 <section class="editor-section" aria-labelledby="{id}-title">
-	<header class="head" class:phone-hidden={!phoneHeading}>
-		<h2 class="title" id="{id}-title">{title}</h2>
+	<header class="head" class:phone-hidden={!phoneHeading && !actions}>
+		<h2 class="title" class:phone-hidden={!phoneHeading} id="{id}-title">{title}</h2>
 		{#if summary}
 			<span class="summary">{summary}</span>
+		{/if}
+		{#if actions}
+			<div class="actions">{@render actions()}</div>
 		{/if}
 	</header>
 	{@render children()}
@@ -47,6 +52,14 @@
 		margin: 0;
 		color: var(--text);
 		font: 700 20px/1.3 var(--font-heading);
+	}
+
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-left: auto;
+		align-self: center;
 	}
 
 	.summary {

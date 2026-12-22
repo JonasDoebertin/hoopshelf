@@ -6,5 +6,5 @@
 </script>
 
 {#key data.pattern.id}
-	<PatternReview pattern={data.pattern} categories={data.categories} />
+	<PatternReview pattern={data.pattern} categories={data.categories} aiEnabled={data.aiEnabled} />
 {/key}
