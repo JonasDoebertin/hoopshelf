@@ -107,6 +107,29 @@ def test_environment_password_closes_the_api(env_app, method, path):
     assert response.headers["x-content-type-options"] == "nosniff"
 
 
+AI_REQUESTS = [
+    ("GET", "/api/settings", None),
+    ("PATCH", "/api/settings", lambda url: {"ai": {"enabled": True, "endpoint_url": url}}),
+    ("POST", "/api/settings/ai/test", lambda url: {"endpoint_url": url, "api_key": "sk-test"}),
+    ("POST", "/api/patterns/1/suggestions", None),
+    ("PUT", "/api/patterns/1/suggestions/title", lambda url: {"state": "accepted"}),
+    ("PUT", "/api/patterns/1/suggestions/category", lambda url: {"state": "accepted"}),
+    ("PUT", "/api/patterns/1/suggestions/tags", lambda url: {"state": "dismissed"}),
+    ("PUT", "/api/patterns/1/suggestions/tags/leaf", lambda url: {"state": "accepted"}),
+]
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"), AI_REQUESTS, ids=[f"{m} {p}" for m, p, _ in AI_REQUESTS]
+)
+def test_ai_routes_need_a_session(env_app, ai_service, method, path, body):
+    response = browser(env_app).request(method, path, json=body(ai_service.url) if body else None)
+
+    assert response.status_code == 401
+    assert response.json() == SIGN_IN_REQUIRED
+    assert ai_service.requests == []
+
+
 def test_health_and_session_stay_open(env_app):
     client = browser(env_app)
 
