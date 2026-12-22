@@ -59,6 +59,7 @@
 	let categoryAction = $state<HTMLElement>();
 	let tagInput = $state<HTMLInputElement>();
 	let suggestedTagsGroup = $state<HTMLElement>();
+	let dismissAllButton = $state<HTMLElement>();
 
 	type Suggestion = { value: string; state: 'pending' | 'accepted' | 'dismissed' };
 
@@ -110,8 +111,7 @@
 	}
 
 	function focusDismissAll() {
-		const dismissAll = suggestedTagsGroup?.querySelector<HTMLElement>('.dismiss-all');
-		if (dismissAll) dismissAll.focus();
+		if (dismissAllButton?.isConnected) dismissAllButton.focus();
 		else tagInput?.focus();
 	}
 
@@ -270,19 +270,27 @@
 								suggestedTagsGroup
 							)}
 					>
-						<Plus size={14} aria-hidden="true" />
 						{tag}
+						<span class="accept-mark" aria-hidden="true"><Plus size={14} /></span>
 					</button>
 				{/each}
-				<button
-					type="button"
-					class="dismiss-all touch-target"
-					disabled={changing.has('tags')}
-					onclick={() =>
-						void change('tags', () => editor.dismissAllTags(), focusDismissAll, suggestedTagsGroup)}
-				>
-					{t('editor.ai.dismissAll')}
-				</button>
+				<span class="dismiss-all">
+					<Button
+						type="ghost"
+						size="sm"
+						bind:element={dismissAllButton}
+						disabled={changing.has('tags')}
+						onclick={() =>
+							void change(
+								'tags',
+								() => editor.dismissAllTags(),
+								focusDismissAll,
+								suggestedTagsGroup
+							)}
+					>
+						{t('editor.ai.dismissAll')}
+					</Button>
+				</span>
 			</div>
 		{/if}
 	</div>
@@ -320,55 +328,58 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px 8px;
+		gap: 8px;
+		padding: 8px 8px 8px 12px;
+		border-radius: 10px;
+		background: var(--info-soft);
 	}
 
 	.suggested-label {
-		color: var(--accent-ink);
-		font: 700 13px/1.3 var(--font-body);
+		color: var(--info);
+		font: 600 13px/1.3 var(--font-body);
 	}
 
 	.suggested-tag {
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
-		padding: 4px 12px 4px 8px;
-		border: 1px dashed var(--accent);
+		gap: 6px;
+		height: 36px;
+		padding: 0 6px 0 12px;
+		border: 1px solid color-mix(in srgb, var(--info) 25%, transparent);
 		border-radius: var(--radius-pill);
-		background: var(--accent-soft);
-		color: var(--accent-ink);
-		font: 600 14px/1.3 var(--font-body);
+		background: var(--surface);
+		color: var(--text);
+		font: 400 14px/1.3 var(--font-body);
 		cursor: pointer;
 	}
 
 	.suggested-tag:hover:not(:disabled) {
-		border-style: solid;
+		border-color: var(--info);
 	}
 
-	.dismiss-all {
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--text-muted);
-		font: 600 13px/1.3 var(--font-body);
-		text-decoration: underline;
-		cursor: pointer;
+	.accept-mark {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 26px;
+		height: 26px;
+		border-radius: 50%;
+		background: var(--accent);
+		color: var(--text-inverse);
 	}
 
-	.dismiss-all:hover:not(:disabled) {
-		color: var(--text);
-	}
-
-	.suggested-tag:disabled,
-	.dismiss-all:disabled {
+	.suggested-tag:disabled {
 		cursor: default;
 		opacity: 0.6;
 	}
 
-	.suggested-tag:focus-visible,
-	.dismiss-all:focus-visible {
+	.suggested-tag:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
+	}
+
+	.dismiss-all {
+		margin-left: auto;
 	}
 
 	@media (min-width: 1200px) {
