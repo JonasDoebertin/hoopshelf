@@ -85,3 +85,9 @@ Differences the app keeps on purpose, so a walk does not report them again:
 - The phone upload screen is a page with the tab bar instead of a sheet over the library (`NoDm3`, `Tgx3a`); the phone duplicate notice is inline instead of a sheet (`PSZEg`).
 - A design can carry a comment ("Add comment"), which the frames do not draw.
 - Corner panels sit 24 px from the bottom right; the frames place them at different heights.
+- Inputs use 16 px text, monospace fields included (the frames draw 13 px), so iOS does not zoom on focus.
+- The Grid and List buttons are 44 px high below 1200 px for touch.
+- The thumbnail row on the tablet detail page has a 14 px gap.
+- Success text uses `accent-ink` instead of the frames' green, for AA contrast.
+- The switch off-track uses `text-muted` instead of the frames' lighter grey, for contrast.
+- Images whose control already carries the pattern's name have `alt=""`, so a screen reader does not read the name twice.
