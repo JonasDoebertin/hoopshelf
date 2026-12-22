@@ -163,7 +163,7 @@
 	}
 
 	input.monospace {
-		font: 400 14px/1.4 var(--font-mono);
+		font: 400 13px/1.4 var(--font-mono);
 	}
 
 	input::placeholder,

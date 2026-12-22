@@ -121,8 +121,8 @@
 
 <style>
 	.switch {
-		padding: 4px 14px;
-		border-radius: 10px;
+		padding: 4px 16px;
+		border-radius: 12px;
 		background: var(--surface-sunken);
 	}
 
@@ -198,7 +198,6 @@
 		.connection {
 			grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
 			align-items: start;
-			gap: 12px;
 		}
 	}
 </style>
