@@ -8,7 +8,14 @@ from pathlib import Path, PurePosixPath
 
 from hoopshelf.ai.job import run_suggestion_step
 from hoopshelf.db.connection import transaction
-from hoopshelf.db.jobs import AI_STEP, Job, attach_pattern, ensure_running, set_step
+from hoopshelf.db.jobs import (
+    AI_STEP,
+    Job,
+    attach_pattern,
+    ensure_running,
+    set_step,
+    store_job_result,
+)
 from hoopshelf.db.patterns import (
     choose_default_cover,
     delete_image,
@@ -100,6 +107,8 @@ class _IngestRun:
         self._draw_previews(pattern_id)
         result = self._result(pattern_id, matches)
         if any(step.key == AI_STEP for step in self._job.steps):
+            with self._writing():
+                store_job_result(self._conn, self._job.id, result)
             settings = load_settings(self._conn)
             run_suggestion_step(self._conn, self._paths, settings, self._job, pattern_id)
         return result

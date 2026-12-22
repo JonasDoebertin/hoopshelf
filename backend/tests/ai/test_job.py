@@ -461,6 +461,20 @@ class TestEditingWhileTheServiceAnswers:
     def pattern_of(self, client, job: dict) -> int:
         return client.get(f"/api/uploads/{job['id']}").json()["pattern_id"]
 
+    def test_the_upload_has_its_result_before_the_service_answers(
+        self, client, ai_service, enable_ai, tmp_path
+    ):
+        enable_ai(ai_service.url)
+        job = upload_zip(client, tmp_path, "fox")
+
+        with service_holding_its_answer(client, ai_service):
+            waiting = client.get(f"/api/uploads/{job['id']}").json()
+
+        assert waiting["state"] == "running"
+        assert waiting["result"]["design_count"] == 1
+        assert waiting["result"]["title"]
+        assert client.get(f"/api/uploads/{job['id']}").json()["result"] == waiting["result"]
+
     def test_a_title_edit_succeeds_and_drops_the_suggestion_it_equals(
         self, client, ai_service, enable_ai, tmp_path
     ):

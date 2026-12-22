@@ -20,6 +20,7 @@ from hoopshelf.db.jobs import (
     list_active_jobs,
     requeue_interrupted,
     set_step,
+    store_job_result,
 )
 from tests.builders.rows import add_pattern
 
@@ -112,6 +113,24 @@ def test_finish_job_stores_result(conn):
 
     finished = get_job(conn, job.id)
     assert (finished.state, finished.result) == ("done", {"pattern_id": 7})
+
+
+def test_a_running_job_shows_its_result_before_it_finishes(conn):
+    job = make_job(conn)
+    with transaction(conn):
+        claim_next_job(conn)
+        store_job_result(conn, job.id, {"pattern_id": 7})
+
+    running = get_job(conn, job.id)
+    assert (running.state, running.result) == ("running", {"pattern_id": 7})
+
+
+def test_a_result_is_not_stored_for_a_job_that_does_not_run(conn):
+    job = make_job(conn)
+    with transaction(conn):
+        store_job_result(conn, job.id, {"pattern_id": 7})
+
+    assert get_job(conn, job.id).result is None
 
 
 def test_fail_job_marks_active_step_failed_and_ignores_later_calls(conn):

@@ -203,6 +203,14 @@ def attach_pattern(conn: sqlite3.Connection, job_id: str, pattern_id: int) -> No
     )
 
 
+def store_job_result(conn: sqlite3.Connection, job_id: str, result: dict) -> None:
+    """Keep the result of a job that still runs its last step, so it can be shown already."""
+    conn.execute(
+        "UPDATE jobs SET result = ? WHERE id = ? AND state = 'running'",
+        (json.dumps(result), job_id),
+    )
+
+
 def finish_job(conn: sqlite3.Connection, job_id: str, result: dict) -> None:
     conn.execute(
         "UPDATE jobs SET state = 'done', result = ?, finished_at = ? WHERE id = ? AND state = 'running'",
