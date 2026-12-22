@@ -30,8 +30,6 @@ docker compose up -d
 
 Then open `http://<your-server>:8080`. The library lives in the `data` and `library` folders next to the compose file. On Unraid, install it from the template instead.
 
-The `latest` tag appears with the first release, v0.1.0. Until then, change the image in `docker-compose.yml` to `ghcr.io/jonasdoebertin/hoopshelf:edge`, which is built from the main branch.
-
 ## Documentation
 
 - [Self-hosting](docs/self-hosting.md): Docker Compose, Unraid, folders and backups, password, reverse proxy, updates, AI suggestions and all settings.
