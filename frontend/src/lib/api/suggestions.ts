@@ -24,25 +24,26 @@ export function setSuggestionState(
 	);
 }
 
-/** The tag travels as one path segment: the client encodes it with `encodeURIComponent`. */
 export function setTagSuggestionState(
 	patternId: number,
 	tag: string,
 	state: SuggestionState
 ): Promise<PatternDetail> {
-	return dataOrFailure(
-		api.PUT('/api/patterns/{pattern_id}/suggestions/tags/{tag}', {
-			params: { path: { pattern_id: patternId, tag } },
-			body: { state }
-		})
-	);
+	return putTagSuggestions(patternId, { tag, state });
 }
 
 export function dismissTagSuggestions(patternId: number): Promise<PatternDetail> {
+	return putTagSuggestions(patternId, { state: 'dismissed' });
+}
+
+function putTagSuggestions(
+	patternId: number,
+	body: { tag: string; state: SuggestionState } | { state: 'dismissed' }
+): Promise<PatternDetail> {
 	return dataOrFailure(
 		api.PUT('/api/patterns/{pattern_id}/suggestions/tags', {
 			params: { path: { pattern_id: patternId } },
-			body: { state: 'dismissed' }
+			body
 		})
 	);
 }

@@ -1,5 +1,5 @@
 import { page, userEvent } from 'vitest/browser';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { components } from '#lib/api/schema.js';
 import { setLocale } from '#lib/i18n/index.svelte.js';
@@ -37,7 +37,7 @@ describe('PhoneGallery', () => {
 	});
 
 	it('counts along as she swipes to the next preview', async () => {
-		await render(PhoneGallery, { images: sevenImages, designs: [] });
+		await render(PhoneGallery, { images: sevenImages, designs: [], title: 'Autumn Leaves' });
 		await expect.element(page.getByText('1 / 7')).toBeVisible();
 
 		const list = slides().element() as HTMLElement;
@@ -47,15 +47,15 @@ describe('PhoneGallery', () => {
 	});
 
 	it('shows the cover first', async () => {
-		await render(PhoneGallery, { images: sevenImages, designs: [] });
+		await render(PhoneGallery, { images: sevenImages, designs: [], title: 'Autumn Leaves' });
 
 		await expect
 			.element(slides().getByRole('listitem').first().getByRole('img'))
-			.toHaveAccessibleName('Photo from ZIP');
+			.toHaveAccessibleName('Photo of Autumn Leaves');
 	});
 
 	it('steps through the previews with the arrow keys', async () => {
-		await render(PhoneGallery, { images: sevenImages, designs: [] });
+		await render(PhoneGallery, { images: sevenImages, designs: [], title: 'Autumn Leaves' });
 
 		(slides().element() as HTMLElement).focus();
 		await userEvent.keyboard('{ArrowRight}');
@@ -65,8 +65,43 @@ describe('PhoneGallery', () => {
 		await expect.element(page.getByText('7 / 7')).toBeVisible();
 	});
 
+	it('counts every arrow key she presses while the previews still slide', async () => {
+		await render(PhoneGallery, { images: sevenImages, designs: [], title: 'Autumn Leaves' });
+
+		(slides().element() as HTMLElement).focus();
+		await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+
+		await expect.element(page.getByText('3 / 7')).toBeVisible();
+	});
+
+	it('steps from where a swipe left her after an arrow key that went nowhere', async () => {
+		const withoutScrollEnd = (event: Event) => event.stopPropagation();
+		window.addEventListener('scrollend', withoutScrollEnd, true);
+		onTestFinished(() => window.removeEventListener('scrollend', withoutScrollEnd, true));
+		await render(PhoneGallery, { images: sevenImages, designs: [], title: 'Autumn Leaves' });
+		const list = slides().element() as HTMLElement;
+
+		list.focus();
+		await userEvent.keyboard('{ArrowLeft}');
+		list.scrollTo({ left: 3 * list.clientWidth, behavior: 'instant' });
+		await expect.element(page.getByText('4 / 7')).toBeVisible();
+		await userEvent.keyboard('{ArrowRight}');
+
+		await expect.element(page.getByText('5 / 7')).toBeVisible();
+	});
+
+	it('names the list that takes the arrow keys', async () => {
+		await render(PhoneGallery, { images: sevenImages, designs: [], title: 'Autumn Leaves' });
+
+		await expect.element(slides()).toHaveAccessibleName('Previews');
+	});
+
 	it('leaves out the counter for a single image', async () => {
-		await render(PhoneGallery, { images: [image(1, 'photo', true)], designs: [] });
+		await render(PhoneGallery, {
+			images: [image(1, 'photo', true)],
+			designs: [],
+			title: 'Autumn Leaves'
+		});
 
 		await expect.element(page.getByRole('img')).toBeVisible();
 		await expect.element(page.getByText('1 / 1')).not.toBeInTheDocument();

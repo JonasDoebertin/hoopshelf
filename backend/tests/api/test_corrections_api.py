@@ -303,6 +303,17 @@ def test_corrections_wait_for_an_unfinished_pattern(client, conn_for_client, fox
     assert_error(send(), 409, "pattern_busy")
 
 
+@pytest.mark.parametrize("request_index", [0, 1, 2])
+def test_corrections_name_a_missing_folder(client, conn_for_client, paths, fox, request_index):
+    send = busy_requests(client, conn_for_client, fox)[request_index]
+    folder_name = get_pattern(conn_for_client, fox)["folder_name"]
+    paths.pattern_dir(folder_name).rename(paths.library_dir / "elsewhere")
+    before = detail_of(client, fox)
+
+    assert_error(send(), 409, "pattern_folder_missing")
+    assert detail_of(client, fox) == before
+
+
 @pytest.mark.parametrize(
     ("method", "path", "kwargs"),
     [

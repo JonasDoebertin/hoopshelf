@@ -6,6 +6,7 @@
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
 	import UploadProgressPanel from '#lib/components/UploadProgressPanel.svelte';
+	import { THUMB_MAX_PX } from '#lib/components/image-size.js';
 	import { designsInFormats, duplicateZipRows } from '#lib/components/upload-steps.js';
 	import { takeChosenFiles, ZIP_ACCEPT } from '#lib/components/zip-picker.js';
 	import DuplicateZipPanel from '#lib/features/upload/DuplicateZipPanel.svelte';
@@ -25,8 +26,16 @@
 	);
 	const ready = readyPattern(() => readyPatternId);
 
+	const PREVIEW_SLOTS = 4;
+	const designPreviews = $derived.by(() => {
+		const designs = (ready.current?.designs ?? []).filter((design) => design.thumb_url);
+		if (designs.length <= PREVIEW_SLOTS) return { shown: designs, more: 0 };
+		const shown = designs.slice(0, PREVIEW_SLOTS - 1);
+		return { shown, more: designs.length - shown.length };
+	});
+
 	$effect(() => {
-		if (tabletOrLaptop.current) void goto(resolve('/'), { replaceState: true });
+		if (tabletOrLaptop.current) void goto(resolve('/'), { replace: true });
 	});
 
 	function later() {
@@ -73,10 +82,15 @@
 				onclose={() => upload.dismiss()}
 			/>
 		{:else if readyPatternId !== null}
-			<section class="ready" aria-labelledby="ready-title">
+			<section class="ready" role="status" aria-labelledby="ready-title">
 				<span class="cover">
 					{#if ready.current?.cover}
-						<img src={ready.current.cover.thumb_url} alt="" />
+						<img
+							src={ready.current.cover.thumb_url}
+							alt={upload.job?.result?.title ?? upload.filename}
+							width={THUMB_MAX_PX}
+							height={THUMB_MAX_PX}
+						/>
 					{:else}
 						<FileArchive size={40} aria-hidden="true" />
 					{/if}
@@ -97,6 +111,24 @@
 						)
 					)}
 				</p>
+				{#if designPreviews.shown.length > 0}
+					<ul class="previews" aria-hidden="true">
+						{#each designPreviews.shown as design (design.id)}
+							<li class="preview">
+								<img
+									src={design.thumb_url}
+									alt=""
+									loading="lazy"
+									width={THUMB_MAX_PX}
+									height={THUMB_MAX_PX}
+								/>
+							</li>
+						{/each}
+						{#if designPreviews.more > 0}
+							<li class="preview more">+{designPreviews.more}</li>
+						{/if}
+					</ul>
+				{/if}
 			</section>
 			<div class="actions">
 				<Button
@@ -241,6 +273,39 @@
 		margin: 0;
 		color: var(--text-muted);
 		font: 400 14px/1.3 var(--font-body);
+	}
+
+	.previews {
+		display: flex;
+		gap: 8px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.preview {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 72px;
+		height: 72px;
+		padding: 8px;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--surface);
+	}
+
+	.preview img {
+		width: 100%;
+		height: 100%;
+		object-fit: contain;
+	}
+
+	.preview.more {
+		border-color: transparent;
+		background: var(--surface-sunken);
+		color: var(--text-muted);
+		font: 600 15px/1.3 var(--font-body);
 	}
 
 	.actions {

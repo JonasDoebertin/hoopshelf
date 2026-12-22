@@ -16,6 +16,8 @@
 		note: string;
 		flagged?: boolean;
 		headingId?: string;
+		/** The id of the file list, for a control elsewhere that opens it. */
+		filesId?: string;
 		/** Chips: one per format, click a chip to act on its file. Collapsible: tap to show the files. */
 		layout: 'chips' | 'collapsible';
 		expanded?: boolean;
@@ -34,6 +36,7 @@
 		note,
 		flagged = false,
 		headingId,
+		filesId: givenFilesId,
 		layout,
 		expanded = $bindable(false),
 		renaming = $bindable(false),
@@ -46,8 +49,11 @@
 	}: Props = $props();
 
 	const id = $props.id();
+	const filesId = $derived(givenFilesId ?? `${id}-files`);
 	let nameInput = $state<HTMLInputElement>();
+	let heading = $state<HTMLElement>();
 	let nameBeforeRenaming = '';
+	let returnFocusAfterRenaming = false;
 
 	$effect(() => {
 		if (renaming) untrack(() => void beginRenaming());
@@ -60,20 +66,22 @@
 		nameInput?.select();
 	}
 
-	function finishRenaming() {
+	async function finishRenaming() {
 		renaming = false;
 		onrenameend?.();
+		if (!returnFocusAfterRenaming) return;
+		returnFocusAfterRenaming = false;
+		await tick();
+		(heading?.querySelector('button') ?? heading)?.focus();
 	}
 
+	/** Enter and Escape end the renaming from the keyboard, so focus goes back to the name. */
 	function onkeydown(event: KeyboardEvent) {
-		if (event.key === 'Enter') {
-			event.preventDefault();
-			nameInput?.blur();
-		} else if (event.key === 'Escape') {
-			event.preventDefault();
-			onrename?.(nameBeforeRenaming);
-			nameInput?.blur();
-		}
+		if (event.key !== 'Enter' && event.key !== 'Escape') return;
+		event.preventDefault();
+		if (event.key === 'Escape') onrename?.(nameBeforeRenaming);
+		returnFocusAfterRenaming = true;
+		nameInput?.blur();
 	}
 </script>
 
@@ -92,7 +100,7 @@
 >
 	<div class="head">
 		{#if renaming}
-			<StitchPreview src={design.thumb_url} size={48} variant="sunken" />
+			<StitchPreview src={design.thumb_url} alt={name} size={48} variant="sunken" />
 			<input
 				bind:this={nameInput}
 				class="name-input"
@@ -104,12 +112,12 @@
 				{onkeydown}
 			/>
 		{:else if layout === 'collapsible'}
-			<h3 class="heading" id={headingId} tabindex="-1">
+			<h3 class="heading" id={headingId} tabindex="-1" bind:this={heading}>
 				<button
 					type="button"
 					class="toggle"
 					aria-expanded={expanded}
-					aria-controls="{id}-files"
+					aria-controls={expanded ? filesId : undefined}
 					onclick={() => (expanded = !expanded)}
 				>
 					<StitchPreview src={design.thumb_url} size={48} variant="sunken" />
@@ -118,9 +126,9 @@
 				</button>
 			</h3>
 		{:else}
-			<StitchPreview src={design.thumb_url} size={48} variant="sunken" />
+			<StitchPreview src={design.thumb_url} alt={name} size={48} variant="sunken" />
 			<span class="text">
-				<h3 class="heading" id={headingId} tabindex="-1">
+				<h3 class="heading" id={headingId} tabindex="-1" bind:this={heading}>
 					{#if onrename}
 						<button
 							type="button"
@@ -145,7 +153,7 @@
 		{/if}
 	</div>
 	{#if files && expanded}
-		<div class="files" id="{id}-files">{@render files()}</div>
+		<div class="files" id={filesId}>{@render files()}</div>
 	{/if}
 </article>
 
@@ -247,7 +255,7 @@
 		outline: none;
 		box-shadow: inset 0 0 0 1px var(--accent);
 		color: var(--text);
-		font: 700 15px/1.3 var(--font-body);
+		font: 700 16px/1.3 var(--font-body);
 	}
 
 	.chips {
@@ -280,7 +288,6 @@
 		flex-shrink: 0;
 		margin-right: 4px;
 		color: var(--text-muted);
-		transition: transform 120ms ease;
 	}
 
 	.toggle[aria-expanded='true'] :global(.chevron) {
@@ -293,9 +300,9 @@
 		padding: 0 4px 6px 10px;
 	}
 
-	@media (prefers-reduced-motion: reduce) {
+	@media (prefers-reduced-motion: no-preference) {
 		.toggle :global(.chevron) {
-			transition: none;
+			transition: transform 120ms ease;
 		}
 	}
 </style>

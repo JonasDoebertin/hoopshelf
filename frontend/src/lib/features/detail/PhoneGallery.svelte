@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import type { components } from '#lib/api/schema.js';
+	import { FULL_MAX_PX } from '#lib/components/image-size.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { galleryOrder, imageLabel } from './gallery.js';
 
@@ -10,31 +11,39 @@
 	type Props = {
 		images: ImageOut[];
 		designs: DesignOut[];
+		/** The pattern title, for the photos. */
+		title: string;
 	};
 
-	let { images, designs }: Props = $props();
+	let { images, designs, title }: Props = $props();
 
 	const ordered = $derived(galleryOrder(images));
 	let scroller = $state<HTMLElement>();
 	let index = $state(0);
+	/** The slide a key sent the scroller to, while a smooth scroll is still on its way there. */
+	let destination: number | null = null;
 
 	/** Scroll snapping leaves the scroller on a whole slide, so its position names the slide. */
 	function followScroll() {
 		if (!scroller || scroller.clientWidth === 0) return;
 		const slide = Math.round(scroller.scrollLeft / scroller.clientWidth);
 		index = Math.min(Math.max(slide, 0), ordered.length - 1);
+		if (index === destination) destination = null;
 	}
 
 	function showSlide(next: number) {
 		if (!scroller) return;
 		const target = Math.min(Math.max(next, 0), ordered.length - 1);
-		scroller.scrollTo({ left: target * scroller.clientWidth });
+		const left = target * scroller.clientWidth;
+		destination = scroller.scrollLeft === left ? null : target;
+		scroller.scrollTo({ left });
 	}
 
 	function stepWithKeys(event: KeyboardEvent) {
+		const from = destination ?? index;
 		const steps: Record<string, number> = {
-			ArrowLeft: index - 1,
-			ArrowRight: index + 1,
+			ArrowLeft: from - 1,
+			ArrowRight: from + 1,
 			Home: 0,
 			End: ordered.length - 1
 		};
@@ -54,15 +63,19 @@
 			class="slides"
 			bind:this={scroller}
 			tabindex={ordered.length > 1 ? 0 : undefined}
+			aria-label={t('detail.gallery.label')}
 			onscroll={followScroll}
+			onscrollend={() => (destination = null)}
 			onkeydown={stepWithKeys}
 		>
 			{#each ordered as image, position (image.id)}
 				<li class="slide {image.kind}" aria-current={position === index ? 'true' : undefined}>
 					<img
 						src={image.full_url}
-						alt={imageLabel(image, designs)}
+						alt={imageLabel(image, designs, title)}
 						loading={position === 0 ? 'eager' : 'lazy'}
+						width={FULL_MAX_PX}
+						height={FULL_MAX_PX}
 					/>
 				</li>
 			{/each}

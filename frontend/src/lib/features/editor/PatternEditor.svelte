@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import type { Attachment } from 'svelte/attachments';
 	import { MediaQuery } from 'svelte/reactivity';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { goto } from '$app/navigation';
@@ -59,6 +60,7 @@
 	const headingIds = $props.id();
 	const designHeadingId = (designId: number) => `${headingIds}-design-${designId}`;
 	const otherFilesHeadingId = `${headingIds}-other-files`;
+	const designsHeadingId = `${headingIds}-designs`;
 
 	const phone = new MediaQuery('max-width: 639px');
 	const pattern = $derived(editor.pattern);
@@ -104,12 +106,39 @@
 		return t('fileSheet.in', { group, size: formatBytes(file.size_bytes) });
 	}
 
-	/** The row she moved leaves its list, so focus follows it to the heading of its new place. */
+	/**
+	 * The row she moved leaves its list, so focus follows it to the heading of its new place,
+	 * or to the designs heading while a filter hides that place.
+	 */
 	async function moveFile(file: FileOut, designId: number | null) {
 		if (!(await editor.moveFile(file.id, designId))) return;
 		await tick();
 		const heading = designId === null ? otherFilesHeadingId : designHeadingId(designId);
-		document.getElementById(heading)?.focus();
+		(document.getElementById(heading) ?? document.getElementById(designsHeadingId))?.focus();
+	}
+
+	/**
+	 * While a file change is stored, a column takes no clicks and no keys except Tab, so no
+	 * second change can start. Focus stays where it is; text fields keep taking what she types.
+	 */
+	const holdWhileStoring: Attachment<HTMLElement> = (column) => {
+		const hold = (event: Event) => {
+			if (!editor.changingFiles) return;
+			if (event instanceof KeyboardEvent && (event.key === 'Tab' || isTextField(event.target)))
+				return;
+			event.preventDefault();
+			event.stopPropagation();
+		};
+		column.addEventListener('click', hold, true);
+		column.addEventListener('keydown', hold, true);
+		return () => {
+			column.removeEventListener('click', hold, true);
+			column.removeEventListener('keydown', hold, true);
+		};
+	};
+
+	function isTextField(target: EventTarget | null): boolean {
+		return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
 	}
 
 	function askToDeleteFile(file: FileOut) {
@@ -154,12 +183,12 @@
 			return;
 		}
 		// "Done" stays busy until the pattern page replaces this one: a second tap must not go back twice.
+		// A navigation that fails or that another one replaces leaves her here to tap again.
 		await leavePage(patternHref, {
 			pageBehind: page.state.patternBehind,
 			refresh: [LIBRARY_SUMMARY_DEPENDENCY]
-		}).catch((error: unknown) => {
+		}).catch(() => {
 			busy = null;
-			throw error;
 		});
 	}
 
@@ -259,19 +288,30 @@
 				<span class="later-note"><Banner tone="info">{t('editor.laterNote')}</Banner></span>
 			{/if}
 		</div>
-		<div class="designs">
+		<div
+			class="designs"
+			class:storing={editor.changingFiles}
+			aria-busy={editor.changingFiles}
+			{@attach holdWhileStoring}
+		>
 			<DesignsSection
 				{editor}
 				phone={phone.current}
 				showDuplicates={!editing}
 				headingId={designHeadingId}
+				sectionHeadingId={designsHeadingId}
 				fileActions={actionsFor}
 				onfileactions={phone.current
 					? (file: FileOut, design: DesignOut) => (sheetFile = { file, design })
 					: undefined}
 			/>
 		</div>
-		<div class="files">
+		<div
+			class="files"
+			class:storing={editor.changingFiles}
+			aria-busy={editor.changingFiles}
+			{@attach holdWhileStoring}
+		>
 			<FilesSection
 				{editor}
 				otherHeadingId={otherFilesHeadingId}
@@ -375,6 +415,15 @@
 />
 
 <style>
+	.storing {
+		cursor: progress;
+		opacity: 0.6;
+	}
+
+	.storing > :global(*) {
+		pointer-events: none;
+	}
+
 	.pattern-editor {
 		display: flex;
 		flex-direction: column;

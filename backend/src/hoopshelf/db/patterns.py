@@ -144,6 +144,18 @@ def insert_file(
     return cursor.lastrowid
 
 
+def set_refresh_pending(conn: sqlite3.Connection, design_id: int, pending: bool) -> None:
+    """Mark a design whose preview a correction still has to draw, or clear that mark."""
+    conn.execute("UPDATE designs SET refresh_pending = ? WHERE id = ?", (int(pending), design_id))
+
+
+def list_designs_pending_refresh(conn: sqlite3.Connection, limit: int) -> list[int]:
+    rows = conn.execute(
+        "SELECT id FROM designs WHERE refresh_pending = 1 ORDER BY id LIMIT ?", (limit,)
+    )
+    return [row["id"] for row in rows]
+
+
 def get_file(conn: sqlite3.Connection, file_id: int) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM files WHERE id = ?", (file_id,)).fetchone()
 

@@ -1,7 +1,12 @@
 import { page, userEvent } from 'vitest/browser';
+import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import ActionMenu from './ActionMenu.svelte';
+
+const searchField = createRawSnippet(() => ({
+	render: () => '<input type="search" aria-label="Find a tag" />'
+}));
 
 function menuItems() {
 	return [
@@ -74,5 +79,29 @@ describe('ActionMenu', () => {
 		await expect.element(page.getByRole('menuitem', { name: 'Delete file' })).toHaveFocus();
 		await userEvent.keyboard('{Home}');
 		await expect.element(page.getByRole('menuitem', { name: 'Rename design' })).toHaveFocus();
+	});
+
+	it('goes back up to the field of its header from the first item', async () => {
+		await render(ActionMenu, { label: 'Tags', items: menuItems(), header: searchField });
+
+		await page.getByRole('button', { name: 'Tags' }).click();
+		const field = page.getByRole('searchbox', { name: 'Find a tag' });
+		await expect.element(field).toHaveFocus();
+		await userEvent.keyboard('{ArrowDown}');
+		await expect.element(page.getByRole('menuitem', { name: 'Rename design' })).toHaveFocus();
+
+		await userEvent.keyboard('{ArrowUp}');
+
+		await expect.element(field).toHaveFocus();
+	});
+
+	it('closes when Tab leaves the field of its header', async () => {
+		await render(ActionMenu, { label: 'Tags', items: menuItems(), header: searchField });
+
+		await page.getByRole('button', { name: 'Tags' }).click();
+		await expect.element(page.getByRole('searchbox', { name: 'Find a tag' })).toHaveFocus();
+		await userEvent.keyboard('{Tab}');
+
+		await expect.element(page.getByRole('menu')).not.toBeInTheDocument();
 	});
 });

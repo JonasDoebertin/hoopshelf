@@ -1,6 +1,8 @@
 import pytest
 
+from hoopshelf.api import presenters
 from hoopshelf.db.connection import transaction
+from hoopshelf.db.patterns import delete_pattern_rows
 from hoopshelf.settings.store import save_settings
 
 
@@ -109,3 +111,23 @@ def test_unknown_pattern_is_not_found(client):
 
     assert response.status_code == 404
     assert response.json() == {"error": {"code": "pattern_not_found", "params": {}}}
+
+
+def test_a_pattern_deleted_while_its_detail_is_read_is_described_as_it_was(
+    client, uploaded, conn_for_client, monkeypatch
+):
+    pattern_id = uploaded("fox")
+    read_pattern = presenters.get_pattern
+
+    def read_then_delete(conn, wanted_id):
+        row = read_pattern(conn, wanted_id)
+        with transaction(conn_for_client):
+            delete_pattern_rows(conn_for_client, wanted_id)
+        return row
+
+    monkeypatch.setattr(presenters, "get_pattern", read_then_delete)
+    response = client.get(f"/api/patterns/{pattern_id}")
+
+    assert response.status_code == 200
+    assert response.json()["id"] == pattern_id
+    assert len(response.json()["designs"]) == 1

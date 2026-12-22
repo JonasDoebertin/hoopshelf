@@ -142,6 +142,16 @@ describe('PhoneDetailView', () => {
 		]);
 	});
 
+	it('says so when the pattern has no designs and no other files', async () => {
+		await render(PhoneDetailView, {
+			pattern: { ...autumnLeaves, designs: [], other_files: [] }
+		});
+
+		await expect
+			.element(page.getByRole('tabpanel'))
+			.toHaveTextContent('This pattern has no embroidery designs.');
+	});
+
 	it('switches between designs, notes and instructions as tabs', async () => {
 		await render(PhoneDetailView, { pattern: autumnLeaves });
 

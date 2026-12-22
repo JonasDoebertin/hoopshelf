@@ -55,8 +55,15 @@ export function t(key: string, params: Params = {}): string {
 	return fill(template, params);
 }
 
+const pluralRules: Record<string, Intl.PluralRules> = {};
+
+function pluralRulesOf(intl: string): Intl.PluralRules {
+	pluralRules[intl] ??= new Intl.PluralRules(intl);
+	return pluralRules[intl];
+}
+
 function pluralForm(entry: PluralEntry, count: string | number | undefined): string {
-	const category = new Intl.PluralRules(intlLocales[locale]).select(Number(count));
+	const category = pluralRulesOf(intlLocales[locale]).select(Number(count));
 	return entry[category] ?? entry.other ?? '';
 }
 

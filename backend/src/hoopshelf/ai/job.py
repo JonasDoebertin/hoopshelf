@@ -10,7 +10,7 @@ from hoopshelf.ai.client import AiConfig, AiError, request_suggestions
 from hoopshelf.ai.prompt import MAX_CATEGORIES, MAX_IMAGES, MAX_TAGS, SuggestionRequest
 from hoopshelf.ai.suggestions import store_failure, store_suggestion
 from hoopshelf.db.connection import read_snapshot, transaction
-from hoopshelf.db.jobs import AI_STEP, Job, set_step
+from hoopshelf.db.jobs import AI_STEP, Job, set_step, will_ask_for_suggestions
 from hoopshelf.db.patterns import get_pattern, list_designs, list_files, list_images, path_order_key
 from hoopshelf.db.taxonomy import list_categories, suggest_tags
 from hoopshelf.jobs.worker import JobHandler
@@ -104,8 +104,11 @@ def run_suggestion_step(
 
 
 def make_ai_handler(paths: Paths) -> JobHandler:
+    """A job a restart interrupted after its answer was stored does not ask a second time."""
+
     def handle(conn: sqlite3.Connection, job: Job) -> dict:
-        run_suggestion_step(conn, paths, load_settings(conn), job, job.pattern_id)
+        if will_ask_for_suggestions(job):
+            run_suggestion_step(conn, paths, load_settings(conn), job, job.pattern_id)
         return {}
 
     return handle

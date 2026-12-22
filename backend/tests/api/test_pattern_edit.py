@@ -356,8 +356,18 @@ def test_title_of_a_pattern_whose_folder_is_missing_cannot_change(
 
     response = client.patch(f"/api/patterns/{fox}", json={"title": "Renamed"})
 
-    assert_error(response, 409, "pattern_busy")
+    assert_error(response, 409, "pattern_folder_missing")
     assert row_of(conn_for_client, fox)["folder_name"] == folder_name
+
+
+def test_an_active_job_outweighs_a_missing_folder(client, conn_for_client, paths, fox):
+    folder_name = row_of(conn_for_client, fox)["folder_name"]
+    paths.pattern_dir(folder_name).rename(paths.library_dir / "elsewhere")
+    start_job_for(conn_for_client, fox)
+
+    response = client.patch(f"/api/patterns/{fox}", json={"title": "Renamed"})
+
+    assert_error(response, 409, "pattern_busy")
 
 
 @pytest.mark.parametrize("method", ["patch", "delete"])

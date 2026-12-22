@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { type Snippet, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	import { snapshot } from '$app/navigation';
+	import { invalidate, snapshot } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { PATTERN_LIST_DEPENDENCY } from '#lib/api/dependencies.js';
 	import { listPatterns, type PatternPage } from '#lib/api/patterns.js';
 	import type { components } from '#lib/api/schema.js';
 	import Banner from '#lib/components/Banner.svelte';
@@ -243,10 +244,20 @@
 		}))
 	});
 
+	/** Without the summary, the list itself tells whether the library holds any pattern. */
 	const libraryIsEmpty = $derived(
-		Boolean(firstRun) && summary?.pattern_count === 0 && !pages.items?.length && !filtered
+		Boolean(firstRun) &&
+			(summary ? summary.pattern_count === 0 : pages.items !== null && !pages.loading) &&
+			!pages.items?.length &&
+			!filtered
 	);
 	const nothingFound = $derived(pages.items?.length === 0 && !pages.loading);
+	/** Read out once the results of a search or filter are in, as the list itself stays silent. */
+	const resultCount = $derived(
+		filtered && pages.items !== null && !pages.loading
+			? t('library.patterns', { count: pages.total })
+			: ''
+	);
 </script>
 
 {#if libraryIsEmpty && firstRun}
@@ -259,6 +270,7 @@
 			{#if subline}
 				<p class="page-sub">{subline}</p>
 			{/if}
+			<p class="visually-hidden" role="status">{resultCount}</p>
 		</header>
 		<div class="page-search">
 			<LibrarySearchField
@@ -275,7 +287,13 @@
 		/>
 		<div class="results">
 			{#if pages.failed}
-				<Banner tone="danger">{t('error.unknown')}</Banner>
+				<Banner
+					tone="danger"
+					actionLabel={t('loadFailed.retry')}
+					onaction={() => void invalidate(PATTERN_LIST_DEPENDENCY)}
+				>
+					{t('loadFailed.text')}
+				</Banner>
 			{:else if nothingFound}
 				<div class="nothing-found">
 					{#if fixedStatus && !filtered}
@@ -292,7 +310,13 @@
 				<PatternList patterns={pages.items} busy={pages.loading} loadingMore={pages.loadingMore} />
 			{/if}
 			{#if pages.moreFailed}
-				<Banner tone="danger">{t('error.unknown')}</Banner>
+				<Banner
+					tone="danger"
+					actionLabel={t('loadFailed.retry')}
+					onaction={() => void pages.retryMore()}
+				>
+					{t('loadFailed.text')}
+				</Banner>
 			{/if}
 			{#if pages.hasMore}
 				<div class="next-page" aria-hidden="true" {@attach watchNextPage}></div>
@@ -312,7 +336,7 @@
 	.page-head {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
+		align-items: flex-end;
 		column-gap: 16px;
 	}
 

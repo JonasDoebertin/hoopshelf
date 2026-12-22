@@ -39,6 +39,7 @@ from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.jobs import delete_finished_before, requeue_interrupted
 from hoopshelf.db.migrate import migrate
 from hoopshelf.db.sessions import delete_expired_sessions
+from hoopshelf.ingest.corrections import remove_preview_temporaries, start_repair_in_background
 from hoopshelf.ingest.export import remove_leftover_archives
 from hoopshelf.ingest.library import reconcile_folders, staged_job_ids
 from hoopshelf.ingest.limits import IngestLimits
@@ -87,6 +88,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.worker = worker
     if app.state.start_worker:
         worker.start()
+        app.state.correction_repair = start_repair_in_background(paths)
     try:
         yield
     finally:
@@ -105,6 +107,7 @@ def prepare_storage(paths: Paths) -> None:
             reconcile_folders(paths, conn)
         with transaction(conn):
             requeue_interrupted(conn)
+        remove_preview_temporaries(paths)
         cutoff = datetime.now(UTC) - FINISHED_JOB_RETENTION
         with transaction(conn):
             delete_finished_before(

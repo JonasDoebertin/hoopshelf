@@ -13,8 +13,11 @@ Who owns which transaction:
   transaction into temporary files, then applies the result in a second short transaction
   that first checks the snapshot still holds. Old files are removed after that commit.
 
-A crash between the two transactions leaves a design without measurements and with its last
-preview, never a row that points at a missing file.
+The first transaction marks every design it leaves to be refreshed, and the transaction that
+stores the new preview clears the mark. A crash between the two leaves a marked design
+without measurements and with its last preview, never a row that points at a missing file.
+After the next start, `repair_interrupted_corrections` refreshes marked designs in the
+background, off the request path.
 """
 
 import logging
@@ -22,13 +25,14 @@ import os
 import secrets
 import sqlite3
 import tempfile
+import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from pyembroidery import EmbPattern
 
-from hoopshelf.db.connection import transaction
-from hoopshelf.db.jobs import is_pattern_busy
+from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.patterns import (
     DESIGN_COMMENT_MAX_LENGTH,
     DESIGN_NAME_MAX_LENGTH,
@@ -45,24 +49,28 @@ from hoopshelf.db.patterns import (
     insert_image,
     list_design_files,
     list_designs,
+    list_designs_pending_refresh,
     list_images,
     set_cover,
     set_file_design,
+    set_refresh_pending,
     touch_pattern,
     update_design,
 )
 from hoopshelf.db.taxonomy import normalize_name
 from hoopshelf.ingest.grouping import DesignGroup, EmbroideryFile
-from hoopshelf.ingest.library import has_pattern_folder
+from hoopshelf.ingest.library import pattern_folder_state
 from hoopshelf.ingest.reading import measurement_columns, read_design
 from hoopshelf.paths import Paths
 from hoopshelf.previews.embroidery import DesignInfo, render_stitch_preview
 from hoopshelf.previews.images import write_derivatives
 from hoopshelf.search.index import reindex_pattern
-from hoopshelf.settings.store import Settings
+from hoopshelf.settings.store import Settings, load_settings
 
 MOVABLE_KINDS = frozenset({"embroidery", "other"})
 REFRESH_ATTEMPTS = 2
+REPAIR_MAX_DESIGNS = 20
+REPAIR_MAX_SECONDS = 60.0
 DERIVATIVE_SIZES = ("thumb", "full")
 
 logger = logging.getLogger(__name__)
@@ -94,6 +102,12 @@ class PatternBusy(CorrectionRejected):
     code = "pattern_busy"
 
 
+class PatternFolderMissing(CorrectionRejected):
+    """The folder of a finished pattern is gone from the library; waiting does not bring it back."""
+
+    code = "pattern_folder_missing"
+
+
 class FileNotMovable(CorrectionRejected):
     code = "file_not_movable"
 
@@ -111,8 +125,11 @@ def ensure_pattern_idle(conn: sqlite3.Connection, paths: Paths, pattern_id: int)
     pattern = get_pattern(conn, pattern_id)
     if pattern is None:
         raise PatternNotFound(pattern_id)
-    if not _is_idle(conn, paths, pattern):
+    state = pattern_folder_state(conn, paths, pattern_id, pattern["folder_name"])
+    if state == "busy":
         raise PatternBusy(pattern_id)
+    if state == "missing":
+        raise PatternFolderMissing(pattern_id)
 
 
 def pattern_of_design(conn: sqlite3.Connection, design_id: int) -> int:
@@ -218,6 +235,60 @@ def refresh_design(
             _remove_derivatives(paths, snapshot.pattern_id, removed_images)
             return
     logger.info("Design %d changed while its preview was drawn; it keeps its preview", design_id)
+
+
+def remove_preview_temporaries(paths: Paths) -> None:
+    """Remove the temporary previews a stopped process left behind; runs before serving."""
+    for temporary in paths.previews_dir.glob("*/.*"):
+        try:
+            if temporary.is_file():
+                temporary.unlink()
+        except OSError:
+            logger.warning("Temporary preview %s stays until the next start", temporary)
+
+
+def repair_interrupted_corrections(
+    conn: sqlite3.Connection, paths: Paths, settings: Settings
+) -> None:
+    """Refresh the designs a stopped process left marked between the two transactions.
+
+    Its files are untrusted, so one run repairs a bounded number of designs, and each mark
+    is cleared before the files are parsed: a file that fails or stops the process is never
+    parsed again. A design whose pattern a job still holds keeps its mark for the next start.
+    """
+    deadline = time.monotonic() + REPAIR_MAX_SECONDS
+    for design_id in list_designs_pending_refresh(conn, REPAIR_MAX_DESIGNS):
+        if time.monotonic() >= deadline:
+            return
+        with transaction(conn):
+            design = get_design(conn, design_id)
+            pattern = design and get_pattern(conn, design["pattern_id"])
+            if pattern is None or not _is_idle(conn, paths, pattern):
+                continue
+            set_refresh_pending(conn, design_id, False)
+        try:
+            refresh_design(conn, paths, settings, design_id)
+        except Exception:
+            logger.warning("Design %d keeps its old preview", design_id, exc_info=True)
+
+
+def start_repair_in_background(paths: Paths) -> threading.Thread:
+    thread = threading.Thread(
+        target=_repair_in_background, args=(paths,), name="hoopshelf-repair", daemon=True
+    )
+    thread.start()
+    return thread
+
+
+def _repair_in_background(paths: Paths) -> None:
+    try:
+        conn = connect(paths.db_file)
+        try:
+            repair_interrupted_corrections(conn, paths, load_settings(conn))
+        finally:
+            conn.close()
+    except Exception:
+        logger.exception("Repairing interrupted corrections failed")
 
 
 @dataclass(frozen=True)
@@ -359,6 +430,7 @@ def _apply(
         elif image is not None:
             delete_image(conn, image["id"])
             removed_images.add(image["id"])
+        set_refresh_pending(conn, snapshot.design_id, False)
         _keep_a_cover(conn, snapshot.pattern_id)
         _finish(conn, snapshot.pattern_id)
     return removed_images
@@ -383,14 +455,13 @@ def _settle_designs(conn: sqlite3.Connection, design_ids: tuple[int | None, ...]
                 design_id,
                 {**measurement_columns(None), "preview_source_file_id": None},
             )
+        set_refresh_pending(conn, design_id, True)
         remaining.append(design_id)
     return remaining
 
 
 def _is_idle(conn: sqlite3.Connection, paths: Paths, pattern: sqlite3.Row) -> bool:
-    return not is_pattern_busy(conn, pattern["id"]) and has_pattern_folder(
-        paths, pattern["folder_name"]
-    )
+    return pattern_folder_state(conn, paths, pattern["id"], pattern["folder_name"]) == "in_place"
 
 
 def _is_design_of(conn: sqlite3.Connection, design_id: int, pattern_id: int) -> bool:

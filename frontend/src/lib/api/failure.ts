@@ -2,6 +2,8 @@ import type { components } from './schema.js';
 
 type ErrorOut = components['schemas']['ErrorOut'];
 
+export const SIGN_IN_REQUIRED = 'sign_in_required';
+
 /** A request the server answered with an error, or that never reached it. */
 export class ApiFailure extends Error {
 	constructor(
@@ -11,6 +13,11 @@ export class ApiFailure extends Error {
 		super(body?.error.code ?? `status ${status ?? 'unknown'}`);
 		this.name = 'ApiFailure';
 	}
+}
+
+/** The session ended; the API client already leads her to the sign-in page. */
+export function isSignInRequired(error: unknown): boolean {
+	return error instanceof ApiFailure && error.body?.error.code === SIGN_IN_REQUIRED;
 }
 
 type Answer<T> = { data?: T; error?: unknown; response: Response };
@@ -23,8 +30,14 @@ async function answerOrFailure<T>(request: Promise<Answer<T>>): Promise<Answer<T
 	}
 }
 
+/** A proxy in front of the server may answer with a page of its own instead of an error body. */
+function errorBodyOf(error: unknown): ErrorOut | undefined {
+	const code = (error as Partial<ErrorOut> | null | undefined)?.error?.code;
+	return typeof code === 'string' ? (error as ErrorOut) : undefined;
+}
+
 function failureOf(answer: Answer<unknown>): ApiFailure {
-	return new ApiFailure(answer.error as ErrorOut | undefined, answer.response.status);
+	return new ApiFailure(errorBodyOf(answer.error), answer.response.status);
 }
 
 export async function dataOrFailure<T>(request: Promise<Answer<T>>): Promise<T> {

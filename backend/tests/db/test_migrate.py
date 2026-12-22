@@ -23,7 +23,7 @@ EXPECTED_TABLES = {
 }
 
 
-NEWEST_VERSION = 3
+NEWEST_VERSION = 5
 
 
 def test_migrate_applies_every_migration_and_is_idempotent(tmp_path):
@@ -226,3 +226,68 @@ def test_image_ids_of_a_new_database_are_not_reused_after_a_delete(conn):
         ).lastrowid
 
     assert second > first
+
+
+FOREIGN_KEY_LOOKUPS = [
+    ("SELECT * FROM images WHERE pattern_id = 1", "images_by_pattern"),
+    ("SELECT * FROM images WHERE design_id = 1", "images_by_design"),
+    ("SELECT * FROM images WHERE file_id = 1", "images_by_file"),
+    ("SELECT * FROM files WHERE design_id = 1", "files_by_design"),
+    ("SELECT * FROM patterns WHERE category_id = 1", "patterns_by_category"),
+    ("SELECT * FROM pattern_tags WHERE tag_id = 1", "pattern_tags_by_tag"),
+    ("SELECT * FROM jobs WHERE pattern_id = 1", "jobs_by_pattern"),
+]
+
+
+@pytest.mark.parametrize(("query", "index"), FOREIGN_KEY_LOOKUPS)
+def test_rows_are_found_by_their_foreign_key_through_an_index(conn, query, index):
+    plan = " ".join(row["detail"] for row in conn.execute(f"EXPLAIN QUERY PLAN {query}"))
+
+    assert f"USING INDEX {index}" in plan or f"USING COVERING INDEX {index}" in plan
+
+
+def test_upgrading_from_version_3_adds_the_indexes_and_keeps_every_row(tmp_path, monkeypatch):
+    conn = migrated_to_version_1(tmp_path, monkeypatch)
+    fill_version_1(conn)
+    with monkeypatch.context() as patch:
+        up_to_3 = migrate_module.numbered_migrations()[:3]
+        patch.setattr(migrate_module, "numbered_migrations", lambda: up_to_3)
+        assert migrate(conn) == 3
+
+    assert migrate(conn) == NEWEST_VERSION
+
+    indexes = {row["name"] for row in conn.execute("SELECT name FROM sqlite_master")}
+    assert {index for _, index in FOREIGN_KEY_LOOKUPS} <= indexes
+    assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 2
+    assert conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 2
+
+
+def test_upgrading_from_version_4_marks_only_designs_a_correction_left_half_done(
+    tmp_path, monkeypatch
+):
+    conn = migrated_to_version_1(tmp_path, monkeypatch)
+    fill_version_1(conn)
+    with monkeypatch.context() as patch:
+        up_to_4 = migrate_module.numbered_migrations()[:4]
+        patch.setattr(migrate_module, "numbered_migrations", lambda: up_to_4)
+        assert migrate(conn) == 4
+    with transaction(conn):
+        conn.execute("INSERT INTO designs (id, pattern_id, name) VALUES (2, 1, 'Unreadable')")
+        conn.execute(
+            "INSERT INTO designs (id, pattern_id, name, preview_source_file_id)"
+            " VALUES (3, 1, 'Drawn', 1)"
+        )
+        conn.execute("INSERT INTO images (pattern_id, kind, design_id) VALUES (1, 'stitch', 3)")
+
+    assert migrate(conn) == NEWEST_VERSION
+
+    pending = dict(conn.execute("SELECT id, refresh_pending FROM designs").fetchall())
+    assert pending == {1: 1, 2: 0, 3: 0}
+
+
+def test_new_designs_are_not_waiting_for_a_refresh(conn):
+    with transaction(conn):
+        design_id = add_design(conn, add_pattern(conn))
+
+    row = conn.execute("SELECT refresh_pending FROM designs WHERE id = ?", (design_id,))
+    assert row.fetchone()[0] == 0

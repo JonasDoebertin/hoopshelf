@@ -7,6 +7,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import Textarea from '#lib/components/Textarea.svelte';
 	import Toggle from '#lib/components/Toggle.svelte';
+	import ConfirmPrompt from '#lib/features/ConfirmPrompt.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { type AiForm, connectionTestText } from './ai-form.svelte.js';
 	import SettingsCard from './SettingsCard.svelte';
@@ -38,8 +39,18 @@
 
 	onDestroy(() => void form.forgetUnsavedSwitch());
 
+	let confirmingKeyRemoval = $state(false);
+	let removingKey = $state(false);
+
+	/** The key cannot be read back, so she confirms before it is gone. */
 	async function removeKey() {
-		await form.removeKey();
+		removingKey = true;
+		try {
+			await form.removeKey();
+		} finally {
+			removingKey = false;
+			confirmingKeyRemoval = false;
+		}
 		await tick();
 		keyInput?.focus();
 	}
@@ -87,7 +98,11 @@
 					onblur={() => void form.save()}
 				/>
 				{#if form.stored.api_key_set}
-					<button type="button" class="remove-key touch-target" onclick={() => void removeKey()}>
+					<button
+						type="button"
+						class="remove-key touch-target"
+						onclick={() => (confirmingKeyRemoval = true)}
+					>
 						{t('settings.ai.removeKey')}
 					</button>
 				{/if}
@@ -118,6 +133,17 @@
 		</div>
 	{/if}
 </SettingsCard>
+
+<ConfirmPrompt
+	bind:open={confirmingKeyRemoval}
+	title={t('settings.ai.removeKeyTitle')}
+	text={t('settings.ai.removeKeyText')}
+	confirmLabel={t('settings.ai.removeKey')}
+	cancelLabel={t('common.cancel')}
+	tone="danger"
+	confirming={removingKey}
+	onconfirm={() => void removeKey()}
+/>
 
 <style>
 	.switch {

@@ -1,4 +1,4 @@
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { PatternUpdate } from '#lib/api/editing.js';
@@ -254,6 +254,42 @@ describe('review page', () => {
 
 		await expect.element(page.getByRole('heading', { name: 'Other files' })).toHaveFocus();
 		expect(fileClient.moveFile).toHaveBeenCalledExactlyOnceWith(11, null);
+	});
+
+	it('moves focus to the designs heading when the design she picked is not shown', async () => {
+		fileClient.moveFile.mockResolvedValue({ ...afterMoveToLargeOak, designs: [] });
+		await render(Page, pageData(withTwoOakLeaves));
+
+		await openFileMenu();
+		await page.getByRole('menuitem', { name: 'Move to design…' }).click();
+		await page
+			.getByRole('dialog', { name: 'Move “HB_eiche_100.exp” to…' })
+			.getByRole('option', { name: /Oak leaf 13x18/ })
+			.click();
+
+		await expect.element(page.getByRole('heading', { name: 'Designs' })).toHaveFocus();
+	});
+
+	it('lets no key start another file change while one is stored, and keeps focus', async () => {
+		let answer!: (detail: PatternDetail) => void;
+		fileClient.moveFile.mockReturnValue(new Promise((done) => (answer = done)));
+		await render(Page, pageData(withOakLeaf));
+
+		await openFileMenu();
+		await page.getByRole('menuitem', { name: 'Move to other files' }).click();
+		const trigger = page.getByRole('button', { name: 'Actions for HB_eiche_100.exp' });
+		await expect.element(trigger).toHaveFocus();
+
+		await userEvent.keyboard('{Enter}');
+		await expect.element(page.getByRole('menu')).not.toBeInTheDocument();
+		await expect.element(trigger).toHaveFocus();
+
+		answer({
+			...withOakLeaf,
+			designs: [{ ...withOakLeaf.designs[0], files: [] }],
+			other_files: [oakFile]
+		});
+		await expect.element(page.getByRole('heading', { name: 'Other files' })).toHaveFocus();
 	});
 
 	it('moves a file into the design she picks', async () => {

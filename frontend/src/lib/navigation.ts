@@ -8,6 +8,15 @@ export function isCurrentSection(sectionPath: string, pathname: string): boolean
 	return pathname === sectionPath || pathname.startsWith(`${sectionPath}/`);
 }
 
+/**
+ * How a navigation link marks itself: `page` on the page it leads to, `true` on a page
+ * that belongs to its section, such as a pattern under the library.
+ */
+export function currentMark(sectionPath: string, pathname: string): 'page' | 'true' | undefined {
+	if (pathname === sectionPath) return 'page';
+	return isCurrentSection(sectionPath, pathname) ? 'true' : undefined;
+}
+
 export function patternReviewPath(patternId: number): string {
 	return `/patterns/${patternId}/review`;
 }

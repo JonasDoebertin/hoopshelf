@@ -23,10 +23,10 @@ from hoopshelf.db.patterns import (
 from hoopshelf.db.taxonomy import find_tag_id, get_category, set_pattern_tags
 from hoopshelf.ingest.library import (
     FolderNameTaken,
-    can_rename_pattern_folder,
     delete_pattern_folder,
     is_plain_component,
     move_folder_for_title,
+    pattern_folder_state,
     rename_pattern_folder,
 )
 from hoopshelf.paths import Paths
@@ -158,10 +158,8 @@ def _check_update(
     pattern_id = pattern["id"]
     if "status" in changes and is_pattern_busy(conn, pattern_id):
         raise ApiError(409, "pattern_busy")
-    if "title" in changes and not can_rename_pattern_folder(
-        conn, paths, pattern_id, pattern["folder_name"]
-    ):
-        raise ApiError(409, "pattern_busy")
+    if "title" in changes:
+        _check_folder_can_move(conn, paths, pattern)
     category_id = changes.get("category_id")
     if category_id is not None and get_category(conn, category_id) is None:
         raise ApiError(
@@ -172,6 +170,14 @@ def _check_update(
     cover_image_id = changes.get("cover_image_id")
     if cover_image_id is not None and not image_belongs_to(conn, cover_image_id, pattern_id):
         raise ApiError(422, "invalid_cover")
+
+
+def _check_folder_can_move(conn: sqlite3.Connection, paths: Paths, pattern: sqlite3.Row) -> None:
+    state = pattern_folder_state(conn, paths, pattern["id"], pattern["folder_name"])
+    if state == "busy":
+        raise ApiError(409, "pattern_busy")
+    if state == "missing":
+        raise ApiError(409, "pattern_folder_missing")
 
 
 def _move_folder(paths: Paths, pattern: sqlite3.Row, title: str) -> str:

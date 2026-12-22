@@ -10,6 +10,7 @@ from hoopshelf.ai.job import ai_config_from
 from hoopshelf.ai.suggestions import (
     InvalidSuggestion,
     PatternBusy,
+    PatternFolderMissing,
     SuggestionNotFound,
     dismiss_pending_tags,
     set_category_state,
@@ -20,15 +21,26 @@ from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
 from hoopshelf.api.patterns import existing_pattern
 from hoopshelf.api.presenters import present_job, present_pattern_detail
-from hoopshelf.api.schemas import JobOut, PatternDetail, SuggestionUpdate, TagSuggestionsDismissal
+from hoopshelf.api.schemas import (
+    JobOut,
+    PatternDetail,
+    SuggestionUpdate,
+    TagSuggestionsDismissal,
+    TagSuggestionUpdate,
+)
 from hoopshelf.db.connection import transaction
-from hoopshelf.db.jobs import AI_STEP, Job, create_job, list_active_jobs_of_pattern
+from hoopshelf.db.jobs import (
+    AI_JOB_KIND,
+    AI_STEP,
+    Job,
+    create_job,
+    list_active_jobs_of_pattern,
+    will_ask_for_suggestions,
+)
 from hoopshelf.db.patterns import get_pattern
 from hoopshelf.ingest.library import FolderNameTaken, rename_pattern_folder
 from hoopshelf.paths import Paths
 from hoopshelf.settings.store import load_settings
-
-AI_JOB_KIND = "ai_suggest"
 
 router = APIRouter(prefix="/api/patterns/{pattern_id}/suggestions")
 
@@ -59,13 +71,13 @@ def ask_for_suggestions(
 
 def _active_suggestion_job(conn: sqlite3.Connection, pattern_id: int) -> Job | None:
     return next(
-        (job for job in list_active_jobs_of_pattern(conn, pattern_id) if _will_ask(job)),
+        (
+            job
+            for job in list_active_jobs_of_pattern(conn, pattern_id)
+            if will_ask_for_suggestions(job)
+        ),
         None,
     )
-
-
-def _will_ask(job: Job) -> bool:
-    return any(step.key == AI_STEP and step.state in ("pending", "active") for step in job.steps)
 
 
 @router.put("/title", operation_id="set_title_suggestion_state", response_model=PatternDetail)
@@ -104,30 +116,19 @@ def put_category_suggestion(
     return present_pattern_detail(conn, pattern_id, load_settings(conn))
 
 
-@router.put("/tags", operation_id="dismiss_tag_suggestions", response_model=PatternDetail)
+@router.put("/tags", operation_id="set_tag_suggestion_state", response_model=PatternDetail)
 def put_tag_suggestions(
     pattern_id: int,
-    body: TagSuggestionsDismissal,
+    body: TagSuggestionUpdate | TagSuggestionsDismissal,
     conn: Annotated[sqlite3.Connection, Depends(get_db)],
 ) -> PatternDetail:
+    """Sets the state of the named tag, or dismisses every pending tag when no tag is named."""
     with _suggestion_errors(), transaction(conn):
         existing_pattern(conn, pattern_id)
-        dismiss_pending_tags(conn, pattern_id)
-    return present_pattern_detail(conn, pattern_id, load_settings(conn))
-
-
-@router.put(
-    "/tags/{tag:path}", operation_id="set_tag_suggestion_state", response_model=PatternDetail
-)
-def put_tag_suggestion(
-    pattern_id: int,
-    tag: str,
-    body: SuggestionUpdate,
-    conn: Annotated[sqlite3.Connection, Depends(get_db)],
-) -> PatternDetail:
-    with _suggestion_errors(), transaction(conn):
-        existing_pattern(conn, pattern_id)
-        set_tag_state(conn, pattern_id, tag, body.state)
+        if isinstance(body, TagSuggestionUpdate):
+            set_tag_state(conn, pattern_id, body.tag, body.state)
+        else:
+            dismiss_pending_tags(conn, pattern_id)
     return present_pattern_detail(conn, pattern_id, load_settings(conn))
 
 
@@ -139,6 +140,8 @@ def _suggestion_errors() -> Iterator[None]:
         raise ApiError(404, "suggestion_not_found") from None
     except PatternBusy:
         raise ApiError(409, "pattern_busy") from None
+    except PatternFolderMissing:
+        raise ApiError(409, "pattern_folder_missing") from None
     except FolderNameTaken as taken:
         raise ApiError(409, "folder_exists", {"folder_name": taken.folder_name}) from None
     except InvalidSuggestion as invalid:

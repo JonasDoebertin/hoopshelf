@@ -54,7 +54,7 @@
 
 	.success {
 		background: var(--success-soft);
-		color: var(--success);
+		color: var(--accent-ink);
 	}
 
 	.warning {

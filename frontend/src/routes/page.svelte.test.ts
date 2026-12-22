@@ -4,6 +4,9 @@ import { render } from 'vitest-browser-svelte';
 import type { PatternPage, PatternSummary } from '#lib/api/patterns.js';
 import Page from './+page.svelte';
 
+const invalidate = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+
+vi.mock('$app/navigation', () => ({ invalidate, goto: vi.fn(), snapshot: vi.fn() }));
 vi.mock('#lib/api/editing.js', () => ({
 	listCategories: vi.fn().mockResolvedValue([]),
 	suggestTags: vi.fn().mockResolvedValue([])
@@ -46,6 +49,13 @@ describe('library page', () => {
 			.toHaveAttribute('href', '/upload');
 	});
 
+	it('invites the first upload when the summary failed and the list is empty', async () => {
+		await renderLibrary(null, Promise.resolve({ items: [], total: 0 }));
+
+		await expect.element(page.getByRole('heading', { name: 'No patterns yet' })).toBeVisible();
+		await expect.element(page.getByText('No patterns found')).not.toBeInTheDocument();
+	});
+
 	it('fills the grid with skeletons while the first page loads', async () => {
 		const { container } = await renderLibrary(
 			{ pattern_count: 2, design_count: 5, to_review_count: 0 },
@@ -71,12 +81,17 @@ describe('library page', () => {
 		await expect.element(page.getByTestId('pattern-grid')).toHaveAttribute('aria-busy', 'false');
 	});
 
-	it('says so when the patterns cannot be loaded', async () => {
+	it('says so when the patterns cannot be loaded and offers to try again', async () => {
 		await renderLibrary(
 			{ pattern_count: 1, design_count: 1, to_review_count: 0 },
 			Promise.resolve(null)
 		);
 
-		await expect.element(page.getByText('Something went wrong. Please try again.')).toBeVisible();
+		const banner = page.getByRole('alert');
+		await expect
+			.element(banner.getByText('Couldn’t load this. Check the connection to your server.'))
+			.toBeVisible();
+		await banner.getByRole('button', { name: 'Try again' }).click();
+		expect(invalidate).toHaveBeenCalledExactlyOnceWith('app:patterns');
 	});
 });

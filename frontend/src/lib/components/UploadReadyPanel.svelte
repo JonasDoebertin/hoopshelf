@@ -4,6 +4,7 @@
 	import { t } from '#lib/i18n/index.svelte.js';
 	import Button from './Button.svelte';
 	import { designsInFormats } from './upload-steps.js';
+	import { THUMB_MAX_PX } from './image-size.js';
 
 	type Props = {
 		title: string;
@@ -32,7 +33,7 @@
 	<div class="head">
 		<span class="thumb">
 			{#if thumbUrl}
-				<img src={thumbUrl} alt="" />
+				<img src={thumbUrl} alt={title} width={THUMB_MAX_PX} height={THUMB_MAX_PX} />
 			{:else}
 				<FileArchive size={24} aria-hidden="true" />
 			{/if}

@@ -202,6 +202,16 @@ describe('edit page', () => {
 		expect(goto).not.toHaveBeenCalled();
 	});
 
+	it('lets her tap "Done" again when leaving the page failed', async () => {
+		goto.mockRejectedValueOnce(new Error('navigation aborted'));
+		await render(Page, pageData(autumnLeaves));
+
+		await page.getByRole('button', { name: 'Done' }).click();
+
+		await expect.poll(() => goto.mock.calls.length).toBe(1);
+		await expect.element(page.getByRole('button', { name: 'Done' })).toBeEnabled();
+	});
+
 	it('offers only "Done" at the bottom of the phone', async () => {
 		await page.viewport(390, 844);
 		await render(Page, pageData(autumnLeaves));

@@ -197,11 +197,34 @@ describe('AiCard', () => {
 		await render(AiCard, { form: new AiForm(connected, client) });
 
 		await page.getByRole('button', { name: 'Remove key' }).click();
+		const prompt = page.getByRole('dialog', { name: 'Remove the API key?' });
+		await expect
+			.element(prompt)
+			.toHaveAccessibleDescription(
+				'Hoopshelf can’t show a stored key again. To use your AI service afterwards, enter the key again.'
+			);
+		await prompt.getByRole('button', { name: 'Remove key' }).click();
 
+		await expect.element(prompt).not.toBeInTheDocument();
 		await expect.element(page.getByRole('button', { name: 'Remove key' })).not.toBeInTheDocument();
 		await expect.element(keyField()).toHaveFocus();
 		await expect.element(keyField()).toHaveAttribute('placeholder', '');
 		expect(client.update).toHaveBeenCalledExactlyOnceWith({ api_key: '' });
+	});
+
+	it('keeps the key when she cancels its removal', async () => {
+		const client = fakeClient();
+		await render(AiCard, { form: new AiForm(connected, client) });
+
+		await page.getByRole('button', { name: 'Remove key' }).click();
+		await page
+			.getByRole('dialog', { name: 'Remove the API key?' })
+			.getByRole('button', { name: 'Cancel' })
+			.click();
+
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: 'Remove key' })).toBeVisible();
+		expect(client.update).not.toHaveBeenCalled();
 	});
 
 	it('offers no key removal without a stored key', async () => {

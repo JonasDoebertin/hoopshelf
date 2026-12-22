@@ -18,6 +18,8 @@
 		editor: Editor;
 		phone: boolean;
 		headingId: (designId: number) => string;
+		/** The section heading, where focus goes when a design's own row is filtered out. */
+		sectionHeadingId?: string;
 		fileActions: (file: FileOut, design: DesignOut) => ActionMenuItem[];
 		onfileactions?: (file: FileOut, design: DesignOut) => void;
 		/** Marks designs whose files are already in another pattern, while she decides about an upload. */
@@ -28,6 +30,7 @@
 		editor,
 		phone,
 		headingId,
+		sectionHeadingId,
 		fileActions,
 		onfileactions,
 		showDuplicates = true
@@ -58,7 +61,7 @@
 	);
 </script>
 
-<EditorSection {title} {summary}>
+<EditorSection {title} {summary} headingId={sectionHeadingId}>
 	{#if !largeSet && editor.pattern.needs_look_count > 0}
 		<NeedsLookBanner {designs} needsLookCount={editor.pattern.needs_look_count} {nameOf} />
 	{/if}

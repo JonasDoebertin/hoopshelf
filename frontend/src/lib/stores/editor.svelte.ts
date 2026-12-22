@@ -7,7 +7,7 @@ import {
 	type PatternUpdate
 } from '#lib/api/editing.js';
 import { errorMessage } from '#lib/api/errors.js';
-import { ApiFailure } from '#lib/api/failure.js';
+import { ApiFailure, isSignInRequired } from '#lib/api/failure.js';
 import { getPatternDetail, type PatternDetail } from '#lib/api/patterns.js';
 import { refreshLibrary } from '#lib/api/refresh-library.js';
 import * as suggestions from '#lib/api/suggestions.js';
@@ -66,8 +66,6 @@ type FieldValues = {
 type DraftValue = FieldValues[keyof FieldValues];
 type Drafts = Partial<Record<Field, DraftValue>>;
 
-const SIGN_IN_REQUIRED = 'sign_in_required';
-
 /** Changes she made before her session ended, waiting for the editor she opens after signing in. */
 let handedOver: { patternId: number; drafts: Drafts } | null = null;
 
@@ -104,10 +102,6 @@ function isMissingName(field: Field, value: DraftValue | undefined): boolean {
 	return named && typeof value === 'string' && value.trim() === '';
 }
 
-function isSignInRequired(error: unknown): boolean {
-	return error instanceof ApiFailure && error.body?.error.code === SIGN_IN_REQUIRED;
-}
-
 function isTextField(field: Field): field is TextField {
 	return field === 'title' || field === 'notes' || designField(field) !== null;
 }
@@ -129,6 +123,7 @@ export class Editor {
 	#drafts = $state<Drafts>({});
 	#accepted: Drafts = {};
 	#inFlight = $state(0);
+	#fileChanges = $state(0);
 	#focused = new SvelteSet<Field>();
 	#timers = new SvelteMap<Field, ReturnType<typeof setTimeout>>();
 	#queuedFields = new SvelteSet<Field>();
@@ -148,6 +143,11 @@ export class Editor {
 
 	get saving(): boolean {
 		return this.#inFlight > 0;
+	}
+
+	/** A file is being moved or deleted; the lists show it as they were until the answer. */
+	get changingFiles(): boolean {
+		return this.#fileChanges > 0;
 	}
 
 	get hasUnsavedChanges(): boolean {
@@ -322,10 +322,7 @@ export class Editor {
 		void this.#client
 			.listActiveJobs()
 			.then((jobs) => {
-				const job = jobs.find(
-					(candidate) =>
-						candidate.pattern_id === this.pattern.id && willAskForSuggestions(candidate)
-				);
+				const job = this.#suggestionJobAmong(jobs);
 				if (this.suggestionsComing) return;
 				if (job) this.#followSuggestions(job);
 				else if (aiEnabled && this.pattern.ai === null) void this.#reload();
@@ -433,16 +430,48 @@ export class Editor {
 	#followSuggestions(job: JobOut): void {
 		if (this.#closed) return;
 		clearTimeout(this.#suggestionTimer);
+		this.#suggestionJob = job.id;
 		if (willAskForSuggestions(job)) {
-			this.#suggestionJob = job.id;
 			this.#suggestionTimer = setTimeout(
 				() => void this.#pollSuggestions(job.id),
 				SUGGESTION_POLL_MS
 			);
 			return;
 		}
+		void this.#followNextSuggestionJob(job.id);
+	}
+
+	/** An upload hands its request to a job of its own, which the banner follows next. */
+	async #followNextSuggestionJob(finishedJobId: string): Promise<void> {
+		let next: JobOut | undefined;
+		try {
+			next = this.#suggestionJobAmong(await this.#client.listActiveJobs(), finishedJobId);
+		} catch (error) {
+			if (this.#closed || this.#suggestionJob !== finishedJobId) return;
+			if (!(error instanceof ApiFailure && error.status !== null)) {
+				this.#suggestionTimer = setTimeout(
+					() => void this.#followNextSuggestionJob(finishedJobId),
+					SUGGESTION_POLL_MS
+				);
+				return;
+			}
+		}
+		if (this.#closed || this.#suggestionJob !== finishedJobId) return;
+		if (next) {
+			this.#followSuggestions(next);
+			return;
+		}
 		this.#suggestionJob = null;
 		void this.#reload();
+	}
+
+	#suggestionJobAmong(jobs: JobOut[], excludedJobId?: string): JobOut | undefined {
+		return jobs.find(
+			(candidate) =>
+				candidate.id !== excludedJobId &&
+				candidate.pattern_id === this.pattern.id &&
+				willAskForSuggestions(candidate)
+		);
 	}
 
 	async #pollSuggestions(jobId: string): Promise<void> {
@@ -475,11 +504,16 @@ export class Editor {
 
 	/** A file that leaves its design can empty it, which changes the library counts. */
 	async #changeFiles(request: () => Promise<PatternDetail>): Promise<boolean> {
-		const changed = await this.#trackFailures(() =>
-			this.#enqueue(async () => this.#accept(await request()))
-		);
-		if (changed) void this.#client.refreshLibrary().catch(() => undefined);
-		return changed;
+		this.#fileChanges += 1;
+		try {
+			const changed = await this.#trackFailures(() =>
+				this.#enqueue(async () => this.#accept(await request()))
+			);
+			if (changed) void this.#client.refreshLibrary().catch(() => undefined);
+			return changed;
+		} finally {
+			this.#fileChanges -= 1;
+		}
 	}
 
 	#value<K extends keyof FieldValues>(field: K): FieldValues[K] {

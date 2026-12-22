@@ -2,6 +2,8 @@
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import GalleryMoreTile from '#lib/components/GalleryMoreTile.svelte';
 	import GalleryThumb from '#lib/components/GalleryThumb.svelte';
+	import { FULL_MAX_PX } from '#lib/components/image-size.js';
+	import { imageLabel } from '#lib/features/detail/gallery.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
 	import EditorSection from './EditorSection.svelte';
@@ -31,7 +33,12 @@
 	<div class="body">
 		<span class="cover">
 			{#if coverSrc}
-				<img src={coverSrc} alt={t('editor.cover.alt', { title: editor.title })} />
+				<img
+					src={coverSrc}
+					alt={t('editor.cover.alt', { title: editor.title })}
+					width={FULL_MAX_PX}
+					height={FULL_MAX_PX}
+				/>
 			{:else}
 				<ImageIcon size={40} aria-hidden="true" />
 			{/if}
@@ -44,6 +51,7 @@
 						<li>
 							<GalleryThumb
 								{image}
+								label={imageLabel(image, editor.pattern.designs, editor.title)}
 								cover={image.id === editor.coverImageId}
 								onsetcover={() => editor.setCover(image.id)}
 							/>
@@ -146,13 +154,12 @@
 	@media (min-width: 640px) and (max-width: 1199px) {
 		.body {
 			display: grid;
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			grid-template-columns: 300px minmax(0, 1fr);
 			align-items: start;
 		}
 
 		.cover {
-			height: 100%;
-			min-height: 240px;
+			height: 225px;
 		}
 
 		.gallery {
@@ -160,7 +167,7 @@
 		}
 
 		.thumbs {
-			gap: 12px;
+			gap: 14px 12px;
 		}
 	}
 </style>

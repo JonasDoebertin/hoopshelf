@@ -44,6 +44,8 @@
 	let renamingId = $state<number | null>(null);
 	let commentingId = $state<number | null>(null);
 	const expanded = new SvelteSet<number>();
+	const id = $props.id();
+	const filesId = (designId: number) => `${id}-files-${designId}`;
 
 	const pattern = $derived(editor.pattern);
 	const designs = $derived(pattern.designs);
@@ -117,6 +119,7 @@
 			state={expanded.has(design.id) ? 'open' : 'flagged'}
 			count={entry.files.length}
 			aria-expanded={expanded.has(design.id)}
+			aria-controls={expanded.has(design.id) ? filesId(design.id) : undefined}
 			onclick={() => toggle(design.id)}
 		/>
 	{:else}
@@ -192,6 +195,7 @@
 					note={issue ?? designSpecs(design)}
 					flagged={issue !== null}
 					headingId={headingId(design.id)}
+					filesId={filesId(design.id)}
 					expanded={expanded.has(design.id)}
 					renaming={renamingId === design.id}
 					actions={rowActions(design)}

@@ -6,7 +6,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '#lib/i18n/index.svelte.js';
-	import { isCurrentSection } from '#lib/navigation.js';
+	import { currentMark } from '#lib/navigation.js';
 
 	const tabs = $derived([
 		{ href: resolve('/'), label: t('nav.library'), icon: LibraryBig },
@@ -22,11 +22,7 @@
 
 <nav class="phone-tab-bar" data-testid="phone-tab-bar" aria-label={t('nav.main')}>
 	{#each tabs as tab (tab.href)}
-		<a
-			class="tab"
-			href={tab.href}
-			aria-current={isCurrentSection(tab.href, page.url.pathname) ? 'page' : undefined}
-		>
+		<a class="tab" href={tab.href} aria-current={currentMark(tab.href, page.url.pathname)}>
 			<tab.icon size={22} aria-hidden="true" />
 			<span class="label">{tab.label}</span>
 		</a>
@@ -73,11 +69,11 @@
 		white-space: nowrap;
 	}
 
-	.tab[aria-current='page'] {
+	.tab[aria-current] {
 		color: var(--accent);
 	}
 
-	.tab[aria-current='page'] .label {
+	.tab[aria-current] .label {
 		color: var(--accent-ink);
 		font-weight: 700;
 	}

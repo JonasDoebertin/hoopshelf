@@ -61,6 +61,7 @@ export class PatternPages {
 		this.#cancelFirstPage = cancelFirstPage;
 		this.#loadPage = loadPage;
 		this.loading = true;
+		this.failed = false;
 		this.loadingMore = false;
 		this.moreFailed = false;
 		let page = await firstPage;
@@ -106,6 +107,12 @@ export class PatternPages {
 			// The first page alone is still a correct list; scrolling loads the rest again.
 		}
 		return items;
+	}
+
+	/** Asks for the next page again after it failed. */
+	retryMore(): Promise<void> {
+		this.moreFailed = false;
+		return this.loadMore();
 	}
 
 	async loadMore(): Promise<void> {

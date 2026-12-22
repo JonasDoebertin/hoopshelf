@@ -5,6 +5,7 @@
 	import { t } from '#lib/i18n/index.svelte.js';
 	import Badge from './Badge.svelte';
 	import FormatPill from './FormatPill.svelte';
+	import { THUMB_MAX_PX } from './image-size.js';
 
 	type Props = {
 		pattern: components['schemas']['PatternSummary'];
@@ -29,7 +30,13 @@
 <a class="pattern-card" {href}>
 	<span class="cover">
 		{#if pattern.cover}
-			<img src={pattern.cover.thumb_url} alt="" loading="lazy" />
+			<img
+				src={pattern.cover.thumb_url}
+				alt=""
+				loading="lazy"
+				width={THUMB_MAX_PX}
+				height={THUMB_MAX_PX}
+			/>
 		{:else}
 			<span class="placeholder" data-placeholder>
 				<Image size={32} aria-hidden="true" />
@@ -73,9 +80,6 @@
 		background: var(--surface);
 		color: inherit;
 		text-decoration: none;
-		transition:
-			border-color 120ms ease,
-			box-shadow 120ms ease;
 	}
 
 	.pattern-card:hover {
@@ -177,6 +181,14 @@
 
 		.other-formats {
 			display: none;
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.pattern-card {
+			transition:
+				border-color 120ms ease,
+				box-shadow 120ms ease;
 		}
 	}
 </style>

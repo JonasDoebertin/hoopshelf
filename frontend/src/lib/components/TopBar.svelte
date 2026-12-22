@@ -6,7 +6,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import Logo from '#lib/components/Logo.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
-	import { isCurrentSection } from '#lib/navigation.js';
+	import { currentMark } from '#lib/navigation.js';
 	import { takeChosenFiles, ZIP_ACCEPT } from './zip-picker.js';
 
 	type Props = {
@@ -40,7 +40,7 @@
 			<a
 				class="section touch-target"
 				href={section.href}
-				aria-current={isCurrentSection(section.href, page.url.pathname) ? 'page' : undefined}
+				aria-current={currentMark(section.href, page.url.pathname)}
 			>
 				{section.label}
 				{#if section.count > 0}
@@ -98,14 +98,13 @@
 		font: 600 15px/1.2 var(--font-body);
 		text-decoration: none;
 		white-space: nowrap;
-		transition: background-color 120ms ease;
 	}
 
 	.section:hover {
 		background: var(--surface-sunken);
 	}
 
-	.section[aria-current='page'] {
+	.section[aria-current] {
 		background: var(--accent-soft);
 		color: var(--accent-ink);
 	}
@@ -146,9 +145,23 @@
 		}
 	}
 
+	@media (min-width: 640px) {
+		/* The gutter kept free for a classic scrollbar continues the bar instead of showing a strip. */
+		:global(html):has(.top-bar) {
+			background: linear-gradient(var(--surface) 71px, var(--border) 71px 72px, var(--bg) 72px)
+				fixed;
+		}
+	}
+
 	@media (max-width: 639px) {
 		.top-bar {
 			display: none;
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.section {
+			transition: background-color 120ms ease;
 		}
 	}
 </style>

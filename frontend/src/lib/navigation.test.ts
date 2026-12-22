@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isCurrentSection, patternPath, showsPattern } from './navigation';
+import { currentMark, isCurrentSection, patternPath, showsPattern } from './navigation';
 
 describe('isCurrentSection', () => {
 	it('treats the library as current on the start page and on saved patterns', () => {
@@ -24,6 +24,23 @@ describe('isCurrentSection', () => {
 
 	it('does not match a section that merely shares a prefix', () => {
 		expect(isCurrentSection('/upload', '/uploads')).toBe(false);
+	});
+});
+
+describe('currentMark', () => {
+	it('marks the link to the page she is on as the current page', () => {
+		expect(currentMark('/', '/')).toBe('page');
+		expect(currentMark('/settings', '/settings')).toBe('page');
+	});
+
+	it('marks the link of the section a page belongs to without calling it the page', () => {
+		expect(currentMark('/', '/patterns/3')).toBe('true');
+		expect(currentMark('/to-review', '/patterns/3/review')).toBe('true');
+		expect(currentMark('/settings', '/settings/categories')).toBe('true');
+	});
+
+	it('leaves the other links unmarked', () => {
+		expect(currentMark('/', '/settings')).toBeUndefined();
 	});
 });
 

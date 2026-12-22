@@ -274,23 +274,16 @@
 						<span class="accept-mark" aria-hidden="true"><Plus size={14} /></span>
 					</button>
 				{/each}
-				<span class="dismiss-all">
-					<Button
-						type="ghost"
-						size="sm"
-						bind:element={dismissAllButton}
-						disabled={changing.has('tags')}
-						onclick={() =>
-							void change(
-								'tags',
-								() => editor.dismissAllTags(),
-								focusDismissAll,
-								suggestedTagsGroup
-							)}
-					>
-						{t('editor.ai.dismissAll')}
-					</Button>
-				</span>
+				<Button
+					type="ghost"
+					size="sm"
+					bind:element={dismissAllButton}
+					disabled={changing.has('tags')}
+					onclick={() =>
+						void change('tags', () => editor.dismissAllTags(), focusDismissAll, suggestedTagsGroup)}
+				>
+					{t('editor.ai.dismissAll')}
+				</Button>
 			</div>
 		{/if}
 	</div>
@@ -378,7 +371,8 @@
 		outline-offset: 2px;
 	}
 
-	.dismiss-all {
+	/* Dismiss all, the last of the group, sits at its end. */
+	.suggested-tags > :global(:last-child) {
 		margin-left: auto;
 	}
 

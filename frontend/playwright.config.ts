@@ -1,10 +1,12 @@
 import { defineConfig } from '@playwright/test';
+import type { TestOptions } from './e2e/fixtures';
 
 const openBaseURL = 'http://127.0.0.1:8099';
 const passwordBaseURL = 'http://127.0.0.1:8097';
 const signInSpec = /sign-in\.spec\.ts$/;
+const password = 'test-password';
 
-export default defineConfig({
+export default defineConfig<TestOptions>({
 	testDir: 'e2e',
 	workers: 1,
 	projects: [
@@ -26,11 +28,11 @@ export default defineConfig({
 		{
 			name: 'password',
 			testMatch: signInSpec,
-			use: { baseURL: passwordBaseURL, viewport: { width: 390, height: 844 } },
+			use: { baseURL: passwordBaseURL, viewport: { width: 390, height: 844 }, password },
 			webServer: {
 				command: '../scripts/e2e-server.sh 8097',
 				url: `${passwordBaseURL}/api/health`,
-				env: { HOOPSHELF_PASSWORD: 'test-password' },
+				env: { HOOPSHELF_PASSWORD: password },
 				reuseExistingServer: false
 			}
 		}

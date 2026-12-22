@@ -13,6 +13,7 @@ STEP_KEYS = (
     "ai_suggestions",
 )
 AI_STEP = "ai_suggestions"
+AI_JOB_KIND = "ai_suggest"
 FINISHED_STEP_STATES = frozenset({"done", "skipped", "failed"})
 UNFINISHED_STEP_STATES = frozenset({"pending", "active"})
 MAX_JOB_ATTEMPTS = 3
@@ -129,9 +130,14 @@ def is_pattern_busy(conn: sqlite3.Connection, pattern_id: int) -> bool:
 
 
 def _holds_pattern(job: Job) -> bool:
-    if job.kind == "ai_suggest":
+    if job.kind == AI_JOB_KIND:
         return False
     return any(step.state not in FINISHED_STEP_STATES for step in job.steps if step.key != AI_STEP)
+
+
+def will_ask_for_suggestions(job: Job) -> bool:
+    """Whether the job still has to ask the AI service, or is asking it now."""
+    return any(step.key == AI_STEP and step.state in UNFINISHED_STEP_STATES for step in job.steps)
 
 
 def find_active_job_by_zip(conn: sqlite3.Connection, zip_sha256: str) -> Job | None:
@@ -155,8 +161,13 @@ def _with_step_state(
 
 
 def claim_next_job(conn: sqlite3.Connection) -> Job | None:
+    """Claim the oldest queued job; uploads go before requests to the AI service.
+
+    A slow AI service then delays only the suggestions, never the next upload.
+    """
     row = conn.execute(
-        "SELECT * FROM jobs WHERE state = 'queued' ORDER BY created_at, rowid LIMIT 1"
+        "SELECT * FROM jobs WHERE state = 'queued' ORDER BY kind = ?, created_at, rowid LIMIT 1",
+        (AI_JOB_KIND,),
     ).fetchone()
     if row is None:
         return None
