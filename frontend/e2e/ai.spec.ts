@@ -111,21 +111,24 @@ test('she sets up an AI service and decides about its suggestions in the review'
 		await uploadAndReview(page, await sampleZip('autumn_leaves'));
 		const title = page.getByRole('textbox', { name: 'Title' });
 		await expect(title).toHaveValue(ORIGINAL_TITLE);
-		await expect(
-			page.getByText(
-				'Your AI service is still working on suggestions. You can keep editing meanwhile.'
-			)
-		).toBeVisible();
+		const stillWorking = page.getByText(
+			'Your AI service is still working on suggestions. You can keep editing meanwhile.'
+		);
+		await expect(stillWorking).toBeVisible();
+		await page.reload();
+		await expect(stillWorking).toBeVisible();
+		await expect(page.getByTestId('upload-corner')).toBeEmpty();
 		service.release();
 
 		await expect(page.getByText(SUGGESTION_BANNER)).toBeVisible({ timeout: 30_000 });
 		const titleSuggestion = page.getByRole('group', { name: `Suggested ${SUGGESTED_TITLE}` });
 		await titleSuggestion.getByRole('button', { name: 'Accept' }).click();
 		await expect(title).toHaveValue(SUGGESTED_TITLE);
+		await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
 
-		await page.getByRole('button', { name: 'Undo' }).click();
+		await page.keyboard.press('Enter');
 		await expect(title).toHaveValue(ORIGINAL_TITLE);
-		await expect(titleSuggestion).toBeVisible();
+		await expect(titleSuggestion.getByRole('button', { name: 'Accept' })).toBeFocused();
 
 		const suggestedTags = page.getByRole('group', { name: 'Suggested tags' });
 		await suggestedTags.getByRole('button', { name: 'Add the suggested tag leaf' }).click();
