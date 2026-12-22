@@ -42,3 +42,7 @@ The design (in German) is in [docs/superpowers/specs/2026-12-18-hoopshelf-design
 ## Built with
 
 Python and FastAPI, [pyembroidery](https://github.com/embroidepy/pyembroidery) for reading embroidery files, SQLite, and Svelte.
+
+## License
+
+[MIT](LICENSE)
