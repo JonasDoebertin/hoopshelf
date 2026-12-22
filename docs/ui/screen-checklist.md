@@ -86,6 +86,7 @@ Differences the app keeps on purpose, so a walk does not report them again:
 - A design can carry a comment ("Add comment"), which the frames do not draw.
 - Corner panels sit 24 px from the bottom right; the frames place them at different heights.
 - Inputs use 16 px text, monospace fields included (the frames draw 13 px), so iOS does not zoom on focus.
+- Input, select and tag-field borders and the format radio use `--border-input` (#8F857A, at least 3:1 on every background) instead of `--border-strong` (1.69:1), for WCAG 1.4.11.
 - The Grid and List buttons are 44 px high below 1200 px for touch.
 - The thumbnail row on the tablet detail page has a 14 px gap.
 - Success text uses `accent-ink` instead of the frames' green, for AA contrast.

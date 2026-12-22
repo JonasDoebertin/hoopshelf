@@ -204,7 +204,7 @@
 		align-items: center;
 		height: 44px;
 		padding: 0 0 0 14px;
-		border: 1px solid var(--border-strong);
+		border: 1px solid var(--border-input);
 		border-radius: 10px;
 		background: var(--surface);
 	}

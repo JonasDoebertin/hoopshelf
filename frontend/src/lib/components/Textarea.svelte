@@ -48,7 +48,7 @@
 	textarea {
 		min-height: 104px;
 		padding: 10px 14px;
-		border: 1px solid var(--border-strong);
+		border: 1px solid var(--border-input);
 		border-radius: 10px;
 		outline: none;
 		background: var(--surface);

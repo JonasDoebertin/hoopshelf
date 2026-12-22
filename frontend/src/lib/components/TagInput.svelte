@@ -130,7 +130,7 @@
 		gap: 6px;
 		min-height: 44px;
 		padding: 6px 8px;
-		border: 1px solid var(--border-strong);
+		border: 1px solid var(--border-input);
 		border-radius: 10px;
 		background: var(--surface);
 		cursor: text;
