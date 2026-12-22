@@ -65,6 +65,21 @@ describe('PhoneGallery', () => {
 		await expect.element(page.getByText('7 / 7')).toBeVisible();
 	});
 
+	it('counts every arrow key she presses while the previews still slide', async () => {
+		await render(PhoneGallery, { images: sevenImages, designs: [], title: 'Autumn Leaves' });
+
+		(slides().element() as HTMLElement).focus();
+		await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+
+		await expect.element(page.getByText('3 / 7')).toBeVisible();
+	});
+
+	it('names the list that takes the arrow keys', async () => {
+		await render(PhoneGallery, { images: sevenImages, designs: [], title: 'Autumn Leaves' });
+
+		await expect.element(slides()).toHaveAccessibleName('Previews');
+	});
+
 	it('leaves out the counter for a single image', async () => {
 		await render(PhoneGallery, {
 			images: [image(1, 'photo', true)],
