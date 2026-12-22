@@ -14,12 +14,15 @@ request_timeout_seconds=5
 run_id="hoopshelf-smoke-$$-$RANDOM"
 root_start_container="$run_id-root-start"
 user_start_container="$run_id-user-start"
+root_data_dir_container="$run_id-root-data-dir"
+nested_dirs_container="$run_id-nested-dirs"
 data_volume="$run_id-data"
 library_volume="$run_id-library"
 current_container=""
 
 cleanup() {
-  docker rm --force --volumes "$root_start_container" "$user_start_container" >/dev/null 2>&1 || true
+  docker rm --force --volumes "$root_start_container" "$user_start_container" \
+    "$root_data_dir_container" "$nested_dirs_container" >/dev/null 2>&1 || true
   docker volume rm --force "$data_volume" "$library_volume" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -54,6 +57,30 @@ start_container() {
   mapping="$(docker port "$current_container" 8080/tcp 2>/dev/null | head -n 1)" ||
     fail "container exited before publishing port 8080"
   base_url="http://127.0.0.1:${mapping##*:}"
+}
+
+assert_refuses_to_start() {
+  current_container="$1"
+  local expected_error="$2"
+  shift 2
+  docker run --detach --name "$current_container" \
+    --volume "$data_volume:/data" \
+    --volume "$library_volume:/library" \
+    "$@" \
+    "$image" >/dev/null || fail "docker run could not start $current_container"
+  local deadline=$((SECONDS + startup_timeout_seconds))
+  while [[ "$(docker inspect --format '{{.State.Running}}' "$current_container")" == "true" ]]; do
+    ((SECONDS < deadline)) || fail "container kept running, expected it to refuse to start"
+    sleep 1
+  done
+  local exit_code
+  exit_code="$(docker inspect --format '{{.State.ExitCode}}' "$current_container")"
+  [[ "$exit_code" != "0" ]] || fail "container exited with 0, expected a refusal"
+  local logs
+  logs="$(docker logs "$current_container" 2>&1)"
+  [[ "$logs" == *"ERROR: $expected_error"* ]] ||
+    fail "container logs do not contain 'ERROR: $expected_error'"
+  pass "refuses to start with $* (exit $exit_code)"
 }
 
 wait_for_health() {
@@ -140,5 +167,10 @@ start_container "$user_start_container" --user "$app_uid:$app_gid"
 wait_for_health
 assert_health_ok
 assert_no_startup_warnings
+
+echo "Run 3: storage folders that must not be handed to the app user"
+assert_refuses_to_start "$root_data_dir_container" "HOOPSHELF_DATA_DIR is /" --env HOOPSHELF_DATA_DIR=/
+assert_refuses_to_start "$nested_dirs_container" "HOOPSHELF_LIBRARY_DIR is inside HOOPSHELF_DATA_DIR" \
+  --env HOOPSHELF_LIBRARY_DIR=/data/library
 
 echo "Smoke test passed for $image"

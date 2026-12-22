@@ -1,12 +1,52 @@
 #!/bin/sh
 set -eu
 
-data_dir="${HOOPSHELF_DATA_DIR:-/data}"
-library_dir="${HOOPSHELF_LIBRARY_DIR:-/library}"
 anonymous_volume_root_length=79
+system_trees="/app /bin /boot /dev /etc /lib /lib64 /proc /run /sbin /sys /usr /var"
+shared_top_level_dirs="/ /home /mnt /opt /root /srv /tmp"
 
 warn() {
   echo "WARNING: $*" >&2
+}
+
+refuse() {
+  echo "ERROR: $*" >&2
+  exit 1
+}
+
+storage_dir_from() {
+  name="$1"
+  dir="$2"
+  case "$dir" in
+    /*) ;;
+    *) refuse "$name is '$dir', but it must be an absolute path such as /data." ;;
+  esac
+  dir="$(realpath -m -- "$dir")"
+  for shared_dir in $shared_top_level_dirs; do
+    if [ "$dir" = "$shared_dir" ]; then
+      refuse "$name is $dir, which holds more than Hoopshelf's files. Use a folder of its own, such as /data or /library."
+    fi
+  done
+  for system_tree in $system_trees; do
+    case "$dir" in
+      "$system_tree" | "$system_tree"/*)
+        refuse "$name is $dir, which is part of the container's system. Use a folder of its own, such as /data or /library."
+        ;;
+    esac
+  done
+  printf '%s\n' "$dir"
+}
+
+refuse_overlapping_storage_dirs() {
+  if [ "$data_dir" = "$library_dir" ]; then
+    refuse "HOOPSHELF_DATA_DIR and HOOPSHELF_LIBRARY_DIR are both $data_dir. Use two separate folders, one per volume."
+  fi
+  case "$library_dir" in
+    "$data_dir"/*) refuse "HOOPSHELF_LIBRARY_DIR is inside HOOPSHELF_DATA_DIR ($library_dir in $data_dir). Use two separate folders, one per volume." ;;
+  esac
+  case "$data_dir" in
+    "$library_dir"/*) refuse "HOOPSHELF_DATA_DIR is inside HOOPSHELF_LIBRARY_DIR ($data_dir in $library_dir). Use two separate folders, one per volume." ;;
+  esac
 }
 
 mount_root_of() {
@@ -44,6 +84,10 @@ warn_unless_writable() {
     fi
   done
 }
+
+data_dir="$(storage_dir_from HOOPSHELF_DATA_DIR "${HOOPSHELF_DATA_DIR:-/data}")"
+library_dir="$(storage_dir_from HOOPSHELF_LIBRARY_DIR "${HOOPSHELF_LIBRARY_DIR:-/library}")"
+refuse_overlapping_storage_dirs
 
 warn_unless_mapped_to_host "$data_dir" "the database, previews and settings" "/mnt/user/appdata/hoopshelf on Unraid"
 warn_unless_mapped_to_host "$library_dir" "the original ZIPs and pattern files" "/mnt/user/hoopshelf on Unraid"
