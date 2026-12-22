@@ -126,7 +126,7 @@
 	}
 
 	.title {
-		margin: 0 0 16px;
+		margin: 0 0 20px;
 		color: var(--text);
 		font: 700 36px/1.3 var(--font-heading);
 	}

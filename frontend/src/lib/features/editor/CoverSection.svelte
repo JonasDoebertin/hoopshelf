@@ -146,13 +146,12 @@
 	@media (min-width: 640px) and (max-width: 1199px) {
 		.body {
 			display: grid;
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			grid-template-columns: 300px minmax(0, 1fr);
 			align-items: start;
 		}
 
 		.cover {
-			height: 100%;
-			min-height: 240px;
+			height: 225px;
 		}
 
 		.gallery {

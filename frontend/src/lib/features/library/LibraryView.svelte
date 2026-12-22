@@ -312,7 +312,7 @@
 	.page-head {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
+		align-items: flex-end;
 		column-gap: 16px;
 	}
 
