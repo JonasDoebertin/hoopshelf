@@ -7,7 +7,7 @@ import {
 	type PatternUpdate
 } from '#lib/api/editing.js';
 import { errorMessage } from '#lib/api/errors.js';
-import { ApiFailure } from '#lib/api/failure.js';
+import { ApiFailure, isSignInRequired } from '#lib/api/failure.js';
 import { getPatternDetail, type PatternDetail } from '#lib/api/patterns.js';
 import { refreshLibrary } from '#lib/api/refresh-library.js';
 import * as suggestions from '#lib/api/suggestions.js';
@@ -66,8 +66,6 @@ type FieldValues = {
 type DraftValue = FieldValues[keyof FieldValues];
 type Drafts = Partial<Record<Field, DraftValue>>;
 
-const SIGN_IN_REQUIRED = 'sign_in_required';
-
 /** Changes she made before her session ended, waiting for the editor she opens after signing in. */
 let handedOver: { patternId: number; drafts: Drafts } | null = null;
 
@@ -102,10 +100,6 @@ function designField(field: Field): { designId: number; key: 'name' | 'comment' 
 function isMissingName(field: Field, value: DraftValue | undefined): boolean {
 	const named = field === 'title' || designField(field)?.key === 'name';
 	return named && typeof value === 'string' && value.trim() === '';
-}
-
-function isSignInRequired(error: unknown): boolean {
-	return error instanceof ApiFailure && error.body?.error.code === SIGN_IN_REQUIRED;
 }
 
 function isTextField(field: Field): field is TextField {

@@ -2,14 +2,13 @@ import { goto } from '$app/navigation';
 import { navigating } from '$app/state';
 import createClient, { type Middleware } from 'openapi-fetch';
 import { isSignInPath, signInPath } from '#lib/sign-in.js';
+import { SIGN_IN_REQUIRED } from './failure.js';
 import type { paths } from './schema';
 
 const lateBoundFetch: typeof fetch = (input, init) => globalThis.fetch(input, init);
 
 export const REQUEST_HEADER_NAME = 'X-Hoopshelf-Request';
 export const REQUEST_HEADER_VALUE = '1';
-
-const SIGN_IN_REQUIRED = 'sign_in_required';
 
 let pendingSignInRedirect: Promise<void> | null = null;
 
