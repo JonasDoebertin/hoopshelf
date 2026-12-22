@@ -28,7 +28,7 @@ from pathlib import Path, PurePosixPath
 from pyembroidery import EmbPattern
 
 from hoopshelf.db.connection import transaction
-from hoopshelf.db.jobs import list_active_jobs_of_pattern
+from hoopshelf.db.jobs import is_pattern_busy
 from hoopshelf.db.patterns import (
     DESIGN_COMMENT_MAX_LENGTH,
     DESIGN_NAME_MAX_LENGTH,
@@ -388,7 +388,7 @@ def _settle_designs(conn: sqlite3.Connection, design_ids: tuple[int | None, ...]
 
 
 def _is_idle(conn: sqlite3.Connection, paths: Paths, pattern: sqlite3.Row) -> bool:
-    return not list_active_jobs_of_pattern(conn, pattern["id"]) and has_pattern_folder(
+    return not is_pattern_busy(conn, pattern["id"]) and has_pattern_folder(
         paths, pattern["folder_name"]
     )
 

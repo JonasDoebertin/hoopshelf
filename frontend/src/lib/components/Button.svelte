@@ -16,6 +16,7 @@
 		download?: boolean;
 		wide?: boolean;
 		onclick?: (event: MouseEvent) => void;
+		element?: HTMLElement;
 	};
 
 	let {
@@ -30,6 +31,7 @@
 		download = false,
 		wide = false,
 		onclick,
+		element = $bindable(),
 		...rest
 	}: Props = $props();
 </script>
@@ -46,6 +48,7 @@
 {#if href && !disabled && !loading}
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass resolved paths -->
 	<a
+		bind:this={element}
 		{...rest}
 		class="button {type} {size}"
 		class:wide
@@ -59,6 +62,7 @@
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {:else}
 	<button
+		bind:this={element}
 		{...rest}
 		class="button {type} {size}"
 		class:wide

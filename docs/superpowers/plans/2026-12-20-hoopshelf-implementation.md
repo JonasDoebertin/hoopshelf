@@ -6,7 +6,7 @@
 
 **Architecture:** One repository, one image, one process. A FastAPI backend (`backend/`) owns ZIP ingest, SQLite, previews, search and the optional AI call, and serves a SvelteKit single-page app (`frontend/`) built to static files. Long work runs in one worker thread fed by a job queue stored in SQLite, and the browser polls job state.
 
-**Tech Stack:** Python 3.14, FastAPI 0.168, uvicorn, stdlib `sqlite3` with FTS5, pyembroidery 1.5, pypdf 7, python-docx 1.2, Pillow 13, httpx, uv, pytest, ruff. SvelteKit 3 with `@sveltejs/adapter-static` 4, Svelte 5, Vite 8, TypeScript 7, openapi-typescript 7 with openapi-fetch, Vitest 5, Playwright. Docker Buildx, GitHub Actions, GHCR.
+**Tech Stack:** Python 3.14, FastAPI 0.168, uvicorn, stdlib `sqlite3` with FTS5, pyembroidery 1.5, pypdf 7, python-docx 1.2, Pillow 13, httpx2, uv, pytest, ruff. SvelteKit 3 with `@sveltejs/adapter-static` 4, Svelte 5, Vite 8, TypeScript 7, openapi-typescript 7 with openapi-fetch, Vitest 5, Playwright. Docker Buildx, GitHub Actions, GHCR.
 
 **Spec:** `docs/superpowers/specs/2026-12-18-hoopshelf-design.md` (German, source of truth for scope). UI brief: `docs/ui/ui-design-prompt.md`. UI design: `docs/ui/hoopshelf.pen` (pages "Design System" and "Flows", read only through the pencil MCP tools). `docs/ui/scripts/stitch.js` only draws mock previews and is not app code.
 
@@ -92,7 +92,7 @@ Versions and APIs were checked on 2026-12-20 with Context7 and the package regis
 | openapi-fetch | 0.17 | `createClient<paths>({ baseUrl })`, `client.use({ onRequest, onResponse })`. |
 | Vitest | 5.1 | Projects with a Node environment and a browser project (`@vitest/browser-playwright`), components rendered with `vitest-browser-svelte` 3. |
 | Playwright | 1.66 | End-to-end tests and downloads. `webServer` can be set per project (new in 1.66) or as an array; in both cases `baseURL` is set explicitly. `@axe-core/playwright` 4.14 for accessibility scans. |
-| httpx | 0.29 | `httpx.Timeout(60.0, connect=10.0)`, `httpx.MockTransport(handler)` for tests, redirects are not followed unless asked. |
+| httpx2 | 2.18 | Shipped instead of httpx: the FastAPI test client already uses it, and `import httpx` does not exist in the environment. `httpx2.Timeout(60.0, connect=10.0)`, `Client.stream(...)` with `Response.iter_bytes()`, `httpx2.MockTransport(handler)` for tests, redirects are not followed unless asked. |
 | `@lucide/svelte` | 1.94 | The design file uses the lucide icon set. |
 | GitHub Actions | | `actions/checkout@v7`, `actions/setup-node@v7`, `astral-sh/setup-uv` v10.4.0 (pinned by commit as its README does), `docker/setup-qemu-action@v4`, `docker/setup-buildx-action@v4`, `docker/login-action@v4`, `docker/metadata-action@v6`, `docker/build-push-action@v7`. |
 
@@ -184,8 +184,9 @@ Versions and APIs were checked on 2026-12-20 with Context7 and the package regis
 ### AI suggestions
 
 - **D-47 Request.** A POST to the endpoint URL exactly as entered. `Authorization: Bearer <key>` only when a key is set. Body: the extra parameters from settings merged with `messages`. The system message asks for one JSON object with `title`, `category` and `tags`, tells the model to reuse the given categories and tags when they fit, and to answer in the UI language. The user message carries ZIP name, current title, file names (up to 200), instruction text (up to 6,000 characters), existing categories and tags, and up to four images as JPEG data URLs (photos first, then stitch previews, longest side 768 px).
-- **D-48 Degradation (builder point).** Timeouts: 10 s to connect, 60 s to wait for the answer. If a request with images is refused with a 4xx other than 401, 403 or 429, it is sent once more without images. Unreachable host, timeout, error status or an answer that is not the expected JSON all end the same way: the step is marked failed, the pattern records an error code, the upload is complete and usable. No AI client object exists unless AI is enabled with an endpoint; a test fixture that blocks sockets proves that ingest makes no connection.
-- **D-49 Suggestion state.** Stored per pattern as JSON: title, category and each tag with a state `pending`, `accepted` or `dismissed`, plus the previous value for undo. Accepting applies the value on the server. Suggestions that equal the current value are dropped. "Ask again" on an existing pattern queues a job of kind `ai_suggest`.
+  - *Recommended configuration (verified live in M10):* endpoint `https://inference.hetzner.com/v1/chat/completions`, extra parameters `{"model": "Qwen/Qwen4-35B-A3B", "reasoning_effort": "none"}`; `max_tokens` can be added to the extra parameters. Without `reasoning_effort` a reasoning model costs more per upload and can run into the 60 s limit; without `model` most services answer 400, which costs two requests per upload (the retry without images). To be documented where she enters it (M12 docs at the latest).
+- **D-48 Degradation (builder point).** Timeouts: 10 s to connect, 60 s for each read, and 70 s for the whole request; an answer larger than 1 MiB is not read further and counts as not the expected JSON. If a request with images is refused with a 4xx other than 401, 403 or 429, it is sent once more without images. Unreachable host, timeout, error status or an answer that is not the expected JSON all end the same way: the step is marked failed, the pattern records an error code, the upload is complete and usable. No AI client object exists unless AI is enabled with an endpoint; a test fixture that blocks sockets proves that ingest makes no connection.
+- **D-49 Suggestion state.** Stored per pattern as JSON: title, category and each tag with a state `pending`, `accepted` or `dismissed`, plus the previous value for undo, kept on the server only: the API does not return it. Accepting applies the value on the server. Suggestions that equal the current value are dropped. "Ask again" on an existing pattern queues a job of kind `ai_suggest`; when it fails, the suggestions already stored stay and only the error code is recorded.
 - **D-50 API key.** Stored in the settings table in clear text, because it must be sent. The API never returns it, only whether one is set and its last four characters.
 
 ### Delivery
@@ -2445,6 +2446,7 @@ class ConnectionTest:
     ok: bool
     latency_ms: int | None
     error_code: str | None
+    status: int | None = None  # the HTTP status of an error answer
 
 
 class AiError(Exception):
@@ -2453,17 +2455,19 @@ class AiError(Exception):
 
 
 def request_suggestions(config: AiConfig, request: SuggestionRequest, *,
-                        transport: httpx.BaseTransport | None = None) -> Suggestion: ...
+                        transport: httpx2.BaseTransport | None = None) -> Suggestion: ...
 def parse_reply(body: object) -> Suggestion: ...
-def test_connection(config: AiConfig, *, transport: httpx.BaseTransport | None = None) -> ConnectionTest: ...
+def test_connection(config: AiConfig, *, transport: httpx2.BaseTransport | None = None) -> ConnectionTest: ...
 ```
 
-- `uv add httpx` moves httpx from the dev group to the runtime dependencies.
-- One `httpx.Client` per call with `timeout=httpx.Timeout(60.0, connect=10.0)`, `follow_redirects=False`, `trust_env=False`. The POST goes to `endpoint_url` as entered. `Authorization: Bearer <key>` is sent only with a non-empty key.
+- Shipped with `httpx2` instead of httpx (see "Libraries"): `uv add httpx2` moves it from the dev group to the runtime dependencies.
+- One `httpx2.Client` per call with `timeout=httpx2.Timeout(60.0, connect=10.0)`, `follow_redirects=False`, `trust_env=False`. The POST goes to `endpoint_url` as entered. `Authorization: Bearer <key>` is sent only with a non-empty key; a key that cannot be a header value ends as `unreachable` without a request.
+- The answer is read as a stream: after 70 s in all it ends as `timeout`, beyond 1 MiB as `invalid_response` (D-48).
+- `test_connection` reports the HTTP status of an error answer in `ConnectionTest.status`, so the settings can tell a rejected key (401, 403) and a limit (429) from other errors.
 - `parse_reply` reads `choices[0].message.content`, takes the text from the first `{` to the last `}`, and parses it as JSON. `title` and `category` are trimmed strings or `None` (cut at 200 and 60 characters). `tags` are trimmed strings without repeats, at most 10, each cut at 50 characters. A missing key gives an empty value. Anything else raises `invalid_response`.
 - `test_connection` sends the messages `[{"role": "user", "content": "Reply with OK."}]` through `build_body` and reports the round-trip time. Any answer with status 200 and a `choices` list counts as connected.
 
-- [ ] **Step 1: Write failing tests** with `httpx.MockTransport`: a normal answer yields the suggestion; the bearer header is present with a key and absent without; `model` and `temperature` from the extra parameters are in the body; a 400 answer to a request with images is followed by one request without images that succeeds; a 400 to a request without images raises `http_error` with `params == {"status": 400}`; 401 and 429 raise without a second request; `httpx.ConnectError` raises `unreachable`; `httpx.ReadTimeout` raises `timeout`; a reply wrapped in prose and a code fence is parsed; `"I cannot help"` raises `invalid_response`; a 302 raises `http_error`; `test_connection` returns `ok` with a latency, and `ConnectionTest(False, None, "unreachable")` for a dead host.
+- [ ] **Step 1: Write failing tests** with `httpx.MockTransport`: a normal answer yields the suggestion; the bearer header is present with a key and absent without; `model` and `temperature` from the extra parameters are in the body; a 400 answer to a request with images is followed by one request without images that succeeds; a 400 to a request without images raises `http_error` with `params == {"status": 400}`; 401 and 429 raise without a second request; `httpx2.ConnectError` raises `unreachable`; `httpx2.ReadTimeout` raises `timeout`; a reply wrapped in prose and a code fence is parsed; `"I cannot help"` raises `invalid_response`; a 302 raises `http_error`; `test_connection` returns `ok` with a latency, and `ConnectionTest(False, None, "unreachable")` for a dead host.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement** to D-47 and D-48.
 - [ ] **Step 4: Run.** Expected: PASS.
@@ -2490,6 +2494,7 @@ def dismiss_pending_tags(conn, pattern_id: int) -> None: ...
 
 - `patterns.ai_state` holds `{"status": "ready" | "failed", "error_code", "title": {"value", "state", "previous"} | null, "category": {...} | null, "tags": [{"value", "state"}]}`. `PatternDetail.ai` mirrors it and is `null` when nothing is stored.
 - `store_suggestion` drops a title or category equal to the current one and tags the pattern already has, all without regard to case.
+- `store_failure` stores `status: "failed"` only when no suggestions are stored; otherwise it keeps them and records the `error_code` next to them (D-49).
 - States: `accepted` applies the value and remembers the previous one (title: the folder is renamed as in Task 6.3; category: an existing one is reused, a new one is created; tag: added). `pending` after `accepted` is the undo and restores the previous value; an undone new category is deleted again when no pattern uses it. `dismissed` hides the suggestion.
 - Routes, all answering with `PatternDetail`: `PUT /api/patterns/{id}/suggestions/title`, `/category`, `/tags/{tag}` with `{state}`, and `PUT /api/patterns/{id}/suggestions/tags` with `{"state": "dismissed"}` for "Dismiss all". A missing suggestion is 404 `suggestion_not_found`.
 
@@ -2510,16 +2515,16 @@ def dismiss_pending_tags(conn, pattern_id: int) -> None: ...
 - Produces: `ai_config_from(settings: Settings) -> AiConfig | None` (`None` unless AI is enabled and an endpoint is set), `collect_request(conn, paths: Paths, settings: Settings, pattern_id: int) -> SuggestionRequest`, `run_suggestion_step(conn, paths, settings, job: Job, pattern_id: int, *, transport=None) -> None`, `make_ai_handler(paths: Paths) -> JobHandler`.
 - `collect_request` takes up to four images, photos first, then stitch previews in design order. Each `full` derivative is flattened on white, scaled to a longest side of 768 px and encoded as JPEG.
 - `run_suggestion_step` sets the step `active`, calls the service and stores the suggestion, or on `AiError` sets the step `failed` and calls `store_failure`. It never raises, so the job still ends `done`.
-- `make_ingest_handler(paths, limits)` runs the step after `drawing_previews` when `ai_config_from` is not `None`. `POST /api/uploads` includes `ai_suggestions` in the steps under the same condition.
+- `make_ingest_handler(paths, limits)` runs the step after `drawing_previews` when `ai_config_from` is not `None`. A run resumed after a restart keeps the steps it had finished: with the previews done it neither redraws them nor checks duplicates again, and it asks the service only while the AI step is `pending` or `active`. A queued ingest whose previews are done does not make the pattern busy. `POST /api/uploads` includes `ai_suggestions` in the steps under the same condition.
 - `POST /api/patterns/{id}/suggestions` creates a job of kind `ai_suggest` with the single step `ai_suggestions` and answers 202 with `JobOut`; without a configuration it is 409 `ai_not_configured`.
-- `PATCH /api/settings` now accepts `ai: {enabled, endpoint_url, api_key, extra_params}`, every key optional. An omitted `api_key` keeps the stored one, `""` clears it. `endpoint_url` must be an `http` or `https` URL (422 `invalid_endpoint_url`), `extra_params` a JSON object (422 `invalid_extra_params`), and `enabled: true` needs an endpoint. `POST /api/settings/ai/test` takes the same optional fields, so unsaved values can be tried, and answers `{ok, latency_ms, error_code}`.
+- `PATCH /api/settings` now accepts `ai: {enabled, endpoint_url, api_key, extra_params}`, every key optional. An omitted `api_key` keeps the stored one, `""` clears it. `endpoint_url` must be an `http` or `https` URL (422 `invalid_endpoint_url`), `extra_params` a JSON object (422 `invalid_extra_params`), and `enabled: true` needs an endpoint (422 `ai_endpoint_required`). An `api_key` that cannot be sent as a header value is 422 `invalid_api_key`. The stored key is bound to the origin (scheme, host, port) of the stored endpoint: a new endpoint on another origin without a new key clears the stored key, so it never reaches a host it was not entered for. `POST /api/settings/ai/test` takes the same optional fields, so unsaved values can be tried, follows the same key rule, and answers `{ok, latency_ms, error_code, status}`.
 - `GET /api/settings` never contains the key: `api_key_set` and `api_key_last4` only.
 
 - [ ] **Step 1: Write failing tests.**
   - With AI enabled and a mock transport, an ingest ends with step `ai_suggestions` `done` and `ai.status == "ready"` on the pattern.
   - A transport that fails gives step `failed`, job `done`, `ai == {"status": "failed", "error_code": "unreachable", ...}`, and the pattern is complete.
   - With AI disabled the job has five steps and no `ai` object.
-  - `test_ingest_opens_no_connection`: a fixture replaces `socket.socket.connect` and `httpx.Client.__init__` with functions that fail the test; all four scenarios ingest with AI disabled.
+  - `test_ingest_opens_no_connection`: a fixture replaces `socket.socket.connect` and `httpx2.Client.__init__` with functions that fail the test; all four scenarios ingest with AI disabled.
   - "Ask again" replaces earlier pending suggestions and keeps accepted values on the pattern.
   - Settings: the key round-trips as `api_key_set` and last four characters only; `extra_params: "[1]"` or a list is 422 `invalid_extra_params`; `ftp://x` is 422 `invalid_endpoint_url`; enabling without an endpoint is 422; the test route reports `ok` against a mock and `error_code == "unreachable"` against a closed port.
 - [ ] **Step 2: Run.** Expected: FAIL.
@@ -2758,8 +2763,10 @@ Texts the screens need and the design file does not contain. They go into `en.js
 | Upload, `timed_out` or `internal_error` without a pattern | Something went wrong while processing this ZIP. Nothing was added. |
 | Upload, the same codes with a pattern | Processing stopped early. The pattern is under To review; some previews may be missing. |
 | Upload, connection lost while sending | The upload was interrupted. Try again. |
-| Review, AI failed | The AI service didn’t answer, so there are no suggestions. |
+| Review and edit, AI failed (edit: only while AI is on) | Your AI service could not make suggestions this time. Everything else works as usual. |
 | Review and edit, AI button | Ask AI again |
+| Review and edit, AI still working | Your AI service is still working on suggestions. You can keep editing meanwhile. |
+| Review and edit, suggested tag (screen reader label) | Add the suggested tag {tag} |
 | Review, doubled format on a design | 2 × PES |
 | Review, banner without a likely partner | 1 design needs a look. / {count} designs need a look. |
 | Edit page | Edit pattern, Done |
@@ -2767,7 +2774,21 @@ Texts the screens need and the design file does not contain. They go into `en.js
 | Library, nothing found | No patterns found. Try another word or remove a filter. |
 | Search, match lines | found in category “{text}” / found in your notes: “{text}” / found in a design comment: “{text}” / found in DOCX: “{text}” |
 | Settings, password card | Save, Remove password |
-| Settings, connection test failed | Couldn’t connect: the address can’t be reached. / no answer in time. / the service answered with status {status}. / the answer wasn’t in the expected format. |
+| Settings, AI card heading of the connection fields | Connection |
+| Settings, AI card summary when nothing is set up | Not set up |
+| Settings, connection test failed | Could not reach the endpoint. Check the URL. / The endpoint did not answer in time. / The endpoint answered with error {status}. / The endpoint answered, but not like an OpenAI-compatible service. |
+| Settings, connection test, 401 or 403 | The endpoint rejected the API key. |
+| Settings, connection test, 429 | Limit reached or too many requests. Try again later. |
+| Settings, extra parameters not a JSON object | This is not a JSON object. Check the brackets, quotes and commas. |
+| Settings, endpoint on another server than the stored key | This endpoint is on another server. Enter its API key again. |
+| Settings, endpoint with plain `http://` beyond the home network | This address sends your API key and pattern details unencrypted. Use https:// unless the service runs in your home network. |
+| Settings, AI key | Remove key |
+| Error `ai_endpoint_required` | Enter an endpoint URL to use an AI service. |
+| Error `ai_not_configured` | Set up an AI service in the settings first. |
+| Error `invalid_api_key` | This API key contains characters that can’t be sent. Check that you copied it completely and nothing else. |
+| Error `invalid_endpoint_url` | Enter a URL that starts with http:// or https://. |
+| Error `invalid_extra_params` | The extra request parameters must be a JSON object. |
+| Error `suggestion_not_found` | This suggestion is no longer available. Reload the page. |
 | Sign-in, too many attempts | Too many attempts. Wait a minute and try again. |
 | Any page, loading failed | Couldn’t load this. Check the connection to your server. Button: Try again |
 | Unknown pattern | This pattern doesn’t exist any more. Link: Back to the library |

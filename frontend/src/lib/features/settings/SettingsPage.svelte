@@ -7,6 +7,8 @@
 	import type { Settings } from '#lib/api/settings.js';
 	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
+	import { AiForm } from './ai-form.svelte.js';
+	import AiCard from './AiCard.svelte';
 	import CategoriesCard from './CategoriesCard.svelte';
 	import LanguageCard from './LanguageCard.svelte';
 	import PasswordCard from './PasswordCard.svelte';
@@ -32,11 +34,13 @@
 	let preferredFormat = $state(untrack(() => settings.preferred_format));
 	let password = $state(untrack(() => settings.password));
 	let categories = $state(untrack(() => loadedCategories));
+	const aiForm = new AiForm(untrack(() => settings.ai));
 
 	const titles: Record<SettingsSection, string> = $derived({
 		'preferred-format': t('settings.preferredFormat.title'),
 		categories: t('settings.categories.title'),
 		password: t('settings.password.title'),
+		ai: t('settings.ai.title'),
 		language: t('settings.language.title')
 	});
 
@@ -58,7 +62,7 @@
 </script>
 
 {#if phone.current && !section}
-	<PhoneSettingsMenu {preferredFormat} categoryCount={categories.length} {password} />
+	<PhoneSettingsMenu {preferredFormat} categoryCount={categories.length} {password} ai={aiForm} />
 {:else}
 	{#if phone.current && section}
 		<PhonePageHeader
@@ -95,6 +99,9 @@
 			{/if}
 			{#if shows('password')}
 				<PasswordCard bind:password />
+			{/if}
+			{#if shows('ai')}
+				<AiCard form={aiForm} />
 			{/if}
 			{#if shows('language')}
 				<LanguageCard />

@@ -3,12 +3,14 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
 
+from hoopshelf.ai.client import ErrorCode
 from hoopshelf.db.patterns import DESIGN_COMMENT_MAX_LENGTH, DESIGN_NAME_MAX_LENGTH
 from hoopshelf.db.taxonomy import TAG_NAME_MAX_LENGTH, normalize_name
 from hoopshelf.settings.formats import PREFERRED_FORMAT_CHOICES
 
 PATTERN_TITLE_MAX_LENGTH = 200
 PATTERN_NOTES_MAX_LENGTH = 20_000
+CATEGORY_NAME_MAX_LENGTH = 60
 
 PreferredFormatCode = Literal[*(code for code, _ in PREFERRED_FORMAT_CHOICES)]
 
@@ -37,6 +39,15 @@ class AiSettingsOut(BaseModel):
     api_key_set: bool
     api_key_last4: str | None
     extra_params: dict[str, Any] | None
+
+
+class AiConnectionTestOut(BaseModel):
+    """`status` is the HTTP status of a refusal (`error_code` `http_error`)."""
+
+    ok: bool
+    latency_ms: int | None
+    error_code: ErrorCode | None
+    status: int | None
 
 
 class SettingsOut(BaseModel):
@@ -176,6 +187,22 @@ class DuplicateMatch(BaseModel):
     files: list[DuplicateFile]
 
 
+SuggestionState = Literal["pending", "accepted", "dismissed"]
+
+
+class AiSuggestion(BaseModel):
+    value: str
+    state: SuggestionState
+
+
+class AiSuggestions(BaseModel):
+    status: Literal["ready", "failed"]
+    error_code: str | None
+    title: AiSuggestion | None
+    category: AiSuggestion | None
+    tags: list[AiSuggestion]
+
+
 class PatternDetail(PatternSummary):
     notes: str
     zip_name: str
@@ -189,6 +216,7 @@ class PatternDetail(PatternSummary):
     duplicate_matches: list[DuplicateMatch]
     hoop_sizes: list[str]
     downloads: list[DownloadOut]
+    ai: AiSuggestions | None
 
 
 def _compose_if_text(value):
@@ -213,6 +241,12 @@ PatternNotes = Annotated[
 ]
 TagName = Annotated[
     str, BeforeValidator(_normalize_if_text), StringConstraints(max_length=TAG_NAME_MAX_LENGTH)
+]
+
+CategoryName = Annotated[
+    str,
+    BeforeValidator(_normalize_if_text),
+    StringConstraints(min_length=1, max_length=CATEGORY_NAME_MAX_LENGTH),
 ]
 
 
@@ -246,6 +280,22 @@ class DesignUpdate(BaseModel):
 
     name: DesignName = None
     comment: DesignComment = None
+
+
+class SuggestionUpdate(BaseModel):
+    """`accepted` applies the suggestion, `pending` after `accepted` undoes it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    state: SuggestionState
+
+
+class TagSuggestionsDismissal(BaseModel):
+    """Dismisses every pending tag suggestion; accepted ones stay."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    state: Literal["dismissed"]
 
 
 class FileUpdate(BaseModel):
@@ -285,6 +335,8 @@ class JobResult(BaseModel):
 
 
 class JobOut(BaseModel):
+    """Only an ingest job has a `result`."""
+
     id: str
     kind: Literal["ingest", "ai_suggest"]
     state: Literal["queued", "running", "done", "failed"]

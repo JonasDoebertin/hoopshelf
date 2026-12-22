@@ -84,6 +84,23 @@ def delete_category(conn: sqlite3.Connection, category_id: int) -> None:
         reindex_pattern(conn, pattern_id)
 
 
+def delete_category_if_unused(conn: sqlite3.Connection, category_id: int) -> None:
+    conn.execute(
+        "DELETE FROM categories WHERE id = ?"
+        " AND NOT EXISTS (SELECT 1 FROM patterns WHERE category_id = categories.id)",
+        (category_id,),
+    )
+
+
+def list_pattern_tag_names(conn: sqlite3.Connection, pattern_id: int) -> list[str]:
+    rows = conn.execute(
+        "SELECT tags.name FROM pattern_tags JOIN tags ON tags.id = pattern_tags.tag_id"
+        " WHERE pattern_tags.pattern_id = ?",
+        (pattern_id,),
+    )
+    return [row["name"] for row in rows]
+
+
 def set_pattern_tags(conn: sqlite3.Connection, pattern_id: int, names: Sequence[str]) -> None:
     conn.execute("DELETE FROM pattern_tags WHERE pattern_id = ?", (pattern_id,))
     tag_ids: dict[str, int] = {}

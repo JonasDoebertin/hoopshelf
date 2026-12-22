@@ -12,6 +12,9 @@ STEP_KEYS = (
     "drawing_previews",
     "ai_suggestions",
 )
+AI_STEP = "ai_suggestions"
+FINISHED_STEP_STATES = frozenset({"done", "skipped", "failed"})
+UNFINISHED_STEP_STATES = frozenset({"pending", "active"})
 MAX_JOB_ATTEMPTS = 3
 
 
@@ -114,6 +117,23 @@ def list_active_jobs_of_pattern(conn: sqlite3.Connection, pattern_id: int) -> li
     return [_to_job(row) for row in rows]
 
 
+def is_pattern_busy(conn: sqlite3.Connection, pattern_id: int) -> bool:
+    """Whether a job still works on the files, designs or previews of the pattern.
+
+    Waiting for AI suggestions does not count: that step only reads, and its answer is
+    compared with the values current when it is stored. A queued ingest counts while a step
+    other than that one is unfinished, because a resumed run draws the previews again
+    unless it had finished them.
+    """
+    return any(_holds_pattern(job) for job in list_active_jobs_of_pattern(conn, pattern_id))
+
+
+def _holds_pattern(job: Job) -> bool:
+    if job.kind == "ai_suggest":
+        return False
+    return any(step.state not in FINISHED_STEP_STATES for step in job.steps if step.key != AI_STEP)
+
+
 def find_active_job_by_zip(conn: sqlite3.Connection, zip_sha256: str) -> Job | None:
     row = conn.execute(
         "SELECT * FROM jobs WHERE zip_sha256 = ? AND state IN ('queued', 'running')"
@@ -183,6 +203,14 @@ def attach_pattern(conn: sqlite3.Connection, job_id: str, pattern_id: int) -> No
     )
 
 
+def store_job_result(conn: sqlite3.Connection, job_id: str, result: dict) -> None:
+    """Keep the result of a job that still runs its last step, so it can be shown already."""
+    conn.execute(
+        "UPDATE jobs SET result = ? WHERE id = ? AND state = 'running'",
+        (json.dumps(result), job_id),
+    )
+
+
 def finish_job(conn: sqlite3.Connection, job_id: str, result: dict) -> None:
     conn.execute(
         "UPDATE jobs SET state = 'done', result = ?, finished_at = ? WHERE id = ? AND state = 'running'",
@@ -206,7 +234,9 @@ def requeue_interrupted(conn: sqlite3.Connection) -> int:
     """Queue jobs a stopped process left running again; returns how many were queued.
 
     A job interrupted on its last allowed attempt fails instead, so an upload that takes the
-    process down cannot crash it again on every start.
+    process down cannot crash it again on every start. The step a job was in starts over,
+    and the steps it had finished stay finished. The result it showed early waits for the
+    new run.
     """
     rows = conn.execute("SELECT * FROM jobs WHERE state = 'running'").fetchall()
     requeued = 0
@@ -217,7 +247,8 @@ def requeue_interrupted(conn: sqlite3.Connection) -> int:
             continue
         steps = tuple(replace(s, state="pending") if s.state == "active" else s for s in job.steps)
         conn.execute(
-            "UPDATE jobs SET state = 'queued', started_at = NULL, steps = ? WHERE id = ?",
+            "UPDATE jobs SET state = 'queued', started_at = NULL, result = NULL, steps = ?"
+            " WHERE id = ?",
             (_dump_steps(steps), job.id),
         )
         requeued += 1

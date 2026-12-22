@@ -140,13 +140,14 @@ test('the phone lists the sections in groups and opens one per page', async ({
 	test.skip(!isPhone(testInfo), 'Only the phone shows the settings menu');
 	await page.goto('/settings');
 
-	for (const group of ['Downloads', 'Library', 'Security']) {
+	for (const group of ['Downloads', 'Library', 'Security', 'AI suggestions']) {
 		await expect(page.getByRole('heading', { name: group, exact: true })).toBeVisible();
 	}
 	await expect(page.getByRole('link', { name: /^Preferred format/ })).toContainText('PES');
 	await expect(page.getByRole('link', { name: /^Categories/ })).toContainText('0');
 	await expect(page.getByRole('link', { name: /^Language/ })).toContainText('English');
 	await expect(page.getByRole('link', { name: /^Password/ })).toContainText('Off');
+	await expect(page.getByRole('switch', { name: 'Use an AI service' })).not.toBeChecked();
 
 	await page.getByRole('link', { name: /^Language/ }).click();
 	await expect(page).toHaveURL(/\/settings\/language$/);
@@ -185,7 +186,45 @@ test('a section link on the larger screens scrolls to its card', async ({ page }
 });
 
 test('a section the settings do not have is not found', async ({ page }) => {
-	await page.goto('/settings/ai');
+	await page.goto('/settings/backup');
 
 	await expect(page.getByText('Not Found')).toBeVisible();
+});
+
+test('switching AI on in the phone menu asks for the endpoint first', async ({
+	page
+}, testInfo) => {
+	test.skip(!isPhone(testInfo), 'Only the phone shows the settings menu');
+	await page.goto('/settings');
+
+	await page.getByRole('switch', { name: 'Use an AI service' }).check();
+
+	await expect(page).toHaveURL(/\/settings\/ai$/);
+	await expect(page.getByTestId('phone-page-header')).toContainText('AI suggestions');
+	await expect(page.getByRole('switch', { name: 'Use an AI service' })).toBeChecked();
+	const endpoint = page.getByRole('textbox', { name: 'Endpoint URL' });
+	await expect(endpoint).toBeFocused();
+	await endpoint.fill('http://127.0.0.1:9/v1/chat/completions');
+	await endpoint.blur();
+	await expect
+		.poll(async () => {
+			const settings = (await (await page.request.get('/api/settings')).json()) as {
+				ai: { enabled: boolean };
+			};
+			return settings.ai.enabled;
+		})
+		.toBe(true);
+
+	await page.getByTestId('phone-page-header').getByRole('link', { name: 'Back' }).click();
+	await expect(page.getByRole('link', { name: /^Connection/ })).toContainText('127.0.0.1:9');
+	await page.getByRole('switch', { name: 'Use an AI service' }).uncheck();
+	await expect(page.getByRole('link', { name: /^Connection/ })).toBeHidden();
+	await expect
+		.poll(async () => {
+			const settings = (await (await page.request.get('/api/settings')).json()) as {
+				ai: { enabled: boolean };
+			};
+			return settings.ai.enabled;
+		})
+		.toBe(false);
 });

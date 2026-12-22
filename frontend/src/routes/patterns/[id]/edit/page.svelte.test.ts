@@ -36,7 +36,8 @@ const autumnLeaves: PatternDetail = {
 	other_files: [],
 	needs_look_count: 0,
 	duplicate_matches: [],
-	downloads: []
+	downloads: [],
+	ai: null
 };
 
 const herbstBasics = {
@@ -69,13 +70,28 @@ vi.mock('#lib/api/editing.js', async (importOriginal) => ({
 	listCategories: () => Promise.resolve([])
 }));
 
+vi.mock('#lib/api/suggestions.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/api/suggestions.js')>()),
+	listActiveJobs: () => Promise.resolve([])
+}));
+
+vi.mock('#lib/api/settings.js', () => ({
+	getSettings: () => Promise.reject(new Error('offline'))
+}));
+
 vi.mock('#lib/api/patterns.js', () => ({
 	getPatternDetail: () => Promise.resolve(patternDetail.current)
 }));
 
-function pageData(pattern: PatternDetail) {
-	return { data: { pattern, categories: [] }, params: { id: String(pattern.id) } } as never;
+function pageData(pattern: PatternDetail, aiEnabled = false) {
+	return {
+		data: { pattern, categories: [], aiEnabled },
+		params: { id: String(pattern.id) }
+	} as never;
 }
+
+const AI_FAILED =
+	'Your AI service could not make suggestions this time. Everything else works as usual.';
 
 describe('edit page', () => {
 	beforeEach(async () => {
@@ -98,6 +114,46 @@ describe('edit page', () => {
 		}
 		await expect.element(page.getByText('marked To review')).not.toBeInTheDocument();
 		await expect.element(page.getByText('Herbst Basics')).not.toBeInTheDocument();
+	});
+
+	it('says the AI service failed only while AI is on', async () => {
+		const failed: PatternDetail = {
+			...autumnLeaves,
+			ai: { status: 'failed', error_code: 'unreachable', title: null, category: null, tags: [] }
+		};
+		const { unmount } = await render(Page, pageData(failed));
+
+		await expect.element(page.getByRole('textbox', { name: 'Title' })).toBeVisible();
+		await expect.element(page.getByText(AI_FAILED)).not.toBeInTheDocument();
+		await unmount();
+
+		await render(Page, pageData(failed, true));
+
+		await expect.element(page.getByText(AI_FAILED)).toBeVisible();
+	});
+
+	it('keeps the suggestions still pending when asking again failed', async () => {
+		await render(
+			Page,
+			pageData(
+				{
+					...autumnLeaves,
+					ai: {
+						status: 'ready',
+						error_code: 'timeout',
+						title: null,
+						category: null,
+						tags: [{ value: 'leaf', state: 'pending' }]
+					}
+				},
+				true
+			)
+		);
+
+		await expect.element(page.getByText(AI_FAILED)).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: 'Add the suggested tag leaf' }))
+			.toBeVisible();
 	});
 
 	it('does not say where the title was suggested from', async () => {

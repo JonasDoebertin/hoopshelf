@@ -11,6 +11,7 @@ from hoopshelf.db.jobs import (
     claim_next_job,
     fail_job,
     get_job,
+    is_pattern_busy,
     requeue_interrupted,
 )
 from hoopshelf.db.migrate import migrate
@@ -22,6 +23,7 @@ from hoopshelf.ingest.pipeline import make_ingest_handler
 from hoopshelf.jobs.worker import Worker
 from hoopshelf.paths import Paths
 from hoopshelf.search.index import reindex_pattern
+from hoopshelf.settings.store import save_settings
 from tests.builders.documents import pdf_bytes
 from tests.builders.embroidery import embroidery_bytes
 from tests.builders.scenarios import (
@@ -502,3 +504,66 @@ def test_abandoned_job_stops_before_its_next_write(paths, conn, tmp_path, monkey
 
     assert len(rendered) == 1
     assert list_images(conn, get_job(conn, job.id).pattern_id) == []
+
+
+def crash(*args, **kwargs):
+    raise SimulatedCrash
+
+
+def stop_in_the_ai_step(paths, conn, monkeypatch, zip_path):
+    """Run an upload with the AI step until the process stops inside that step."""
+    with transaction(conn):
+        save_settings(conn, {"ai_enabled": True, "ai_endpoint_url": "http://127.0.0.1:9/v1"})
+    staged = stage_upload(paths, conn, zip_path)
+    with transaction(conn):
+        conn.execute(
+            "UPDATE jobs SET steps = json_insert(steps, '$[#]', json(?)) WHERE id = ?",
+            ('{"key": "ai_suggestions", "state": "pending", "detail": {}}', staged.id),
+        )
+    with monkeypatch.context() as patch:
+        patch.setattr(pipeline, "run_suggestion_step", crash)
+        with transaction(conn):
+            claimed = claim_next_job(conn)
+        with pytest.raises(SimulatedCrash):
+            make_handler(paths)(conn, claimed)
+    with transaction(conn):
+        requeue_interrupted(conn)
+    return staged.id
+
+
+def test_a_resumed_ingest_waiting_only_for_suggestions_leaves_its_pattern_alone(
+    paths, conn, tmp_path, monkeypatch
+):
+    job_id = stop_in_the_ai_step(paths, conn, monkeypatch, fox_zip(tmp_path / "fox.zip"))
+    pattern_id = get_job(conn, job_id).pattern_id
+    images = [image["id"] for image in list_images(conn, pattern_id)]
+    monkeypatch.setattr(pipeline, "finalize_pattern_folder", crash)
+    monkeypatch.setattr(pipeline, "delete_images", crash)
+    monkeypatch.setattr(pipeline, "find_matching_files", crash)
+    assert not is_pattern_busy(conn, pattern_id)
+    with transaction(conn):
+        claimed = claim_next_job(conn)
+    assert not is_pattern_busy(conn, pattern_id)
+
+    result = make_handler(paths)(conn, claimed)
+
+    assert result["design_count"] == 1
+    assert result["has_duplicate_files"] is False
+    assert [image["id"] for image in list_images(conn, pattern_id)] == images
+    assert step_details(get_job(conn, job_id)) == step_details(claimed)
+    assert {step.state for step in get_job(conn, job_id).steps} == {"done", "failed"}
+
+
+def test_a_resumed_ingest_still_reports_the_matching_files_it_found(
+    paths, conn, tmp_path, monkeypatch
+):
+    ingest(paths, conn, herbst_basics_zip(tmp_path / "Herbst_Basics.zip"))
+    job_id = stop_in_the_ai_step(
+        paths, conn, monkeypatch, autumn_leaves_zip(tmp_path / "Herbstblaetter_2026.zip")
+    )
+
+    run_worker(paths)
+
+    job = get_job(conn, job_id)
+    assert job.state == "done"
+    assert job.result["has_duplicate_files"] is True

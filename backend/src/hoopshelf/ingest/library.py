@@ -5,6 +5,7 @@ import shutil
 import sqlite3
 from pathlib import Path
 
+from hoopshelf.db.jobs import is_pattern_busy
 from hoopshelf.db.patterns import list_folder_tombstones, remove_folder_tombstone
 from hoopshelf.paths import Paths
 
@@ -57,6 +58,23 @@ def rename_pattern_folder(paths: Paths, old_name: str, new_name: str) -> None:
     os.rename(source, target)
 
 
+class FolderNameTaken(Exception):
+    def __init__(self, folder_name: str):
+        super().__init__(folder_name)
+        self.folder_name = folder_name
+
+
+def move_folder_for_title(paths: Paths, pattern_id: int, folder_name: str, title: str) -> str:
+    """Rename the folder of a pattern to match a new title; returns the folder name for it."""
+    new_folder_name = pattern_folder_name(title, pattern_id)
+    if new_folder_name != folder_name:
+        try:
+            rename_pattern_folder(paths, folder_name, new_folder_name)
+        except FileExistsError:
+            raise FolderNameTaken(new_folder_name) from None
+    return new_folder_name
+
+
 def delete_pattern_folder(paths: Paths, folder_name: str, pattern_id: int) -> None:
     _require_plain_component(folder_name)
     for directory in (paths.pattern_dir(folder_name), paths.pattern_previews_dir(pattern_id)):
@@ -105,6 +123,13 @@ def is_plain_component(name: str) -> bool:
 def has_pattern_folder(paths: Paths, folder_name: str) -> bool:
     """Whether the files of the pattern are in place; staging and failed moves have none yet."""
     return is_plain_component(folder_name) and paths.pattern_dir(folder_name).is_dir()
+
+
+def can_rename_pattern_folder(
+    conn: sqlite3.Connection, paths: Paths, pattern_id: int, folder_name: str
+) -> bool:
+    """A job of the pattern may still move its files, and an unfinished pattern has no folder."""
+    return not is_pattern_busy(conn, pattern_id) and has_pattern_folder(paths, folder_name)
 
 
 def _require_plain_component(name: str) -> None:

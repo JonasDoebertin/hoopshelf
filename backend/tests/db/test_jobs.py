@@ -16,9 +16,11 @@ from hoopshelf.db.jobs import (
     find_active_job_by_zip,
     finish_job,
     get_job,
+    is_pattern_busy,
     list_active_jobs,
     requeue_interrupted,
     set_step,
+    store_job_result,
 )
 from tests.builders.rows import add_pattern
 
@@ -111,6 +113,34 @@ def test_finish_job_stores_result(conn):
 
     finished = get_job(conn, job.id)
     assert (finished.state, finished.result) == ("done", {"pattern_id": 7})
+
+
+def test_a_running_job_shows_its_result_before_it_finishes(conn):
+    job = make_job(conn)
+    with transaction(conn):
+        claim_next_job(conn)
+        store_job_result(conn, job.id, {"pattern_id": 7})
+
+    running = get_job(conn, job.id)
+    assert (running.state, running.result) == ("running", {"pattern_id": 7})
+
+
+def test_a_result_is_not_stored_for_a_job_that_does_not_run(conn):
+    job = make_job(conn)
+    with transaction(conn):
+        store_job_result(conn, job.id, {"pattern_id": 7})
+
+    assert get_job(conn, job.id).result is None
+
+
+def test_a_requeued_job_drops_the_result_it_showed_while_running(conn):
+    job = make_job(conn)
+    with transaction(conn):
+        claim_next_job(conn)
+        store_job_result(conn, job.id, {"pattern_id": 7})
+        requeue_interrupted(conn)
+
+    assert get_job(conn, job.id).result is None
 
 
 def test_fail_job_marks_active_step_failed_and_ignores_later_calls(conn):
@@ -239,3 +269,100 @@ def test_set_step_rejects_unknown_key(conn):
         claim_next_job(conn)
         with pytest.raises(ValueError):
             set_step(conn, job.id, "nonexistent", "done")
+
+
+class TestPatternBusy:
+    def job_of(self, conn, *, kind="ingest", steps=STEP_KEYS, done=(), claim=True):
+        with transaction(conn):
+            pattern_id = add_pattern(conn)
+            job = create_job(
+                conn,
+                job_id=uuid4().hex,
+                kind=kind,
+                step_keys=steps,
+                done_step_keys=done,
+                pattern_id=pattern_id,
+            )
+            if claim:
+                claim_next_job(conn)
+        return pattern_id, job
+
+    def test_an_idle_pattern_is_not_busy(self, conn):
+        with transaction(conn):
+            pattern_id = add_pattern(conn)
+
+        assert not is_pattern_busy(conn, pattern_id)
+
+    def test_an_ingest_that_still_draws_previews_is_busy(self, conn):
+        pattern_id, _ = self.job_of(conn, done=STEP_KEYS[:4])
+
+        assert is_pattern_busy(conn, pattern_id)
+
+    def test_an_ingest_waiting_only_for_suggestions_is_not_busy(self, conn):
+        pattern_id, _ = self.job_of(conn, done=STEP_KEYS[:5])
+
+        assert not is_pattern_busy(conn, pattern_id)
+
+    def test_a_queued_ingest_that_still_draws_previews_is_busy(self, conn):
+        pattern_id, _ = self.job_of(conn, done=STEP_KEYS[:4], claim=False)
+
+        assert is_pattern_busy(conn, pattern_id)
+
+    def test_a_queued_ingest_with_its_previews_drawn_is_not_busy(self, conn):
+        pattern_id, _ = self.job_of(conn, done=STEP_KEYS[:5], claim=False)
+
+        assert not is_pattern_busy(conn, pattern_id)
+
+    def test_asking_for_suggestions_is_not_busy(self, conn):
+        pattern_id, _ = self.job_of(conn, kind="ai_suggest", steps=("ai_suggestions",))
+
+        assert not is_pattern_busy(conn, pattern_id)
+
+    def test_a_finished_ingest_is_not_busy(self, conn):
+        pattern_id, job = self.job_of(conn, done=STEP_KEYS[:5])
+        with transaction(conn):
+            finish_job(conn, job.id, {})
+
+        assert not is_pattern_busy(conn, pattern_id)
+
+
+def requeued_ingest_with_pattern(conn, done_step_keys):
+    """Claim, interrupt and claim again an ingest whose pattern exists."""
+    with transaction(conn):
+        pattern_id = add_pattern(conn)
+        job = create_job(
+            conn,
+            job_id=uuid4().hex,
+            kind="ingest",
+            step_keys=STEP_KEYS,
+            done_step_keys=done_step_keys,
+            pattern_id=pattern_id,
+        )
+        claim_next_job(conn)
+        requeue_interrupted(conn)
+    assert get_job(conn, job.id).state == "queued"
+    with transaction(conn):
+        claimed = claim_next_job(conn)
+    assert claimed.id == job.id
+    return pattern_id, claimed
+
+
+def test_a_requeued_ingest_draws_unfinished_previews_again(conn):
+    pattern_id, claimed = requeued_ingest_with_pattern(conn, STEP_KEYS[:4])
+
+    assert step_states(claimed)["drawing_previews"] == "active"
+    assert is_pattern_busy(conn, pattern_id)
+
+
+def test_a_requeued_ingest_keeps_the_previews_it_had_drawn(conn):
+    pattern_id, claimed = requeued_ingest_with_pattern(conn, STEP_KEYS[:5])
+
+    assert step_states(claimed)["drawing_previews"] == "done"
+    assert step_states(claimed)["ai_suggestions"] == "active"
+    assert not is_pattern_busy(conn, pattern_id)
+
+
+def test_a_requeued_ingest_keeps_a_finished_ai_step(conn):
+    _, claimed = requeued_ingest_with_pattern(conn, STEP_KEYS)
+
+    assert set(step_states(claimed).values()) == {"done"}

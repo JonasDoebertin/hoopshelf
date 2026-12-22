@@ -6,8 +6,18 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from hoopshelf.ai.job import run_suggestion_step
 from hoopshelf.db.connection import transaction
-from hoopshelf.db.jobs import Job, attach_pattern, ensure_running, set_step
+from hoopshelf.db.jobs import (
+    AI_STEP,
+    UNFINISHED_STEP_STATES,
+    Job,
+    Step,
+    attach_pattern,
+    ensure_running,
+    set_step,
+    store_job_result,
+)
 from hoopshelf.db.patterns import (
     choose_default_cover,
     delete_image,
@@ -90,14 +100,36 @@ class _IngestRun:
         self._own_cover_id: int | None = None
 
     def run(self) -> dict:
-        if self._job.pattern_id is None:
-            pattern_id = self._create_pattern()
+        """Run the steps still to do; a resumed run keeps the previews it had finished.
+
+        Once the previews are drawn the pattern is hers to edit, so nothing after a restart
+        may draw them again or ask the AI service a second time for an answer already stored.
+        """
+        pattern_id = self._job.pattern_id
+        if pattern_id is not None and self._step("drawing_previews").state == "done":
+            has_duplicate_files = bool(
+                self._step("checking_duplicates").detail.get("matching_file_count")
+            )
         else:
-            pattern_id = self._job.pattern_id
-            self._resume(pattern_id)
-        matches = self._check_duplicates(pattern_id)
-        self._draw_previews(pattern_id)
-        return self._result(pattern_id, matches)
+            if pattern_id is None:
+                pattern_id = self._create_pattern()
+            else:
+                self._resume(pattern_id)
+            has_duplicate_files = bool(self._check_duplicates(pattern_id))
+            self._draw_previews(pattern_id)
+        result = self._result(pattern_id, has_duplicate_files)
+        if self._has_step(AI_STEP) and self._step(AI_STEP).state in UNFINISHED_STEP_STATES:
+            with self._writing():
+                store_job_result(self._conn, self._job.id, result)
+            settings = load_settings(self._conn)
+            run_suggestion_step(self._conn, self._paths, settings, self._job, pattern_id)
+        return result
+
+    def _has_step(self, key: str) -> bool:
+        return any(step.key == key for step in self._job.steps)
+
+    def _step(self, key: str) -> Step:
+        return next(step for step in self._job.steps if step.key == key)
 
     @contextmanager
     def _writing(self) -> Iterator[sqlite3.Connection]:
@@ -319,14 +351,14 @@ class _IngestRun:
         self._own_cover_id = choose_default_cover(conn, pattern_id)
         set_cover(conn, pattern_id, self._own_cover_id)
 
-    def _result(self, pattern_id: int, matches: list[MatchingFile]) -> dict:
+    def _result(self, pattern_id: int, has_duplicate_files: bool) -> dict:
         return {
             "title": get_pattern(self._conn, pattern_id)["title"],
             "design_count": len(list_designs(self._conn, pattern_id)),
             "format_count": _format_count(
                 file["format"] for file in list_files(self._conn, pattern_id)
             ),
-            "has_duplicate_files": bool(matches),
+            "has_duplicate_files": has_duplicate_files,
         }
 
 

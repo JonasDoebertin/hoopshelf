@@ -3,7 +3,12 @@ import { type PatternUpdate } from '#lib/api/editing.js';
 import { ApiFailure } from '#lib/api/failure.js';
 import type { PatternDetail } from '#lib/api/patterns.js';
 import type { components } from '#lib/api/schema.js';
-import { createEditor, TEXT_PAUSE_MS, type EditorClient } from './editor.svelte.js';
+import {
+	createEditor,
+	SUGGESTION_POLL_MS,
+	TEXT_PAUSE_MS,
+	type EditorClient
+} from './editor.svelte.js';
 import { toasts } from './toasts.svelte.js';
 
 vi.mock('$app/navigation', () => ({
@@ -77,7 +82,36 @@ const autumnLeaves: PatternDetail = {
 	other_files: [],
 	needs_look_count: 0,
 	duplicate_matches: [],
-	downloads: []
+	downloads: [],
+	ai: null
+};
+
+type JobOut = components['schemas']['JobOut'];
+
+function aiJob(state: JobOut['state'] = 'queued', kind: JobOut['kind'] = 'ai_suggest'): JobOut {
+	const finished = state === 'done' || state === 'failed';
+	return {
+		id: `${kind}-job`,
+		kind,
+		state,
+		filename: null,
+		size_bytes: null,
+		steps: [{ key: 'ai_suggestions', state: finished ? 'done' : 'pending', detail: {} }],
+		pattern_id: 1,
+		result: null,
+		error: null
+	};
+}
+
+const withSuggestions: PatternDetail = {
+	...autumnLeaves,
+	ai: {
+		status: 'ready',
+		error_code: null,
+		title: { value: 'Herbstblätter', state: 'pending' },
+		category: { value: 'Seasons', state: 'pending' },
+		tags: [{ value: 'leaf', state: 'pending' }]
+	}
 };
 
 function deferred<T>() {
@@ -104,6 +138,19 @@ function fakeClient(overrides: Partial<EditorClient> = {}) {
 		),
 		refreshLibrary: vi.fn<EditorClient['refreshLibrary']>(() => Promise.resolve()),
 		forgetUploadOf: vi.fn<EditorClient['forgetUploadOf']>(),
+		getPattern: vi.fn<EditorClient['getPattern']>(() => Promise.resolve(autumnLeaves)),
+		setSuggestionState: vi.fn<EditorClient['setSuggestionState']>(() =>
+			Promise.resolve(autumnLeaves)
+		),
+		setTagSuggestionState: vi.fn<EditorClient['setTagSuggestionState']>(() =>
+			Promise.resolve(autumnLeaves)
+		),
+		dismissTagSuggestions: vi.fn<EditorClient['dismissTagSuggestions']>(() =>
+			Promise.resolve(autumnLeaves)
+		),
+		askForSuggestions: vi.fn<EditorClient['askForSuggestions']>(() => Promise.resolve(aiJob())),
+		getJob: vi.fn<EditorClient['getJob']>(() => Promise.resolve(aiJob('done'))),
+		listActiveJobs: vi.fn<EditorClient['listActiveJobs']>(() => Promise.resolve([])),
 		...overrides
 	};
 }
@@ -500,6 +547,7 @@ describe('editor store', () => {
 			[1, { status: 'saved' }]
 		]);
 		expect(client.refreshLibrary).toHaveBeenCalledOnce();
+		expect(client.forgetUploadOf).toHaveBeenCalledExactlyOnceWith(1);
 	});
 
 	it('does not save when a pending change fails', async () => {
@@ -511,6 +559,7 @@ describe('editor store', () => {
 
 		expect(saved).toBe(false);
 		expect(client.updatePattern).toHaveBeenCalledOnce();
+		expect(client.forgetUploadOf).not.toHaveBeenCalled();
 		expect(client.refreshLibrary).not.toHaveBeenCalled();
 	});
 
@@ -540,5 +589,213 @@ describe('editor store', () => {
 		expect(toasts.items).toEqual([
 			expect.objectContaining({ text: 'Something went wrong. Please try again.' })
 		]);
+	});
+
+	describe('suggestions', () => {
+		it('replaces a title she typed and has not stored with the accepted one', async () => {
+			const accepted = { ...withSuggestions, title: 'Herbstblätter' };
+			const client = fakeClient({ setSuggestionState: vi.fn(() => Promise.resolve(accepted)) });
+			const editor = createEditor(withSuggestions, client);
+
+			editor.setTitle('Autumn');
+			expect(await editor.acceptTitle()).toBe(true);
+			await vi.advanceTimersByTimeAsync(TEXT_PAUSE_MS);
+
+			expect(client.setSuggestionState).toHaveBeenCalledExactlyOnceWith(1, 'title', 'accepted');
+			expect(client.updatePattern).not.toHaveBeenCalled();
+			expect(editor.title).toBe('Herbstblätter');
+		});
+
+		it('undoes and dismisses through the suggestion state', async () => {
+			const client = fakeClient();
+			const editor = createEditor(withSuggestions, client);
+
+			await editor.undoTitle();
+			await editor.dismissCategory();
+			await editor.acceptTag('leaf');
+			await editor.dismissTag('leaf');
+			await editor.dismissAllTags();
+
+			expect(vi.mocked(client.setSuggestionState).mock.calls).toEqual([
+				[1, 'title', 'pending'],
+				[1, 'category', 'dismissed']
+			]);
+			expect(vi.mocked(client.setTagSuggestionState).mock.calls).toEqual([
+				[1, 'leaf', 'accepted'],
+				[1, 'leaf', 'dismissed']
+			]);
+			expect(client.dismissTagSuggestions).toHaveBeenCalledExactlyOnceWith(1);
+		});
+
+		it('replaces a category she picked and has not stored with the accepted one', async () => {
+			const seasons = { id: 7, name: 'Seasons' };
+			const client = fakeClient({
+				setSuggestionState: vi.fn(() => Promise.resolve({ ...withSuggestions, category: seasons }))
+			});
+			const editor = createEditor(withSuggestions, client);
+
+			editor.setCategory({ id: 3, name: 'Animals' });
+			await editor.acceptCategory();
+
+			expect(client.setSuggestionState).toHaveBeenCalledExactlyOnceWith(1, 'category', 'accepted');
+			expect(client.updatePattern).not.toHaveBeenCalled();
+			expect(editor.category).toEqual(seasons);
+		});
+
+		it('offers to take back only what she accepted in this editor', async () => {
+			const acceptedBefore: PatternDetail = {
+				...withSuggestions,
+				ai: { ...withSuggestions.ai!, category: { value: 'Seasons', state: 'accepted' } }
+			};
+			const titleAccepted: PatternDetail = {
+				...acceptedBefore,
+				ai: { ...acceptedBefore.ai!, title: { value: 'Herbstblätter', state: 'accepted' } }
+			};
+			const client = fakeClient({
+				setSuggestionState: vi
+					.fn<EditorClient['setSuggestionState']>()
+					.mockResolvedValueOnce(titleAccepted)
+					.mockResolvedValueOnce(acceptedBefore)
+			});
+			const editor = createEditor(acceptedBefore, client);
+			expect(editor.acceptedHere('category')).toBe(false);
+			expect(editor.acceptedHere('title')).toBe(false);
+
+			await editor.acceptTitle();
+			expect(editor.acceptedHere('title')).toBe(true);
+
+			await editor.undoTitle();
+			expect(editor.acceptedHere('title')).toBe(false);
+			expect(editor.acceptedHere('category')).toBe(false);
+		});
+
+		it('does not count an accept that failed', async () => {
+			const client = fakeClient({ setSuggestionState: vi.fn(() => Promise.reject(busy)) });
+			const editor = createEditor(withSuggestions, client);
+
+			await editor.acceptTitle();
+
+			expect(editor.acceptedHere('title')).toBe(false);
+		});
+
+		it('loads the pattern once more when the suggestions may have arrived before the page', async () => {
+			const client = fakeClient({ getPattern: vi.fn(() => Promise.resolve(withSuggestions)) });
+			const editor = createEditor(autumnLeaves, client);
+
+			const stop = editor.watchSuggestions(true);
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(client.getPattern).toHaveBeenCalledExactlyOnceWith(1);
+			expect(editor.pattern.ai).toEqual(withSuggestions.ai);
+			stop();
+		});
+
+		it('does not load the pattern again without AI or with suggestions on screen', async () => {
+			for (const [pattern, aiEnabled] of [
+				[autumnLeaves, false],
+				[withSuggestions, true]
+			] as const) {
+				const client = fakeClient();
+				const editor = createEditor(pattern, client);
+
+				const stop = editor.watchSuggestions(aiEnabled);
+				await vi.advanceTimersByTimeAsync(0);
+
+				expect(client.getPattern).not.toHaveBeenCalled();
+				stop();
+			}
+		});
+
+		it('reports a suggestion that is gone', async () => {
+			const gone = new ApiFailure({ error: { code: 'suggestion_not_found', params: {} } }, 404);
+			const client = fakeClient({ setSuggestionState: vi.fn(() => Promise.reject(gone)) });
+			const editor = createEditor(withSuggestions, client);
+
+			expect(await editor.acceptTitle()).toBe(false);
+			expect(toasts.items).toEqual([
+				expect.objectContaining({
+					text: 'This suggestion is no longer available. Reload the page.'
+				})
+			]);
+		});
+
+		it('waits for the AI step of the upload and keeps her edits when the suggestions arrive', async () => {
+			const running = { ...aiJob('running', 'ingest'), id: 'upload' };
+			running.steps = [
+				{ key: 'drawing_previews', state: 'done', detail: {} },
+				{ key: 'ai_suggestions', state: 'active', detail: {} }
+			];
+			const client = fakeClient({
+				listActiveJobs: vi.fn(() => Promise.resolve([{ ...running, pattern_id: 2 }, running])),
+				getJob: vi
+					.fn<EditorClient['getJob']>()
+					.mockResolvedValueOnce(running)
+					.mockResolvedValueOnce({ ...running, state: 'done', steps: [] }),
+				getPattern: vi.fn(() => Promise.resolve(withSuggestions))
+			});
+			const editor = createEditor(autumnLeaves, client);
+
+			const stop = editor.watchSuggestions(false);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(editor.suggestionsComing).toBe(true);
+			editor.focusField('notes');
+			editor.setNotes('Tear-away');
+			await vi.advanceTimersByTimeAsync(SUGGESTION_POLL_MS);
+			expect(editor.suggestionsComing).toBe(true);
+			expect(client.getPattern).not.toHaveBeenCalled();
+
+			await vi.advanceTimersByTimeAsync(SUGGESTION_POLL_MS);
+
+			expect(vi.mocked(client.getJob).mock.calls).toEqual([['upload'], ['upload']]);
+			expect(editor.suggestionsComing).toBe(false);
+			expect(client.getPattern).toHaveBeenCalledExactlyOnceWith(1);
+			expect(editor.pattern.ai).toEqual(withSuggestions.ai);
+			expect(editor.notes).toBe('Tear-away');
+			stop();
+		});
+
+		it('asks again and loads the new suggestions once the job ends', async () => {
+			const client = fakeClient({ getPattern: vi.fn(() => Promise.resolve(withSuggestions)) });
+			const editor = createEditor(autumnLeaves, client);
+			const stop = editor.watchSuggestions(false);
+
+			expect(await editor.askAgain()).toBe(true);
+			expect(editor.suggestionsComing).toBe(true);
+			await vi.advanceTimersByTimeAsync(SUGGESTION_POLL_MS);
+
+			expect(client.askForSuggestions).toHaveBeenCalledExactlyOnceWith(1);
+			expect(client.getJob).toHaveBeenCalledExactlyOnceWith('ai_suggest-job');
+			expect(editor.suggestionsComing).toBe(false);
+			expect(editor.pattern.ai).toEqual(withSuggestions.ai);
+			stop();
+		});
+
+		it('stops waiting once the page is gone', async () => {
+			const client = fakeClient();
+			const editor = createEditor(autumnLeaves, client);
+			const stop = editor.watchSuggestions(false);
+
+			await editor.askAgain();
+			stop();
+			await vi.advanceTimersByTimeAsync(SUGGESTION_POLL_MS * 2);
+
+			expect(client.getJob).not.toHaveBeenCalled();
+			expect(editor.suggestionsComing).toBe(false);
+		});
+
+		it('says when AI is not set up', async () => {
+			const notConfigured = new ApiFailure(
+				{ error: { code: 'ai_not_configured', params: {} } },
+				409
+			);
+			const client = fakeClient({ askForSuggestions: vi.fn(() => Promise.reject(notConfigured)) });
+			const editor = createEditor(autumnLeaves, client);
+
+			expect(await editor.askAgain()).toBe(false);
+			expect(editor.suggestionsComing).toBe(false);
+			expect(toasts.items).toEqual([
+				expect.objectContaining({ text: 'Set up an AI service in the settings first.' })
+			]);
+		});
 	});
 });

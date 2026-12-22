@@ -86,7 +86,8 @@ const autumnLeaves: PatternDetail = {
 	downloads: [
 		{ format: 'EXP', file_count: 6, total_bytes: 254 * KB, is_preferred: true },
 		{ format: 'PES', file_count: 6, total_bytes: 260 * KB, is_preferred: false }
-	]
+	],
+	ai: null
 };
 
 function keepDownloadsInTheTest(event: MouseEvent) {

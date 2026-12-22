@@ -14,6 +14,8 @@
 		hint?: string;
 		error?: string;
 		locked?: boolean;
+		/** Sets the value in the mono font, as for URLs. */
+		monospace?: boolean;
 		/** Keeps the label for assistive technology only, where the context already names the field. */
 		labelHidden?: boolean;
 		element?: HTMLInputElement;
@@ -28,6 +30,7 @@
 		hint,
 		error,
 		locked = false,
+		monospace = false,
 		labelHidden = false,
 		element = $bindable(),
 		onclear,
@@ -61,6 +64,7 @@
 			id="{id}-input"
 			type={inputType}
 			bind:value
+			class:monospace
 			readonly={locked}
 			aria-invalid={invalid ? 'true' : undefined}
 			aria-describedby={description ? `${id}-description` : undefined}
@@ -156,6 +160,10 @@
 		background: transparent;
 		color: var(--text);
 		font: 400 15px/1.4 var(--font-body);
+	}
+
+	input.monospace {
+		font: 400 14px/1.4 var(--font-mono);
 	}
 
 	input::placeholder,

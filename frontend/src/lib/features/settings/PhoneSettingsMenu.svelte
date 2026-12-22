@@ -1,18 +1,37 @@
 <script lang="ts">
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Lock from '@lucide/svelte/icons/lock';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { PasswordStatus } from '#lib/api/settings.js';
+	import Toggle from '#lib/components/Toggle.svelte';
 	import { currentLocale, locales, t } from '#lib/i18n/index.svelte.js';
+	import type { AiForm } from './ai-form.svelte.js';
 	import type { SettingsSection } from './sections.js';
 
 	type Props = {
 		preferredFormat: string;
 		categoryCount: number;
 		password: PasswordStatus;
+		ai: AiForm;
 	};
 
-	let { preferredFormat, categoryCount, password }: Props = $props();
+	let { preferredFormat, categoryCount, password, ai }: Props = $props();
+
+	const aiSection = resolve('/settings/[[section=settingsSection]]', { section: 'ai' });
+	const aiHost = $derived.by(() => {
+		try {
+			return ai.stored.endpoint_url ? new URL(ai.stored.endpoint_url).host : null;
+		} catch {
+			return null;
+		}
+	});
+
+	/** Switched on without an endpoint, AI needs one first: its page asks for it. */
+	function switchAi(enabled: boolean) {
+		void ai.setEnabled(enabled);
+		if (enabled && !ai.stored.endpoint_url) void goto(aiSection);
+	}
 
 	type Row = { section: SettingsSection; label: string; value: string; locked?: boolean };
 
@@ -87,6 +106,24 @@
 			</ul>
 		</section>
 	{/each}
+	<section class="group">
+		<h2 class="group-label">{t('settings.menu.ai')}</h2>
+		<ul class="rows">
+			<li class="switch-row">
+				<Toggle label={t('settings.ai.toggleShort')} checked={ai.enabled} onchange={switchAi} />
+				<p class="note">{t('settings.ai.text')}</p>
+			</li>
+			{#if ai.enabled}
+				<li>
+					<a class="row" href={aiSection}>
+						<span class="label">{t('settings.ai.connection')}</span>
+						<span class="value">{aiHost ?? t('settings.ai.notSetUp')}</span>
+						<ChevronRight class="icon" size={18} aria-hidden="true" />
+					</a>
+				</li>
+			{/if}
+		</ul>
+	</section>
 </div>
 
 <style>
@@ -146,6 +183,32 @@
 	a.row:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: -2px;
+	}
+
+	.switch-row {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 6px 14px 12px;
+	}
+
+	.switch-row :global(.toggle) {
+		display: flex;
+		width: 100%;
+		min-height: 48px;
+	}
+
+	.note {
+		margin: 0;
+		color: var(--text-muted);
+		font: 400 13px/1.45 var(--font-body);
+	}
+
+	.value {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.label {

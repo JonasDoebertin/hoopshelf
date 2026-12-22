@@ -41,9 +41,10 @@
 		editor: Editor;
 		categories: CategoryRef[];
 		mode?: EditorMode;
+		aiEnabled?: boolean;
 	};
 
-	let { editor, categories, mode = 'review' }: Props = $props();
+	let { editor, categories, mode = 'review', aiEnabled = false }: Props = $props();
 
 	let busy = $state<'save' | 'later' | 'done' | null>(null);
 	let confirmingDiscard = $state(false);
@@ -250,7 +251,7 @@
 
 	<div class="columns">
 		<div class="details">
-			<DetailsSection {editor} {categories} showTitleOrigin={!editing} />
+			<DetailsSection {editor} {categories} showTitleOrigin={!editing} {aiEnabled} />
 		</div>
 		<div class="side">
 			<CoverSection {editor} />

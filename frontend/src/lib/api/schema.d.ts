@@ -247,6 +247,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/patterns/{pattern_id}/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask For Suggestions
+         * @description Queues a job that asks the AI service again.
+         *
+         *     A job of the pattern that will still ask, an ingest included, is returned instead. The
+         *     worker runs one job at a time, so a new job waits for any other job of the pattern.
+         */
+        post: operations["ask_for_suggestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patterns/{pattern_id}/suggestions/category": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Category Suggestion */
+        put: operations["set_category_suggestion_state"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patterns/{pattern_id}/suggestions/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Tag Suggestions */
+        put: operations["dismiss_tag_suggestions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patterns/{pattern_id}/suggestions/tags/{tag}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Tag Suggestion */
+        put: operations["set_tag_suggestion_state"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patterns/{pattern_id}/suggestions/title": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Title Suggestion */
+        put: operations["set_title_suggestion_state"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -281,6 +372,28 @@ export interface paths {
         head?: never;
         /** Update Settings */
         patch: operations["update_settings"];
+        trace?: never;
+    };
+    "/api/settings/ai/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Ai Connection
+         * @description Sends a tiny request with the given fields, filled up from the stored ones.
+         *
+         *     Nothing is stored, so values can be tried before they are saved.
+         */
+        post: operations["test_ai_connection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/settings/password": {
@@ -360,6 +473,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AiConnectionTestOut
+         * @description `status` is the HTTP status of a refusal (`error_code` `http_error`).
+         */
+        AiConnectionTestOut: {
+            /** Error Code */
+            error_code: ("unreachable" | "timeout" | "http_error" | "invalid_response") | null;
+            /** Latency Ms */
+            latency_ms: number | null;
+            /** Ok */
+            ok: boolean;
+            /** Status */
+            status: number | null;
+        };
         /** AiSettingsOut */
         AiSettingsOut: {
             /** Api Key Last4 */
@@ -374,6 +501,49 @@ export interface components {
             extra_params: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * AiSettingsPatch
+         * @description The AI fields to change; a field left out keeps its stored value.
+         */
+        AiSettingsPatch: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Endpoint Url */
+            endpoint_url?: string | null;
+            /**
+             * Extra Params
+             * @description A JSON object, or text that holds one; empty text removes them.
+             */
+            extra_params?: {
+                [key: string]: unknown;
+            } | string;
+        };
+        /** AiSuggestion */
+        AiSuggestion: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "accepted" | "dismissed";
+            /** Value */
+            value: string;
+        };
+        /** AiSuggestions */
+        AiSuggestions: {
+            category: components["schemas"]["AiSuggestion"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "failed";
+            /** Tags */
+            tags: components["schemas"]["AiSuggestion"][];
+            title: components["schemas"]["AiSuggestion"] | null;
         };
         /** CategoryInput */
         CategoryInput: {
@@ -586,7 +756,10 @@ export interface components {
             /** View Url */
             view_url: string | null;
         };
-        /** JobOut */
+        /**
+         * JobOut
+         * @description Only an ingest job has a `result`.
+         */
         JobOut: {
             error: components["schemas"]["ErrorBody"] | null;
             /** Filename */
@@ -662,6 +835,7 @@ export interface components {
         };
         /** PatternDetail */
         PatternDetail: {
+            ai: components["schemas"]["AiSuggestions"] | null;
             category: components["schemas"]["CategoryRef"] | null;
             cover: components["schemas"]["CoverOut"] | null;
             /** Created At */
@@ -811,6 +985,7 @@ export interface components {
         };
         /** SettingsPatch */
         SettingsPatch: {
+            ai?: components["schemas"]["AiSettingsPatch"] | null;
             /** Language */
             language?: string | null;
             /** Preferred Format */
@@ -820,6 +995,17 @@ export interface components {
         SignIn: {
             /** Password */
             password: string;
+        };
+        /**
+         * SuggestionUpdate
+         * @description `accepted` applies the suggestion, `pending` after `accepted` undoes it.
+         */
+        SuggestionUpdate: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "accepted" | "dismissed";
         };
         /** TagList */
         TagList: {
@@ -832,6 +1018,17 @@ export interface components {
             name: string;
             /** Pattern Count */
             pattern_count: number;
+        };
+        /**
+         * TagSuggestionsDismissal
+         * @description Dismisses every pending tag suggestion; accepted ones stay.
+         */
+        TagSuggestionsDismissal: {
+            /**
+             * State
+             * @constant
+             */
+            state: "dismissed";
         };
         /** TitleSuggestion */
         TitleSuggestion: {
@@ -1821,6 +2018,268 @@ export interface operations {
             };
         };
     };
+    ask_for_suggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pattern_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    set_category_suggestion_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pattern_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    dismiss_tag_suggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pattern_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagSuggestionsDismissal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    set_tag_suggestion_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pattern_id: number;
+                tag: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    set_title_suggestion_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pattern_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     get_session: {
         parameters: {
             query?: never;
@@ -1984,6 +2443,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    test_ai_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectionTestOut"];
                 };
             };
             /** @description Unprocessable Content */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isCurrentSection, patternPath } from './navigation';
+import { isCurrentSection, patternPath, showsPattern } from './navigation';
 
 describe('isCurrentSection', () => {
 	it('treats the library as current on the start page and on saved patterns', () => {
@@ -34,5 +34,15 @@ describe('patternPath', () => {
 
 	it('leads to the detail page of a saved pattern', () => {
 		expect(patternPath({ id: 3, status: 'saved' })).toBe('/patterns/3');
+	});
+});
+
+describe('showsPattern', () => {
+	it('knows the pages of one pattern', () => {
+		expect(showsPattern('/patterns/3', 3)).toBe(true);
+		expect(showsPattern('/patterns/3/edit', 3)).toBe(true);
+		expect(showsPattern('/patterns/3/review', 3)).toBe(true);
+		expect(showsPattern('/patterns/33/review', 3)).toBe(false);
+		expect(showsPattern('/to-review', 3)).toBe(false);
 	});
 });
