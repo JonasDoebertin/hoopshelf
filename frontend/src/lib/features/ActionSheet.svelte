@@ -18,10 +18,10 @@
 
 	let open = $state(true);
 
-	function select(action: ActionMenuItem, event: MouseEvent) {
+	function select(action: ActionMenuItem) {
 		open = false;
 		onclose();
-		action.onselect?.(event);
+		action.onselect?.();
 	}
 </script>
 
@@ -43,7 +43,7 @@
 						class:danger={action.tone === 'danger'}
 						href={action.href}
 						download
-						onclick={(event) => select(action, event)}
+						onclick={() => select(action)}
 					>
 						{#if action.icon}<action.icon class="icon" size={20} aria-hidden="true" />{/if}
 						{action.label}
@@ -55,7 +55,7 @@
 						class="action"
 						class:suggested={suggestFirst && index === 0}
 						class:danger={action.tone === 'danger'}
-						onclick={(event) => select(action, event)}
+						onclick={() => select(action)}
 					>
 						{#if action.icon}<action.icon class="icon" size={20} aria-hidden="true" />{/if}
 						{action.label}

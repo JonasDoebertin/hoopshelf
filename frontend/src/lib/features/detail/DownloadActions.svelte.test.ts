@@ -1,20 +1,10 @@
 import { page } from 'vitest/browser';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { ApiFailure } from '#lib/api/failure.js';
 import type { components } from '#lib/api/schema.js';
 import { setLocale } from '#lib/i18n/index.svelte.js';
 import { toasts } from '#lib/stores/toasts.svelte.js';
 import DownloadActions from './DownloadActions.svelte';
-
-const fetchFormatArchive = vi.hoisted(() => vi.fn());
-const saveFile = vi.hoisted(() => vi.fn());
-
-vi.mock('#lib/api/downloads.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/api/downloads.js')>()),
-	fetchFormatArchive
-}));
-vi.mock('./save-file.js', () => ({ saveFile }));
 
 type DownloadOut = components['schemas']['DownloadOut'];
 
@@ -31,19 +21,10 @@ function keepDownloadsInTheTest(event: MouseEvent) {
 	if ((event.target as Element).closest('a[download]')) event.preventDefault();
 }
 
-const archive = new Blob(['PK']);
-
-const toastTexts = () => toasts.items.map((toast) => toast.text);
-
 describe('DownloadActions', () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-		fetchFormatArchive.mockResolvedValue(archive);
-	});
-
 	afterEach(() => {
 		toasts.clear();
-		document.removeEventListener('click', keepDownloadsInTheTest);
+		document.removeEventListener('click', keepDownloadsInTheTest, { capture: true });
 	});
 
 	it('downloads all files of the preferred format and offers the others', async () => {
@@ -74,7 +55,7 @@ describe('DownloadActions', () => {
 
 	it('names the archive in a toast once she downloads it', async () => {
 		setLocale('en');
-		document.addEventListener('click', keepDownloadsInTheTest);
+		document.addEventListener('click', keepDownloadsInTheTest, { capture: true });
 		await render(DownloadActions, {
 			patternId: 1,
 			title: 'Autumn Leaves Set',
@@ -84,52 +65,14 @@ describe('DownloadActions', () => {
 
 		await page.getByRole('link', { name: 'Download all as EXP' }).click();
 
-		await expect.poll(toastTexts).toEqual(['Autumn-Leaves-Set_EXP.zip · 6 files']);
-		expect(fetchFormatArchive).toHaveBeenCalledExactlyOnceWith(1, 'EXP');
-		expect(saveFile).toHaveBeenCalledExactlyOnceWith(archive, 'Autumn-Leaves-Set_EXP.zip');
-	});
-
-	it('says what went wrong instead of naming an archive that never came', async () => {
-		setLocale('en');
-		fetchFormatArchive.mockRejectedValue(
-			new ApiFailure({ error: { code: 'file_not_found', params: {} } }, 404)
-		);
-		await render(DownloadActions, {
-			patternId: 1,
-			title: 'Autumn Leaves Set',
-			preferredFormat: 'EXP',
-			downloads: withExp
-		});
-
-		await page.getByRole('link', { name: 'Download all as EXP' }).click();
-
-		await expect
-			.poll(() => toasts.items.map(({ text, tone }) => ({ text, tone })))
-			.toEqual([{ text: 'We could not find this file.', tone: 'danger' }]);
-		expect(saveFile).not.toHaveBeenCalled();
-	});
-
-	it('asks to check the connection when the archive request never reached the server', async () => {
-		setLocale('en');
-		fetchFormatArchive.mockRejectedValue(new ApiFailure(undefined, null));
-		await render(DownloadActions, {
-			patternId: 1,
-			title: 'Autumn Leaves Set',
-			preferredFormat: 'EXP',
-			downloads: withExp
-		});
-
-		await page.getByRole('link', { name: 'Download all as EXP' }).click();
-
-		await expect
-			.poll(toastTexts)
-			.toEqual(['Couldn’t load this. Check the connection to your server.']);
-		expect(saveFile).not.toHaveBeenCalled();
+		expect(toasts.items.map((toast) => toast.text)).toEqual([
+			'Autumn-Leaves-Set_EXP.zip · 6 files'
+		]);
 	});
 
 	it('names the archive of another format in a toast too', async () => {
 		setLocale('en');
-		document.addEventListener('click', keepDownloadsInTheTest);
+		document.addEventListener('click', keepDownloadsInTheTest, { capture: true });
 		await render(DownloadActions, {
 			patternId: 1,
 			title: 'Autumn Leaves Set',
@@ -140,8 +83,9 @@ describe('DownloadActions', () => {
 		await page.getByRole('button', { name: 'Other format' }).click();
 		await page.getByRole('menuitem', { name: /^JEF/ }).click();
 
-		await expect.poll(toastTexts).toEqual(['Autumn-Leaves-Set_JEF.zip · 6 files']);
-		expect(fetchFormatArchive).toHaveBeenCalledExactlyOnceWith(1, 'JEF');
+		expect(toasts.items.map((toast) => toast.text)).toEqual([
+			'Autumn-Leaves-Set_JEF.zip · 6 files'
+		]);
 		await expect.element(page.getByRole('menu')).not.toBeInTheDocument();
 	});
 
