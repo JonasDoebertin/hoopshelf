@@ -146,6 +146,14 @@
 		}
 	}
 
+	@media (min-width: 640px) {
+		/* The gutter kept free for a classic scrollbar continues the bar instead of showing a strip. */
+		:global(html):has(.top-bar) {
+			background: linear-gradient(var(--surface) 71px, var(--border) 71px 72px, var(--bg) 72px)
+				fixed;
+		}
+	}
+
 	@media (max-width: 639px) {
 		.top-bar {
 			display: none;
