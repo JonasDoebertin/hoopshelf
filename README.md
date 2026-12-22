@@ -1,37 +1,43 @@
 # Hoopshelf
 
-A self-hosted library for machine embroidery patterns. Upload the ZIP you downloaded from a shop, and Hoopshelf unpacks it, sorts the stitch files, images and instructions, suggests a title and adds the pattern to a catalogue you can browse by picture, category and tag.
+A self-hosted library for machine embroidery patterns. Upload the ZIP you downloaded from a shop, and Hoopshelf unpacks it, sorts the stitch files, images and instructions, draws a preview of every design and suggests a title. You check the result, add a category and tags, and the pattern joins a library you can browse by picture, filter and search. Download the original ZIP or the file for your machine whenever you need it. Hoopshelf runs as one Docker container on your NAS or server and works fully offline.
 
-Status: walking skeleton. The backend (FastAPI), the frontend (SvelteKit), the Docker image and a compose file at the repository root exist and run together, but the pattern features below are not built yet. The design (in German) is in [docs/superpowers/specs/2026-12-18-hoopshelf-design.md](docs/superpowers/specs/2026-12-18-hoopshelf-design.md).
+Status: version 0.1.0, the first release.
 
-## Planned features
+![The library with five patterns, shown as tiles with their previews](docs/images/library.png)
+
+## Features
 
 - One entry per ZIP. A set such as a 26-letter alphabet becomes one entry with 26 designs, and each design keeps all the formats that came with it.
-- Stitch previews drawn from the embroidery files themselves, next to any images from the ZIP. Any image can be the cover.
-- A preferred format, for example EXP, shown first for every design. All other formats stay available for the next machine.
-- Download the original ZIP unchanged, or any single file.
-- Duplicate uploads detected by checksum.
-- Categories, tags, notes, a comment per design, and search that includes the text of PDF instructions.
-- Optional title, category and tag suggestions from any OpenAI-compatible API. It is off by default, and without it Hoopshelf works fully offline.
+- Stitch previews drawn from the embroidery files themselves, next to the images from the ZIP. Any image can be the cover.
+- A preferred format, for example EXP, shown first for every design and downloadable for a whole set as one ZIP. All other formats stay available.
+- The original ZIP is kept unchanged and can be downloaded at any time, as can every single file.
+- Uploading the same ZIP twice is detected by checksum.
+- Categories, tags, notes, a comment per design, and search that includes the text of PDF and Word instructions.
+- Optional title, category and tag suggestions from any OpenAI-compatible API. They are off by default, and without them Hoopshelf sends nothing to the internet.
 - An optional shared password instead of user accounts.
 - English interface with a German translation, ready for more languages.
 
-## Self-hosting
+## Quick start
 
-Hoopshelf ships as a single container with two volumes that you can place independently:
+With Docker Compose:
 
-| Volume | Holds | Good place for it |
-| --- | --- | --- |
-| `/data` | SQLite database, previews, settings | SSD |
-| `/library` | original ZIPs and extracted files | any disk |
+```sh
+mkdir hoopshelf && cd hoopshelf
+curl -fsSLO https://raw.githubusercontent.com/JonasDoebertin/hoopshelf/main/docker-compose.yml
+docker compose up -d
+```
 
-The `docker-compose.yml` at the repository root is a ready-to-use example.
+Then open `http://<your-server>:8080`. The library lives in the `data` and `library` folders next to the compose file. On Unraid, install it from the template instead.
 
-The `latest` tag appears with the first release, v0.1.0. Until then, use `ghcr.io/jonasdoebertin/hoopshelf:edge`, which is built from the main branch.
+The `latest` tag appears with the first release, v0.1.0. Until then, change the image in `docker-compose.yml` to `ghcr.io/jonasdoebertin/hoopshelf:edge`, which is built from the main branch.
 
-## Development
+## Documentation
 
-Run `scripts/dev-backend.sh` for the backend on port 8000 and `npm run dev` in `frontend/` for the UI. The Vite dev server proxies `/api` to the backend, and the data lives in the git-ignored `.dev/` folder.
+- [Self-hosting](docs/self-hosting.md): Docker Compose, Unraid, folders and backups, password, reverse proxy, updates, AI suggestions and all settings.
+- [Development](docs/development.md): running it locally, tests, API types and adding a language.
+
+The design (in German) is in [docs/superpowers/specs/2026-12-18-hoopshelf-design.md](docs/superpowers/specs/2026-12-18-hoopshelf-design.md).
 
 ## Built with
 
