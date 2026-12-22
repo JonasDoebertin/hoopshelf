@@ -183,12 +183,12 @@
 			return;
 		}
 		// "Done" stays busy until the pattern page replaces this one: a second tap must not go back twice.
+		// A navigation that fails or that another one replaces leaves her here to tap again.
 		await leavePage(patternHref, {
 			pageBehind: page.state.patternBehind,
 			refresh: [LIBRARY_SUMMARY_DEPENDENCY]
-		}).catch((error: unknown) => {
+		}).catch(() => {
 			busy = null;
-			throw error;
 		});
 	}
 
