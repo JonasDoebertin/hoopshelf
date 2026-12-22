@@ -163,7 +163,9 @@ export class UploadStore {
 		} catch {
 			return;
 		}
-		const newest = jobs.filter((job) => job.kind === 'ingest').at(-1);
+		const newest = jobs
+			.filter((job) => job.kind === 'ingest' && !onlyAwaitsSuggestions(job))
+			.at(-1);
 		if (!newest || run !== this.#run || this.phase !== 'idle') return;
 		this.filename = newest.filename;
 		this.totalBytes = newest.size_bytes ?? 0;

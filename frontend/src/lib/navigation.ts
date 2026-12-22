@@ -15,3 +15,11 @@ export function patternReviewPath(patternId: number): string {
 export function patternPath(pattern: { id: number; status: 'to_review' | 'saved' }): string {
 	return pattern.status === 'to_review' ? patternReviewPath(pattern.id) : `/patterns/${pattern.id}`;
 }
+
+export function showsPattern(pathname: string, patternId: number): boolean {
+	return [
+		`/patterns/${patternId}`,
+		`/patterns/${patternId}/edit`,
+		patternReviewPath(patternId)
+	].includes(pathname);
+}

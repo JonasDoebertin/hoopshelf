@@ -12,10 +12,14 @@
 	import LibrarySearchField from '#lib/features/library/LibrarySearchField.svelte';
 	import { librarySearch } from '#lib/features/library/search.svelte.js';
 	import ToastRegion from '#lib/features/ToastRegion.svelte';
-	import { announceFinishedUploads } from '#lib/features/upload/ready-toast.svelte.js';
+	import {
+		announceFinishedUploads,
+		closeOnItsPattern
+	} from '#lib/features/upload/ready-toast.svelte.js';
 	import UploadCorner from '#lib/features/upload/UploadCorner.svelte';
 	import WindowDropTarget from '#lib/features/upload/WindowDropTarget.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
+	import { showsPattern } from '#lib/navigation.js';
 	import { upload } from '#lib/stores/upload.svelte.js';
 	import type { LayoutProps } from './$types';
 
@@ -35,12 +39,17 @@
 
 	announceFinishedUploads(
 		upload,
-		() => tabletOrLaptop.current || page.url.pathname === resolve('/upload'),
+		(patternId) =>
+			tabletOrLaptop.current ||
+			page.url.pathname === resolve('/upload') ||
+			showsPattern(page.url.pathname, patternId),
 		(patternId) => {
 			upload.dismiss();
 			void goto(resolve('/patterns/[id]/review', { id: String(patternId) }));
 		}
 	);
+
+	closeOnItsPattern(upload, () => page.url.pathname);
 
 	$effect(() => {
 		if (!onSignInPage) untrack(() => void upload.resume());

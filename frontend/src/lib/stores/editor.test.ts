@@ -547,6 +547,7 @@ describe('editor store', () => {
 			[1, { status: 'saved' }]
 		]);
 		expect(client.refreshLibrary).toHaveBeenCalledOnce();
+		expect(client.forgetUploadOf).toHaveBeenCalledExactlyOnceWith(1);
 	});
 
 	it('does not save when a pending change fails', async () => {
@@ -558,6 +559,7 @@ describe('editor store', () => {
 
 		expect(saved).toBe(false);
 		expect(client.updatePattern).toHaveBeenCalledOnce();
+		expect(client.forgetUploadOf).not.toHaveBeenCalled();
 		expect(client.refreshLibrary).not.toHaveBeenCalled();
 	});
 

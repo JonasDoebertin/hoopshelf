@@ -352,7 +352,10 @@ export class Editor {
 				this.#accept(await this.#client.updatePattern(this.pattern.id, { status: 'saved' }))
 			)
 		);
-		if (saved) void this.#client.refreshLibrary().catch(() => undefined);
+		if (saved) {
+			this.#client.forgetUploadOf(this.pattern.id);
+			void this.#client.refreshLibrary().catch(() => undefined);
+		}
 		return saved;
 	}
 

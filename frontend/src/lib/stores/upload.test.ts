@@ -328,6 +328,40 @@ describe('upload store', () => {
 		store.dismiss();
 	});
 
+	it('leaves an upload alone at start that only waits for AI suggestions', async () => {
+		const done = { detail: {}, state: 'done' } as const;
+		const awaitingSuggestions = job({
+			id: 'job-2',
+			state: 'running',
+			pattern_id: 4,
+			result: {
+				title: 'Autumn Leaves Set',
+				design_count: 6,
+				format_count: 4,
+				has_duplicate_files: false
+			},
+			steps: [
+				{ key: 'uploading', ...done },
+				{ key: 'unpacking', ...done },
+				{ key: 'reading_designs', ...done },
+				{ key: 'checking_duplicates', ...done },
+				{ key: 'drawing_previews', ...done },
+				{ key: 'ai_suggestions', state: 'active', detail: {} }
+			]
+		});
+		const dependencies = fakeDependencies({
+			listJobs: vi.fn(() => Promise.resolve([awaitingSuggestions]))
+		});
+		const store = new UploadStore(dependencies);
+
+		await store.resume();
+
+		expect(store.phase).toBe('idle');
+		expect(store.job).toBeNull();
+		await vi.advanceTimersByTimeAsync(500);
+		expect(dependencies.getJob).not.toHaveBeenCalled();
+	});
+
 	it('forgets a ready upload once its pattern is deleted', async () => {
 		const ready = job({ state: 'done', pattern_id: 3 });
 		const store = new UploadStore(
