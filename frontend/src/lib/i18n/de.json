@@ -301,6 +301,8 @@
 	"settings.ai.keyAgain": "Dieser Endpunkt liegt auf einem anderen Server. Gib seinen API-Schlüssel erneut ein.",
 	"settings.ai.notSetUp": "Nicht eingerichtet",
 	"settings.ai.removeKey": "Schlüssel entfernen",
+	"settings.ai.removeKeyText": "Hoopshelf kann einen gespeicherten Schlüssel nicht wieder anzeigen. Um deinen KI-Dienst danach zu nutzen, gibst du den Schlüssel erneut ein.",
+	"settings.ai.removeKeyTitle": "API-Schlüssel entfernen?",
 	"settings.ai.test": "Verbindung testen",
 	"settings.ai.text": "Optional. Schlägt beim Prüfen Titel, Kategorie und Tags vor. Ohne sie sendet Hoopshelf nichts ins Internet.",
 	"settings.ai.title": "KI-Vorschläge",

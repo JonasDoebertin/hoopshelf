@@ -301,6 +301,8 @@
 	"settings.ai.keyAgain": "This endpoint is on another server. Enter its API key again.",
 	"settings.ai.notSetUp": "Not set up",
 	"settings.ai.removeKey": "Remove key",
+	"settings.ai.removeKeyText": "Hoopshelf can’t show a stored key again. To use your AI service afterwards, enter the key again.",
+	"settings.ai.removeKeyTitle": "Remove the API key?",
 	"settings.ai.test": "Test connection",
 	"settings.ai.text": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to the internet.",
 	"settings.ai.title": "AI suggestions",
