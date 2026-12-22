@@ -75,6 +75,13 @@ assert_health_ok() {
   pass "/api/health answers ok ($health)"
 }
 
+assert_no_startup_warnings() {
+  local warnings
+  warnings="$(docker logs "$current_container" 2>&1 | grep '^WARNING:' || true)"
+  [[ -z "$warnings" ]] || fail "startup logged warnings with both volumes mounted: $warnings"
+  pass "startup logs no warnings"
+}
+
 process_status_line() {
   local field="$1"
   docker exec "$current_container" \
@@ -93,6 +100,7 @@ echo "Run 1: root start with PUID=$app_uid PGID=$app_gid"
 start_container "$root_start_container" --env "PUID=$app_uid" --env "PGID=$app_gid"
 wait_for_health
 assert_health_ok
+assert_no_startup_warnings
 
 root_page="$(http_get --fail "$base_url/")" || fail "GET / did not answer with success"
 [[ "$root_page" == *Hoopshelf* ]] || fail "GET / does not contain 'Hoopshelf'"
@@ -131,5 +139,6 @@ echo "Run 2: start with --user $app_uid:$app_gid"
 start_container "$user_start_container" --user "$app_uid:$app_gid"
 wait_for_health
 assert_health_ok
+assert_no_startup_warnings
 
 echo "Smoke test passed for $image"
