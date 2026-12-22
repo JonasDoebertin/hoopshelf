@@ -606,6 +606,26 @@ def test_the_start_leaves_a_design_alone_while_a_job_works_on_its_pattern(
     assert design_by_id(conn, design["id"])["preview_source_file_id"] is None
 
 
+def test_a_repair_that_fails_does_not_keep_the_app_from_starting(
+    paths, conn, settings, fox, monkeypatch
+):
+    [design] = list_designs(conn, fox)
+    with transaction(conn):
+        conn.execute(
+            "UPDATE designs SET preview_source_file_id = NULL WHERE id = ?", (design["id"],)
+        )
+    (paths.pattern_previews_dir(fox) / ".scratch").mkdir()
+
+    def fail(*args, **kwargs):
+        raise OSError("disk gone")
+
+    monkeypatch.setattr(corrections, "refresh_design", fail)
+
+    prepare_storage(paths)
+
+    assert design_by_id(conn, design["id"])["preview_source_file_id"] is None
+
+
 def test_deleting_the_last_file_of_a_folder_removes_the_folder(paths, conn, settings, tmp_path):
     pattern_id = ingest(paths, conn, christmas_gnome_zip(tmp_path / "gnome.zip"))
     hus_files = [file for file in list_files(conn, pattern_id) if file["format"] == "HUS"]

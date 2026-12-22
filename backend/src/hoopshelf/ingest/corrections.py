@@ -238,13 +238,23 @@ def repair_interrupted_corrections(
     Runs at startup, before the worker: the temporary previews left behind are removed, and
     every design that lost its preview source is refreshed unless a job still works on it.
     Designs whose files cannot be read are read again at every start; there are few of them.
+    A repair that fails waits for the next start and never keeps the app from starting.
     """
     for temporary in paths.previews_dir.glob("*/.*"):
-        temporary.unlink(missing_ok=True)
+        try:
+            if temporary.is_file():
+                temporary.unlink()
+        except OSError:
+            logger.warning("Temporary preview %s stays until the next start", temporary)
     for design in list_designs_without_preview_source(conn):
         pattern = get_pattern(conn, design["pattern_id"])
-        if _is_idle(conn, paths, pattern):
-            refresh_design(conn, paths, settings, design["id"])
+        try:
+            if _is_idle(conn, paths, pattern):
+                refresh_design(conn, paths, settings, design["id"])
+        except Exception:
+            logger.warning(
+                "Design %d keeps its preview until the next start", design["id"], exc_info=True
+            )
 
 
 @dataclass(frozen=True)
