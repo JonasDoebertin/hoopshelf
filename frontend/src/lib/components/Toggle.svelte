@@ -55,7 +55,7 @@
 		height: 28px;
 		margin: 0;
 		border-radius: var(--radius-pill);
-		background: var(--border-strong);
+		background: var(--text-muted);
 		cursor: inherit;
 	}
 
