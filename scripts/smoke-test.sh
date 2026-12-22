@@ -17,13 +17,15 @@ user_start_container="$run_id-user-start"
 spelled_paths_container="$run_id-spelled-paths"
 root_data_dir_container="$run_id-root-data-dir"
 nested_dirs_container="$run_id-nested-dirs"
+changed_ids_container="$run_id-changed-ids"
+foreign_owner_container="$run_id-foreign-owner"
 data_volume="$run_id-data"
 library_volume="$run_id-library"
 current_container=""
 
 cleanup() {
   docker rm --force --volumes "$root_start_container" "$user_start_container" "$spelled_paths_container" \
-    "$root_data_dir_container" "$nested_dirs_container" >/dev/null 2>&1 || true
+    "$root_data_dir_container" "$nested_dirs_container" "$changed_ids_container" "$foreign_owner_container" >/dev/null 2>&1 || true
   docker volume rm --force "$data_volume" "$library_volume" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -177,7 +179,33 @@ wait_for_health
 assert_health_ok
 assert_no_startup_warnings
 
-echo "Run 4: storage folders that must not be handed to the app user"
+echo "Run 4: restart on the same folders with another PUID and PGID"
+new_app_uid=$((app_uid + 1))
+new_app_gid=$((app_gid + 1))
+docker rm --force "$spelled_paths_container" >/dev/null || fail "could not remove $spelled_paths_container"
+start_container "$changed_ids_container" --env "PUID=$new_app_uid" --env "PGID=$new_app_gid"
+wait_for_health
+assert_health_ok
+assert_no_startup_warnings
+for folder in /library/.hoopshelf /library/.hoopshelf/incoming /data/previews; do
+  folder_owner="$(owner_of "$folder")" || fail "could not read the owner of $folder"
+  [[ "$folder_owner" == "$new_app_uid:$new_app_gid" ]] ||
+    fail "$folder is owned by $folder_owner, expected $new_app_uid:$new_app_gid"
+  pass "$folder is owned by $new_app_uid:$new_app_gid"
+done
+
+echo "Run 5: --user start on folders owned by another user"
+docker rm --force "$changed_ids_container" >/dev/null || fail "could not remove $changed_ids_container"
+current_container="$foreign_owner_container"
+docker run --name "$foreign_owner_container" --user "$app_uid:$app_gid" \
+  --volume "$data_volume:/data" --volume "$library_volume:/library" \
+  --entrypoint /usr/local/bin/entrypoint.sh "$image" true >/dev/null 2>&1 || true
+foreign_owner_logs="$(docker logs "$foreign_owner_container" 2>&1)"
+[[ "$foreign_owner_logs" == *"WARNING: User $app_uid:$app_gid cannot write to /library/.hoopshelf/incoming"* ]] ||
+  fail "no warning about the unwritable /library/.hoopshelf/incoming"
+pass "warns when the app folders belong to another user"
+
+echo "Run 6: storage folders that must not be handed to the app user"
 assert_refuses_to_start "$root_data_dir_container" "HOOPSHELF_DATA_DIR is /" --env HOOPSHELF_DATA_DIR=/
 assert_refuses_to_start "$nested_dirs_container" "HOOPSHELF_LIBRARY_DIR is inside HOOPSHELF_DATA_DIR" \
   --env HOOPSHELF_LIBRARY_DIR=/data/library

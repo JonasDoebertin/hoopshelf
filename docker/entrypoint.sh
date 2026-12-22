@@ -82,7 +82,8 @@ warn_unless_writable() {
   user="$1"
   hint="$2"
   shift 2
-  for dir in "$data_dir" "$library_dir"; do
+  for dir in "$data_dir" "$library_dir" "$data_dir/previews" "$library_dir/.hoopshelf/incoming"; do
+    [ -d "$dir" ] || continue
     # shellcheck disable=SC2016 # the probe script expands its own arguments
     if ! "$@" sh -c 'probe="$1/.hoopshelf-write-test-$$" && : >"$probe" && rm -f "$probe"' write-test "$dir" 2>/dev/null; then
       warn "User $user cannot write to $dir. $hint"
@@ -108,6 +109,9 @@ PGID="${PGID:-100}"
 mkdir -p "$data_dir" "$library_dir"
 chown "$PUID:$PGID" "$library_dir" || warn "Could not hand $library_dir to $PUID:$PGID."
 chown -R "$PUID:$PGID" "$data_dir" || warn "Could not hand $data_dir to $PUID:$PGID."
+if [ -d "$library_dir/.hoopshelf" ]; then
+  chown -R "$PUID:$PGID" "$library_dir/.hoopshelf" || warn "Could not hand $library_dir/.hoopshelf to $PUID:$PGID."
+fi
 
 run_as_app_user() {
   setpriv --no-new-privs --reuid "$PUID" --regid "$PGID" --clear-groups "$@"
