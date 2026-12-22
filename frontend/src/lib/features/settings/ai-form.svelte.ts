@@ -173,9 +173,14 @@ export class AiForm {
 		return this.save();
 	}
 
-	/** Switched on but never stored, as when she leaves before entering an endpoint. */
-	forgetUnsavedSwitch(): void {
-		this.enabled = this.stored.enabled;
+	/**
+	 * Switched on but never stored, as when she leaves before entering an endpoint. Waits for the
+	 * saves still on their way, since one of them may switch it on.
+	 */
+	forgetUnsavedSwitch(): Promise<void> {
+		return this.#queue(() => {
+			this.enabled = this.stored.enabled;
+		});
 	}
 
 	/** Marks extra parameters that are not a JSON object as she leaves the field. */
@@ -252,6 +257,9 @@ export class AiForm {
 		try {
 			const { ai } = await this.#client.update(changes);
 			this.stored = ai;
+			// The switch shows what the server holds; only while no endpoint is stored may it
+			// stay on alone, to show the fields she needs to switch on.
+			this.enabled = ai.enabled || (this.enabled && !ai.endpoint_url);
 			if (changes.api_key && this.apiKey.trim() === changes.api_key) this.apiKey = '';
 			if ('endpoint_url' in changes || 'enabled' in changes) this.#setError('endpoint', undefined);
 			if ('api_key' in changes) this.#setError('apiKey', undefined);
@@ -295,7 +303,7 @@ export class AiForm {
 		}
 	}
 
-	#queue(step: () => Promise<void>): Promise<void> {
+	#queue(step: () => Promise<void> | void): Promise<void> {
 		this.#saving = this.#saving.then(step);
 		return this.#saving;
 	}

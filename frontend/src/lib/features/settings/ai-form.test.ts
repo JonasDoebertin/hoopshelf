@@ -51,6 +51,17 @@ const failed = new ApiFailure(undefined, 500);
 afterEach(() => toasts.clear());
 
 describe('AiForm', () => {
+	it('stays switched on while it waits for an endpoint and saves something else', async () => {
+		const off = { ...connected, enabled: false, endpoint_url: null, api_key_set: false };
+		const form = new AiForm(off, fakeClient(off));
+		await form.setEnabled(true);
+
+		form.extraParams = '{"model": "large"}';
+		await form.save();
+
+		expect(form.enabled).toBe(true);
+	});
+
 	it('switches off on its own, whatever else she changed', async () => {
 		const client = fakeClient();
 		const form = new AiForm(connected, client);
@@ -222,13 +233,48 @@ describe('AiForm', () => {
 		expect(form.enabled).toBe(false);
 	});
 
-	it('switches back off when she leaves before entering an endpoint', () => {
+	it('keeps the switch on when she leaves while its endpoint is still being saved', async () => {
+		const off = { ...connected, enabled: false, endpoint_url: null, api_key_set: false };
+		let answer!: (settings: Settings) => void;
+		const client = fakeClient(off, {
+			update: vi.fn(() => new Promise<Settings>((resolve) => (answer = resolve)))
+		});
+		const form = new AiForm(off, client);
+		await form.setEnabled(true);
+		form.endpoint = 'http://127.0.0.1:9000/v1/chat/completions';
+		const saved = form.save();
+
+		const left = form.forgetUnsavedSwitch();
+		await vi.waitFor(() => expect(client.update).toHaveBeenCalled());
+		answer(settingsWith({ ...off, enabled: true, endpoint_url: form.endpoint }));
+		await Promise.all([saved, left]);
+
+		expect(client.update).toHaveBeenCalledExactlyOnceWith({
+			endpoint_url: 'http://127.0.0.1:9000/v1/chat/completions',
+			enabled: true
+		});
+		expect(form.enabled).toBe(true);
+	});
+
+	it('shows the switch the way the server stored it after each save', async () => {
+		const client = fakeClient(connected, {
+			update: vi.fn(() => Promise.resolve(settingsWith({ ...connected, enabled: false })))
+		});
+		const form = new AiForm(connected, client);
+
+		form.extraParams = '{"model": "large"}';
+		await form.save();
+
+		expect(form.enabled).toBe(false);
+	});
+
+	it('switches back off when she leaves before entering an endpoint', async () => {
 		const off = { ...connected, enabled: false, endpoint_url: null, api_key_set: false };
 		const form = new AiForm(off, fakeClient(off));
-		void form.setEnabled(true);
+		await form.setEnabled(true);
 		expect(form.enabled).toBe(true);
 
-		form.forgetUnsavedSwitch();
+		await form.forgetUnsavedSwitch();
 
 		expect(form.enabled).toBe(false);
 	});

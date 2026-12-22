@@ -36,7 +36,7 @@
 		if (form.enabled && !form.endpoint.trim()) endpointInput?.focus();
 	});
 
-	onDestroy(() => form.forgetUnsavedSwitch());
+	onDestroy(() => void form.forgetUnsavedSwitch());
 
 	async function removeKey() {
 		await form.removeKey();
