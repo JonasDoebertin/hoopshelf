@@ -36,6 +36,7 @@
 	const onSignInPage = $derived(page.route.id === '/sign-in');
 	const withPhoneHeader = $derived(!onPatternPage && !onSettingsSection);
 	const withTabBar = $derived(!onPatternPage);
+	const libraryIsEmpty = $derived(data.summary?.pattern_count === 0);
 
 	announceFinishedUploads(
 		upload,
@@ -70,7 +71,9 @@
 			{/snippet}
 		</TopBar>
 		{#if withPhoneHeader}
-			<PhoneHeader onsearch={() => void librarySearch.requestFocus()} />
+			<PhoneHeader
+				onsearch={libraryIsEmpty ? undefined : () => void librarySearch.requestFocus()}
+			/>
 		{/if}
 		<main>
 			{@render children()}
