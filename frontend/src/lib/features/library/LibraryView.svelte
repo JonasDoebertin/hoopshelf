@@ -357,7 +357,7 @@
 	}
 
 	.page-search :global(.box.search) {
-		border-color: var(--border-strong);
+		border-color: var(--border-input);
 		background: var(--surface);
 	}
 
