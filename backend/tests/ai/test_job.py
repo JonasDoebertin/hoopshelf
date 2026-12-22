@@ -17,7 +17,12 @@ from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import create_job, get_job
 from hoopshelf.db.patterns import list_designs, list_images, path_order_key
 from hoopshelf.settings.store import Settings, save_settings
-from tests.ai.fake_service import DEFAULT_SUGGESTION, chat_completion, closed_port_url
+from tests.ai.fake_service import (
+    DEFAULT_SUGGESTION,
+    chat_completion,
+    closed_port_url,
+    mock_transport,
+)
 from tests.builders.scenarios import SCENARIOS
 
 ENDPOINT = "https://ai.example.test/v1/chat/completions"
@@ -30,7 +35,7 @@ AI_SETTINGS = {
 
 
 def answer(payload: dict = DEFAULT_SUGGESTION) -> httpx2.MockTransport:
-    return httpx2.MockTransport(lambda request: httpx2.Response(200, json=chat_completion(payload)))
+    return mock_transport(lambda request: httpx2.Response(200, json=chat_completion(payload)))
 
 
 def refuse(request: httpx2.Request) -> httpx2.Response:
@@ -224,9 +229,7 @@ class TestRunSuggestionStep:
             requests.append(request)
             return httpx2.Response(200, json=chat_completion(DEFAULT_SUGGESTION))
 
-        run_step(
-            conn_for_client, paths, ai_settings, running_job, autumn, httpx2.MockTransport(record)
-        )
+        run_step(conn_for_client, paths, ai_settings, running_job, autumn, mock_transport(record))
 
         [request] = requests
         assert str(request.url) == ENDPOINT
@@ -236,9 +239,7 @@ class TestRunSuggestionStep:
     def test_a_failing_service_marks_the_step_failed_and_records_the_code(
         self, conn_for_client, paths, ai_settings, running_job, autumn
     ):
-        run_step(
-            conn_for_client, paths, ai_settings, running_job, autumn, httpx2.MockTransport(refuse)
-        )
+        run_step(conn_for_client, paths, ai_settings, running_job, autumn, mock_transport(refuse))
 
         assert step_states(conn_for_client, running_job.id) == {"ai_suggestions": "failed"}
         assert get_job(conn_for_client, running_job.id).state == "running"
@@ -326,7 +327,7 @@ class TestRunSuggestionStep:
             ai_settings,
             running_job,
             autumn,
-            httpx2.MockTransport(write_meanwhile),
+            mock_transport(write_meanwhile),
         )
 
         assert writes == ["written"]
@@ -346,7 +347,7 @@ class TestRunSuggestionStep:
             ai_settings,
             running_job,
             autumn,
-            httpx2.MockTransport(delete_meanwhile),
+            mock_transport(delete_meanwhile),
         )
 
         assert client.get(f"/api/patterns/{autumn}").status_code == 404

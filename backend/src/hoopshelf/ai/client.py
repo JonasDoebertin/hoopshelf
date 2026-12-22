@@ -6,9 +6,10 @@ from typing import Literal
 
 import httpx2
 
+from hoopshelf.ai.deadline import DeadlineTransport
 from hoopshelf.ai.prompt import SuggestionRequest, build_body, build_messages
 
-# Each read may wait as long as TIMEOUT allows; the whole request ends at the deadline.
+# Each wait may take as long as TIMEOUT allows; the whole request ends at the deadline.
 TIMEOUT = httpx2.Timeout(60.0, connect=10.0)
 REQUEST_DEADLINE_SECONDS = 70.0
 MAX_REPLY_BYTES = 1024 * 1024
@@ -99,18 +100,26 @@ def parse_reply(body: object) -> Suggestion:
 def _post(config: AiConfig, messages: list[dict], transport: httpx2.BaseTransport | None) -> object:
     if config.api_key and not (config.api_key.isascii() and config.api_key.isprintable()):
         raise AiError("unreachable")
-    headers = {"Authorization": f"Bearer {config.api_key}"} if config.api_key else {}
+    # A compressed answer could unpack far beyond the size limit, so none is accepted.
+    headers = {"Accept-Encoding": "identity"}
+    if config.api_key:
+        headers["Authorization"] = f"Bearer {config.api_key}"
     body = build_body(config.extra_params, messages)
     deadline = time.monotonic() + REQUEST_DEADLINE_SECONDS
     try:
         with (
             httpx2.Client(
-                timeout=TIMEOUT, follow_redirects=False, trust_env=False, transport=transport
+                timeout=TIMEOUT,
+                follow_redirects=False,
+                trust_env=False,
+                transport=transport or DeadlineTransport(deadline),
             ) as client,
             client.stream("POST", config.endpoint_url, json=body, headers=headers) as response,
         ):
             if response.status_code != 200:
                 raise AiError("http_error", {"status": response.status_code})
+            if _content_encoding(response) != "identity":
+                raise AiError("invalid_response")
             content = _read_before(response, deadline)
     except httpx2.TimeoutException:
         raise AiError("timeout") from None
@@ -124,10 +133,14 @@ def _post(config: AiConfig, messages: list[dict], transport: httpx2.BaseTranspor
         raise AiError("invalid_response") from None
 
 
+def _content_encoding(response: httpx2.Response) -> str:
+    return response.headers.get("content-encoding", "").strip().lower() or "identity"
+
+
 def _read_before(response: httpx2.Response, deadline: float) -> bytes:
-    """The answer body, unless it takes longer than the deadline or grows past the limit."""
+    """The answer body as sent, unless it takes longer than the deadline or grows past the limit."""
     content = bytearray()
-    for chunk in response.iter_bytes():
+    for chunk in response.iter_raw():
         if time.monotonic() > deadline:
             raise AiError("timeout")
         content += chunk

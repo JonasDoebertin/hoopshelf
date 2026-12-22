@@ -1,3 +1,4 @@
+import gzip
 import json
 import time
 
@@ -6,7 +7,7 @@ import pytest
 
 from hoopshelf.ai import client
 from hoopshelf.ai.client import AiConfig, AiError, ConnectionTest, Suggestion
-from tests.ai.fake_service import DEFAULT_SUGGESTION
+from tests.ai.fake_service import DEFAULT_SUGGESTION, mock_transport
 from tests.ai.test_prompt import make_request
 
 ENDPOINT = "https://ai.example.test/custom/path?x=1"
@@ -30,7 +31,7 @@ class Recorder:
     def __init__(self, *responses: httpx2.Response | Exception):
         self.responses = list(responses)
         self.requests: list[httpx2.Request] = []
-        self.transport = httpx2.MockTransport(self.handle)
+        self.transport = mock_transport(self.handle)
 
     def handle(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)
@@ -180,6 +181,71 @@ def test_an_answer_over_the_size_limit_is_an_invalid_response(response):
     with pytest.raises(AiError) as raised:
         suggest(Recorder(response))
     assert raised.value.code == "invalid_response"
+
+
+def test_headers_that_trickle_in_end_at_the_deadline(ai_service, monkeypatch):
+    monkeypatch.setattr(client, "REQUEST_DEADLINE_SECONDS", 1.0)
+    ai_service.trickle_seconds = 0.1
+    ai_service.trickle_headers = True
+    started = time.monotonic()
+
+    with pytest.raises(AiError) as raised:
+        client.request_suggestions(make_config(endpoint_url=ai_service.url), make_request())
+
+    assert raised.value.code == "timeout"
+    assert time.monotonic() - started < 2
+
+
+def test_the_answer_is_asked_for_uncompressed():
+    recorder = Recorder(json_reply())
+
+    suggest(recorder)
+
+    assert recorder.requests[0].headers["accept-encoding"] == "identity"
+
+
+def test_a_compressed_answer_is_refused_before_it_is_unpacked():
+    bomb = gzip.compress(b"\0" * (64 * client.MAX_REPLY_BYTES))
+    read: list[bytes] = []
+
+    def chunks():
+        for start in range(0, len(bomb), 4096):
+            read.append(bomb[start : start + 4096])
+            yield read[-1]
+
+    response = httpx2.Response(200, headers={"content-encoding": "gzip"}, content=chunks())
+
+    with pytest.raises(AiError) as raised:
+        suggest(Recorder(response))
+
+    assert raised.value.code == "invalid_response"
+    assert read == []
+
+
+GZIP_HEADER = b"\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\xff"
+EMPTY_STORED_BLOCK = b"\x00\x00\x00\xff\xff"
+LAST_EMPTY_STORED_BLOCK = b"\x01\x00\x00\xff\xff"
+EMPTY_GZIP_TRAILER = b"\x00" * 8
+
+
+def gzip_of_nothing(empty_blocks: int) -> bytes:
+    """A valid gzip stream that unpacks to no bytes at all, however long it is."""
+    blocks = EMPTY_STORED_BLOCK * empty_blocks + LAST_EMPTY_STORED_BLOCK
+    return GZIP_HEADER + blocks + EMPTY_GZIP_TRAILER
+
+
+def test_a_compressed_answer_that_trickles_in_is_refused_at_once(ai_service, monkeypatch):
+    monkeypatch.setattr(client, "REQUEST_DEADLINE_SECONDS", 1.0)
+    ai_service.body = gzip_of_nothing(200)
+    ai_service.extra_headers = {"Content-Encoding": "gzip"}
+    ai_service.trickle_seconds = 0.01
+    started = time.monotonic()
+
+    with pytest.raises(AiError) as raised:
+        client.request_suggestions(make_config(endpoint_url=ai_service.url), make_request())
+
+    assert raised.value.code == "invalid_response"
+    assert time.monotonic() - started < 1
 
 
 def test_reply_wrapped_in_prose_and_a_code_fence_is_parsed():

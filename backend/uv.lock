@@ -84,6 +84,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
+    { name = "httpcore2" },
     { name = "httpx2" },
     { name = "pillow" },
     { name = "pyembroidery" },
@@ -101,6 +102,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.168,<0.169" },
+    { name = "httpcore2", specifier = ">=2.18.1" },
     { name = "httpx2", specifier = ">=2.18.1" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "pyembroidery", specifier = ">=1.5.1" },
