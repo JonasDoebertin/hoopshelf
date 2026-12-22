@@ -370,6 +370,18 @@ describe('review page', () => {
 		expect(suggestionClient.dismissTagSuggestions).toHaveBeenCalledExactlyOnceWith(1);
 	});
 
+	it('keeps focus on Dismiss all when the suggested tags could not be dismissed', async () => {
+		suggestionClient.dismissTagSuggestions.mockRejectedValueOnce(new TypeError('offline'));
+		await render(Page, pageData(withSuggestions));
+		const dismissAll = page
+			.getByRole('group', { name: 'Suggested tags' })
+			.getByRole('button', { name: 'Dismiss all' });
+
+		await dismissAll.click();
+
+		await expect.element(dismissAll).toHaveFocus();
+	});
+
 	it('moves focus to the field whose suggestion she dismissed', async () => {
 		const withoutTitle: PatternDetail = {
 			...withSuggestions,

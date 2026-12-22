@@ -1,6 +1,5 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import Button from './Button.svelte';
 
@@ -31,30 +30,22 @@
 
 {#if suggestionState === 'pending'}
 	<div class="suggestion-field" role="group" aria-labelledby="{id}-text">
-		<Sparkles class="icon" size={16} aria-hidden="true" />
 		<p class="text" id="{id}-text">
-			<span class="label">{t('suggestion.suggested')}</span>
+			<span class="caption">{t('suggestion.suggested')}</span>
 			<span class="value">{value}</span>
 		</p>
 		<div class="actions">
-			<Button type="ghost" size="sm" disabled={busy} onclick={ondismiss}>
+			<Button type="secondary" size="sm" disabled={busy} onclick={ondismiss}>
 				{t('suggestion.dismiss')}
 			</Button>
-			<Button
-				type="secondary"
-				size="sm"
-				icon={Check}
-				disabled={busy}
-				bind:element={action}
-				onclick={onaccept}
-			>
+			<Button type="primary" size="sm" disabled={busy} bind:element={action} onclick={onaccept}>
 				{t('suggestion.accept')}
 			</Button>
 		</div>
 	</div>
 {:else}
 	<p class="accepted">
-		<Check class="icon" size={16} aria-hidden="true" />
+		<Check class="icon" size={14} aria-hidden="true" />
 		<span id="{id}-accepted">{t('suggestion.accepted')} ·</span>
 		<button
 			bind:this={action}
@@ -74,31 +65,24 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 4px 10px;
-		padding: 6px 6px 6px 12px;
-		border: 1px solid var(--accent-soft);
+		gap: 8px;
+		padding: 8px 8px 8px 12px;
 		border-radius: 10px;
-		background: var(--accent-soft);
-	}
-
-	.suggestion-field :global(.icon) {
-		flex-shrink: 0;
-		color: var(--accent);
+		background: var(--info-soft);
 	}
 
 	.text {
 		display: flex;
 		flex: 1;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 2px 8px;
+		flex-direction: column;
+		gap: 1px;
 		min-width: 0;
 		margin: 0;
 	}
 
-	.label {
-		color: var(--accent-ink);
-		font: 700 13px/1.3 var(--font-body);
+	.caption {
+		color: var(--info);
+		font: 600 12px/1.3 var(--font-body);
 	}
 
 	.value {
@@ -112,7 +96,7 @@
 		display: flex;
 		flex-shrink: 0;
 		align-items: center;
-		gap: 4px;
+		gap: 8px;
 		margin-left: auto;
 	}
 
@@ -122,7 +106,7 @@
 		gap: 6px;
 		margin: 0;
 		color: var(--success);
-		font: 600 13px/1.4 var(--font-body);
+		font: 400 13px/1.3 var(--font-body);
 	}
 
 	.accepted :global(.icon) {
@@ -134,9 +118,12 @@
 		border: 0;
 		background: transparent;
 		color: var(--accent-ink);
-		font: 700 13px/1.4 var(--font-body);
-		text-decoration: underline;
+		font: 700 13px/1.3 var(--font-body);
 		cursor: pointer;
+	}
+
+	.undo:hover:not(:disabled) {
+		text-decoration: underline;
 	}
 
 	.undo:disabled {

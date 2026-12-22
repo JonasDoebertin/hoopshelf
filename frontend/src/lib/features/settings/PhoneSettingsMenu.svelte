@@ -188,14 +188,14 @@
 	.switch-row {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		padding: 6px 14px 12px;
+		gap: 8px;
+		padding: 14px;
 	}
 
 	.switch-row :global(.toggle) {
 		display: flex;
 		width: 100%;
-		min-height: 48px;
+		margin: -8px 0;
 	}
 
 	.note {
