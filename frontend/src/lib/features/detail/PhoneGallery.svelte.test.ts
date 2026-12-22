@@ -1,5 +1,5 @@
 import { page, userEvent } from 'vitest/browser';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { components } from '#lib/api/schema.js';
 import { setLocale } from '#lib/i18n/index.svelte.js';
@@ -72,6 +72,22 @@ describe('PhoneGallery', () => {
 		await userEvent.keyboard('{ArrowRight}{ArrowRight}');
 
 		await expect.element(page.getByText('3 / 7')).toBeVisible();
+	});
+
+	it('steps from where a swipe left her after an arrow key that went nowhere', async () => {
+		const withoutScrollEnd = (event: Event) => event.stopPropagation();
+		window.addEventListener('scrollend', withoutScrollEnd, true);
+		onTestFinished(() => window.removeEventListener('scrollend', withoutScrollEnd, true));
+		await render(PhoneGallery, { images: sevenImages, designs: [], title: 'Autumn Leaves' });
+		const list = slides().element() as HTMLElement;
+
+		list.focus();
+		await userEvent.keyboard('{ArrowLeft}');
+		list.scrollTo({ left: 3 * list.clientWidth, behavior: 'instant' });
+		await expect.element(page.getByText('4 / 7')).toBeVisible();
+		await userEvent.keyboard('{ArrowRight}');
+
+		await expect.element(page.getByText('5 / 7')).toBeVisible();
 	});
 
 	it('names the list that takes the arrow keys', async () => {

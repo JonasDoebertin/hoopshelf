@@ -33,8 +33,9 @@
 	function showSlide(next: number) {
 		if (!scroller) return;
 		const target = Math.min(Math.max(next, 0), ordered.length - 1);
-		destination = target;
-		scroller.scrollTo({ left: target * scroller.clientWidth });
+		const left = target * scroller.clientWidth;
+		destination = scroller.scrollLeft === left ? null : target;
+		scroller.scrollTo({ left });
 	}
 
 	function stepWithKeys(event: KeyboardEvent) {
