@@ -78,8 +78,8 @@ def test_the_detail_carries_a_failure(client, conn_for_client, fox):
         ("title", {"state": "dismissed"}),
         ("category", {"state": "accepted"}),
         ("category", {"state": "dismissed"}),
-        ("tags/Forest", {"state": "accepted"}),
-        ("tags/Forest", {"state": "dismissed"}),
+        ("tags", {"tag": "Forest", "state": "accepted"}),
+        ("tags", {"tag": "Forest", "state": "dismissed"}),
         ("tags", {"state": "dismissed"}),
     ],
 )
@@ -112,7 +112,7 @@ def test_accepting_the_category_and_a_tag(client, suggested):
         f"/api/patterns/{suggested}/suggestions/category", json={"state": "accepted"}
     )
     tag = client.put(
-        f"/api/patterns/{suggested}/suggestions/tags/forest", json={"state": "accepted"}
+        f"/api/patterns/{suggested}/suggestions/tags", json={"tag": "forest", "state": "accepted"}
     )
 
     assert category.json()["category"]["name"] == "Forest animals"
@@ -123,20 +123,31 @@ def test_accepting_the_category_and_a_tag(client, suggested):
     ]
 
 
-def test_a_tag_with_a_slash_can_be_addressed(client, conn_for_client, fox):
+@pytest.mark.parametrize("tag", ["Fall/Autumn", "..", "50%"])
+def test_a_tag_travels_in_the_body_whatever_it_holds(client, conn_for_client, fox, tag):
     with transaction(conn_for_client):
-        store_suggestion(conn_for_client, fox, Suggestion(None, None, ("Fall/Autumn",)))
+        store_suggestion(conn_for_client, fox, Suggestion(None, None, (tag,)))
 
     response = client.put(
-        f"/api/patterns/{fox}/suggestions/tags/Fall%2FAutumn", json={"state": "accepted"}
+        f"/api/patterns/{fox}/suggestions/tags", json={"tag": tag, "state": "accepted"}
     )
 
     assert response.status_code == 200, response.json()
-    assert response.json()["tags"] == ["Fall/Autumn"]
+    assert response.json()["tags"] == [tag]
+
+
+def test_the_tag_is_no_longer_part_of_the_path(client, suggested):
+    response = client.put(
+        f"/api/patterns/{suggested}/suggestions/tags/Forest", json={"state": "accepted"}
+    )
+
+    assert response.status_code == 404
 
 
 def test_dismiss_all_leaves_accepted_tags_accepted(client, suggested):
-    client.put(f"/api/patterns/{suggested}/suggestions/tags/Forest", json={"state": "accepted"})
+    client.put(
+        f"/api/patterns/{suggested}/suggestions/tags", json={"tag": "Forest", "state": "accepted"}
+    )
 
     response = client.put(
         f"/api/patterns/{suggested}/suggestions/tags", json={"state": "dismissed"}
@@ -162,24 +173,32 @@ def test_an_unknown_state_is_rejected(client, suggested, body):
     assert_error(response, 422, "invalid_request")
 
 
-@pytest.mark.parametrize("path", ["title", "category", "tags/Forest", "tags"])
-def test_a_missing_suggestion_is_not_found(client, fox, path):
-    response = client.put(f"/api/patterns/{fox}/suggestions/{path}", json={"state": "dismissed"})
+DISMISSALS = [
+    ("title", {"state": "dismissed"}),
+    ("category", {"state": "dismissed"}),
+    ("tags", {"tag": "Forest", "state": "dismissed"}),
+    ("tags", {"state": "dismissed"}),
+]
+
+
+@pytest.mark.parametrize(("path", "body"), DISMISSALS)
+def test_a_missing_suggestion_is_not_found(client, fox, path, body):
+    response = client.put(f"/api/patterns/{fox}/suggestions/{path}", json=body)
 
     assert_error(response, 404, "suggestion_not_found")
 
 
 def test_an_unknown_tag_suggestion_is_not_found(client, suggested):
     response = client.put(
-        f"/api/patterns/{suggested}/suggestions/tags/Winter", json={"state": "accepted"}
+        f"/api/patterns/{suggested}/suggestions/tags", json={"tag": "Winter", "state": "accepted"}
     )
 
     assert_error(response, 404, "suggestion_not_found")
 
 
-@pytest.mark.parametrize("path", ["title", "category", "tags/Forest", "tags"])
-def test_an_unknown_pattern_is_not_found(client, path):
-    response = client.put(f"/api/patterns/999/suggestions/{path}", json={"state": "dismissed"})
+@pytest.mark.parametrize(("path", "body"), DISMISSALS)
+def test_an_unknown_pattern_is_not_found(client, path, body):
+    response = client.put(f"/api/patterns/999/suggestions/{path}", json=body)
 
     assert_error(response, 404, "pattern_not_found")
 
@@ -197,7 +216,7 @@ def test_the_title_waits_for_an_active_job(client, conn_for_client, suggested):
 
     title = client.put(f"/api/patterns/{suggested}/suggestions/title", json={"state": "accepted"})
     tag = client.put(
-        f"/api/patterns/{suggested}/suggestions/tags/Forest", json={"state": "accepted"}
+        f"/api/patterns/{suggested}/suggestions/tags", json={"tag": "Forest", "state": "accepted"}
     )
 
     assert_error(title, 409, "pattern_busy")

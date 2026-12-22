@@ -295,24 +295,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Put Tag Suggestions */
-        put: operations["dismiss_tag_suggestions"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/patterns/{pattern_id}/suggestions/tags/{tag}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Put Tag Suggestion */
+        /**
+         * Put Tag Suggestions
+         * @description Sets the state of the named tag, or dismisses every pending tag when no tag is named.
+         */
         put: operations["set_tag_suggestion_state"];
         post?: never;
         delete?: never;
@@ -1018,6 +1004,19 @@ export interface components {
             name: string;
             /** Pattern Count */
             pattern_count: number;
+        };
+        /**
+         * TagSuggestionUpdate
+         * @description The state of one suggested tag, named in the body so any tag survives proxies.
+         */
+        TagSuggestionUpdate: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "accepted" | "dismissed";
+            /** Tag */
+            tag: string;
         };
         /**
          * TagSuggestionsDismissal
@@ -2120,72 +2119,18 @@ export interface operations {
             };
         };
     };
-    dismiss_tag_suggestions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                pattern_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TagSuggestionsDismissal"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PatternDetail"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Client Error */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Server Error */
-            "5XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-        };
-    };
     set_tag_suggestion_state: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 pattern_id: number;
-                tag: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SuggestionUpdate"];
+                "application/json": components["schemas"]["TagSuggestionUpdate"] | components["schemas"]["TagSuggestionsDismissal"];
             };
         };
         responses: {

@@ -115,7 +115,7 @@ AI_REQUESTS = [
     ("PUT", "/api/patterns/1/suggestions/title", lambda url: {"state": "accepted"}),
     ("PUT", "/api/patterns/1/suggestions/category", lambda url: {"state": "accepted"}),
     ("PUT", "/api/patterns/1/suggestions/tags", lambda url: {"state": "dismissed"}),
-    ("PUT", "/api/patterns/1/suggestions/tags/leaf", lambda url: {"state": "accepted"}),
+    ("PUT", "/api/patterns/1/suggestions/tags", lambda url: {"tag": "leaf", "state": "accepted"}),
 ]
 
 

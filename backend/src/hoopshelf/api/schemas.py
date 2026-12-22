@@ -290,6 +290,15 @@ class SuggestionUpdate(BaseModel):
     state: SuggestionState
 
 
+class TagSuggestionUpdate(BaseModel):
+    """The state of one suggested tag, named in the body so any tag survives proxies."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tag: str
+    state: SuggestionState
+
+
 class TagSuggestionsDismissal(BaseModel):
     """Dismisses every pending tag suggestion; accepted ones stay."""
 
