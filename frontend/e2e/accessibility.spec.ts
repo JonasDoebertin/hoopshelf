@@ -321,25 +321,124 @@ test('upload, review, save, search, download and delete work by keyboard alone',
 	});
 });
 
-/**
- * Images name the design or pattern they show. An image inside a link or button whose
- * text already names it stays silent, so the name is not read twice.
- */
-async function unnamedImages(page: Page) {
-	return page.getByRole('main').evaluate((main) =>
-		[...main.querySelectorAll('img')]
-			.filter((image) => !image.closest('a, button, [aria-hidden="true"]'))
-			.filter((image) => !image.alt.trim())
-			.map((image) => image.src)
-	);
+interface LibraryImage {
+	thumb_url: string;
+	full_url?: string;
+	design_id?: number | null;
 }
 
-test('images carry the name of the design or pattern they show', async ({ page, seedLibrary }) => {
+interface PatternDetail {
+	title: string;
+	cover: LibraryImage | null;
+	images: LibraryImage[];
+	designs: { id: number; name: string; thumb_url: string | null }[];
+}
+
+/** The names that may stand for each image in the library: its design's name and its pattern's title. */
+async function libraryImageNames(page: Page): Promise<Record<string, string[]>> {
+	const names: Record<string, string[]> = {};
+	const add = (url: string | null | undefined, ...candidates: string[]) => {
+		if (url) names[url] = [...(names[url] ?? []), ...candidates];
+	};
+	const list = (await (await page.request.get('/api/patterns?limit=100')).json()) as {
+		items: { id: number }[];
+	};
+	for (const { id } of list.items) {
+		const pattern = (await (await page.request.get(`/api/patterns/${id}`)).json()) as PatternDetail;
+		const designName = (designId: number | null | undefined) =>
+			pattern.designs.filter(({ id }) => id === designId).map(({ name }) => name);
+		add(pattern.cover?.thumb_url, pattern.title);
+		for (const image of pattern.images) {
+			const candidates = [pattern.title, ...designName(image.design_id)];
+			add(image.thumb_url, ...candidates);
+			add(image.full_url, ...candidates);
+		}
+		for (const design of pattern.designs) add(design.thumb_url, design.name, pattern.title);
+	}
+	return names;
+}
+
+/**
+ * Images name the design or pattern they show. An image inside a link or button stays
+ * silent only when the control's name already says which design or pattern it shows.
+ */
+async function unnamedImages(page: Page, names: Record<string, string[]>) {
+	return page.locator('body').evaluate((body, names) => {
+		const pathOf = (url: string) => {
+			const { pathname, search } = new URL(url, location.origin);
+			return pathname + search;
+		};
+		const namesOf = (image: HTMLImageElement) =>
+			Object.entries(names).find(([url]) => pathOf(url) === pathOf(image.src))?.[1] ?? [];
+		const accessibleName = (control: Element) => {
+			const labelledBy = control.getAttribute('aria-labelledby');
+			if (labelledBy) {
+				return labelledBy
+					.split(/\s+/)
+					.map((id) => document.getElementById(id)?.textContent ?? '')
+					.join(' ');
+			}
+			return control.getAttribute('aria-label') ?? control.textContent ?? '';
+		};
+		const says = (text: string, image: HTMLImageElement) => {
+			const candidates = namesOf(image);
+			return candidates.length > 0
+				? candidates.some((name) => text.includes(name))
+				: text.trim() !== '';
+		};
+		const nameOf = (image: HTMLImageElement) => {
+			const control = image.closest('a, button');
+			return control && !image.alt.trim() ? accessibleName(control) : image.alt;
+		};
+		return [...body.querySelectorAll('img')]
+			.filter((image) => !image.closest('[aria-hidden="true"], [inert]'))
+			.filter((image) => !says(nameOf(image), image))
+			.map((image) => `${pathOf(image.src)} named “${nameOf(image).trim()}”`);
+	}, names);
+}
+
+test('images carry the name of the design or pattern they show', async ({
+	page,
+	seedLibrary
+}, testInfo) => {
 	await seedLibrary();
-	for (const path of ['/', `/patterns/${SAVED_PATTERN}`, `/patterns/${SAVED_PATTERN}/edit`]) {
+	const names = await libraryImageNames(page);
+	for (const path of [
+		'/',
+		`/patterns/${SAVED_PATTERN}`,
+		`/patterns/${SAVED_PATTERN}/edit`,
+		`/patterns/${PATTERN_TO_REVIEW}/review`
+	]) {
 		await open(page, path);
-		expect.soft(await unnamedImages(page), `images on ${path}`).toEqual([]);
+		expect.soft(await unnamedImages(page, names), `images on ${path}`).toEqual([]);
 	}
 	await open(page, `/patterns/${SAVED_PATTERN}`);
 	await expect(page.getByRole('img', { name: /HB_eiche_100/ }).first()).toBeAttached();
+	if (isPhone(testInfo)) {
+		for (const tab of await page.getByRole('tab').all()) {
+			await tab.click();
+			const name = (await tab.textContent())?.trim() ?? '';
+			expect.soft(await unnamedImages(page, names), `images in the ${name} tab`).toEqual([]);
+		}
+		await page.getByRole('tab', { name: /Designs/ }).click();
+		await expect(
+			page.getByRole('article', { name: /HB_eiche_100/ }).getByRole('img', { name: /HB_eiche_100/ })
+		).toBeVisible();
+	}
+});
+
+test('the cover of a finished upload carries the name of its pattern', async ({
+	page,
+	sampleZip
+}, testInfo) => {
+	await open(page, isPhone(testInfo) ? '/upload' : '/');
+	const chooser = page.waitForEvent('filechooser');
+	await page
+		.getByRole('button', { name: isPhone(testInfo) ? 'Choose ZIP file' : 'Upload' })
+		.first()
+		.click();
+	await (await chooser).setFiles(await sampleZip('autumn_leaves'));
+	await expect(page.getByText('Ready to review')).toBeVisible({ timeout: 60_000 });
+	await expect(page.getByRole('img', { name: /Autumn Leaves/ }).first()).toBeVisible();
+	expect(await unnamedImages(page, await libraryImageNames(page))).toEqual([]);
 });
