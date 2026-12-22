@@ -8,7 +8,10 @@ import httpx2
 
 from hoopshelf.ai.prompt import SuggestionRequest, build_body, build_messages
 
+# Each read may wait as long as TIMEOUT allows; the whole request ends at the deadline.
 TIMEOUT = httpx2.Timeout(60.0, connect=10.0)
+REQUEST_DEADLINE_SECONDS = 70.0
+MAX_REPLY_BYTES = 1024 * 1024
 NO_IMAGE_RETRY_EXCLUDED_STATUSES = {401, 403, 429}
 CONNECTION_TEST_MESSAGES = [{"role": "user", "content": "Reply with OK."}]
 
@@ -98,23 +101,39 @@ def _post(config: AiConfig, messages: list[dict], transport: httpx2.BaseTranspor
         raise AiError("unreachable")
     headers = {"Authorization": f"Bearer {config.api_key}"} if config.api_key else {}
     body = build_body(config.extra_params, messages)
+    deadline = time.monotonic() + REQUEST_DEADLINE_SECONDS
     try:
-        with httpx2.Client(
-            timeout=TIMEOUT, follow_redirects=False, trust_env=False, transport=transport
-        ) as client:
-            response = client.post(config.endpoint_url, json=body, headers=headers)
+        with (
+            httpx2.Client(
+                timeout=TIMEOUT, follow_redirects=False, trust_env=False, transport=transport
+            ) as client,
+            client.stream("POST", config.endpoint_url, json=body, headers=headers) as response,
+        ):
+            if response.status_code != 200:
+                raise AiError("http_error", {"status": response.status_code})
+            content = _read_before(response, deadline)
     except httpx2.TimeoutException:
         raise AiError("timeout") from None
     except httpx2.DecodingError:
         raise AiError("invalid_response") from None
     except httpx2.RequestError, httpx2.InvalidURL, UnicodeError:
         raise AiError("unreachable") from None
-    if response.status_code != 200:
-        raise AiError("http_error", {"status": response.status_code})
     try:
-        return response.json()
+        return json.loads(content)
     except ValueError, RecursionError:
         raise AiError("invalid_response") from None
+
+
+def _read_before(response: httpx2.Response, deadline: float) -> bytes:
+    """The answer body, unless it takes longer than the deadline or grows past the limit."""
+    content = bytearray()
+    for chunk in response.iter_bytes():
+        if time.monotonic() > deadline:
+            raise AiError("timeout")
+        content += chunk
+        if len(content) > MAX_REPLY_BYTES:
+            raise AiError("invalid_response")
+    return bytes(content)
 
 
 def _is_retryable_without_images(error: AiError) -> bool:

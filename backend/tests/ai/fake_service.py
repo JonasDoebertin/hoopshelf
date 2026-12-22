@@ -1,6 +1,7 @@
 import json
 import socket
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DEFAULT_SUGGESTION = {
@@ -25,6 +26,7 @@ class FakeAiService:
         self.status = 200
         self.requests: list[dict] = []
         self.holding = False
+        self.trickle_seconds: float | None = None
         self.received = threading.Event()
         self.released = threading.Event()
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler_class())
@@ -70,7 +72,20 @@ class FakeAiService:
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
-                self.wfile.write(body)
+                if service.trickle_seconds is None:
+                    self.wfile.write(body)
+                else:
+                    self._trickle(body, service.trickle_seconds)
+
+            def _trickle(self, body: bytes, pause_seconds: float) -> None:
+                """Send the answer one byte at a time, as a stalling proxy might."""
+                try:
+                    for byte in body:
+                        self.wfile.write(bytes([byte]))
+                        self.wfile.flush()
+                        time.sleep(pause_seconds)
+                except OSError:
+                    return
 
             def log_message(self, format: str, *args: object) -> None:
                 pass

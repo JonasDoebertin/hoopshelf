@@ -1,10 +1,12 @@
 import json
+import time
 
 import httpx2
 import pytest
 
 from hoopshelf.ai import client
 from hoopshelf.ai.client import AiConfig, AiError, ConnectionTest, Suggestion
+from tests.ai.fake_service import DEFAULT_SUGGESTION
 from tests.ai.test_prompt import make_request
 
 ENDPOINT = "https://ai.example.test/custom/path?x=1"
@@ -140,6 +142,44 @@ def test_read_timeout_is_a_timeout():
     with pytest.raises(AiError) as raised:
         suggest(Recorder(httpx2.ReadTimeout("slow")))
     assert raised.value.code == "timeout"
+
+
+def test_an_answer_that_trickles_in_ends_at_the_deadline(ai_service, monkeypatch):
+    monkeypatch.setattr(client, "REQUEST_DEADLINE_SECONDS", 1.0)
+    ai_service.trickle_seconds = 0.1
+    started = time.monotonic()
+
+    with pytest.raises(AiError) as raised:
+        client.request_suggestions(make_config(endpoint_url=ai_service.url), make_request())
+
+    assert raised.value.code == "timeout"
+    assert time.monotonic() - started < 3
+    assert len(ai_service.requests) == 1
+
+
+def test_an_answer_within_the_deadline_is_read_in_full(ai_service, monkeypatch):
+    monkeypatch.setattr(client, "REQUEST_DEADLINE_SECONDS", 10.0)
+    ai_service.trickle_seconds = 0.001
+
+    suggestion = client.request_suggestions(
+        make_config(endpoint_url=ai_service.url), make_request()
+    )
+
+    assert suggestion.title == DEFAULT_SUGGESTION["title"]
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx2.Response(200, content=b" " * client.MAX_REPLY_BYTES + b"{}"),
+        httpx2.Response(200, content=(b" " * 65536 for _ in range(17))),
+    ],
+    ids=["whole", "streamed"],
+)
+def test_an_answer_over_the_size_limit_is_an_invalid_response(response):
+    with pytest.raises(AiError) as raised:
+        suggest(Recorder(response))
+    assert raised.value.code == "invalid_response"
 
 
 def test_reply_wrapped_in_prose_and_a_code_fence_is_parsed():
