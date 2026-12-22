@@ -79,6 +79,23 @@ test('the pattern page shows a skeleton while it loads', async ({ page, seedPatt
 	await expect(page.getByTestId('pattern-page-skeleton')).toBeHidden();
 });
 
+test('the phone navigation stays usable while a pattern page loads', async ({
+	page,
+	seedPattern
+}, testInfo) => {
+	test.skip(!isPhone(testInfo), 'only the phone has a tab bar');
+	await seedSavedPattern(seedPattern);
+	await page.goto('/');
+	await expect(cards(page)).toHaveCount(1);
+	await slowly(page, DETAIL_REQUEST);
+
+	await cards(page).first().click();
+	await expect(page.getByTestId('pattern-page-skeleton')).toBeVisible();
+	await page.getByTestId('phone-tab-bar').getByRole('link', { name: 'Settings' }).click();
+
+	await expect(page).toHaveURL(/\/settings$/);
+});
+
 test('a list that fails to load offers to try again', async ({ page, seedPattern }) => {
 	await seedSavedPattern(seedPattern);
 	await failOnce(page, LIST_REQUEST);

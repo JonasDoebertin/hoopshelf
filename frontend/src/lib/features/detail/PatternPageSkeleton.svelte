@@ -1,9 +1,9 @@
 <!--
 	Stands in for a pattern page while its data loads. It covers the page she is leaving instead of
-	replacing it, so that page keeps its scroll position for the way back.
+	replacing it, so that page keeps its scroll position for the way back. On the phone it leaves the
+	header and the tab bar free, so she can always leave a load that hangs.
 -->
 <div class="pattern-page-skeleton" aria-hidden="true" data-testid="pattern-page-skeleton">
-	<div class="phone-header"><span class="block back"></span></div>
 	<div class="page">
 		<span class="block crumb"></span>
 		<div class="hero">
@@ -22,7 +22,7 @@
 <style>
 	.pattern-page-skeleton {
 		position: fixed;
-		inset: 0;
+		inset: 60px 0 calc(84px + env(safe-area-inset-bottom));
 		z-index: 11;
 		overflow: hidden;
 		background: var(--bg);
@@ -33,20 +33,6 @@
 		max-width: 100%;
 		border-radius: 6px;
 		background: var(--surface-sunken);
-	}
-
-	.phone-header {
-		display: flex;
-		align-items: center;
-		height: 60px;
-		padding: 0 16px;
-		border-bottom: 1px solid var(--border);
-		background: var(--surface);
-	}
-
-	.back {
-		width: 88px;
-		height: 16px;
 	}
 
 	.page {
@@ -114,12 +100,9 @@
 
 	@media (min-width: 640px) {
 		.pattern-page-skeleton {
+			inset: 0;
 			z-index: 9;
 			padding-top: 72px;
-		}
-
-		.phone-header {
-			display: none;
 		}
 
 		.page {

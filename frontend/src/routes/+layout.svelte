@@ -42,7 +42,7 @@
 	/** A pattern page waits for its data; a skeleton shows once the wait becomes noticeable. */
 	const SKELETON_DELAY_MS = 150;
 	const openingPatternPage = $derived(
-		(navigating.to?.route.id?.startsWith('/patterns/') ?? false) &&
+		navigating.to?.route.id === '/patterns/[id]' &&
 			navigating.to?.url.pathname !== page.url.pathname
 	);
 	let showPatternSkeleton = $state(false);
