@@ -8,17 +8,22 @@
 		phoneHeading?: boolean;
 		/** Buttons at the end of the heading; they stay on the phone. */
 		actions?: Snippet;
+		/** Names the heading, for the page to move focus to. */
+		headingId?: string;
 		children: Snippet;
 	};
 
-	let { title, summary, phoneHeading = true, actions, children }: Props = $props();
+	let { title, summary, phoneHeading = true, actions, headingId, children }: Props = $props();
 
 	const id = $props.id();
+	const titleId = $derived(headingId ?? `${id}-title`);
 </script>
 
-<section class="editor-section" aria-labelledby="{id}-title">
+<section class="editor-section" aria-labelledby={titleId}>
 	<header class="head" class:phone-hidden={!phoneHeading && !actions}>
-		<h2 class="title" class:phone-hidden={!phoneHeading} id="{id}-title">{title}</h2>
+		<h2 class="title" class:phone-hidden={!phoneHeading} id={titleId} tabindex="-1">
+			{title}
+		</h2>
 		{#if summary}
 			<span class="summary">{summary}</span>
 		{/if}

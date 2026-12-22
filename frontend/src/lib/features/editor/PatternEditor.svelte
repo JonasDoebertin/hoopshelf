@@ -59,6 +59,7 @@
 	const headingIds = $props.id();
 	const designHeadingId = (designId: number) => `${headingIds}-design-${designId}`;
 	const otherFilesHeadingId = `${headingIds}-other-files`;
+	const designsHeadingId = `${headingIds}-designs`;
 
 	const phone = new MediaQuery('max-width: 639px');
 	const pattern = $derived(editor.pattern);
@@ -104,12 +105,15 @@
 		return t('fileSheet.in', { group, size: formatBytes(file.size_bytes) });
 	}
 
-	/** The row she moved leaves its list, so focus follows it to the heading of its new place. */
+	/**
+	 * The row she moved leaves its list, so focus follows it to the heading of its new place,
+	 * or to the designs heading while a filter hides that place.
+	 */
 	async function moveFile(file: FileOut, designId: number | null) {
 		if (!(await editor.moveFile(file.id, designId))) return;
 		await tick();
 		const heading = designId === null ? otherFilesHeadingId : designHeadingId(designId);
-		document.getElementById(heading)?.focus();
+		(document.getElementById(heading) ?? document.getElementById(designsHeadingId))?.focus();
 	}
 
 	function askToDeleteFile(file: FileOut) {
@@ -265,6 +269,7 @@
 				phone={phone.current}
 				showDuplicates={!editing}
 				headingId={designHeadingId}
+				sectionHeadingId={designsHeadingId}
 				fileActions={actionsFor}
 				onfileactions={phone.current
 					? (file: FileOut, design: DesignOut) => (sheetFile = { file, design })

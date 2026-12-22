@@ -50,7 +50,9 @@
 
 	let renaming = $state(false);
 	let nameInput = $state<HTMLInputElement>();
+	let heading = $state<HTMLElement>();
 	let nameBeforeRenaming = '';
+	let returnFocusAfterRenaming = false;
 	let addingComment = $state(false);
 	let commentField = $state<HTMLElement>();
 
@@ -83,9 +85,13 @@
 		nameInput?.select();
 	}
 
-	function finishRenaming() {
+	async function finishRenaming() {
 		renaming = false;
 		onrenameend?.();
+		if (!returnFocusAfterRenaming) return;
+		returnFocusAfterRenaming = false;
+		await tick();
+		heading?.focus();
 	}
 
 	async function addComment() {
@@ -99,15 +105,13 @@
 		oncommentend?.();
 	}
 
+	/** Enter and Escape end the renaming from the keyboard, so focus goes back to the name. */
 	function onkeydown(event: KeyboardEvent) {
-		if (event.key === 'Enter') {
-			event.preventDefault();
-			nameInput?.blur();
-		} else if (event.key === 'Escape') {
-			event.preventDefault();
-			onrename?.(nameBeforeRenaming);
-			nameInput?.blur();
-		}
+		if (event.key !== 'Enter' && event.key !== 'Escape') return;
+		event.preventDefault();
+		if (event.key === 'Escape') onrename?.(nameBeforeRenaming);
+		returnFocusAfterRenaming = true;
+		nameInput?.blur();
 	}
 </script>
 
@@ -128,7 +132,7 @@
 						{onkeydown}
 					/>
 				{:else}
-					<h3 class="name" id={headingId} tabindex="-1">{name}</h3>
+					<h3 class="name" id={headingId} tabindex="-1" bind:this={heading}>{name}</h3>
 				{/if}
 				{#if onrename && !renaming}
 					<IconButton

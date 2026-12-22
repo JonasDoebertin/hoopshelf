@@ -16,6 +16,8 @@
 		note: string;
 		flagged?: boolean;
 		headingId?: string;
+		/** The id of the file list, for a control elsewhere that opens it. */
+		filesId?: string;
 		/** Chips: one per format, click a chip to act on its file. Collapsible: tap to show the files. */
 		layout: 'chips' | 'collapsible';
 		expanded?: boolean;
@@ -34,6 +36,7 @@
 		note,
 		flagged = false,
 		headingId,
+		filesId: givenFilesId,
 		layout,
 		expanded = $bindable(false),
 		renaming = $bindable(false),
@@ -46,8 +49,11 @@
 	}: Props = $props();
 
 	const id = $props.id();
+	const filesId = $derived(givenFilesId ?? `${id}-files`);
 	let nameInput = $state<HTMLInputElement>();
+	let heading = $state<HTMLElement>();
 	let nameBeforeRenaming = '';
+	let returnFocusAfterRenaming = false;
 
 	$effect(() => {
 		if (renaming) untrack(() => void beginRenaming());
@@ -60,20 +66,22 @@
 		nameInput?.select();
 	}
 
-	function finishRenaming() {
+	async function finishRenaming() {
 		renaming = false;
 		onrenameend?.();
+		if (!returnFocusAfterRenaming) return;
+		returnFocusAfterRenaming = false;
+		await tick();
+		(heading?.querySelector('button') ?? heading)?.focus();
 	}
 
+	/** Enter and Escape end the renaming from the keyboard, so focus goes back to the name. */
 	function onkeydown(event: KeyboardEvent) {
-		if (event.key === 'Enter') {
-			event.preventDefault();
-			nameInput?.blur();
-		} else if (event.key === 'Escape') {
-			event.preventDefault();
-			onrename?.(nameBeforeRenaming);
-			nameInput?.blur();
-		}
+		if (event.key !== 'Enter' && event.key !== 'Escape') return;
+		event.preventDefault();
+		if (event.key === 'Escape') onrename?.(nameBeforeRenaming);
+		returnFocusAfterRenaming = true;
+		nameInput?.blur();
 	}
 </script>
 
@@ -104,12 +112,12 @@
 				{onkeydown}
 			/>
 		{:else if layout === 'collapsible'}
-			<h3 class="heading" id={headingId} tabindex="-1">
+			<h3 class="heading" id={headingId} tabindex="-1" bind:this={heading}>
 				<button
 					type="button"
 					class="toggle"
 					aria-expanded={expanded}
-					aria-controls="{id}-files"
+					aria-controls={expanded ? filesId : undefined}
 					onclick={() => (expanded = !expanded)}
 				>
 					<StitchPreview src={design.thumb_url} size={48} variant="sunken" />
@@ -120,7 +128,7 @@
 		{:else}
 			<StitchPreview src={design.thumb_url} alt={name} size={48} variant="sunken" />
 			<span class="text">
-				<h3 class="heading" id={headingId} tabindex="-1">
+				<h3 class="heading" id={headingId} tabindex="-1" bind:this={heading}>
 					{#if onrename}
 						<button
 							type="button"
@@ -145,7 +153,7 @@
 		{/if}
 	</div>
 	{#if files && expanded}
-		<div class="files" id="{id}-files">{@render files()}</div>
+		<div class="files" id={filesId}>{@render files()}</div>
 	{/if}
 </article>
 

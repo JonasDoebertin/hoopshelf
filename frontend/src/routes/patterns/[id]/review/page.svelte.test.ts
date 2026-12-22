@@ -256,6 +256,20 @@ describe('review page', () => {
 		expect(fileClient.moveFile).toHaveBeenCalledExactlyOnceWith(11, null);
 	});
 
+	it('moves focus to the designs heading when the design she picked is not shown', async () => {
+		fileClient.moveFile.mockResolvedValue({ ...afterMoveToLargeOak, designs: [] });
+		await render(Page, pageData(withTwoOakLeaves));
+
+		await openFileMenu();
+		await page.getByRole('menuitem', { name: 'Move to design…' }).click();
+		await page
+			.getByRole('dialog', { name: 'Move “HB_eiche_100.exp” to…' })
+			.getByRole('option', { name: /Oak leaf 13x18/ })
+			.click();
+
+		await expect.element(page.getByRole('heading', { name: 'Designs' })).toHaveFocus();
+	});
+
 	it('moves a file into the design she picks', async () => {
 		fileClient.moveFile.mockResolvedValue(afterMoveToLargeOak);
 		await render(Page, pageData(withTwoOakLeaves));

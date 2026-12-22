@@ -212,6 +212,37 @@ describe('LargeSetDesigns', () => {
 		await expect.element(row('Letter A')).toBeVisible();
 	});
 
+	it('gives focus back to the name once she renamed it by keyboard', async () => {
+		await renderAlphabet();
+
+		await row('Schul_ABC_A').getByRole('button', { name: 'Schul_ABC_A' }).click();
+		await userEvent.keyboard('{Escape}');
+
+		await expect
+			.element(row('Schul_ABC_A').getByRole('button', { name: 'Schul_ABC_A' }))
+			.toHaveFocus();
+	});
+
+	it('points a doubled format to the files it opens only while they are shown', async () => {
+		const [first, ...rest] = schoolAlphabet.designs;
+		const doubled = {
+			...first,
+			files: [...first.files, file('Schul_ABC_A_copy.pes')],
+			duplicate_formats: ['PES']
+		};
+		await renderAlphabet(
+			undefined,
+			createEditor({ ...schoolAlphabet, designs: [doubled, ...rest] }, unusedClient)
+		);
+
+		const chip = row('Schul_ABC_A').getByRole('button', { name: /PES/ });
+		await expect.element(chip).not.toHaveAttribute('aria-controls');
+		await chip.click();
+
+		const controlled = chip.element().getAttribute('aria-controls') ?? '';
+		expect(document.getElementById(controlled)?.textContent).toContain('Schul_ABC_A_copy.pes');
+	});
+
 	it('keeps the design she renames in the filtered list until she is done', async () => {
 		const renamed = (name: string): PatternDetail => ({
 			...schoolAlphabet,

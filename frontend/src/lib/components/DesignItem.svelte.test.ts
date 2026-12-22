@@ -86,6 +86,15 @@ describe('DesignItem', () => {
 		await expect.element(field).not.toBeInTheDocument();
 	});
 
+	it('gives focus back to the name once she renamed it by keyboard', async () => {
+		await render(DesignItem, { design: oakLeaf, onrename: vi.fn() });
+
+		await page.getByRole('button', { name: 'Rename design' }).click();
+		await userEvent.keyboard('{Escape}');
+
+		await expect.element(page.getByRole('heading', { name: 'Oak leaf 10x10' })).toHaveFocus();
+	});
+
 	it('offers the actions of each file', async () => {
 		const onselect = vi.fn();
 		await render(DesignItem, {
