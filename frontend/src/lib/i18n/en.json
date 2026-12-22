@@ -292,6 +292,7 @@
 	"settings.ai.invalidJson": "This is not a JSON object. Check the brackets, quotes and commas.",
 	"settings.ai.keyAgain": "This endpoint is on another server. Enter its API key again.",
 	"settings.ai.notSetUp": "Not set up",
+	"settings.ai.removeKey": "Remove key",
 	"settings.ai.test": "Test connection",
 	"settings.ai.text": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to the internet.",
 	"settings.ai.title": "AI suggestions",

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import CircleX from '@lucide/svelte/icons/circle-x';
 	import Badge from '#lib/components/Badge.svelte';
@@ -20,6 +20,7 @@
 
 	const phone = new MediaQuery('max-width: 639px');
 	let endpointInput = $state<HTMLInputElement>();
+	let keyInput = $state<HTMLInputElement>();
 
 	async function switchTo(enabled: boolean) {
 		const saved = form.setEnabled(enabled);
@@ -34,6 +35,14 @@
 	onMount(() => {
 		if (form.enabled && !form.endpoint.trim()) endpointInput?.focus();
 	});
+
+	onDestroy(() => form.forgetUnsavedSwitch());
+
+	async function removeKey() {
+		await form.removeKey();
+		await tick();
+		keyInput?.focus();
+	}
 
 	function saveExtraParams() {
 		if (form.checkExtraParams()) void form.save();
@@ -63,17 +72,25 @@
 				maxlength={ENDPOINT_MAX_LENGTH}
 				onblur={() => void form.save()}
 			/>
-			<Field
-				label={t('settings.ai.apiKey')}
-				kind="password"
-				bind:value={form.apiKey}
-				placeholder={form.keyPlaceholder}
-				hint={form.keyHint}
-				error={form.errors.apiKey}
-				autocomplete="off"
-				maxlength={API_KEY_MAX_LENGTH}
-				onblur={() => void form.save()}
-			/>
+			<div class="key">
+				<Field
+					label={t('settings.ai.apiKey')}
+					kind="password"
+					bind:value={form.apiKey}
+					bind:element={keyInput}
+					placeholder={form.keyPlaceholder}
+					hint={form.keyHint}
+					error={form.errors.apiKey}
+					autocomplete="off"
+					maxlength={API_KEY_MAX_LENGTH}
+					onblur={() => void form.save()}
+				/>
+				{#if form.stored.api_key_set}
+					<button type="button" class="remove-key touch-target" onclick={() => void removeKey()}>
+						{t('settings.ai.removeKey')}
+					</button>
+				{/if}
+			</div>
 		</div>
 		<Textarea
 			label={t('settings.ai.extraParams')}
@@ -117,6 +134,38 @@
 	.connection {
 		display: grid;
 		gap: 16px;
+	}
+
+	.key {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 6px;
+		min-width: 0;
+	}
+
+	.key > :global(*:first-child) {
+		align-self: stretch;
+	}
+
+	.remove-key {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--text-muted);
+		font: 600 13px/1.3 var(--font-body);
+		text-decoration: underline;
+		cursor: pointer;
+	}
+
+	.remove-key:hover {
+		color: var(--text);
+	}
+
+	.remove-key:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+		border-radius: 2px;
 	}
 
 	.test {

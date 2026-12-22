@@ -23,6 +23,8 @@ const defaultClient: AiFormClient = {
 
 const KEY_HINT_MASK = '••••';
 const MILLISECONDS_PER_SECOND = 1000;
+/** A local service can answer faster than one decimal shows; it still took some time. */
+const SHORTEST_SHOWN_LATENCY_MS = 100;
 
 type Field = 'endpoint' | 'apiKey' | 'extraParams';
 type ExtraParams = Record<string, unknown>;
@@ -34,13 +36,21 @@ const FIELD_OF_ERROR: Record<string, Field> = {
 	invalid_extra_params: 'extraParams'
 };
 
-/** Scheme, host and port, the way the server binds a stored key to its endpoint. */
+/**
+ * Scheme, host and port, the way the server binds a stored key to its endpoint. Anything but a
+ * web address has none: the server refuses it as an endpoint anyway.
+ */
 function originOf(url: string): string | null {
 	try {
-		return new URL(url.trim()).origin;
+		const parsed = new URL(url.trim());
+		return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.origin : null;
 	} catch {
 		return null;
 	}
+}
+
+function failureBody(error: unknown) {
+	return error instanceof ApiFailure ? error.body : undefined;
 }
 
 function paramsText(params: ExtraParams | null): string {
@@ -62,10 +72,11 @@ function parseParams(text: string): ExtraParams | null | undefined {
 
 export function connectionTestText(result: AiConnectionTest): string {
 	if (result.ok) {
+		const latencyMs = Math.max(result.latency_ms ?? 0, SHORTEST_SHOWN_LATENCY_MS);
 		const seconds = new Intl.NumberFormat(intlLocale(), {
 			minimumFractionDigits: 1,
 			maximumFractionDigits: 1
-		}).format((result.latency_ms ?? 0) / MILLISECONDS_PER_SECOND);
+		}).format(latencyMs / MILLISECONDS_PER_SECOND);
 		return t('settings.ai.connected', { seconds });
 	}
 	switch (result.error_code) {
@@ -83,21 +94,20 @@ export function connectionTestText(result: AiConnectionTest): string {
 
 /**
  * The AI settings as she edits them. Each change is stored when she leaves its field, the way
- * every other setting is stored at once; the switch alone waits for an endpoint to switch on.
+ * every other setting is stored at once. The switch waits for an endpoint to switch on, and an
+ * endpoint on another server waits for its key, since the stored key belongs to its server.
  */
 export class AiForm {
 	stored = $state() as AiSettings;
 	enabled = $state(false);
-	endpoint = $state('');
-	apiKey = $state('');
-	extraParams = $state('');
 	errors = $state<Partial<Record<Field, string>>>({});
-	/** The last save moved the endpoint to another server, which dropped the stored key. */
-	keyDropped = $state(false);
 	testing = $state(false);
 	testResult = $state<AiConnectionTest | null>(null);
 	testError = $state<string | null>(null);
 
+	#endpoint = $state('');
+	#apiKey = $state('');
+	#extraParams = $state('');
 	#client: AiFormClient;
 	#saving: Promise<void> = Promise.resolve();
 
@@ -105,8 +115,35 @@ export class AiForm {
 		this.#client = client;
 		this.stored = stored;
 		this.enabled = stored.enabled;
-		this.endpoint = stored.endpoint_url ?? '';
-		this.extraParams = paramsText(stored.extra_params);
+		this.#endpoint = stored.endpoint_url ?? '';
+		this.#extraParams = paramsText(stored.extra_params);
+	}
+
+	get endpoint(): string {
+		return this.#endpoint;
+	}
+
+	set endpoint(value: string) {
+		this.#endpoint = value;
+		this.#forgetTest();
+	}
+
+	get apiKey(): string {
+		return this.#apiKey;
+	}
+
+	set apiKey(value: string) {
+		this.#apiKey = value;
+		this.#forgetTest();
+	}
+
+	get extraParams(): string {
+		return this.#extraParams;
+	}
+
+	set extraParams(value: string) {
+		this.#extraParams = value;
+		this.#forgetTest();
 	}
 
 	/** The endpoint she typed is on another server than the one the stored key belongs to. */
@@ -122,14 +159,23 @@ export class AiForm {
 	}
 
 	get keyHint(): string | undefined {
-		return (this.movesKey || this.keyDropped) && !this.apiKey.trim()
-			? t('settings.ai.keyAgain')
-			: undefined;
+		return this.movesKey && !this.apiKey.trim() ? t('settings.ai.keyAgain') : undefined;
 	}
 
+	/** Switching off goes out on its own, so nothing else she typed can keep it from the server. */
 	setEnabled(enabled: boolean): Promise<void> {
 		this.enabled = enabled;
+		if (!enabled) {
+			return this.#queue(async () => {
+				if (this.stored.enabled) await this.#send({ enabled: false });
+			});
+		}
 		return this.save();
+	}
+
+	/** Switched on but never stored, as when she leaves before entering an endpoint. */
+	forgetUnsavedSwitch(): void {
+		this.enabled = this.stored.enabled;
 	}
 
 	/** Marks extra parameters that are not a JSON object as she leaves the field. */
@@ -141,22 +187,31 @@ export class AiForm {
 
 	/** Stores whatever differs from the stored settings; one save runs after the other. */
 	save(): Promise<void> {
-		this.#saving = this.#saving.then(() => this.#saveChanges());
-		return this.#saving;
+		return this.#queue(async () => {
+			this.#clearSettledErrors();
+			const changes = this.#changes();
+			if (Object.keys(changes).length > 0) await this.#send(changes);
+		});
+	}
+
+	/** Without its key, the endpoint may move to any server, such as a local one without a key. */
+	removeKey(): Promise<void> {
+		return this.#queue(() => {
+			const changes: AiChanges = { api_key: '' };
+			const endpoint = this.endpoint.trim();
+			if (endpoint && endpoint !== this.stored.endpoint_url) changes.endpoint_url = endpoint;
+			return this.#send(changes);
+		});
 	}
 
 	async testConnection(): Promise<void> {
 		if (!this.checkExtraParams()) return;
 		this.testing = true;
-		this.testResult = null;
-		this.testError = null;
+		this.#forgetTest();
 		try {
 			this.testResult = await this.#client.test(this.#typedFields());
 		} catch (error) {
-			const body = error instanceof ApiFailure ? error.body : undefined;
-			const field = body && FIELD_OF_ERROR[body.error.code];
-			if (field) this.#setError(field, errorMessage(body));
-			else this.testError = errorMessage(body);
+			this.#showFailure(error, (message) => (this.testError = message));
 		} finally {
 			this.testing = false;
 		}
@@ -175,8 +230,11 @@ export class AiForm {
 	#changes(): AiChanges {
 		const changes: AiChanges = {};
 		const endpoint = this.endpoint.trim();
-		if (endpoint !== (this.stored.endpoint_url ?? '')) changes.endpoint_url = endpoint;
-		if (this.apiKey.trim()) changes.api_key = this.apiKey.trim();
+		const key = this.apiKey.trim();
+		if (endpoint !== (this.stored.endpoint_url ?? '') && (key || !this.movesKey)) {
+			changes.endpoint_url = endpoint;
+		}
+		if (key) changes.api_key = key;
 		const params = parseParams(this.extraParams);
 		if (
 			params !== undefined &&
@@ -185,34 +243,66 @@ export class AiForm {
 			changes.extra_params = params ?? '';
 		}
 		// Switched on, AI needs an endpoint; until she enters one, the switch only shows the fields.
-		if (this.enabled !== this.stored.enabled && (!this.enabled || endpoint)) {
-			changes.enabled = this.enabled;
-		}
+		const endpointAfter = changes.endpoint_url ?? this.stored.endpoint_url;
+		if (this.enabled && !this.stored.enabled && endpointAfter) changes.enabled = true;
 		return changes;
 	}
 
-	async #saveChanges(): Promise<void> {
-		const changes = this.#changes();
-		if (Object.keys(changes).length === 0) return;
-		const hadKey = this.stored.api_key_set;
+	async #send(changes: AiChanges): Promise<void> {
 		try {
 			const { ai } = await this.#client.update(changes);
 			this.stored = ai;
-			this.keyDropped = hadKey && !ai.api_key_set && changes.api_key === undefined;
-			if (changes.api_key !== undefined && this.apiKey.trim() === changes.api_key) {
-				this.apiKey = '';
-			}
+			if (changes.api_key && this.apiKey.trim() === changes.api_key) this.apiKey = '';
 			if ('endpoint_url' in changes || 'enabled' in changes) this.#setError('endpoint', undefined);
 			if ('api_key' in changes) this.#setError('apiKey', undefined);
 			if ('extra_params' in changes) this.#setError('extraParams', undefined);
 		} catch (error) {
-			const body = error instanceof ApiFailure ? error.body : undefined;
-			const field = body && FIELD_OF_ERROR[body.error.code];
-			if (field) this.#setError(field, errorMessage(body));
-			else if (!(error instanceof ApiFailure && error.body?.error.code === 'sign_in_required')) {
-				toasts.show(errorMessage(body), { tone: 'danger' });
+			const atField = this.#showFailure(error, (message) =>
+				toasts.show(message, { tone: 'danger' })
+			);
+			// The switch must never show a state the server does not hold.
+			if ('enabled' in changes) {
+				this.enabled = this.stored.enabled;
+				if (atField) toasts.show(errorMessage(failureBody(error)), { tone: 'danger' });
 			}
 		}
+	}
+
+	/**
+	 * A refusal of one field shows at the field; anything else but an ended session goes to
+	 * `elsewhere`. Answers whether it showed at a field.
+	 */
+	#showFailure(error: unknown, elsewhere: (message: string) => void): boolean {
+		const body = failureBody(error);
+		const field = body && FIELD_OF_ERROR[body.error.code];
+		if (field) this.#setError(field, errorMessage(body));
+		else if (body?.error.code !== 'sign_in_required') elsewhere(errorMessage(body));
+		return Boolean(field);
+	}
+
+	/** A field she put back the way it is stored no longer has anything wrong with it. */
+	#clearSettledErrors(): void {
+		if (this.endpoint.trim() === (this.stored.endpoint_url ?? '')) {
+			this.#setError('endpoint', undefined);
+		}
+		if (!this.apiKey.trim()) this.#setError('apiKey', undefined);
+		const params = parseParams(this.extraParams);
+		if (
+			params !== undefined &&
+			JSON.stringify(params) === JSON.stringify(this.stored.extra_params)
+		) {
+			this.#setError('extraParams', undefined);
+		}
+	}
+
+	#queue(step: () => Promise<void>): Promise<void> {
+		this.#saving = this.#saving.then(step);
+		return this.#saving;
+	}
+
+	#forgetTest(): void {
+		this.testResult = null;
+		this.testError = null;
 	}
 
 	#setError(field: Field, message: string | undefined): void {

@@ -1,0 +1,243 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiFailure } from '#lib/api/failure.js';
+import type { AiSettings, Settings } from '#lib/api/settings.js';
+import { toasts } from '#lib/stores/toasts.svelte.js';
+import { AiForm, type AiFormClient, connectionTestText } from './ai-form.svelte.js';
+
+const connected: AiSettings = {
+	enabled: true,
+	endpoint_url: 'https://inference.example.com/v1/chat/completions',
+	api_key_set: true,
+	api_key_last4: '3f9a',
+	extra_params: { model: 'small' }
+};
+
+const OTHER_SERVER = 'https://other.example.org/v1/chat/completions';
+const SOMETHING_WRONG = 'Something went wrong. Please try again.';
+
+function settingsWith(ai: AiSettings): Settings {
+	return {
+		preferred_format: 'PES',
+		preferred_format_choices: [],
+		language: 'en',
+		password: { set: false, locked_by_env: false },
+		ai
+	};
+}
+
+/** Answers like the server: what was sent replaces what was stored. */
+function fakeClient(stored: AiSettings = connected, overrides: Partial<AiFormClient> = {}) {
+	return {
+		update: vi.fn<AiFormClient['update']>((changes) =>
+			Promise.resolve(
+				settingsWith({
+					...stored,
+					enabled: changes.enabled ?? stored.enabled,
+					endpoint_url: changes.endpoint_url ?? stored.endpoint_url,
+					api_key_set: changes.api_key === '' ? false : stored.api_key_set,
+					api_key_last4: changes.api_key === '' ? null : stored.api_key_last4
+				})
+			)
+		),
+		test: vi.fn<AiFormClient['test']>(() =>
+			Promise.resolve({ ok: true, latency_ms: 800, error_code: null, status: null })
+		),
+		...overrides
+	};
+}
+
+const failed = new ApiFailure(undefined, 500);
+
+afterEach(() => toasts.clear());
+
+describe('AiForm', () => {
+	it('switches off on its own, whatever else she changed', async () => {
+		const client = fakeClient();
+		const form = new AiForm(connected, client);
+		form.endpoint = 'https://inference.example.com/v2/chat/completions';
+		form.extraParams = '{"model": "large"}';
+
+		await form.setEnabled(false);
+
+		expect(vi.mocked(client.update).mock.calls).toEqual([[{ enabled: false }]]);
+		expect(form.stored.enabled).toBe(false);
+	});
+
+	it('puts the switch back and says so when switching off fails', async () => {
+		const client = fakeClient(connected, { update: vi.fn(() => Promise.reject(failed)) });
+		const form = new AiForm(connected, client);
+
+		await form.setEnabled(false);
+
+		expect(form.enabled).toBe(true);
+		expect(toasts.items).toEqual([
+			expect.objectContaining({ text: SOMETHING_WRONG, tone: 'danger' })
+		]);
+	});
+
+	it('puts the switch back and says so when switching on fails', async () => {
+		const stored = { ...connected, enabled: false };
+		const client = fakeClient(stored, { update: vi.fn(() => Promise.reject(failed)) });
+		const form = new AiForm(stored, client);
+
+		await form.setEnabled(true);
+
+		expect(client.update).toHaveBeenCalledExactlyOnceWith({ enabled: true });
+		expect(form.enabled).toBe(false);
+		expect(toasts.items).toEqual([
+			expect.objectContaining({ text: SOMETHING_WRONG, tone: 'danger' })
+		]);
+	});
+
+	it('keeps an endpoint on another server as a draft until she types its key', async () => {
+		const client = fakeClient();
+		const form = new AiForm(connected, client);
+
+		form.endpoint = OTHER_SERVER;
+		await form.save();
+
+		expect(client.update).not.toHaveBeenCalled();
+		expect(form.endpoint).toBe(OTHER_SERVER);
+		expect(form.keyHint).toBe('This endpoint is on another server. Enter its API key again.');
+
+		form.apiKey = 'sk-other-key';
+		await form.save();
+
+		expect(client.update).toHaveBeenCalledExactlyOnceWith({
+			endpoint_url: OTHER_SERVER,
+			api_key: 'sk-other-key'
+		});
+	});
+
+	it('saves an endpoint on the same server without a key', async () => {
+		const client = fakeClient();
+		const form = new AiForm(connected, client);
+
+		form.endpoint = 'https://inference.example.com/v2/chat/completions';
+		await form.save();
+
+		expect(client.update).toHaveBeenCalledExactlyOnceWith({
+			endpoint_url: 'https://inference.example.com/v2/chat/completions'
+		});
+	});
+
+	it('removes the stored key together with an endpoint on another server', async () => {
+		const client = fakeClient();
+		const form = new AiForm(connected, client);
+		form.endpoint = 'http://192.168.1.20:11434/v1/chat/completions';
+
+		await form.removeKey();
+
+		expect(client.update).toHaveBeenCalledExactlyOnceWith({
+			api_key: '',
+			endpoint_url: 'http://192.168.1.20:11434/v1/chat/completions'
+		});
+		expect(form.stored.api_key_set).toBe(false);
+		expect(form.keyHint).toBeUndefined();
+		expect(form.keyPlaceholder).toBe('');
+	});
+
+	it('removes only the key while the endpoint stays', async () => {
+		const client = fakeClient();
+		const form = new AiForm(connected, client);
+
+		await form.removeKey();
+
+		expect(client.update).toHaveBeenCalledExactlyOnceWith({ api_key: '' });
+	});
+
+	it('tests the values she has not saved', async () => {
+		const client = fakeClient();
+		const form = new AiForm(connected, client);
+		form.endpoint = OTHER_SERVER;
+		form.apiKey = 'sk-other-key';
+
+		await form.testConnection();
+
+		expect(client.test).toHaveBeenCalledExactlyOnceWith({
+			endpoint_url: OTHER_SERVER,
+			api_key: 'sk-other-key',
+			extra_params: { model: 'small' }
+		});
+		expect(client.update).not.toHaveBeenCalled();
+	});
+
+	it('clears a field error once the field is back to its stored value', async () => {
+		const refused = new ApiFailure({ error: { code: 'invalid_endpoint_url', params: {} } }, 422);
+		const client = fakeClient(connected, { update: vi.fn(() => Promise.reject(refused)) });
+		const form = new AiForm(connected, client);
+
+		form.endpoint = 'ftp://example.com';
+		await form.save();
+		expect(form.errors.endpoint).toBe('Enter a URL that starts with http:// or https://.');
+
+		form.endpoint = connected.endpoint_url!;
+		await form.save();
+
+		expect(form.errors.endpoint).toBeUndefined();
+		expect(client.update).toHaveBeenCalledOnce();
+	});
+
+	it('clears a refused key once she empties the field', async () => {
+		const refused = new ApiFailure({ error: { code: 'invalid_api_key', params: {} } }, 422);
+		const client = fakeClient(connected, { update: vi.fn(() => Promise.reject(refused)) });
+		const form = new AiForm(connected, client);
+
+		form.apiKey = 'sk\nbroken';
+		await form.save();
+		expect(form.errors.apiKey).toBeDefined();
+
+		form.apiKey = '';
+		await form.save();
+
+		expect(form.errors.apiKey).toBeUndefined();
+	});
+
+	it('forgets a connection test once she changes what was tested', async () => {
+		for (const change of [
+			(form: AiForm) => (form.endpoint = OTHER_SERVER),
+			(form: AiForm) => (form.apiKey = 'sk-other-key'),
+			(form: AiForm) => (form.extraParams = '{}')
+		]) {
+			const form = new AiForm(connected, fakeClient());
+			await form.testConnection();
+			expect(form.testResult).not.toBeNull();
+
+			change(form);
+
+			expect(form.testResult).toBeNull();
+			expect(form.testError).toBeNull();
+		}
+	});
+
+	it('sends nothing to switch off what the server never switched on', async () => {
+		const off = { ...connected, enabled: false, endpoint_url: null, api_key_set: false };
+		const client = fakeClient(off);
+		const form = new AiForm(off, client);
+
+		await form.setEnabled(true);
+		await form.setEnabled(false);
+
+		expect(client.update).not.toHaveBeenCalled();
+		expect(form.enabled).toBe(false);
+	});
+
+	it('switches back off when she leaves before entering an endpoint', () => {
+		const off = { ...connected, enabled: false, endpoint_url: null, api_key_set: false };
+		const form = new AiForm(off, fakeClient(off));
+		void form.setEnabled(true);
+		expect(form.enabled).toBe(true);
+
+		form.forgetUnsavedSwitch();
+
+		expect(form.enabled).toBe(false);
+	});
+});
+
+describe('connectionTestText', () => {
+	it('rounds a very fast answer up to a tenth of a second', () => {
+		expect(connectionTestText({ ok: true, latency_ms: 20, error_code: null, status: null })).toBe(
+			'Connected · answered in 0.1 s'
+		);
+	});
+});

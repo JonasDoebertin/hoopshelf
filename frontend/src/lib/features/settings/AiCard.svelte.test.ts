@@ -190,6 +190,42 @@ describe('AiCard', () => {
 		await expect.element(keyField()).toHaveValue('');
 	});
 
+	it('offers to remove a stored key and then moves focus to the key field', async () => {
+		const client = fakeClient({
+			update: vi.fn(() => Promise.resolve(settingsWith({ ...connected, api_key_set: false })))
+		});
+		await render(AiCard, { form: new AiForm(connected, client) });
+
+		await page.getByRole('button', { name: 'Remove key' }).click();
+
+		await expect.element(page.getByRole('button', { name: 'Remove key' })).not.toBeInTheDocument();
+		await expect.element(keyField()).toHaveFocus();
+		await expect.element(keyField()).toHaveAttribute('placeholder', '');
+		expect(client.update).toHaveBeenCalledExactlyOnceWith({ api_key: '' });
+	});
+
+	it('offers no key removal without a stored key', async () => {
+		await render(AiCard, {
+			form: new AiForm({ ...connected, api_key_set: false, api_key_last4: null }, fakeClient())
+		});
+
+		await expect.element(keyField()).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Remove key' })).not.toBeInTheDocument();
+	});
+
+	it('keeps an endpoint on another server unsaved when she leaves the field', async () => {
+		const client = fakeClient();
+		await render(AiCard, { form: new AiForm(connected, client) });
+
+		await endpointField().fill('https://other.example.org/v1/chat/completions');
+		await paramsField().click();
+
+		await expect
+			.element(page.getByText('This endpoint is on another server. Enter its API key again.'))
+			.toBeVisible();
+		expect(client.update).not.toHaveBeenCalled();
+	});
+
 	it('shows a refused endpoint at its field', async () => {
 		const refused = new ApiFailure({ error: { code: 'invalid_endpoint_url', params: {} } }, 422);
 		const client = fakeClient({ update: vi.fn(() => Promise.reject(refused)) });
