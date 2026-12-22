@@ -1,8 +1,14 @@
-import { type APIRequestContext, expect, type Page, test, type TestInfo } from '@playwright/test';
-import { buildSampleZip, uploadThroughApi } from './fixtures';
+import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
+import {
+	buildSampleZip,
+	expect,
+	REQUEST_HEADERS,
+	signInThroughApi,
+	test,
+	uploadThroughApi
+} from './fixtures';
 
 const PASSWORD = 'test-password';
-const REQUEST_HEADERS = { 'X-Hoopshelf-Request': '1' };
 
 function passwordField(page: Page) {
 	return page.getByLabel('Password', { exact: true });
@@ -46,7 +52,7 @@ test('a wrong password says so and keeps the field focused', async ({ page }) =>
 	await expect(page).toHaveURL('/sign-in?next=/');
 });
 
-test('the right password opens the library and stays signed in', async ({ page }) => {
+test('the right password opens the library and stays signed in', async ({ page, allowReload }) => {
 	await page.goto('/');
 	const documents = countDocumentRequests(page);
 
@@ -56,6 +62,7 @@ test('the right password opens the library and stays signed in', async ({ page }
 	await expect(page.getByRole('heading', { name: 'No patterns yet' })).toBeVisible();
 	expect(documents).toEqual([]);
 
+	allowReload();
 	await page.reload();
 	await expect(page.getByRole('heading', { name: 'No patterns yet' })).toBeVisible();
 	await expect(page).toHaveURL('/');
@@ -112,17 +119,9 @@ test('the settings show the password from Docker as locked', async ({ page }) =>
 	await expect(page.getByRole('button', { name: 'Remove password' })).toHaveCount(0);
 });
 
-async function signInThroughApi(request: APIRequestContext) {
-	const response = await request.post('/api/session', {
-		headers: REQUEST_HEADERS,
-		data: { password: PASSWORD }
-	});
-	expect(response.status(), await response.text()).toBe(204);
-}
-
 /** Empties the library for the next test. The reset also ends every session. */
 async function resetLibrary(request: APIRequestContext) {
-	await signInThroughApi(request);
+	await signInThroughApi(request, PASSWORD);
 	const response = await request.post('/api/testing/reset', { headers: REQUEST_HEADERS });
 	expect(response.status(), await response.text()).toBe(204);
 }
@@ -131,7 +130,7 @@ async function seedPattern(request: APIRequestContext, testInfo: TestInfo) {
 	const zip = testInfo.outputPath('autumn_leaves.zip');
 	await buildSampleZip('autumn_leaves', zip);
 	await resetLibrary(request);
-	await signInThroughApi(request);
+	await signInThroughApi(request, PASSWORD);
 	return uploadThroughApi(request, zip, 'autumn_leaves.zip');
 }
 
@@ -160,7 +159,8 @@ test.describe('a session that ends while she works', () => {
 	});
 
 	test('an edit leads through the sign-in back to the editor and keeps the edit', async ({
-		page
+		page,
+		allowReload
 	}, testInfo) => {
 		const patternId = await seedPattern(page.request, testInfo);
 		const review = `/patterns/${patternId}/review`;
@@ -178,6 +178,7 @@ test.describe('a session that ends while she works', () => {
 		await expect(page).toHaveURL(review);
 		await expect(title).toHaveValue('Autumn Leaves');
 		await stored;
+		allowReload();
 		await page.reload();
 		await expect(title).toHaveValue('Autumn Leaves');
 	});
@@ -206,7 +207,7 @@ test.describe('a session that ends while she works', () => {
 		page
 	}) => {
 		await resetLibrary(page.request);
-		await signInThroughApi(page.request);
+		await signInThroughApi(page.request, PASSWORD);
 		await page.goto('/settings/language');
 		await expect(page.getByRole('radio', { name: 'English' })).toBeChecked();
 
@@ -222,7 +223,7 @@ test.describe('a session that ends while she works', () => {
 
 	test('opening the settings leads through the sign-in to the settings', async ({ page }) => {
 		await resetLibrary(page.request);
-		await signInThroughApi(page.request);
+		await signInThroughApi(page.request, PASSWORD);
 		await page.goto('/');
 		await expect(page.getByRole('heading', { name: 'No patterns yet' })).toBeVisible();
 

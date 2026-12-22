@@ -61,7 +61,8 @@ function designRow(page: Page, name: string) {
 
 test('the review keeps every change and saves the pattern to the library', async ({
 	page,
-	sampleZip
+	sampleZip,
+	allowReload
 }, testInfo) => {
 	await uploadAndReview(page, testInfo, await sampleZip('autumn_leaves'));
 	await expect(page).toHaveURL(/\/patterns\/1\/review$/);
@@ -69,6 +70,7 @@ test('the review keeps every change and saves the pattern to the library', async
 	const title = page.getByRole('textbox', { name: 'Title' });
 	await title.fill('Autumn Leaves');
 	await Promise.all([patternChange(page), title.press('Tab')]);
+	allowReload();
 	await page.reload();
 	await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Autumn Leaves');
 

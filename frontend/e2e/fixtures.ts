@@ -3,12 +3,19 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { type APIRequestContext, expect, test as base } from '@playwright/test';
+import {
+	type APIRequestContext,
+	type ConsoleMessage,
+	expect,
+	type Page,
+	type Request,
+	test as base
+} from '@playwright/test';
 
 const backendDir = fileURLToPath(new URL('../../backend', import.meta.url));
 const run = promisify(execFile);
 
-const REQUEST_HEADERS = { 'X-Hoopshelf-Request': '1' };
+export const REQUEST_HEADERS = { 'X-Hoopshelf-Request': '1' };
 const RESET_ATTEMPTS = 50;
 const RESET_RETRY_MS = 200;
 
@@ -25,7 +32,21 @@ export const SEEDED_PATTERNS = [
 
 type PatternChanges = Record<string, unknown>;
 
+export type TestOptions = {
+	/** The password the e2e server of the project runs with, empty when it runs without one. */
+	password: string;
+};
+
+type PageGuard = {
+	problems: string[];
+	loadingByTest: boolean;
+	allowedReloads: number;
+};
+
 type Fixtures = {
+	/** Lets the page load one more document, for a test that reloads or redirects on purpose. */
+	allowReload: () => void;
+	pageGuard: PageGuard;
 	/** Builds a sample ZIP; `fileName` is the name the browser sees, `<name>.zip` by default. */
 	sampleZip: (name: string, fileName?: string) => Promise<string>;
 	resetLibrary: () => Promise<void>;
@@ -74,7 +95,89 @@ export async function uploadThroughApi(request: APIRequestContext, zip: string, 
 	return finished.pattern_id;
 }
 
-export const test = base.extend<Fixtures>({
+const FAILED_RESOURCE = /^Failed to load resource: the server responded with a status of /;
+
+function isNewDocument(page: Page, request: Request) {
+	return (
+		request.isNavigationRequest() &&
+		request.frame() === page.mainFrame() &&
+		request.redirectedFrom() === null
+	);
+}
+
+/** Every document after the first one is a full page load, unless the test itself asked for it. */
+function guardDocuments(page: Page, guard: PageGuard) {
+	const goto = page.goto.bind(page);
+	page.goto = async (url, options) => {
+		guard.loadingByTest = true;
+		try {
+			return await goto(url, options);
+		} finally {
+			guard.loadingByTest = false;
+		}
+	};
+	page.on('request', (request) => {
+		if (!isNewDocument(page, request) || guard.loadingByTest) return;
+		if (guard.allowedReloads > 0) guard.allowedReloads -= 1;
+		else guard.problems.push(`The page loaded another document: ${request.url()}`);
+	});
+}
+
+function guardOrigin(page: Page, origin: string, guard: PageGuard) {
+	page.context().on('request', (request) => {
+		const { protocol, origin: requestOrigin } = new URL(request.url());
+		if (protocol === 'data:' || protocol === 'blob:' || requestOrigin === origin) return;
+		guard.problems.push(`The page sent a request to another origin: ${request.url()}`);
+	});
+}
+
+/** The app answers a failed API call with a message of its own; the browser still logs it. */
+function isFailedApiCall(message: ConsoleMessage, origin: string) {
+	return (
+		FAILED_RESOURCE.test(message.text()) && message.location().url.startsWith(`${origin}/api/`)
+	);
+}
+
+function guardConsole(page: Page, origin: string, guard: PageGuard) {
+	page.on('console', (message) => {
+		if (message.type() !== 'error' || isFailedApiCall(message, origin)) return;
+		guard.problems.push(`The console logged an error: ${message.text()}`);
+	});
+	page.on('pageerror', (error) => {
+		guard.problems.push(`The page threw: ${error.message}`);
+	});
+}
+
+export async function signInThroughApi(request: APIRequestContext, password: string) {
+	const response = await request.post('/api/session', {
+		headers: REQUEST_HEADERS,
+		data: { password }
+	});
+	expect(response.status(), await response.text()).toBe(204);
+}
+
+export const test = base.extend<TestOptions & Fixtures>({
+	password: ['', { option: true }],
+	// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern
+	pageGuard: async ({}, use) => {
+		await use({ problems: [], loadingByTest: false, allowedReloads: 0 });
+	},
+	allowReload: async ({ pageGuard }, use) => {
+		await use(() => {
+			pageGuard.allowedReloads += 1;
+		});
+	},
+	page: async ({ page, baseURL, pageGuard }, use) => {
+		const origin = new URL(baseURL ?? '').origin;
+		guardDocuments(page, pageGuard);
+		guardOrigin(page, origin, pageGuard);
+		guardConsole(page, origin, pageGuard);
+		await use(page);
+		expect(
+			pageGuard.problems,
+			'the page stays one document on its own origin without errors'
+		).toEqual([]);
+	},
 	// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern
 	sampleZip: async ({}, use, testInfo) => {
 		await use(async (name, fileName = `${name}.zip`) => {
@@ -84,8 +187,9 @@ export const test = base.extend<Fixtures>({
 		});
 	},
 	resetLibrary: [
-		async ({ request }, use) => {
+		async ({ request, password }, use) => {
 			const reset = async () => {
+				if (password) await signInThroughApi(request, password);
 				for (let attempt = 1; ; attempt += 1) {
 					const response = await request.post('/api/testing/reset', { headers: REQUEST_HEADERS });
 					if (response.status() !== 409 || attempt === RESET_ATTEMPTS) {

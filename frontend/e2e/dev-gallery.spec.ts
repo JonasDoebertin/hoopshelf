@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('the component gallery is not part of a production build', async ({ page }) => {
 	await page.goto('/dev/components');

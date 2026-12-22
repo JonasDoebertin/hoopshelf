@@ -60,7 +60,8 @@ test('the chosen format comes first on the patterns in the library', async ({
 });
 
 test('switching the language changes the interface at once and stays after a reload', async ({
-	page
+	page,
+	allowReload
 }, testInfo) => {
 	await openSection(page, testInfo, 'Language');
 	const documents = trackDocumentRequests(page);
@@ -72,6 +73,7 @@ test('switching the language changes the interface at once and stays after a rel
 	).toBeVisible();
 	expect(documents).toEqual([]);
 
+	allowReload();
 	await page.reload();
 	await expect(
 		mainNavigation(page, 'Hauptmenü').getByRole('link', { name: 'Bibliothek' })
@@ -109,7 +111,8 @@ test('deleting a category keeps its patterns in the library without one', async 
 
 test('a category is renamed in place, or through a sheet on the phone', async ({
 	page,
-	seedPattern
+	seedPattern,
+	allowReload
 }, testInfo) => {
 	const kids = await createCategory(page, 'Kids');
 	await seedPattern('fox', { changes: { status: 'saved', category_id: kids } });
@@ -130,6 +133,7 @@ test('a category is renamed in place, or through a sheet on the phone', async ({
 	}
 	await expect(page.getByText('Kids & Baby', { exact: true })).toBeVisible();
 
+	allowReload();
 	await page.reload();
 	await expect(page.getByText('Kids & Baby', { exact: true })).toBeVisible();
 });

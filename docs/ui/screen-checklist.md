@@ -1,0 +1,87 @@
+# Screen checklist
+
+Every frame of the "Flows" page (id `vHPPx`) in `docs/ui/hoopshelf.pen`, with the route and state that shows it in the app. Tick a frame off after comparing the running app with a screenshot of the frame taken through the pencil MCP (`Export([id], "png", …)` or `TakeScreenshot`). Compare spacing, type and color; the standing rulings in the ledger win where a frame disagrees with them (previews are never cropped, the tablet keeps the Tags chip, and others).
+
+Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the preferred format EXP. Widths: phone 390, tablet 834, laptop 1440.
+
+## 1 · Empty library (first run) `XqrhA`
+
+- [x] `SmpyK` Empty: Laptop · `/` with no patterns, laptop
+- [x] `DHd1C` Empty: Tablet · `/` with no patterns, tablet
+- [x] `LSny6` Empty: Phone · `/` with no patterns, phone
+
+## 2 · Upload a ZIP on the laptop `Rwoi5`
+
+- [ ] `c7mSXe` Upload 1: Dragging a ZIP over the window · `/`, laptop, a ZIP dragged over the window (not compared in 11.1: a drag cannot be captured headless; compared in Task 5.6)
+- [ ] `fpsR5` Upload 2: Progress while browsing · `/`, laptop, an upload running (corner panel) (not compared in 11.1: the running state is too short to capture; compared in Task 5.6)
+- [x] `yTSB5` Upload 3: Ready to review · `/`, laptop, an upload finished (corner panel)
+
+## 3 · Review a new pattern `PhNaW`
+
+- [x] `ug1sW` Review: Laptop (no AI) · `/patterns/{id}/review`, laptop, AI off
+- [ ] `xy4TI` Review: Laptop (AI suggestions on) · `/patterns/{id}/review`, laptop, AI on with pending suggestions (not compared in 11.1: needs a running AI service; compared in the M10 frame pass (0d35a30))
+- [x] `naWwD` Review: Tablet · `/patterns/{id}/review`, tablet
+- [x] `x5UDil` Review: Phone (details) · `/patterns/{id}/review`, phone, top of the page
+- [ ] `qBuTE` Review: Phone (designs, file menu) · `/patterns/{id}/review`, phone, ⋯ of a file opened (not compared in 11.1: menu state; compared in Task 6.6)
+- [x] `fXigW` Review: Laptop (26 designs) · `/patterns/3/edit` or the review of a large set, laptop
+- [ ] `eDGRi` Review: Phone (26 designs) · review of a large set, phone, "Needs a look" filter (not compared in 11.1: filter state; compared in Task 6.6)
+- [ ] `a7yxlH` Review: Phone (26 designs, move file) · the same, file sheet open (not compared in 11.1: sheet state; compared in Task 6.6)
+
+## 4 · Duplicate upload `mz35L`
+
+- [x] `ASnpu` Duplicate (a): Same ZIP already in library · `/`, laptop, the same ZIP uploaded again
+- [x] `B6DQt` Duplicate (b): Some files match another pattern · `/patterns/{id}/review`, laptop, files identical to another pattern
+- [x] `PSZEg` Duplicate (a): Phone · `/upload`, phone, the same ZIP uploaded again
+- [x] `AAaOV` Duplicate (b): Phone · `/patterns/{id}/review`, phone, files identical to another pattern
+
+## 5 · Upload on the phone `C4W3J`
+
+- [x] `NoDm3` Phone 1: Tap Upload · `/upload`, phone, nothing chosen yet
+- [ ] `ZQi89` Phone 2: System file picker · the browser's own picker, not drawn by the app (the browser's own picker, not drawn by the app)
+- [ ] `puZdD` Phone 3: Progress · `/upload`, phone, an upload running (not compared in 11.1: the running state is too short to capture; compared in Task 5.7)
+- [x] `Tgx3a` Phone 4: Ready: review now or later · `/upload`, phone, an upload finished
+
+## 6 · Browse and find `HhDtl`
+
+- [x] `z8Rd9` Library: Laptop · `/`, laptop
+- [x] `ortH3` Search Results: Laptop, list · `/?q=leaf`, laptop
+- [x] `D1V5p` Library: Tablet · `/`, tablet
+- [x] `eZuMm` Library: Phone · `/`, phone
+
+## 7 · Pattern detail · 8 · Get the files onto the machine `vTLPJ`
+
+- [x] `I89Am` Detail: Laptop (Autumn Leaves Set) · `/patterns/1`, laptop
+- [x] `f93iuA` Detail: Laptop (School Alphabet, 26 designs) · `/patterns/3`, laptop
+- [x] `P2eOo` Detail: Tablet · `/patterns/1`, tablet
+- [x] `J2bdHm` Detail: Phone · `/patterns/1`, phone
+- [x] `NgLKB` Delete: Laptop dialog · `/patterns/{id}`, laptop, "Delete" chosen
+- [x] `C6iCjx` Delete: Phone sheet · `/patterns/{id}`, phone, "Delete" chosen from ⋯
+
+## 9 · Settings `Q8khLj`
+
+- [x] `dpivw` Settings: Laptop · `/settings`, laptop
+- [x] `u4vUO` Settings: Phone · `/settings`, phone
+- [x] `k5ISlq` Settings: Laptop (delete category) · `/settings`, laptop, "Delete" of a category chosen
+- [x] `aif9x` Settings: Phone: Categories · `/settings/categories`, phone
+- [ ] `cm94g` Settings: Phone (rename category) · `/settings/categories`, phone, rename sheet open (not compared in 11.1: sheet state; compared in Task 9.3)
+- [ ] `g4QSO` Settings: Phone (delete category) · `/settings/categories`, phone, delete sheet open (not compared in 11.1: sheet state; compared in Task 9.3)
+
+## 10 · Sign in `e9sCLd`
+
+- [x] `t6hEyb` Sign in: Laptop · `/sign-in`, laptop, password set
+- [x] `XIrII` Sign in: Tablet · `/sign-in`, tablet
+- [x] `f4JImg` Sign in: Phone (wrong password) · `/sign-in`, phone, after a wrong password
+
+## Kept differences
+
+Differences the app keeps on purpose, so a walk does not report them again:
+
+- Previews and photos are never cropped; frames that draw a cropped fill show the whole image on the frame background.
+- The tablet library keeps the Tags chip, the "Newest first" label and the count line.
+- The "To review" count pill uses dark text on a light background for AA contrast instead of white on orange.
+- Pattern pages on the phone have no tab bar; the download block sits in the sticky bar at the bottom (`J2bdHm`).
+- File rows are 44 px high for touch instead of 40 px.
+- A delete sheet on the phone has a red confirm button, as the dialog does.
+- The phone upload screen is a page with the tab bar instead of a sheet over the library (`NoDm3`, `Tgx3a`); the phone duplicate notice is inline instead of a sheet (`PSZEg`).
+- A design can carry a comment ("Add comment"), which the frames do not draw.
+- Corner panels sit 24 px from the bottom right; the frames place them at different heights.

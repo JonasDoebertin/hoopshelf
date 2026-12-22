@@ -45,7 +45,8 @@ test('the back link goes back only to a library view that is behind the page', a
 
 test('the back link returns to the library view she came from, also after a reload', async ({
 	page,
-	seedBarePatterns
+	seedBarePatterns,
+	allowReload
 }, testInfo) => {
 	await seedBarePatterns(3);
 
@@ -57,6 +58,7 @@ test('the back link returns to the library view she came from, also after a relo
 
 	await page.goForward();
 	await expect(title(page, 'Pattern 002')).toBeVisible();
+	allowReload();
 	await page.reload();
 	await expect(title(page, 'Pattern 002')).toBeVisible();
 	await backToLibrary(page, testInfo);
@@ -124,7 +126,8 @@ test('after editing, the pattern page still returns to the library view and plac
 
 test('the edit page without the pattern page behind it does not stay in the history', async ({
 	page,
-	seedPattern
+	seedPattern,
+	allowReload
 }) => {
 	await seedPattern('fox', { changes: { title: 'Fox', status: 'saved' } });
 
@@ -134,13 +137,15 @@ test('the edit page without the pattern page behind it does not stay in the hist
 
 	await expect(page).toHaveURL(/\/patterns\/1$/);
 	await expect(title(page, 'Fox')).toBeVisible();
+	allowReload();
 	await page.goBack();
 	await expect(page).toHaveURL(/\/\?sort=title_desc$/);
 });
 
 test('a deleted pattern leaves no page behind that is gone', async ({
 	page,
-	seedBarePatterns
+	seedBarePatterns,
+	allowReload
 }, testInfo) => {
 	await seedBarePatterns(3);
 
@@ -153,6 +158,7 @@ test('a deleted pattern leaves no page behind that is gone', async ({
 	await expect(page).toHaveURL(/\/\?sort=title_desc$/);
 	await expect(card(page, 'Pattern 003')).toBeVisible();
 	await expect(card(page, 'Pattern 002')).toHaveCount(0);
+	allowReload();
 	await page.goBack();
 	await expect(page).toHaveURL(/\/$/);
 	await expect(card(page, 'Pattern 001')).toBeVisible();
@@ -162,6 +168,7 @@ test('a deleted pattern leaves no page behind that is gone', async ({
 	await deletePattern(page, testInfo, 'Pattern 003');
 	await expect(page).toHaveURL(/\/$/);
 	await expect(card(page, 'Pattern 001')).toBeVisible();
+	allowReload();
 	await page.goBack();
 	await expect(page).toHaveURL(/\/$/);
 	await expect(notFound(page)).toHaveCount(0);

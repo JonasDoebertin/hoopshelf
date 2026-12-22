@@ -88,7 +88,8 @@ async function uploadAndReview(page: Page, zip: string) {
 
 test('she sets up an AI service and decides about its suggestions in the review', async ({
 	page,
-	sampleZip
+	sampleZip,
+	allowReload
 }, testInfo) => {
 	onlyOnTheLaptop(testInfo);
 	const service = await startAiService();
@@ -115,6 +116,7 @@ test('she sets up an AI service and decides about its suggestions in the review'
 			'Your AI service is still working on suggestions. You can keep editing meanwhile.'
 		);
 		await expect(stillWorking).toBeVisible();
+		allowReload();
 		await page.reload();
 		await expect(stillWorking).toBeVisible();
 		await expect(page.getByTestId('upload-corner')).toBeEmpty();
@@ -137,6 +139,7 @@ test('she sets up an AI service and decides about its suggestions in the review'
 		await expect(suggestedTags).toBeHidden();
 		await expect(page.getByRole('button', { name: 'Remove autumn' })).toBeHidden();
 
+		allowReload();
 		await page.reload();
 		await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue(ORIGINAL_TITLE);
 		await expect(page.getByRole('button', { name: 'Remove leaf' })).toBeVisible();

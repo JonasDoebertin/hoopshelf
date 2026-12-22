@@ -38,7 +38,8 @@ async function chooseFromMenu(page: Page, testInfo: TestInfo, chip: RegExp, opti
 
 test('she searches, filters and sorts the library and the URL keeps the view', async ({
 	page,
-	seedLibrary
+	seedLibrary,
+	allowReload
 }, testInfo) => {
 	await seedLibrary();
 	await page.goto('/');
@@ -81,6 +82,7 @@ test('she searches, filters and sorts the library and the URL keeps the view', a
 	await expect(page).toHaveURL(/category=\d+/);
 	await expectSameDocument(page);
 
+	allowReload();
 	await page.reload();
 	await markDocument(page);
 	await expect(cards(page)).toHaveCount(1);
