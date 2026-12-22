@@ -243,8 +243,12 @@
 		}))
 	});
 
+	/** Without the summary, the list itself tells whether the library holds any pattern. */
 	const libraryIsEmpty = $derived(
-		Boolean(firstRun) && summary?.pattern_count === 0 && !pages.items?.length && !filtered
+		Boolean(firstRun) &&
+			(summary ? summary.pattern_count === 0 : pages.items !== null && !pages.loading) &&
+			!pages.items?.length &&
+			!filtered
 	);
 	const nothingFound = $derived(pages.items?.length === 0 && !pages.loading);
 	/** Read out once the results of a search or filter are in, as the list itself stays silent. */

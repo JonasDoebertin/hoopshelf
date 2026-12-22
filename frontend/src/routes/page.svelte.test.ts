@@ -46,6 +46,13 @@ describe('library page', () => {
 			.toHaveAttribute('href', '/upload');
 	});
 
+	it('invites the first upload when the summary failed and the list is empty', async () => {
+		await renderLibrary(null, Promise.resolve({ items: [], total: 0 }));
+
+		await expect.element(page.getByRole('heading', { name: 'No patterns yet' })).toBeVisible();
+		await expect.element(page.getByText('No patterns found')).not.toBeInTheDocument();
+	});
+
 	it('fills the grid with skeletons while the first page loads', async () => {
 		const { container } = await renderLibrary(
 			{ pattern_count: 2, design_count: 5, to_review_count: 0 },
