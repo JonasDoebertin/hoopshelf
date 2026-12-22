@@ -3,6 +3,7 @@
 	import Image from '@lucide/svelte/icons/image';
 	import type { components } from '#lib/api/schema.js';
 	import { t } from '#lib/i18n/index.svelte.js';
+	import { THUMB_MAX_PX } from './image-size.js';
 
 	type Props = {
 		pattern: components['schemas']['PatternSummary'];
@@ -22,7 +23,13 @@
 <a class="pattern-link" {href} {onclick}>
 	<span class="thumb">
 		{#if pattern.cover}
-			<img src={pattern.cover.thumb_url} alt="" />
+			<img
+				src={pattern.cover.thumb_url}
+				alt=""
+				loading="lazy"
+				width={THUMB_MAX_PX}
+				height={THUMB_MAX_PX}
+			/>
 		{:else}
 			<Image size={22} aria-hidden="true" />
 		{/if}

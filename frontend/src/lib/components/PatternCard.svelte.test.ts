@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { components } from '#lib/api/schema.js';
 import PatternCard from './PatternCard.svelte';
+import { THUMB_MAX_PX } from './image-size.js';
 
 type PatternSummary = components['schemas']['PatternSummary'];
 
@@ -71,6 +72,11 @@ describe('PatternCard', () => {
 	it('shows the cover thumbnail or a neutral placeholder', async () => {
 		const withCover = await renderCard(autumnLeaves);
 		expect(withCover.querySelector('img')?.getAttribute('src')).toBe(COVER_URL);
+
+		const cover = withCover.querySelector('img');
+		expect(cover?.getAttribute('loading')).toBe('lazy');
+		expect(cover?.getAttribute('width')).toBe(String(THUMB_MAX_PX));
+		expect(cover?.getAttribute('height')).toBe(String(THUMB_MAX_PX));
 
 		const withoutCover = await renderCard(christmasGnome);
 		expect(withoutCover.querySelector('img')).toBeNull();

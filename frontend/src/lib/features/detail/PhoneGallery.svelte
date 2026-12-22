@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import type { components } from '#lib/api/schema.js';
+	import { FULL_MAX_PX } from '#lib/components/image-size.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { galleryOrder, imageLabel } from './gallery.js';
 
@@ -73,6 +74,8 @@
 						src={image.full_url}
 						alt={imageLabel(image, designs, title)}
 						loading={position === 0 ? 'eager' : 'lazy'}
+						width={FULL_MAX_PX}
+						height={FULL_MAX_PX}
 					/>
 				</li>
 			{/each}

@@ -2,6 +2,7 @@
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import GalleryMoreTile from '#lib/components/GalleryMoreTile.svelte';
 	import GalleryThumb from '#lib/components/GalleryThumb.svelte';
+	import { FULL_MAX_PX } from '#lib/components/image-size.js';
 	import { imageLabel } from '#lib/features/detail/gallery.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
@@ -32,7 +33,12 @@
 	<div class="body">
 		<span class="cover">
 			{#if coverSrc}
-				<img src={coverSrc} alt={t('editor.cover.alt', { title: editor.title })} />
+				<img
+					src={coverSrc}
+					alt={t('editor.cover.alt', { title: editor.title })}
+					width={FULL_MAX_PX}
+					height={FULL_MAX_PX}
+				/>
 			{:else}
 				<ImageIcon size={40} aria-hidden="true" />
 			{/if}

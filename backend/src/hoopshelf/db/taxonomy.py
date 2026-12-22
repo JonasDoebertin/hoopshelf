@@ -134,7 +134,10 @@ def _get_or_create_tag(conn: sqlite3.Connection, name: str) -> int:
 
 
 def delete_unused_tags(conn: sqlite3.Connection) -> None:
-    conn.execute("DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM pattern_tags)")
+    conn.execute(
+        "DELETE FROM tags"
+        " WHERE NOT EXISTS (SELECT 1 FROM pattern_tags WHERE pattern_tags.tag_id = tags.id)"
+    )
 
 
 def suggest_tags(

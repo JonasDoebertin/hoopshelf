@@ -6,6 +6,7 @@
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
 	import UploadProgressPanel from '#lib/components/UploadProgressPanel.svelte';
+	import { THUMB_MAX_PX } from '#lib/components/image-size.js';
 	import { designsInFormats, duplicateZipRows } from '#lib/components/upload-steps.js';
 	import { takeChosenFiles, ZIP_ACCEPT } from '#lib/components/zip-picker.js';
 	import DuplicateZipPanel from '#lib/features/upload/DuplicateZipPanel.svelte';
@@ -87,6 +88,8 @@
 						<img
 							src={ready.current.cover.thumb_url}
 							alt={upload.job?.result?.title ?? upload.filename}
+							width={THUMB_MAX_PX}
+							height={THUMB_MAX_PX}
 						/>
 					{:else}
 						<FileArchive size={40} aria-hidden="true" />
@@ -111,7 +114,15 @@
 				{#if designPreviews.shown.length > 0}
 					<ul class="previews" aria-hidden="true">
 						{#each designPreviews.shown as design (design.id)}
-							<li class="preview"><img src={design.thumb_url} alt="" /></li>
+							<li class="preview">
+								<img
+									src={design.thumb_url}
+									alt=""
+									loading="lazy"
+									width={THUMB_MAX_PX}
+									height={THUMB_MAX_PX}
+								/>
+							</li>
 						{/each}
 						{#if designPreviews.more > 0}
 							<li class="preview more">+{designPreviews.more}</li>

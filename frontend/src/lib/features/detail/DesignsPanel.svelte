@@ -6,6 +6,7 @@
 	import DesignItem from '#lib/components/DesignItem.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
+	import { THUMB_MAX_PX } from '#lib/components/image-size.js';
 	import { formatDimensions } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import {
@@ -99,7 +100,13 @@
 				<li class="tile">
 					<span class="preview">
 						{#if design.thumb_url}
-							<img src={design.thumb_url} alt={design.name} loading="lazy" />
+							<img
+								src={design.thumb_url}
+								alt={design.name}
+								loading="lazy"
+								width={THUMB_MAX_PX}
+								height={THUMB_MAX_PX}
+							/>
 						{:else}
 							<Spline size={28} aria-hidden="true" />
 						{/if}

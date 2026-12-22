@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Spline from '@lucide/svelte/icons/spline';
+	import { THUMB_MAX_PX } from './image-size.js';
 
 	type Props = {
 		src: string | null;
@@ -13,7 +14,7 @@
 
 <span class="stitch-preview {variant}" style:--size="{size}px">
 	{#if src}
-		<img {src} {alt} loading="lazy" />
+		<img {src} {alt} loading="lazy" width={THUMB_MAX_PX} height={THUMB_MAX_PX} />
 	{:else}
 		<Spline size={Math.round(size / 4)} aria-hidden="true" />
 	{/if}

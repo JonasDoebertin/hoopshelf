@@ -5,6 +5,7 @@
 	import type { components } from '#lib/api/schema.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import Badge from './Badge.svelte';
+	import { THUMB_MAX_PX } from './image-size.js';
 
 	type Props = {
 		pattern: components['schemas']['PatternSummary'];
@@ -28,7 +29,13 @@
 <a class="pattern-row" {href}>
 	<span class="thumb">
 		{#if pattern.cover}
-			<img src={pattern.cover.thumb_url} alt="" loading="lazy" />
+			<img
+				src={pattern.cover.thumb_url}
+				alt=""
+				loading="lazy"
+				width={THUMB_MAX_PX}
+				height={THUMB_MAX_PX}
+			/>
 		{:else}
 			<Image size={24} aria-hidden="true" />
 		{/if}

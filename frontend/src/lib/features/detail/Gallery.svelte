@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import type { components } from '#lib/api/schema.js';
+	import { FULL_MAX_PX, THUMB_MAX_PX } from '#lib/components/image-size.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { galleryCaption, galleryOrder, imageLabel } from './gallery.js';
 
@@ -34,7 +35,12 @@
 <div class="gallery">
 	<div class="large" class:stitch={selected?.kind === 'stitch'}>
 		{#if selected}
-			<img src={selected.full_url} alt={labelOf(selected)} />
+			<img
+				src={selected.full_url}
+				alt={labelOf(selected)}
+				width={FULL_MAX_PX}
+				height={FULL_MAX_PX}
+			/>
 		{:else}
 			<ImageIcon size={40} aria-hidden="true" />
 		{/if}
@@ -51,7 +57,13 @@
 						aria-pressed={image === selected}
 						onclick={() => (selectedId = image.id)}
 					>
-						<img src={image.thumb_url} alt="" loading="lazy" />
+						<img
+							src={image.thumb_url}
+							alt=""
+							loading="lazy"
+							width={THUMB_MAX_PX}
+							height={THUMB_MAX_PX}
+						/>
 					</button>
 				</li>
 			{/each}

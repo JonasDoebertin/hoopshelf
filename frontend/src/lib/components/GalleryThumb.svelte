@@ -4,6 +4,7 @@
 	import Spline from '@lucide/svelte/icons/spline';
 	import type { components } from '#lib/api/schema.js';
 	import { t } from '#lib/i18n/index.svelte.js';
+	import { THUMB_MAX_PX } from './image-size.js';
 
 	type Props = {
 		image: components['schemas']['ImageOut'];
@@ -23,7 +24,13 @@
 
 <div class="gallery-thumb">
 	<span class="frame {image.kind}">
-		<img src={image.thumb_url} alt={label} loading="lazy" />
+		<img
+			src={image.thumb_url}
+			alt={label}
+			loading="lazy"
+			width={THUMB_MAX_PX}
+			height={THUMB_MAX_PX}
+		/>
 		{#if cover}
 			<span class="cover-marker">
 				<Check size={12} strokeWidth={3} aria-hidden="true" />
