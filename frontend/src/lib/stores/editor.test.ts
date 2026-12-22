@@ -363,6 +363,28 @@ describe('editor store', () => {
 		expect(client.refreshLibrary).toHaveBeenCalledTimes(2);
 	});
 
+	it('tells while a file is being moved or deleted', async () => {
+		const answer = deferred<PatternDetail>();
+		const client = fakeClient({ deleteFile: vi.fn(() => answer.promise) });
+		const editor = createEditor(autumnLeaves, client);
+
+		const deleting = editor.deleteFile(11);
+		expect(editor.changingFiles).toBe(true);
+
+		answer.resolve(autumnLeaves);
+		await deleting;
+		expect(editor.changingFiles).toBe(false);
+	});
+
+	it('stops telling about a file change once it failed', async () => {
+		const client = fakeClient({ moveFile: vi.fn(() => Promise.reject(busy)) });
+		const editor = createEditor(autumnLeaves, client);
+
+		await editor.moveFile(11, null);
+
+		expect(editor.changingFiles).toBe(false);
+	});
+
 	it('leaves the library counts alone when a file could not be moved', async () => {
 		const client = fakeClient({ moveFile: vi.fn(() => Promise.reject(busy)) });
 		const editor = createEditor(autumnLeaves, client);

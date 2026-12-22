@@ -259,7 +259,7 @@
 				<span class="later-note"><Banner tone="info">{t('editor.laterNote')}</Banner></span>
 			{/if}
 		</div>
-		<div class="designs">
+		<div class="designs" class:storing={editor.changingFiles} aria-busy={editor.changingFiles}>
 			<DesignsSection
 				{editor}
 				phone={phone.current}
@@ -271,7 +271,7 @@
 					: undefined}
 			/>
 		</div>
-		<div class="files">
+		<div class="files" class:storing={editor.changingFiles} aria-busy={editor.changingFiles}>
 			<FilesSection
 				{editor}
 				otherHeadingId={otherFilesHeadingId}
@@ -375,6 +375,15 @@
 />
 
 <style>
+	.storing {
+		cursor: progress;
+		opacity: 0.6;
+	}
+
+	.storing > :global(*) {
+		pointer-events: none;
+	}
+
 	.pattern-editor {
 		display: flex;
 		flex-direction: column;

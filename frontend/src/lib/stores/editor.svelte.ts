@@ -123,6 +123,7 @@ export class Editor {
 	#drafts = $state<Drafts>({});
 	#accepted: Drafts = {};
 	#inFlight = $state(0);
+	#fileChanges = $state(0);
 	#focused = new SvelteSet<Field>();
 	#timers = new SvelteMap<Field, ReturnType<typeof setTimeout>>();
 	#queuedFields = new SvelteSet<Field>();
@@ -142,6 +143,11 @@ export class Editor {
 
 	get saving(): boolean {
 		return this.#inFlight > 0;
+	}
+
+	/** A file is being moved or deleted; the lists show it as they were until the answer. */
+	get changingFiles(): boolean {
+		return this.#fileChanges > 0;
 	}
 
 	get hasUnsavedChanges(): boolean {
@@ -469,11 +475,16 @@ export class Editor {
 
 	/** A file that leaves its design can empty it, which changes the library counts. */
 	async #changeFiles(request: () => Promise<PatternDetail>): Promise<boolean> {
-		const changed = await this.#trackFailures(() =>
-			this.#enqueue(async () => this.#accept(await request()))
-		);
-		if (changed) void this.#client.refreshLibrary().catch(() => undefined);
-		return changed;
+		this.#fileChanges += 1;
+		try {
+			const changed = await this.#trackFailures(() =>
+				this.#enqueue(async () => this.#accept(await request()))
+			);
+			if (changed) void this.#client.refreshLibrary().catch(() => undefined);
+			return changed;
+		} finally {
+			this.#fileChanges -= 1;
+		}
 	}
 
 	#value<K extends keyof FieldValues>(field: K): FieldValues[K] {
