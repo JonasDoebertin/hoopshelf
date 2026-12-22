@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
-	import { MediaQuery } from 'svelte/reactivity';
+	import { onDestroy, tick } from 'svelte';
+	import { MediaQuery, SvelteSet } from 'svelte/reactivity';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { suggestTags, TAG_QUERY_MAX_LENGTH, type CategoryRef } from '#lib/api/editing.js';
@@ -42,29 +42,65 @@
 	);
 
 	const ai = $derived(editor.pattern.ai?.status === 'ready' ? editor.pattern.ai : null);
-	const titleSuggestion = $derived(shownSuggestion(ai?.title));
-	const categorySuggestion = $derived(shownSuggestion(ai?.category));
+	const titleSuggestion = $derived(shownSuggestion('title', ai?.title));
+	const categorySuggestion = $derived(shownSuggestion('category', ai?.category));
 	const suggestedTags = $derived(
 		ai?.tags.filter((tag) => tag.state === 'pending').map((tag) => tag.value) ?? []
 	);
 
-	/** What she is changing about a suggestion right now, so it cannot be clicked twice. */
-	let changing = $state<string | null>(null);
+	/** The suggestions she is changing right now, so none of them can be clicked twice. */
+	const changing = new SvelteSet<string>();
+
+	let titleInput = $state<HTMLInputElement>();
+	let titleAction = $state<HTMLElement>();
+	let categoryInput = $state<HTMLInputElement>();
+	let categoryAction = $state<HTMLElement>();
+	let tagInput = $state<HTMLInputElement>();
+	let suggestedTagsGroup = $state<HTMLElement>();
 
 	type Suggestion = { value: string; state: 'pending' | 'accepted' | 'dismissed' };
 
-	function shownSuggestion(suggestion: Suggestion | null | undefined) {
+	/** An accepted suggestion stays in view only to be taken back in the editor that took it. */
+	function shownSuggestion(field: 'title' | 'category', suggestion: Suggestion | null | undefined) {
 		if (!suggestion || suggestion.state === 'dismissed') return null;
+		if (suggestion.state === 'accepted' && !editor.acceptedHere(field)) return null;
 		return { value: suggestion.value, state: suggestion.state };
 	}
 
-	async function change(what: string, action: () => Promise<boolean>) {
-		changing = what;
+	async function change(what: string, action: () => Promise<boolean>, focusNext: () => void) {
+		if (changing.has(what)) return;
+		changing.add(what);
 		try {
 			await action();
 		} finally {
-			changing = null;
+			changing.delete(what);
 		}
+		await tick();
+		focusNext();
+	}
+
+	function focusTitle() {
+		if (titleSuggestion) titleAction?.focus();
+		else titleInput?.focus();
+	}
+
+	function focusCategory() {
+		if (categorySuggestion) categoryAction?.focus();
+		else categoryInput?.focus();
+	}
+
+	/** Focus moves on to the suggested tag that took the place of the one she handled. */
+	function focusSuggestedTag(index: number) {
+		const chips = suggestedTagsGroup?.querySelectorAll<HTMLElement>('.suggested-tag') ?? [];
+		const next = chips[Math.min(index, chips.length - 1)];
+		if (next) next.focus();
+		else tagInput?.focus();
+	}
+
+	function focusDismissAll() {
+		const dismissAll = suggestedTagsGroup?.querySelector<HTMLElement>('.dismiss-all');
+		if (dismissAll) dismissAll.focus();
+		else tagInput?.focus();
 	}
 
 	const phone = new MediaQuery('max-width: 639px');
@@ -136,6 +172,7 @@
 	<div class="row">
 		<div class="title-field">
 			<Field
+				bind:element={titleInput}
 				label={t('editor.details.titleLabel')}
 				value={editor.title}
 				hint={showTitleOrigin ? titleHint : undefined}
@@ -146,16 +183,18 @@
 			/>
 			{#if titleSuggestion}
 				<SuggestionField
+					bind:action={titleAction}
 					{...titleSuggestion}
-					busy={changing === 'title'}
-					onaccept={() => void change('title', () => editor.acceptTitle())}
-					ondismiss={() => void change('title', () => editor.dismissTitle())}
-					onundo={() => void change('title', () => editor.undoTitle())}
+					busy={changing.has('title')}
+					onaccept={() => void change('title', () => editor.acceptTitle(), focusTitle)}
+					ondismiss={() => void change('title', () => editor.dismissTitle(), focusTitle)}
+					onundo={() => void change('title', () => editor.undoTitle(), focusTitle)}
 				/>
 			{/if}
 		</div>
 		<div class="category-field">
 			<Combobox
+				bind:element={categoryInput}
 				label={t('editor.details.category')}
 				value={editor.category}
 				options={categoryOptions}
@@ -168,17 +207,19 @@
 			/>
 			{#if categorySuggestion}
 				<SuggestionField
+					bind:action={categoryAction}
 					{...categorySuggestion}
-					busy={changing === 'category'}
-					onaccept={() => void change('category', () => editor.acceptCategory())}
-					ondismiss={() => void change('category', () => editor.dismissCategory())}
-					onundo={() => void change('category', () => editor.undoCategory())}
+					busy={changing.has('category')}
+					onaccept={() => void change('category', () => editor.acceptCategory(), focusCategory)}
+					ondismiss={() => void change('category', () => editor.dismissCategory(), focusCategory)}
+					onundo={() => void change('category', () => editor.undoCategory(), focusCategory)}
 				/>
 			{/if}
 		</div>
 	</div>
 	<div class="tags-field">
 		<TagInput
+			bind:element={tagInput}
 			label={t('editor.details.tags')}
 			tags={editor.tags}
 			suggestions={tagSuggestions}
@@ -188,15 +229,25 @@
 			onquery={queryTags}
 		/>
 		{#if suggestedTags.length > 0}
-			<div class="suggested-tags" role="group" aria-labelledby="{tagsId}-suggested">
+			<div
+				bind:this={suggestedTagsGroup}
+				class="suggested-tags"
+				role="group"
+				aria-labelledby="{tagsId}-suggested"
+			>
 				<span class="suggested-label" id="{tagsId}-suggested">{t('editor.ai.suggestedTags')}</span>
-				{#each suggestedTags as tag (tag)}
+				{#each suggestedTags as tag, index (tag)}
 					<button
 						type="button"
 						class="suggested-tag touch-target"
-						disabled={changing === `tag:${tag}` || changing === 'tags'}
+						disabled={changing.has(`tag:${tag}`) || changing.has('tags')}
 						aria-label={t('editor.ai.acceptTag', { tag })}
-						onclick={() => void change(`tag:${tag}`, () => editor.acceptTag(tag))}
+						onclick={() =>
+							void change(
+								`tag:${tag}`,
+								() => editor.acceptTag(tag),
+								() => focusSuggestedTag(index)
+							)}
 					>
 						<Plus size={14} aria-hidden="true" />
 						{tag}
@@ -205,8 +256,8 @@
 				<button
 					type="button"
 					class="dismiss-all touch-target"
-					disabled={changing === 'tags'}
-					onclick={() => void change('tags', () => editor.dismissAllTags())}
+					disabled={changing.has('tags')}
+					onclick={() => void change('tags', () => editor.dismissAllTags(), focusDismissAll)}
 				>
 					{t('editor.ai.dismissAll')}
 				</button>

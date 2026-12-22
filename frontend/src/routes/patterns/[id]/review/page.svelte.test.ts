@@ -131,9 +131,11 @@ vi.mock('#lib/api/settings.js', () => ({
 	getSettings: () => Promise.reject(new Error('offline'))
 }));
 
-vi.mock('#lib/api/patterns.js', () => ({
-	getPatternDetail: () => Promise.resolve(autumnLeaves)
-}));
+const getPatternDetail = vi.hoisted(() =>
+	vi.fn<(fetcher: unknown, patternId: number) => Promise<PatternDetail>>()
+);
+
+vi.mock('#lib/api/patterns.js', () => ({ getPatternDetail }));
 
 function pageData(pattern: PatternDetail, aiEnabled = false) {
 	return {
@@ -167,6 +169,7 @@ async function openFileMenu() {
 describe('review page', () => {
 	beforeEach(async () => {
 		vi.clearAllMocks();
+		getPatternDetail.mockImplementation(() => Promise.resolve(autumnLeaves));
 		await page.viewport(1280, 900);
 	});
 
@@ -312,9 +315,18 @@ describe('review page', () => {
 
 		await expect.element(title).toHaveValue('Autumn Leaves Set');
 		await expect.element(page.getByText('Suggestion accepted ·')).toBeVisible();
-		await page.getByRole('button', { name: 'Undo' }).click();
+		const undo = page.getByRole('button', { name: 'Undo' });
+		await expect.element(undo).toHaveFocus();
+		await undo.click();
 
 		await expect.element(title).toHaveValue('Herbstblaetter 2026');
+		await expect
+			.element(
+				page
+					.getByRole('group', { name: 'Suggested Autumn Leaves Set' })
+					.getByRole('button', { name: 'Accept' })
+			)
+			.toHaveFocus();
 		expect(suggestionClient.setSuggestionState.mock.calls).toEqual([
 			[1, 'title', 'accepted'],
 			[1, 'title', 'pending']
@@ -343,15 +355,98 @@ describe('review page', () => {
 
 		await suggested.getByRole('button', { name: 'Add the suggested tag leaf' }).click();
 		await expect.element(page.getByRole('button', { name: 'Remove leaf' })).toBeVisible();
+		await expect
+			.element(suggested.getByRole('button', { name: 'Add the suggested tag autumn' }))
+			.toHaveFocus();
 		await suggested.getByRole('button', { name: 'Dismiss all' }).click();
 
 		await expect.element(suggested).not.toBeInTheDocument();
+		await expect.element(page.getByRole('textbox', { name: 'Tags' })).toHaveFocus();
 		expect(suggestionClient.setTagSuggestionState).toHaveBeenCalledExactlyOnceWith(
 			1,
 			'leaf',
 			'accepted'
 		);
 		expect(suggestionClient.dismissTagSuggestions).toHaveBeenCalledExactlyOnceWith(1);
+	});
+
+	it('moves focus to the field whose suggestion she dismissed', async () => {
+		const withoutTitle: PatternDetail = {
+			...withSuggestions,
+			ai: { ...withSuggestions.ai!, title: { value: 'Autumn Leaves Set', state: 'dismissed' } }
+		};
+		suggestionClient.setSuggestionState.mockResolvedValueOnce(withoutTitle).mockResolvedValueOnce({
+			...withoutTitle,
+			ai: { ...withoutTitle.ai!, category: { value: 'Seasons', state: 'dismissed' } }
+		});
+		await render(Page, pageData(withSuggestions));
+
+		await page
+			.getByRole('group', { name: 'Suggested Autumn Leaves Set' })
+			.getByRole('button', { name: 'Dismiss' })
+			.click();
+		await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveFocus();
+
+		await page
+			.getByRole('group', { name: 'Suggested Seasons' })
+			.getByRole('button', { name: 'Dismiss' })
+			.click();
+		await expect.element(page.getByRole('combobox', { name: 'Category' })).toHaveFocus();
+	});
+
+	it('moves focus to the tags once she added the last suggested tag', async () => {
+		const onlyLeaf: PatternDetail = {
+			...withSuggestions,
+			ai: { ...withSuggestions.ai!, tags: [{ value: 'leaf', state: 'pending' }] }
+		};
+		suggestionClient.setTagSuggestionState.mockResolvedValueOnce({
+			...onlyLeaf,
+			tags: ['towel', 'leaf'],
+			ai: { ...onlyLeaf.ai!, tags: [{ value: 'leaf', state: 'accepted' }] }
+		});
+		await render(Page, pageData(onlyLeaf));
+
+		await page.getByRole('button', { name: 'Add the suggested tag leaf' }).click();
+
+		await expect.element(page.getByRole('textbox', { name: 'Tags' })).toHaveFocus();
+	});
+
+	it('offers Undo only for what she accepted on this page', async () => {
+		await render(
+			Page,
+			pageData({
+				...withSuggestions,
+				ai: {
+					...withSuggestions.ai!,
+					title: { value: 'Autumn Leaves Set', state: 'accepted' },
+					category: { value: 'Seasons', state: 'accepted' }
+				}
+			})
+		);
+
+		await expect.element(page.getByText(AI_BANNER)).toBeVisible();
+		await expect.element(page.getByText('Suggestion accepted ·')).not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('group', { name: 'Suggested Autumn Leaves Set' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('announces suggestions that arrive after the page has loaded', async () => {
+		let arrive!: (pattern: PatternDetail) => void;
+		getPatternDetail.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+		const { container } = await render(Page, pageData(autumnLeaves, true));
+		await vi.waitFor(() => expect(getPatternDetail).toHaveBeenCalledOnce());
+		const region = container.querySelector('.ai-suggestions');
+		expect(region?.getAttribute('role')).toBe('status');
+		expect(region?.textContent?.trim()).toBe('');
+
+		arrive(withSuggestions);
+
+		await expect.element(page.getByText(AI_BANNER)).toBeVisible();
+
+		expect(container.querySelector('.ai-suggestions')).toBe(region);
+		expect(region?.textContent).toContain(AI_BANNER);
+		expect(region?.querySelectorAll('[role]')).toHaveLength(0);
 	});
 
 	it('shows only a warning when the AI service failed', async () => {

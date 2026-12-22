@@ -41,9 +41,11 @@ describe('SuggestionField', () => {
 			...actions
 		});
 
-		await expect.element(page.getByRole('status')).toHaveTextContent('Suggestion accepted · Undo');
+		const undo = page.getByRole('button', { name: 'Undo' });
+		await expect.element(undo).toHaveAccessibleDescription('Suggestion accepted ·');
+		expect(screen.container.textContent).toContain('Suggestion accepted · Undo');
 		expect(screen.container.textContent).not.toContain('Autumn Leaves Set');
-		await page.getByRole('button', { name: 'Undo' }).click();
+		await undo.click();
 
 		expect(actions.onundo).toHaveBeenCalledOnce();
 	});

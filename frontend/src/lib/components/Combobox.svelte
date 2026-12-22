@@ -18,6 +18,8 @@
 		onselect: (option: ComboboxOption) => void;
 		oncreate?: (name: string) => void;
 		onclear?: () => void;
+		/** The text field, for the page to put focus on. */
+		element?: HTMLInputElement;
 	};
 
 	let {
@@ -30,7 +32,8 @@
 		noneLabel,
 		onselect,
 		oncreate,
-		onclear
+		onclear,
+		element = $bindable()
 	}: Props = $props();
 
 	type Item =
@@ -42,7 +45,6 @@
 	let open = $state(false);
 	let query = $state<string | null>(null);
 	let active = $state(0);
-	let input = $state<HTMLInputElement>();
 
 	const typed = $derived(query?.trim() ?? '');
 	const matches = $derived(
@@ -116,7 +118,7 @@
 	<div class="anchor">
 		<div class="box" class:open>
 			<input
-				bind:this={input}
+				bind:this={element}
 				id="{id}-input"
 				type="text"
 				role="combobox"
@@ -142,7 +144,7 @@
 				onclick={() => {
 					if (open) close();
 					else show();
-					input?.focus();
+					element?.focus();
 				}}
 			>
 				<ChevronDown size={18} />

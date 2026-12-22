@@ -627,14 +627,83 @@ describe('editor store', () => {
 			expect(client.dismissTagSuggestions).toHaveBeenCalledExactlyOnceWith(1);
 		});
 
-		it('keeps her pick of a category behind an accepted category', async () => {
-			const client = fakeClient();
+		it('replaces a category she picked and has not stored with the accepted one', async () => {
+			const seasons = { id: 7, name: 'Seasons' };
+			const client = fakeClient({
+				setSuggestionState: vi.fn(() => Promise.resolve({ ...withSuggestions, category: seasons }))
+			});
 			const editor = createEditor(withSuggestions, client);
 
 			editor.setCategory({ id: 3, name: 'Animals' });
 			await editor.acceptCategory();
 
 			expect(client.setSuggestionState).toHaveBeenCalledExactlyOnceWith(1, 'category', 'accepted');
+			expect(client.updatePattern).not.toHaveBeenCalled();
+			expect(editor.category).toEqual(seasons);
+		});
+
+		it('offers to take back only what she accepted in this editor', async () => {
+			const acceptedBefore: PatternDetail = {
+				...withSuggestions,
+				ai: { ...withSuggestions.ai!, category: { value: 'Seasons', state: 'accepted' } }
+			};
+			const titleAccepted: PatternDetail = {
+				...acceptedBefore,
+				ai: { ...acceptedBefore.ai!, title: { value: 'Herbstblätter', state: 'accepted' } }
+			};
+			const client = fakeClient({
+				setSuggestionState: vi
+					.fn<EditorClient['setSuggestionState']>()
+					.mockResolvedValueOnce(titleAccepted)
+					.mockResolvedValueOnce(acceptedBefore)
+			});
+			const editor = createEditor(acceptedBefore, client);
+			expect(editor.acceptedHere('category')).toBe(false);
+			expect(editor.acceptedHere('title')).toBe(false);
+
+			await editor.acceptTitle();
+			expect(editor.acceptedHere('title')).toBe(true);
+
+			await editor.undoTitle();
+			expect(editor.acceptedHere('title')).toBe(false);
+			expect(editor.acceptedHere('category')).toBe(false);
+		});
+
+		it('does not count an accept that failed', async () => {
+			const client = fakeClient({ setSuggestionState: vi.fn(() => Promise.reject(busy)) });
+			const editor = createEditor(withSuggestions, client);
+
+			await editor.acceptTitle();
+
+			expect(editor.acceptedHere('title')).toBe(false);
+		});
+
+		it('loads the pattern once more when the suggestions may have arrived before the page', async () => {
+			const client = fakeClient({ getPattern: vi.fn(() => Promise.resolve(withSuggestions)) });
+			const editor = createEditor(autumnLeaves, client);
+
+			const stop = editor.watchSuggestions(true);
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(client.getPattern).toHaveBeenCalledExactlyOnceWith(1);
+			expect(editor.pattern.ai).toEqual(withSuggestions.ai);
+			stop();
+		});
+
+		it('does not load the pattern again without AI or with suggestions on screen', async () => {
+			for (const [pattern, aiEnabled] of [
+				[autumnLeaves, false],
+				[withSuggestions, true]
+			] as const) {
+				const client = fakeClient();
+				const editor = createEditor(pattern, client);
+
+				const stop = editor.watchSuggestions(aiEnabled);
+				await vi.advanceTimersByTimeAsync(0);
+
+				expect(client.getPattern).not.toHaveBeenCalled();
+				stop();
+			}
 		});
 
 		it('reports a suggestion that is gone', async () => {
@@ -666,7 +735,7 @@ describe('editor store', () => {
 			});
 			const editor = createEditor(autumnLeaves, client);
 
-			const stop = editor.watchSuggestions();
+			const stop = editor.watchSuggestions(false);
 			await vi.advanceTimersByTimeAsync(0);
 			expect(editor.suggestionsComing).toBe(true);
 			editor.focusField('notes');
@@ -688,7 +757,7 @@ describe('editor store', () => {
 		it('asks again and loads the new suggestions once the job ends', async () => {
 			const client = fakeClient({ getPattern: vi.fn(() => Promise.resolve(withSuggestions)) });
 			const editor = createEditor(autumnLeaves, client);
-			const stop = editor.watchSuggestions();
+			const stop = editor.watchSuggestions(false);
 
 			expect(await editor.askAgain()).toBe(true);
 			expect(editor.suggestionsComing).toBe(true);
@@ -704,7 +773,7 @@ describe('editor store', () => {
 		it('stops waiting once the page is gone', async () => {
 			const client = fakeClient();
 			const editor = createEditor(autumnLeaves, client);
-			const stop = editor.watchSuggestions();
+			const stop = editor.watchSuggestions(false);
 
 			await editor.askAgain();
 			stop();

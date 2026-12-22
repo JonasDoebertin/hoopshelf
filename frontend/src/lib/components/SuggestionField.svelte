@@ -12,14 +12,24 @@
 		onaccept: () => void;
 		ondismiss: () => void;
 		onundo: () => void;
+		/** The control she uses next on this suggestion: Accept while pending, Undo once accepted. */
+		action?: HTMLElement;
 	};
 
-	let { value, state, busy = false, onaccept, ondismiss, onundo }: Props = $props();
+	let {
+		value,
+		state: suggestionState,
+		busy = false,
+		onaccept,
+		ondismiss,
+		onundo,
+		action = $bindable()
+	}: Props = $props();
 
 	const id = $props.id();
 </script>
 
-{#if state === 'pending'}
+{#if suggestionState === 'pending'}
 	<div class="suggestion-field" role="group" aria-labelledby="{id}-text">
 		<Sparkles class="icon" size={16} aria-hidden="true" />
 		<p class="text" id="{id}-text">
@@ -30,16 +40,30 @@
 			<Button type="ghost" size="sm" disabled={busy} onclick={ondismiss}>
 				{t('suggestion.dismiss')}
 			</Button>
-			<Button type="secondary" size="sm" icon={Check} disabled={busy} onclick={onaccept}>
+			<Button
+				type="secondary"
+				size="sm"
+				icon={Check}
+				disabled={busy}
+				bind:element={action}
+				onclick={onaccept}
+			>
 				{t('suggestion.accept')}
 			</Button>
 		</div>
 	</div>
 {:else}
-	<p class="accepted" role="status">
+	<p class="accepted">
 		<Check class="icon" size={16} aria-hidden="true" />
-		<span>{t('suggestion.accepted')} ·</span>
-		<button type="button" class="undo touch-target" disabled={busy} onclick={onundo}>
+		<span id="{id}-accepted">{t('suggestion.accepted')} ·</span>
+		<button
+			bind:this={action}
+			type="button"
+			class="undo touch-target"
+			aria-describedby="{id}-accepted"
+			disabled={busy}
+			onclick={onundo}
+		>
 			{t('suggestion.undo')}
 		</button>
 	</p>

@@ -138,6 +138,7 @@ export class Editor {
 	#flushing = 0;
 	#suggestionJob = $state<string | null>(null);
 	#suggestionTimer: ReturnType<typeof setTimeout> | undefined;
+	#acceptedHere = new SvelteSet<SuggestionField>();
 	#closed = false;
 
 	constructor(detail: PatternDetail, client: EditorClient = defaultClient) {
@@ -171,6 +172,11 @@ export class Editor {
 
 	get coverImageId(): number | null {
 		return this.#value('cover');
+	}
+
+	/** Whether she accepted this suggestion in this editor, so she may still take it back. */
+	acceptedHere(field: SuggestionField): boolean {
+		return this.#acceptedHere.has(field);
 	}
 
 	/** Whether the AI service is still working on suggestions for this pattern. */
@@ -309,8 +315,9 @@ export class Editor {
 	/**
 	 * Picks up a request to the AI service that still runs for this pattern, such as the one of
 	 * its upload, and loads the suggestions once it ends. Answers a function that stops it.
+	 * With AI on, suggestions that arrived after the page was loaded are loaded too.
 	 */
-	watchSuggestions(): () => void {
+	watchSuggestions(aiEnabled: boolean): () => void {
 		this.#closed = false;
 		void this.#client
 			.listActiveJobs()
@@ -319,7 +326,9 @@ export class Editor {
 					(candidate) =>
 						candidate.pattern_id === this.pattern.id && willAskForSuggestions(candidate)
 				);
-				if (job && !this.suggestionsComing) this.#followSuggestions(job);
+				if (this.suggestionsComing) return;
+				if (job) this.#followSuggestions(job);
+				else if (aiEnabled && this.pattern.ai === null) void this.#reload();
 			})
 			.catch(() => undefined);
 		return () => {
@@ -401,10 +410,13 @@ export class Editor {
 		}
 	}
 
-	#changeSuggestion(field: SuggestionField, state: SuggestionState): Promise<boolean> {
-		return this.#storeSuggestion(() =>
+	async #changeSuggestion(field: SuggestionField, state: SuggestionState): Promise<boolean> {
+		const changed = await this.#storeSuggestion(() =>
 			this.#client.setSuggestionState(this.pattern.id, field, state)
 		);
+		if (changed && state === 'accepted') this.#acceptedHere.add(field);
+		else if (changed) this.#acceptedHere.delete(field);
+		return changed;
 	}
 
 	#storeSuggestion(request: () => Promise<PatternDetail>): Promise<boolean> {

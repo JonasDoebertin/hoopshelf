@@ -9,12 +9,29 @@
 	let { editor }: Props = $props();
 
 	const ai = $derived(editor.pattern.ai);
+	const notice = $derived.by(() => {
+		if (editor.suggestionsComing) return { tone: 'info' as const, text: t('editor.ai.coming') };
+		if (ai?.status === 'failed') return { tone: 'warning' as const, text: t('editor.ai.failed') };
+		if (hasPendingSuggestion(ai)) return { tone: 'info' as const, text: t('editor.ai.banner') };
+		return null;
+	});
 </script>
 
-{#if editor.suggestionsComing}
-	<Banner tone="info">{t('editor.ai.coming')}</Banner>
-{:else if ai?.status === 'failed'}
-	<Banner tone="warning">{t('editor.ai.failed')}</Banner>
-{:else if hasPendingSuggestion(ai)}
-	<Banner tone="info">{t('editor.ai.banner')}</Banner>
-{/if}
+<!-- Stays in place, so screen readers announce each notice once as it arrives. -->
+<div class="ai-suggestions" class:empty={notice === null} role="status">
+	{#if notice}
+		<Banner tone={notice.tone} live={false}>{notice.text}</Banner>
+	{/if}
+</div>
+
+<style>
+	.ai-suggestions.empty {
+		margin-bottom: -20px;
+	}
+
+	@media (max-width: 639px) {
+		.ai-suggestions.empty {
+			margin-bottom: -16px;
+		}
+	}
+</style>

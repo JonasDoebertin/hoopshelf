@@ -22,7 +22,7 @@
 	const editor = createEditor(untrack(() => pattern));
 	let resuming = false;
 
-	onMount(() => editor.watchSuggestions());
+	onMount(() => editor.watchSuggestions(aiEnabled));
 
 	beforeNavigate((navigation) => {
 		if (resuming || !editor.hasUnsavedChanges) return;

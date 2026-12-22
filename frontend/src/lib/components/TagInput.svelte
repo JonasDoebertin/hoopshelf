@@ -10,6 +10,8 @@
 		maxlength?: number;
 		onchange: (tags: string[]) => void;
 		onquery?: (text: string) => void;
+		/** The text field, for the page to put focus on. */
+		element?: HTMLInputElement;
 	};
 
 	let {
@@ -19,12 +21,12 @@
 		placeholder,
 		maxlength,
 		onchange,
-		onquery
+		onquery,
+		element = $bindable()
 	}: Props = $props();
 
 	const id = $props.id();
 	let text = $state('');
-	let input = $state<HTMLInputElement>();
 
 	const has = (tag: string) =>
 		tags.some((existing) => existing.toLowerCase() === tag.toLowerCase());
@@ -43,7 +45,7 @@
 
 	function remove(index: number) {
 		onchange(tags.filter((_, position) => position !== index));
-		input?.focus();
+		element?.focus();
 	}
 
 	function onkeydown(event: KeyboardEvent) {
@@ -78,7 +80,7 @@
 			<TagChip label={tag} onremove={() => remove(index)} />
 		{/each}
 		<input
-			bind:this={input}
+			bind:this={element}
 			id="{id}-input"
 			type="text"
 			autocomplete="off"
