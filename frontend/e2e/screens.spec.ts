@@ -1,5 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { sidewaysOverflow } from './overflow';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -41,29 +42,8 @@ const SCREENS: Screen[] = [
 	{ name: 'page not found', path: '/patterns/999' }
 ];
 
-/** The elements that reach past the right edge of the window, to name the culprit. */
-async function overflow(page: Page) {
-	return page.evaluate(() => {
-		const { scrollWidth, clientWidth } = document.documentElement;
-		if (scrollWidth <= clientWidth) return null;
-		const describe = (element: Element) => {
-			const classes = [...element.classList].filter((name) => !name.startsWith('s-'));
-			return [element.tagName.toLowerCase(), ...classes].join('.');
-		};
-		const culprits = [...document.body.querySelectorAll('*')]
-			.filter((element) => element.getBoundingClientRect().right > clientWidth + 0.5)
-			.filter(
-				(element) =>
-					!element.parentElement ||
-					element.parentElement.getBoundingClientRect().right <= clientWidth + 0.5
-			)
-			.map((element) => `${describe(element)} ends at ${element.getBoundingClientRect().right}`);
-		return { scrollWidth, clientWidth, culprits };
-	});
-}
-
 async function expectNoSidewaysScrolling(page: Page, screen: string) {
-	expect.soft(await overflow(page), `${screen} scrolls sideways`).toBeNull();
+	expect.soft(await sidewaysOverflow(page), `${screen} scrolls sideways`).toBeNull();
 }
 
 /** Checks the screen also at the narrowest width the project's layout has to fit. */

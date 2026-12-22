@@ -243,6 +243,8 @@
 	"library.results": "Results for “{query}”",
 	"library.summary": "{patterns} · {designs}",
 	"library.title": "Library",
+	"loadFailed.retry": "Try again",
+	"loadFailed.text": "Couldn’t load this. Check the connection to your server.",
 	"match.category": "found in category “{text}”",
 	"match.design": "found in design “{text}”",
 	"match.design_comment": "found in a design comment: “{text}”",
@@ -264,6 +266,8 @@
 	},
 	"needsLook.pair": "{count} designs need a look: “{design}” has only a {format} file, and {match} has none. The file probably belongs to {match}.",
 	"needsLook.show": "Show them",
+	"notFound.back": "Back to the library",
+	"notFound.pattern": "This pattern doesn’t exist any more.",
 	"pattern.designs": {
 		"one": "{count} design",
 		"other": "{count} designs"

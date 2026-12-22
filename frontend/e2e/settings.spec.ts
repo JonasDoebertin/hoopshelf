@@ -192,7 +192,10 @@ test('a section link on the larger screens scrolls to its card', async ({ page }
 test('a section the settings do not have is not found', async ({ page }) => {
 	await page.goto('/settings/backup');
 
-	await expect(page.getByText('Not Found')).toBeVisible();
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'We could not find what you were looking for.' })
+	).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Back to the library' })).toBeVisible();
 });
 
 test('switching AI on in the phone menu asks for the endpoint first', async ({

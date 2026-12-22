@@ -3,11 +3,13 @@
 
 	type Props = {
 		title: string;
-		text: string;
+		text?: string;
+		/** 1 where the empty state is all the page shows, so its title names the page. */
+		level?: 1 | 2;
 		children?: Snippet;
 	};
 
-	let { title, text, children }: Props = $props();
+	let { title, text, level = 2, children }: Props = $props();
 </script>
 
 <section class="empty-state">
@@ -16,8 +18,10 @@
 		<circle class="fabric" cx="28" cy="28" r="24" />
 		<circle class="stitch" cx="28" cy="28" r="14" />
 	</svg>
-	<h2 class="title">{title}</h2>
-	<p class="text">{text}</p>
+	<svelte:element this={`h${level}`} class="title">{title}</svelte:element>
+	{#if text}
+		<p class="text">{text}</p>
+	{/if}
 	{#if children}
 		<div class="action">{@render children()}</div>
 	{/if}

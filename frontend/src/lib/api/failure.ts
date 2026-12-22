@@ -30,8 +30,14 @@ async function answerOrFailure<T>(request: Promise<Answer<T>>): Promise<Answer<T
 	}
 }
 
+/** A proxy in front of the server may answer with a page of its own instead of an error body. */
+function errorBodyOf(error: unknown): ErrorOut | undefined {
+	const code = (error as Partial<ErrorOut> | null | undefined)?.error?.code;
+	return typeof code === 'string' ? (error as ErrorOut) : undefined;
+}
+
 function failureOf(answer: Answer<unknown>): ApiFailure {
-	return new ApiFailure(answer.error as ErrorOut | undefined, answer.response.status);
+	return new ApiFailure(errorBodyOf(answer.error), answer.response.status);
 }
 
 export async function dataOrFailure<T>(request: Promise<Answer<T>>): Promise<T> {

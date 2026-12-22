@@ -4,11 +4,12 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
 	import PhoneHeader from '#lib/components/PhoneHeader.svelte';
 	import PhoneTabBar from '#lib/components/PhoneTabBar.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
+	import PatternPageSkeleton from '#lib/features/detail/PatternPageSkeleton.svelte';
 	import LibrarySearchField from '#lib/features/library/LibrarySearchField.svelte';
 	import { librarySearch } from '#lib/features/library/search.svelte.js';
 	import ToastRegion from '#lib/features/ToastRegion.svelte';
@@ -37,6 +38,23 @@
 	const withPhoneHeader = $derived(!onPatternPage && !onSettingsSection);
 	const withTabBar = $derived(!onPatternPage);
 	const libraryIsEmpty = $derived(data.summary?.pattern_count === 0);
+
+	/** A pattern page waits for its data; a skeleton shows once the wait becomes noticeable. */
+	const SKELETON_DELAY_MS = 150;
+	const openingPatternPage = $derived(
+		(navigating.to?.route.id?.startsWith('/patterns/') ?? false) &&
+			navigating.to?.url.pathname !== page.url.pathname
+	);
+	let showPatternSkeleton = $state(false);
+
+	$effect(() => {
+		if (!openingPatternPage) {
+			showPatternSkeleton = false;
+			return;
+		}
+		const timer = setTimeout(() => (showPatternSkeleton = true), SKELETON_DELAY_MS);
+		return () => clearTimeout(timer);
+	});
 
 	announceFinishedUploads(
 		upload,
@@ -82,6 +100,9 @@
 			<PhoneTabBar />
 		{/if}
 	</div>
+	{#if showPatternSkeleton}
+		<PatternPageSkeleton />
+	{/if}
 	{#if tabletOrLaptop.current}
 		<UploadCorner />
 		<WindowDropTarget onfiles={startUpload} />

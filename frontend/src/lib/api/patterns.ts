@@ -1,4 +1,5 @@
 import { api } from './client.js';
+import { ApiFailure, dataOrFailure } from './failure.js';
 import type { components, operations } from './schema.js';
 
 export type PatternSummary = components['schemas']['PatternSummary'];
@@ -32,11 +33,15 @@ export async function getPatternDetail(
 	fetch: typeof globalThis.fetch,
 	patternId: number
 ): Promise<PatternDetail | null> {
-	const { data, response } = await api.GET('/api/patterns/{pattern_id}', {
-		fetch,
-		params: { path: { pattern_id: patternId } }
-	});
-	if (data) return data;
-	if (response.status === NOT_FOUND) return null;
-	throw new Error(`Reading pattern ${patternId} answered ${response.status}`);
+	try {
+		return await dataOrFailure(
+			api.GET('/api/patterns/{pattern_id}', {
+				fetch,
+				params: { path: { pattern_id: patternId } }
+			})
+		);
+	} catch (failure) {
+		if (failure instanceof ApiFailure && failure.status === NOT_FOUND) return null;
+		throw failure;
+	}
 }

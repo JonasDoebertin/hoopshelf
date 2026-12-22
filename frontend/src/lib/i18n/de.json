@@ -243,6 +243,8 @@
 	"library.results": "Ergebnisse für „{query}“",
 	"library.summary": "{patterns} · {designs}",
 	"library.title": "Bibliothek",
+	"loadFailed.retry": "Noch einmal versuchen",
+	"loadFailed.text": "Das konnte nicht geladen werden. Prüf die Verbindung zu deinem Server.",
 	"match.category": "gefunden in der Kategorie „{text}“",
 	"match.design": "gefunden im Design „{text}“",
 	"match.design_comment": "gefunden in einem Designkommentar: „{text}“",
@@ -264,6 +266,8 @@
 	},
 	"needsLook.pair": "{count} Designs solltest du dir ansehen: „{design}“ hat nur eine {format}-Datei, und {match} hat keine. Die Datei gehört wahrscheinlich zu {match}.",
 	"needsLook.show": "Zeigen",
+	"notFound.back": "Zurück zur Bibliothek",
+	"notFound.pattern": "Dieses Muster gibt es nicht mehr.",
 	"pattern.designs": {
 		"one": "{count} Design",
 		"other": "{count} Designs"

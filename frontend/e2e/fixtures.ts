@@ -95,7 +95,8 @@ export async function uploadThroughApi(request: APIRequestContext, zip: string, 
 	return finished.pattern_id;
 }
 
-const FAILED_RESOURCE = /^Failed to load resource: the server responded with a status of /;
+const FAILED_RESOURCE =
+	/^Failed to load resource: (the server responded with a status of |net::ERR_)/;
 
 function isNewDocument(page: Page, request: Request) {
 	return (
@@ -131,7 +132,10 @@ function guardOrigin(page: Page, origin: string, guard: PageGuard) {
 	});
 }
 
-/** The app answers a failed API call with a message of its own; the browser still logs it. */
+/**
+ * The app answers a failed API call, or one that never reached the server, with a message of its
+ * own; the browser still logs it.
+ */
 function isFailedApiCall(message: ConsoleMessage, origin: string) {
 	return (
 		FAILED_RESOURCE.test(message.text()) && message.location().url.startsWith(`${origin}/api/`)

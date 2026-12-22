@@ -28,6 +28,13 @@ describe('dataOrFailure', () => {
 		expect(failure.body).toEqual(categoryExists);
 		expect(failure.status).toBe(409);
 	});
+
+	it('fails without a body when a proxy answers with a page of its own', async () => {
+		const failure = await failureOf(dataOrFailure(answer(503, { error: 'Service unavailable' })));
+
+		expect(failure.body).toBeUndefined();
+		expect(failure.status).toBe(503);
+	});
 });
 
 describe('noContentOrFailure', () => {

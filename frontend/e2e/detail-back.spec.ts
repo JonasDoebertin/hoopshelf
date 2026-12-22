@@ -91,7 +91,7 @@ async function deletePattern(page: Page, testInfo: TestInfo, patternTitle: strin
 		.click();
 }
 
-const notFound = (page: Page) => page.getByText('Not Found');
+const notFound = (page: Page) => page.getByText('This pattern doesn’t exist any more.');
 
 test('after editing, the pattern page still returns to the library view and place she came from', async ({
 	page,

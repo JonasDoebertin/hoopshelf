@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { type Snippet, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	import { snapshot } from '$app/navigation';
+	import { invalidate, snapshot } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { PATTERN_LIST_DEPENDENCY } from '#lib/api/dependencies.js';
 	import { listPatterns, type PatternPage } from '#lib/api/patterns.js';
 	import type { components } from '#lib/api/schema.js';
 	import Banner from '#lib/components/Banner.svelte';
@@ -286,7 +287,13 @@
 		/>
 		<div class="results">
 			{#if pages.failed}
-				<Banner tone="danger">{t('error.unknown')}</Banner>
+				<Banner
+					tone="danger"
+					actionLabel={t('loadFailed.retry')}
+					onaction={() => void invalidate(PATTERN_LIST_DEPENDENCY)}
+				>
+					{t('loadFailed.text')}
+				</Banner>
 			{:else if nothingFound}
 				<div class="nothing-found">
 					{#if fixedStatus && !filtered}
@@ -303,7 +310,13 @@
 				<PatternList patterns={pages.items} busy={pages.loading} loadingMore={pages.loadingMore} />
 			{/if}
 			{#if pages.moreFailed}
-				<Banner tone="danger">{t('error.unknown')}</Banner>
+				<Banner
+					tone="danger"
+					actionLabel={t('loadFailed.retry')}
+					onaction={() => void pages.retryMore()}
+				>
+					{t('loadFailed.text')}
+				</Banner>
 			{/if}
 			{#if pages.hasMore}
 				<div class="next-page" aria-hidden="true" {@attach watchNextPage}></div>
