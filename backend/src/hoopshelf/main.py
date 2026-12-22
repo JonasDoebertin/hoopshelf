@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from starlette.routing import Match
 
+from hoopshelf.access_log import hide_successful_health_checks
 from hoopshelf.ai.job import make_ai_handler
 from hoopshelf.api import (
     designs,
@@ -198,4 +199,5 @@ def create_default_app() -> FastAPI:
         config = load_config(os.environ)
     except ConfigError as error:
         raise SystemExit(f"Configuration error: {error}") from error
+    hide_successful_health_checks()
     return create_app(config)
