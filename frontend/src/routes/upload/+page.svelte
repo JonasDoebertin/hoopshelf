@@ -26,7 +26,7 @@
 	const ready = readyPattern(() => readyPatternId);
 
 	$effect(() => {
-		if (tabletOrLaptop.current) void goto(resolve('/'), { replaceState: true });
+		if (tabletOrLaptop.current) void goto(resolve('/'), { replace: true });
 	});
 
 	function later() {
