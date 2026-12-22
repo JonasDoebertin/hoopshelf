@@ -10,9 +10,11 @@
 	type Props = {
 		images: ImageOut[];
 		designs: DesignOut[];
+		/** The pattern title, for the photos. */
+		title: string;
 	};
 
-	let { images, designs }: Props = $props();
+	let { images, designs, title }: Props = $props();
 
 	const ordered = $derived(galleryOrder(images));
 	let scroller = $state<HTMLElement>();
@@ -61,7 +63,7 @@
 				<li class="slide {image.kind}" aria-current={position === index ? 'true' : undefined}>
 					<img
 						src={image.full_url}
-						alt={imageLabel(image, designs)}
+						alt={imageLabel(image, designs, title)}
 						loading={position === 0 ? 'eager' : 'lazy'}
 					/>
 				</li>

@@ -113,7 +113,7 @@
 
 <article class="design-item" class:flagged aria-label={name}>
 	<div class="top">
-		<StitchPreview src={design.thumb_url} size={96} variant="sunken" />
+		<StitchPreview src={design.thumb_url} alt={name} size={96} variant="sunken" />
 		<div class="info">
 			<div class="head">
 				{#if renaming}

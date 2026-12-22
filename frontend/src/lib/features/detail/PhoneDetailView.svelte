@@ -114,7 +114,7 @@
 	</PhonePageHeader>
 
 	<article class="content" aria-labelledby="{ids}-title">
-		<PhoneGallery images={pattern.images} designs={pattern.designs} />
+		<PhoneGallery images={pattern.images} designs={pattern.designs} title={pattern.title} />
 
 		<div class="title-block">
 			<h1 class="title" id="{ids}-title">{pattern.title}</h1>

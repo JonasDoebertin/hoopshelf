@@ -81,10 +81,13 @@
 				onclose={() => upload.dismiss()}
 			/>
 		{:else if readyPatternId !== null}
-			<section class="ready" aria-labelledby="ready-title">
+			<section class="ready" role="status" aria-labelledby="ready-title">
 				<span class="cover">
 					{#if ready.current?.cover}
-						<img src={ready.current.cover.thumb_url} alt="" />
+						<img
+							src={ready.current.cover.thumb_url}
+							alt={upload.job?.result?.title ?? upload.filename}
+						/>
 					{:else}
 						<FileArchive size={40} aria-hidden="true" />
 					{/if}

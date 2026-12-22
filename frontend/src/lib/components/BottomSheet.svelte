@@ -92,10 +92,6 @@
 		padding: 10px 20px calc(34px + env(safe-area-inset-bottom));
 	}
 
-	.bottom-sheet[open] {
-		animation: slide-up 200ms ease-out;
-	}
-
 	.grabber {
 		width: 40px;
 		height: 5px;
@@ -136,9 +132,9 @@
 		}
 	}
 
-	@media (prefers-reduced-motion: reduce) {
+	@media (prefers-reduced-motion: no-preference) {
 		.bottom-sheet[open] {
-			animation: none;
+			animation: slide-up 200ms ease-out;
 		}
 	}
 </style>

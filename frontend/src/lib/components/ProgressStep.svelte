@@ -101,12 +101,11 @@
 		height: 10px;
 		border-radius: var(--radius-pill);
 		background: var(--accent);
-		animation: pulse 1200ms ease-in-out infinite alternate;
 	}
 
-	@media (prefers-reduced-motion: reduce) {
+	@media (prefers-reduced-motion: no-preference) {
 		.pulse {
-			animation: none;
+			animation: pulse 1200ms ease-in-out infinite alternate;
 		}
 	}
 

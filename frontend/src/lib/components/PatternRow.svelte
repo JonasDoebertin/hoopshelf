@@ -70,9 +70,6 @@
 		background: var(--surface);
 		color: inherit;
 		text-decoration: none;
-		transition:
-			border-color 120ms ease,
-			box-shadow 120ms ease;
 	}
 
 	.pattern-row:hover {
@@ -173,6 +170,14 @@
 			-webkit-line-clamp: 2;
 			line-clamp: 2;
 			white-space: normal;
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.pattern-row {
+			transition:
+				border-color 120ms ease,
+				box-shadow 120ms ease;
 		}
 	}
 </style>

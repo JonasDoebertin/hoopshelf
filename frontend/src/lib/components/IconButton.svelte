@@ -83,7 +83,6 @@
 		background: transparent;
 		color: var(--text);
 		cursor: pointer;
-		transition: background-color 120ms ease;
 	}
 
 	.icon-button:focus-visible {
@@ -121,5 +120,11 @@
 
 	.accent:hover:not(:disabled) {
 		background: var(--accent-hover);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.icon-button {
+			transition: background-color 120ms ease;
+		}
 	}
 </style>

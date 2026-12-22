@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
+import { expectNoAxeViolations, smallTargets } from './a11y';
 import {
 	buildSampleZip,
 	expect,
@@ -38,6 +39,17 @@ test('the library asks for the password first', async ({ page }) => {
 		page.getByText('Forgot it? The password is set in your Docker setup (HOOPSHELF_PASSWORD).')
 	).toBeVisible();
 	await expect(page.getByRole('navigation')).toHaveCount(0);
+});
+
+test('the sign-in page meets WCAG AA, also with a wrong password', async ({ page }) => {
+	await page.goto('/');
+	await expect(passwordField(page)).toBeFocused();
+	await expectNoAxeViolations(page, 'sign-in');
+	expect(await smallTargets(page), 'sign-in has touch targets of 44 px').toEqual([]);
+
+	await signIn(page, 'not-the-password');
+	await expect(passwordField(page)).toHaveAttribute('aria-invalid', 'true');
+	await expectNoAxeViolations(page, 'sign-in with a wrong password');
 });
 
 test('a wrong password says so and keeps the field focused', async ({ page }) => {

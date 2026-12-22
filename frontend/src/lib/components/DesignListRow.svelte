@@ -92,7 +92,7 @@
 >
 	<div class="head">
 		{#if renaming}
-			<StitchPreview src={design.thumb_url} size={48} variant="sunken" />
+			<StitchPreview src={design.thumb_url} alt={name} size={48} variant="sunken" />
 			<input
 				bind:this={nameInput}
 				class="name-input"
@@ -118,7 +118,7 @@
 				</button>
 			</h3>
 		{:else}
-			<StitchPreview src={design.thumb_url} size={48} variant="sunken" />
+			<StitchPreview src={design.thumb_url} alt={name} size={48} variant="sunken" />
 			<span class="text">
 				<h3 class="heading" id={headingId} tabindex="-1">
 					{#if onrename}
@@ -247,7 +247,7 @@
 		outline: none;
 		box-shadow: inset 0 0 0 1px var(--accent);
 		color: var(--text);
-		font: 700 15px/1.3 var(--font-body);
+		font: 700 16px/1.3 var(--font-body);
 	}
 
 	.chips {
@@ -280,7 +280,6 @@
 		flex-shrink: 0;
 		margin-right: 4px;
 		color: var(--text-muted);
-		transition: transform 120ms ease;
 	}
 
 	.toggle[aria-expanded='true'] :global(.chevron) {
@@ -293,9 +292,9 @@
 		padding: 0 4px 6px 10px;
 	}
 
-	@media (prefers-reduced-motion: reduce) {
+	@media (prefers-reduced-motion: no-preference) {
 		.toggle :global(.chevron) {
-			transition: none;
+			transition: transform 120ms ease;
 		}
 	}
 </style>

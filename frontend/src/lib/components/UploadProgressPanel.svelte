@@ -162,12 +162,11 @@
 		height: 100%;
 		border-radius: var(--radius-pill);
 		background: var(--accent);
-		transition: width 200ms ease;
 	}
 
-	@media (prefers-reduced-motion: reduce) {
+	@media (prefers-reduced-motion: no-preference) {
 		.fill {
-			transition: none;
+			transition: width 200ms ease;
 		}
 	}
 

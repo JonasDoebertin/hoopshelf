@@ -1,0 +1,341 @@
+import type { Locator, Page, TestInfo } from '@playwright/test';
+import { startAiService, SUGGESTED_TITLE } from './ai-service';
+import { expectNoAxeViolations, smallTargets } from './a11y';
+import { expect, REQUEST_HEADERS, test } from './fixtures';
+
+test.describe.configure({ timeout: 240_000 });
+
+const isPhone = (testInfo: TestInfo) => testInfo.project.name === 'phone';
+const isTouch = (testInfo: TestInfo) => testInfo.project.name !== 'laptop';
+
+const MAX_TAB_STOPS = 120;
+
+/** Ids follow the upload order of `SEEDED_PATTERNS`. */
+const SAVED_PATTERN = 1;
+const PATTERN_TO_REVIEW = 2;
+
+const SCREENS = [
+	{ name: 'library', path: '/' },
+	{ name: 'library as a list', path: '/?view=list' },
+	{ name: 'search results', path: '/?q=eiche' },
+	{ name: 'search without results', path: '/?q=nothing-like-this' },
+	{ name: 'to review', path: '/to-review' },
+	{ name: 'pattern', path: `/patterns/${SAVED_PATTERN}` },
+	{ name: 'edit', path: `/patterns/${SAVED_PATTERN}/edit` },
+	{ name: 'review', path: `/patterns/${PATTERN_TO_REVIEW}/review` },
+	{ name: 'upload', path: '/upload' },
+	{ name: 'settings', path: '/settings' },
+	{ name: 'preferred format', path: '/settings/preferred-format' },
+	{ name: 'categories', path: '/settings/categories' },
+	{ name: 'password', path: '/settings/password' },
+	{ name: 'AI suggestions', path: '/settings/ai' },
+	{ name: 'language', path: '/settings/language' },
+	{ name: 'page not found', path: '/patterns/999' }
+];
+
+async function open(page: Page, path: string) {
+	await page.goto(path);
+	await expect(page.getByRole('main')).not.toBeEmpty();
+	await page.waitForLoadState('networkidle');
+}
+
+async function expectTouchTargets(
+	page: Page,
+	testInfo: TestInfo,
+	screen: string,
+	overlay?: Locator
+) {
+	if (!isTouch(testInfo)) return;
+	expect
+		.soft(await smallTargets(page, overlay), `${screen} has touch targets of 44 px`)
+		.toEqual([]);
+}
+
+/** Scans the page; with an open overlay only the overlay is measured for touch targets. */
+async function checkScreen(page: Page, testInfo: TestInfo, screen: string, overlay?: Locator) {
+	await expectNoAxeViolations(page, screen);
+	await expectTouchTargets(page, testInfo, screen, overlay);
+}
+
+test('every screen meets WCAG AA and has touch-sized targets', async ({
+	page,
+	seedLibrary
+}, testInfo) => {
+	await open(page, '/');
+	await checkScreen(page, testInfo, 'empty library');
+
+	await seedLibrary();
+	for (const screen of SCREENS) {
+		await test.step(screen.name, async () => {
+			await open(page, screen.path);
+			await checkScreen(page, testInfo, screen.name);
+		});
+	}
+});
+
+test('every section of a pattern on the phone meets WCAG AA', async ({
+	page,
+	seedLibrary
+}, testInfo) => {
+	test.skip(!isPhone(testInfo), 'Only the phone shows the pattern in tabs');
+	await seedLibrary();
+	await open(page, `/patterns/${SAVED_PATTERN}`);
+
+	for (const tab of await page.getByRole('tab').all()) {
+		const name = (await tab.textContent())?.trim() ?? '';
+		await tab.click();
+		await expect(tab).toHaveAttribute('aria-selected', 'true');
+		await checkScreen(page, testInfo, `pattern tab ${name}`);
+	}
+});
+
+test('every overlay meets WCAG AA', async ({ page, seedLibrary }, testInfo) => {
+	await seedLibrary();
+
+	await test.step('delete prompt', async () => {
+		await open(page, `/patterns/${SAVED_PATTERN}`);
+		if (isPhone(testInfo)) {
+			await page.getByRole('button', { name: 'More actions' }).click();
+			const sheet = page.getByRole('dialog');
+			await expect(sheet).toBeVisible();
+			await checkScreen(page, testInfo, 'action sheet');
+			await sheet.getByRole('button', { name: 'Delete', exact: true }).click();
+		} else {
+			await page.getByRole('button', { name: 'Delete', exact: true }).click();
+		}
+		await expect(page.getByRole('dialog', { name: /^Delete/ })).toBeVisible();
+		await checkScreen(page, testInfo, 'delete prompt');
+		await page.keyboard.press('Escape');
+	});
+
+	await test.step('download menu', async () => {
+		test.skip(isPhone(testInfo), 'The phone offers other formats in the action sheet');
+		await page.getByRole('button', { name: 'Other format' }).click();
+		const menu = page.getByRole('menu');
+		await expect(menu).toBeVisible();
+		await checkScreen(page, testInfo, 'download menu', menu);
+		await page.keyboard.press('Escape');
+	});
+
+	await test.step('filter menu', async () => {
+		await open(page, '/');
+		await page
+			.getByRole('group', { name: 'Filters' })
+			.getByRole('button', { name: /^Category/ })
+			.click();
+		const menu = page.getByRole(isPhone(testInfo) ? 'dialog' : 'menu');
+		await expect(menu).toBeVisible();
+		await checkScreen(page, testInfo, 'filter menu', menu);
+		await page.keyboard.press('Escape');
+	});
+
+	await test.step('category combobox', async () => {
+		await open(page, `/patterns/${SAVED_PATTERN}/edit`);
+		const category = page.getByRole('combobox', { name: 'Category' });
+		await category.fill('S');
+		const options = page.getByRole('listbox');
+		await expect(options).toBeVisible();
+		await checkScreen(page, testInfo, 'category combobox', options);
+		await category.press('Escape');
+	});
+
+	await test.step('design picker', async () => {
+		await open(page, `/patterns/${SAVED_PATTERN}/edit`);
+		const files = page.getByRole('button', { name: /^Actions for / });
+		if (isPhone(testInfo)) {
+			await page.getByRole('article').first().getByRole('button', { expanded: false }).click();
+			await files.first().click();
+			await page.getByRole('dialog').getByRole('button', { name: 'Move to design…' }).click();
+		} else {
+			await files.first().click();
+			await page.getByRole('menuitem', { name: 'Move to design…' }).click();
+		}
+		await expect(page.getByRole('dialog', { name: /^Move/ })).toBeVisible();
+		await checkScreen(page, testInfo, 'design picker');
+		await page.keyboard.press('Escape');
+	});
+});
+
+test('the upload states meet WCAG AA', async ({ page, sampleZip }, testInfo) => {
+	await open(page, isPhone(testInfo) ? '/upload' : '/');
+	const chooser = page.waitForEvent('filechooser');
+	await page
+		.getByRole('button', { name: isPhone(testInfo) ? 'Choose ZIP file' : 'Upload' })
+		.first()
+		.click();
+	await (await chooser).setFiles(await sampleZip('autumn_leaves'));
+	await expect(page.getByText('Ready to review')).toBeVisible({ timeout: 60_000 });
+	await checkScreen(page, testInfo, 'upload ready');
+});
+
+test('the AI suggestions and their settings meet WCAG AA', async ({
+	page,
+	request,
+	seedPattern
+}, testInfo) => {
+	const service = await startAiService();
+	try {
+		const enabled = await request.patch('/api/settings', {
+			headers: REQUEST_HEADERS,
+			data: { ai: { enabled: true, endpoint_url: service.url } }
+		});
+		expect(enabled.status(), await enabled.text()).toBe(200);
+		await seedPattern('autumn_leaves');
+
+		await open(page, '/patterns/1/review');
+		const titleSuggestion = page.getByRole('group', { name: `Suggested ${SUGGESTED_TITLE}` });
+		await expect(titleSuggestion).toBeVisible({ timeout: 30_000 });
+		await checkScreen(page, testInfo, 'review with AI suggestions');
+
+		await titleSuggestion.getByRole('button', { name: 'Accept' }).click();
+		await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+		await checkScreen(page, testInfo, 'review with an accepted suggestion');
+
+		await open(page, '/settings/ai');
+		await checkScreen(page, testInfo, 'AI settings switched on');
+	} finally {
+		await service.stop();
+	}
+});
+
+/** Presses Tab until the target has focus, and fails when it never gets there. */
+async function tabTo(page: Page, target: Locator, description: string) {
+	await expect(target.first()).toBeVisible();
+	for (let stop = 0; stop < MAX_TAB_STOPS; stop += 1) {
+		if (
+			await target.evaluateAll((all) => all.some((element) => element === document.activeElement))
+		)
+			return;
+		await page.keyboard.press('Tab');
+	}
+	throw new Error(`Tab never reaches ${description}`);
+}
+
+async function pressOn(page: Page, target: Locator, description: string, key = 'Enter') {
+	await tabTo(page, target, description);
+	await page.keyboard.press(key);
+}
+
+async function typeInto(page: Page, target: Locator, description: string, text: string) {
+	await tabTo(page, target, description);
+	await page.keyboard.press('ControlOrMeta+A');
+	await page.keyboard.type(text);
+}
+
+test('upload, review, save, search, download and delete work by keyboard alone', async ({
+	page,
+	sampleZip
+}, testInfo) => {
+	await open(page, '/');
+
+	await test.step('upload', async () => {
+		const chooser = page.waitForEvent('filechooser');
+		if (isPhone(testInfo)) {
+			await pressOn(page, page.getByRole('link', { name: 'Upload your first pattern' }), 'upload');
+			await expect(page).toHaveURL(/\/upload$/);
+			await pressOn(page, page.getByRole('button', { name: 'Choose ZIP file' }), 'choose ZIP');
+		} else {
+			await pressOn(
+				page,
+				page.getByRole('button', { name: 'Upload your first pattern' }),
+				'upload'
+			);
+		}
+		await (await chooser).setFiles(await sampleZip('autumn_leaves'));
+		await expect(page.getByText('Ready to review')).toBeVisible({ timeout: 60_000 });
+		await pressOn(page, page.getByRole('link', { name: 'Review now' }), 'review now');
+		await expect(page.getByRole('heading', { level: 1, name: 'Review new pattern' })).toBeVisible();
+	});
+
+	await test.step('review', async () => {
+		await typeInto(page, page.getByRole('textbox', { name: 'Title' }), 'title', 'Oak leaves');
+		const category = page.getByRole('combobox', { name: 'Category' });
+		await typeInto(page, category, 'category', 'Seasons');
+		await expect(page.getByRole('option', { name: 'Create category “Seasons”' })).toBeVisible();
+		await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('Enter');
+		await expect(category).toHaveValue('Seasons');
+		await typeInto(page, page.getByRole('textbox', { name: 'Tags' }), 'tags', 'gift');
+		await page.keyboard.press('Enter');
+		await expect(page.getByText('gift', { exact: true })).toBeVisible();
+	});
+
+	await test.step('save', async () => {
+		const save = page.getByRole('button', {
+			name: isPhone(testInfo) ? 'Save' : 'Save to library',
+			exact: true
+		});
+		await pressOn(page, save, 'save');
+		await expect(page).toHaveURL(/\/patterns\/1$/);
+		await expect(page.getByRole('heading', { level: 1, name: 'Oak leaves' })).toBeVisible();
+	});
+
+	await test.step('download', async () => {
+		const download = page.waitForEvent('download');
+		await pressOn(page, page.getByRole('link', { name: /^Download all as/ }), 'download all');
+		expect((await download).suggestedFilename()).toMatch(/^Oak-leaves_.+\.zip$/);
+	});
+
+	await test.step('search', async () => {
+		const library = isPhone(testInfo)
+			? page.getByTestId('phone-page-header').getByRole('link').first()
+			: page.getByTestId('top-bar').getByRole('link', { name: 'Library' });
+		await pressOn(page, library, 'library');
+		await expect(page).toHaveURL(/\/$/);
+		await typeInto(page, page.getByRole('searchbox', { name: 'Search' }), 'search', 'eiche');
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'Results for “eiche”' })
+		).toBeVisible();
+		await pressOn(
+			page,
+			page.getByTestId('pattern-list').getByRole('link', { name: /Oak leaves/ }),
+			'search result'
+		);
+		await expect(page).toHaveURL(/\/patterns\/1$/);
+	});
+
+	await test.step('delete', async () => {
+		if (isPhone(testInfo)) {
+			await pressOn(page, page.getByRole('button', { name: 'More actions' }), 'more actions');
+			await pressOn(
+				page,
+				page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }),
+				'delete'
+			);
+		} else {
+			await pressOn(page, page.getByRole('button', { name: 'Delete', exact: true }), 'delete');
+		}
+		const prompt = page.getByRole('dialog', { name: 'Delete “Oak leaves”?' });
+		await expect(prompt).toBeVisible();
+		await pressOn(
+			page,
+			prompt.getByRole('button', { name: isPhone(testInfo) ? 'Confirm' : 'Delete pattern' }),
+			'confirm delete'
+		);
+		await expect(page).toHaveURL(/\/\?q=eiche$/);
+		await expect(page.getByRole('link', { name: /Oak leaves/ })).toHaveCount(0);
+	});
+});
+
+/**
+ * Images name the design or pattern they show. An image inside a link or button whose
+ * text already names it stays silent, so the name is not read twice.
+ */
+async function unnamedImages(page: Page) {
+	return page.getByRole('main').evaluate((main) =>
+		[...main.querySelectorAll('img')]
+			.filter((image) => !image.closest('a, button, [aria-hidden="true"]'))
+			.filter((image) => !image.alt.trim())
+			.map((image) => image.src)
+	);
+}
+
+test('images carry the name of the design or pattern they show', async ({ page, seedLibrary }) => {
+	await seedLibrary();
+	for (const path of ['/', `/patterns/${SAVED_PATTERN}`, `/patterns/${SAVED_PATTERN}/edit`]) {
+		await open(page, path);
+		expect.soft(await unnamedImages(page), `images on ${path}`).toEqual([]);
+	}
+	await open(page, `/patterns/${SAVED_PATTERN}`);
+	await expect(page.getByRole('img', { name: /HB_eiche_100/ }).first()).toBeAttached();
+});

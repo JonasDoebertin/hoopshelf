@@ -37,7 +37,7 @@ describe('PhoneGallery', () => {
 	});
 
 	it('counts along as she swipes to the next preview', async () => {
-		await render(PhoneGallery, { images: sevenImages, designs: [] });
+		await render(PhoneGallery, { images: sevenImages, designs: [], title: 'Autumn Leaves' });
 		await expect.element(page.getByText('1 / 7')).toBeVisible();
 
 		const list = slides().element() as HTMLElement;
@@ -47,15 +47,15 @@ describe('PhoneGallery', () => {
 	});
 
 	it('shows the cover first', async () => {
-		await render(PhoneGallery, { images: sevenImages, designs: [] });
+		await render(PhoneGallery, { images: sevenImages, designs: [], title: 'Autumn Leaves' });
 
 		await expect
 			.element(slides().getByRole('listitem').first().getByRole('img'))
-			.toHaveAccessibleName('Photo from ZIP');
+			.toHaveAccessibleName('Photo of Autumn Leaves');
 	});
 
 	it('steps through the previews with the arrow keys', async () => {
-		await render(PhoneGallery, { images: sevenImages, designs: [] });
+		await render(PhoneGallery, { images: sevenImages, designs: [], title: 'Autumn Leaves' });
 
 		(slides().element() as HTMLElement).focus();
 		await userEvent.keyboard('{ArrowRight}');
@@ -66,7 +66,11 @@ describe('PhoneGallery', () => {
 	});
 
 	it('leaves out the counter for a single image', async () => {
-		await render(PhoneGallery, { images: [image(1, 'photo', true)], designs: [] });
+		await render(PhoneGallery, {
+			images: [image(1, 'photo', true)],
+			designs: [],
+			title: 'Autumn Leaves'
+		});
 
 		await expect.element(page.getByRole('img')).toBeVisible();
 		await expect.element(page.getByText('1 / 1')).not.toBeInTheDocument();

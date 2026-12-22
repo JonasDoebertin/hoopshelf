@@ -13,9 +13,10 @@ export function galleryOrder(images: ImageOut[]): ImageOut[] {
 	);
 }
 
-export function imageLabel(image: ImageOut, designs: DesignOut[]): string {
-	if (image.kind === 'photo') return t('galleryThumb.photo');
-	return designs.find(({ id }) => id === image.design_id)?.name ?? t('galleryThumb.stitch');
+/** Names an image after the design it previews, or a photo after the pattern it shows. */
+export function imageLabel(image: ImageOut, designs: DesignOut[], title: string): string {
+	if (image.kind === 'photo') return t('gallery.photoOf', { title });
+	return designs.find(({ id }) => id === image.design_id)?.name ?? title;
 }
 
 /** "1 photo from the ZIP · 6 stitch previews", leaving out a part whose count is 0. */

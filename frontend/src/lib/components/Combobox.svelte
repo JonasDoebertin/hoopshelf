@@ -215,16 +215,18 @@
 		box-shadow: inset 0 0 0 1px var(--accent);
 	}
 
+	/* The field reaches over the border of its box, so the whole box takes a tap. */
 	input {
 		flex: 1;
 		min-width: 0;
-		height: 100%;
+		height: calc(100% + 2px);
+		margin-block: -1px;
 		padding: 0;
 		border: 0;
 		outline: none;
 		background: transparent;
 		color: var(--text);
-		font: 400 15px/1.4 var(--font-body);
+		font: 400 16px/1.4 var(--font-body);
 	}
 
 	input::placeholder {

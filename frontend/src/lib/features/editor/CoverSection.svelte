@@ -2,6 +2,7 @@
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import GalleryMoreTile from '#lib/components/GalleryMoreTile.svelte';
 	import GalleryThumb from '#lib/components/GalleryThumb.svelte';
+	import { imageLabel } from '#lib/features/detail/gallery.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
 	import EditorSection from './EditorSection.svelte';
@@ -44,6 +45,7 @@
 						<li>
 							<GalleryThumb
 								{image}
+								label={imageLabel(image, editor.pattern.designs, editor.title)}
 								cover={image.id === editor.coverImageId}
 								onsetcover={() => editor.setCover(image.id)}
 							/>
@@ -159,7 +161,7 @@
 		}
 
 		.thumbs {
-			gap: 12px;
+			gap: 14px 12px;
 		}
 	}
 </style>

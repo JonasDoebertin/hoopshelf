@@ -98,7 +98,6 @@
 		font: 600 15px/1.2 var(--font-body);
 		text-decoration: none;
 		white-space: nowrap;
-		transition: background-color 120ms ease;
 	}
 
 	.section:hover {
@@ -157,6 +156,12 @@
 	@media (max-width: 639px) {
 		.top-bar {
 			display: none;
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.section {
+			transition: background-color 120ms ease;
 		}
 	}
 </style>

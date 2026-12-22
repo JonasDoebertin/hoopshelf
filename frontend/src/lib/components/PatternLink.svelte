@@ -46,7 +46,6 @@
 		background: var(--surface-sunken);
 		color: inherit;
 		text-decoration: none;
-		transition: background-color 120ms ease;
 	}
 
 	.pattern-link:hover {
@@ -101,5 +100,11 @@
 	.pattern-link :global(.arrow) {
 		flex-shrink: 0;
 		color: var(--accent);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.pattern-link {
+			transition: background-color 120ms ease;
+		}
 	}
 </style>

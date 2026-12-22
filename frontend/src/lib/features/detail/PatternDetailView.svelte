@@ -61,7 +61,7 @@
 
 	<div class="hero">
 		<div class="gallery">
-			<Gallery images={pattern.images} designs={pattern.designs} />
+			<Gallery images={pattern.images} designs={pattern.designs} title={pattern.title} />
 		</div>
 
 		<div class="info">

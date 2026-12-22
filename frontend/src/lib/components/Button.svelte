@@ -92,9 +92,6 @@
 		text-decoration: none;
 		white-space: nowrap;
 		cursor: pointer;
-		transition:
-			background-color 120ms ease,
-			border-color 120ms ease;
 	}
 
 	.button:focus-visible {
@@ -171,12 +168,17 @@
 		border: 2.5px solid currentColor;
 		border-left-color: transparent;
 		border-radius: 50%;
-		animation: spin 800ms linear infinite;
 	}
 
-	@media (prefers-reduced-motion: reduce) {
+	@media (prefers-reduced-motion: no-preference) {
+		.button {
+			transition:
+				background-color 120ms ease,
+				border-color 120ms ease;
+		}
+
 		.spinner {
-			animation-duration: 2400ms;
+			animation: spin 800ms linear infinite;
 		}
 	}
 

@@ -28,7 +28,7 @@
 </script>
 
 <article class="phone-design-row" aria-labelledby={nameId}>
-	<StitchPreview src={design.thumb_url} size={60} variant="sunken" />
+	<StitchPreview src={design.thumb_url} alt={design.name} size={60} variant="sunken" />
 	<span class="text">
 		<span class="name" id={nameId}>{design.name}</span>
 		{#if specs}<span class="specs">{specs}</span>{/if}

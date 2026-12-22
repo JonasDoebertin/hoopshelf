@@ -109,7 +109,6 @@
 		font: 600 15px/1.2 var(--font-body);
 		white-space: nowrap;
 		cursor: pointer;
-		transition: background-color 120ms ease;
 	}
 
 	.other-format:hover,
@@ -130,5 +129,11 @@
 		margin: 0;
 		color: var(--text-muted);
 		font: 400 14px/1.3 var(--font-body);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.other-format {
+			transition: background-color 120ms ease;
+		}
 	}
 </style>

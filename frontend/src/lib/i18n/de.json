@@ -212,6 +212,7 @@
 	"filter.view": "Ansicht",
 	"filter.viewGrid": "Raster",
 	"filter.viewList": "Liste",
+	"gallery.photoOf": "Foto von {title}",
 	"galleryMoreTile.count": "+{count}",
 	"galleryMoreTile.previews": {
 		"one": "Vorschau",
@@ -225,6 +226,7 @@
 	"galleryThumb.cover": "Titelbild",
 	"galleryThumb.photo": "Foto aus der ZIP",
 	"galleryThumb.setCover": "Als Titelbild setzen",
+	"galleryThumb.setCoverOf": "Als Titelbild setzen: {image}",
 	"galleryThumb.stitch": "Stichvorschau",
 	"library.empty.action": "Erstes Muster hochladen",
 	"library.empty.dropHint": "Du kannst eine ZIP auch irgendwo in dieses Fenster ziehen.",

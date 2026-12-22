@@ -61,6 +61,7 @@
 	.success {
 		--tone: var(--success);
 		--tone-soft: var(--success-soft);
+		--tone-ink: var(--accent-ink);
 	}
 
 	.banner :global(.icon) {
@@ -79,7 +80,7 @@
 		padding: 0;
 		border: 0;
 		background: transparent;
-		color: var(--tone);
+		color: var(--tone-ink, var(--tone));
 		font: 700 14px/1.4 var(--font-body);
 		text-decoration: none;
 		cursor: pointer;

@@ -212,6 +212,7 @@
 	"filter.view": "View",
 	"filter.viewGrid": "Grid",
 	"filter.viewList": "List",
+	"gallery.photoOf": "Photo of {title}",
 	"galleryMoreTile.count": "+{count}",
 	"galleryMoreTile.previews": {
 		"one": "preview",
@@ -225,6 +226,7 @@
 	"galleryThumb.cover": "Cover",
 	"galleryThumb.photo": "Photo from ZIP",
 	"galleryThumb.setCover": "Set as cover",
+	"galleryThumb.setCoverOf": "Set as cover: {image}",
 	"galleryThumb.stitch": "Stitch preview",
 	"library.empty.action": "Upload your first pattern",
 	"library.empty.dropHint": "You can also drop a ZIP anywhere in this window.",

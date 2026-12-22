@@ -10,9 +10,11 @@
 	type Props = {
 		images: ImageOut[];
 		designs: DesignOut[];
+		/** The pattern title, for the photos. */
+		title: string;
 	};
 
-	let { images, designs }: Props = $props();
+	let { images, designs, title }: Props = $props();
 
 	const STRIP_TILES = 7;
 
@@ -26,7 +28,7 @@
 	const hiddenCount = $derived(ordered.length - stripImages.length);
 	const caption = $derived(galleryCaption(images));
 
-	const labelOf = (image: ImageOut) => imageLabel(image, designs);
+	const labelOf = (image: ImageOut) => imageLabel(image, designs, title);
 </script>
 
 <div class="gallery">

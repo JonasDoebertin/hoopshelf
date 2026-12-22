@@ -22,7 +22,6 @@
 	.cover,
 	.line {
 		background: var(--surface-sunken);
-		animation: pulse 1600ms ease-in-out infinite;
 	}
 
 	.cover {
@@ -79,10 +78,10 @@
 		}
 	}
 
-	@media (prefers-reduced-motion: reduce) {
+	@media (prefers-reduced-motion: no-preference) {
 		.cover,
 		.line {
-			animation: none;
+			animation: pulse 1600ms ease-in-out infinite;
 		}
 	}
 </style>

@@ -99,7 +99,7 @@
 				<li class="tile">
 					<span class="preview">
 						{#if design.thumb_url}
-							<img src={design.thumb_url} alt="" loading="lazy" />
+							<img src={design.thumb_url} alt={design.name} loading="lazy" />
 						{:else}
 							<Spline size={28} aria-hidden="true" />
 						{/if}

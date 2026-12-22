@@ -65,7 +65,6 @@
 	.thumb,
 	.line {
 		background: var(--surface-sunken);
-		animation: pulse 1600ms ease-in-out infinite;
 	}
 
 	.thumb {
@@ -101,10 +100,10 @@
 		}
 	}
 
-	@media (prefers-reduced-motion: reduce) {
+	@media (prefers-reduced-motion: no-preference) {
 		.thumb,
 		.line {
-			animation: none;
+			animation: pulse 1600ms ease-in-out infinite;
 		}
 	}
 </style>

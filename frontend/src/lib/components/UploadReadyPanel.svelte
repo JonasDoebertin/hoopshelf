@@ -32,7 +32,7 @@
 	<div class="head">
 		<span class="thumb">
 			{#if thumbUrl}
-				<img src={thumbUrl} alt="" />
+				<img src={thumbUrl} alt={title} />
 			{:else}
 				<FileArchive size={24} aria-hidden="true" />
 			{/if}

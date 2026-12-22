@@ -73,9 +73,6 @@
 		background: var(--surface);
 		color: inherit;
 		text-decoration: none;
-		transition:
-			border-color 120ms ease,
-			box-shadow 120ms ease;
 	}
 
 	.pattern-card:hover {
@@ -177,6 +174,14 @@
 
 		.other-formats {
 			display: none;
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.pattern-card {
+			transition:
+				border-color 120ms ease,
+				box-shadow 120ms ease;
 		}
 	}
 </style>

@@ -7,11 +7,13 @@
 
 	type Props = {
 		image: components['schemas']['ImageOut'];
+		/** Names the design the image previews, or the pattern a photo shows. */
+		label: string;
 		cover?: boolean;
 		onsetcover?: () => void;
 	};
 
-	let { image, cover = false, onsetcover }: Props = $props();
+	let { image, label, cover = false, onsetcover }: Props = $props();
 
 	const KindIcon = $derived(image.kind === 'photo' ? Image : Spline);
 	const kindLabel = $derived(
@@ -21,7 +23,7 @@
 
 <div class="gallery-thumb">
 	<span class="frame {image.kind}">
-		<img src={image.thumb_url} alt="" loading="lazy" />
+		<img src={image.thumb_url} alt={label} loading="lazy" />
 		{#if cover}
 			<span class="cover-marker">
 				<Check size={12} strokeWidth={3} aria-hidden="true" />
@@ -34,7 +36,12 @@
 		{kindLabel}
 	</span>
 	{#if !cover && onsetcover}
-		<button type="button" class="set-cover touch-target" onclick={onsetcover}>
+		<button
+			type="button"
+			class="set-cover touch-target"
+			aria-label={t('galleryThumb.setCoverOf', { image: label })}
+			onclick={onsetcover}
+		>
 			{t('galleryThumb.setCover')}
 		</button>
 	{/if}

@@ -205,6 +205,12 @@
 		outline-offset: 1px;
 	}
 
+	@media (max-width: 1199px) {
+		.view {
+			width: 44px;
+		}
+	}
+
 	.note {
 		margin: 0;
 		color: var(--text-muted);
