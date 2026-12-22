@@ -106,7 +106,7 @@ describe('DesignItem', () => {
 		await render(DesignItem, { design: oakLeaf, oncomment, oncommentstart, oncommentend });
 
 		await page.getByRole('button', { name: 'Add comment' }).click();
-		const field = page.getByRole('textbox', { name: 'Comment' });
+		const field = page.getByRole('textbox', { name: 'Comment on Oak leaf 10x10' });
 		await expect.element(field).toHaveFocus();
 		await expect.element(field).toHaveAttribute('maxlength', '2000');
 		expect(oncommentstart).toHaveBeenCalledOnce();
@@ -124,7 +124,9 @@ describe('DesignItem', () => {
 			oncomment: vi.fn()
 		});
 
-		await expect.element(page.getByRole('textbox', { name: 'Comment' })).toHaveValue('Tear-away');
+		await expect
+			.element(page.getByRole('textbox', { name: 'Comment on Oak leaf 10x10' }))
+			.toHaveValue('Tear-away');
 		await expect.element(page.getByRole('button', { name: 'Add comment' })).not.toBeInTheDocument();
 	});
 

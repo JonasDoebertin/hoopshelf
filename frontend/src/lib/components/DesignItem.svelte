@@ -154,6 +154,7 @@
 			<div class="comment-field" bind:this={commentField}>
 				<Textarea
 					label={t('designItem.comment')}
+					aria-label={t('designComment.title', { design: name })}
 					value={comment}
 					maxlength={DESIGN_COMMENT_MAX_LENGTH}
 					rows={2}
