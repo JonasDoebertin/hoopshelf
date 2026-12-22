@@ -7,6 +7,7 @@ python3 -I - "$repo_root" <<'PY'
 import re
 import struct
 import sys
+import textwrap
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
@@ -16,6 +17,7 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 repo_root = Path(sys.argv[1])
 compose_file = repo_root / "docker-compose.yml"
+self_hosting_guide = repo_root / "docs" / "self-hosting.md"
 template_file = repo_root / "docker" / "unraid" / "hoopshelf.xml"
 icon_file = repo_root / "docker" / "unraid" / "hoopshelf.png"
 problems: list[str] = []
@@ -32,6 +34,16 @@ def check_compose() -> None:
     images = re.findall(r"^\s*image:\s*[\"']?([^\s\"']+)", compose_file.read_text(), re.MULTILINE)
     if not any(names_image(image) for image in images):
         problems.append(f"{compose_file.name} does not use the image {IMAGE}")
+    check_compose_copy_in_guide()
+
+
+def check_compose_copy_in_guide() -> None:
+    relative_path = self_hosting_guide.relative_to(repo_root)
+    blocks = re.findall(r"^[ \t]*```yaml\n(.*?)^[ \t]*```", self_hosting_guide.read_text(), re.MULTILINE | re.DOTALL)
+    if not blocks:
+        problems.append(f"{relative_path} has no YAML block with the compose file")
+    elif textwrap.dedent(blocks[0]).strip() != compose_file.read_text().strip():
+        problems.append(f"the first YAML block in {relative_path} differs from {compose_file.name}")
 
 
 def check_template() -> None:
