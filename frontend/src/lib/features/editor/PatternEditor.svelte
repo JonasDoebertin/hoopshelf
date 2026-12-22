@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import type { Attachment } from 'svelte/attachments';
 	import { MediaQuery } from 'svelte/reactivity';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { goto } from '$app/navigation';
@@ -114,6 +115,30 @@
 		await tick();
 		const heading = designId === null ? otherFilesHeadingId : designHeadingId(designId);
 		(document.getElementById(heading) ?? document.getElementById(designsHeadingId))?.focus();
+	}
+
+	/**
+	 * While a file change is stored, a column takes no clicks and no keys except Tab, so no
+	 * second change can start. Focus stays where it is; text fields keep taking what she types.
+	 */
+	const holdWhileStoring: Attachment<HTMLElement> = (column) => {
+		const hold = (event: Event) => {
+			if (!editor.changingFiles) return;
+			if (event instanceof KeyboardEvent && (event.key === 'Tab' || isTextField(event.target)))
+				return;
+			event.preventDefault();
+			event.stopPropagation();
+		};
+		column.addEventListener('click', hold, true);
+		column.addEventListener('keydown', hold, true);
+		return () => {
+			column.removeEventListener('click', hold, true);
+			column.removeEventListener('keydown', hold, true);
+		};
+	};
+
+	function isTextField(target: EventTarget | null): boolean {
+		return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
 	}
 
 	function askToDeleteFile(file: FileOut) {
@@ -263,7 +288,12 @@
 				<span class="later-note"><Banner tone="info">{t('editor.laterNote')}</Banner></span>
 			{/if}
 		</div>
-		<div class="designs" class:storing={editor.changingFiles} aria-busy={editor.changingFiles}>
+		<div
+			class="designs"
+			class:storing={editor.changingFiles}
+			aria-busy={editor.changingFiles}
+			{@attach holdWhileStoring}
+		>
 			<DesignsSection
 				{editor}
 				phone={phone.current}
@@ -276,7 +306,12 @@
 					: undefined}
 			/>
 		</div>
-		<div class="files" class:storing={editor.changingFiles} aria-busy={editor.changingFiles}>
+		<div
+			class="files"
+			class:storing={editor.changingFiles}
+			aria-busy={editor.changingFiles}
+			{@attach holdWhileStoring}
+		>
 			<FilesSection
 				{editor}
 				otherHeadingId={otherFilesHeadingId}
