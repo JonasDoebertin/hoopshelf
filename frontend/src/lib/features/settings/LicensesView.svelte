@@ -42,7 +42,7 @@
 	});
 
 	function closeDialog() {
-		void goto(aboutPath);
+		void goto(aboutPath, { replaceState: true });
 	}
 </script>
 

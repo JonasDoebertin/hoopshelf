@@ -159,7 +159,7 @@ test('own license opens from the license fact', async ({ page }) => {
 });
 
 test('license dialog follows the URL', async ({ page }, testInfo) => {
-	test.skip(testInfo.project.name !== 'laptop', 'Only the laptop and tablet show a dialog');
+	test.skip(isPhone(testInfo), 'The phone shows pages, not a dialog');
 	await page.goto('/settings/licenses');
 	await page.getByRole('link', { name: /^fastapi \d/ }).click();
 
@@ -186,6 +186,20 @@ test('license dialog follows the URL', async ({ page }, testInfo) => {
 	await page.goto('/settings/licenses/99999');
 	await expect(dialog.getByText('This license could not be found.')).toBeVisible();
 	await expect(dialog.getByRole('link', { name: 'Back to the libraries' })).toBeVisible();
+});
+
+test('closing the license dialog does not leave it in the history', async ({ page }, testInfo) => {
+	test.skip(isPhone(testInfo), 'The phone shows pages, not a dialog');
+	await page.goto('/settings/about');
+	await page.getByRole('link', { name: /Open-source libraries/ }).click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+
+	await page.keyboard.press('Escape');
+	await expect(page).toHaveURL(/\/settings\/about$/);
+
+	await page.goBack();
+	await expect(page).not.toHaveURL(/\/settings\/licenses/);
+	await expect(page.getByRole('dialog')).toBeHidden();
 });
 
 test('license dialog closes with the button', async ({ page }, testInfo) => {
