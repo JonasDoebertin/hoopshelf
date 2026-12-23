@@ -150,6 +150,8 @@ export class AiForm {
 	#extraParams = $state('');
 	#client: AiFormClient;
 	#saving: Promise<void> = Promise.resolve();
+	/** Counts her flips of the switch, so an answer to an older one cannot undo a newer one. */
+	#switchFlips = 0;
 
 	constructor(stored: AiSettings, client: AiFormClient = defaultClient) {
 		this.#client = client;
@@ -209,6 +211,7 @@ export class AiForm {
 	/** Switching off goes out on its own, so nothing else she typed can keep it from the server. */
 	setEnabled(enabled: boolean): Promise<void> {
 		this.enabled = enabled;
+		this.#switchFlips += 1;
 		if (!enabled) {
 			return this.#queue(async () => {
 				if (this.stored.enabled) await this.#send({ enabled: false });
@@ -298,10 +301,13 @@ export class AiForm {
 	}
 
 	async #send(changes: AiChanges): Promise<void> {
+		const flipsBefore = this.#switchFlips;
+		const flippedSince = () => this.#switchFlips !== flipsBefore;
 		try {
 			const { ai } = await this.#client.update(changes);
 			this.stored = ai;
-			this.enabled = this.#shownSwitch(ai);
+			// A flip she made meanwhile waits in the queue and is stored after this answer.
+			if (!flippedSince()) this.enabled = this.#shownSwitch(ai);
 			if (changes.api_key && this.apiKey.trim() === changes.api_key) this.apiKey = '';
 			if ('endpoint_url' in changes || 'enabled' in changes) this.#setError('endpoint', undefined);
 			if ('api_key' in changes) this.#setError('apiKey', undefined);
@@ -312,7 +318,7 @@ export class AiForm {
 			);
 			// The switch must never show a state the server does not hold, except that it may wait
 			// for a first endpoint the way it does after a save that went through.
-			if ('enabled' in changes) {
+			if ('enabled' in changes && !flippedSince()) {
 				this.enabled = this.#shownSwitch(this.stored);
 				if (atField && !this.enabled) {
 					toasts.show(errorMessage(failureBody(error)), { tone: 'danger' });

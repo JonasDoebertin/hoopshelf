@@ -295,6 +295,28 @@ describe('AiForm', () => {
 		expect(form.enabled).toBe(true);
 	});
 
+	it('keeps the switch on when she switches it back on while switching off is saved', async () => {
+		let answer!: (settings: Settings) => void;
+		const client = fakeClient(connected);
+		vi.mocked(client.update).mockImplementationOnce(
+			() => new Promise<Settings>((resolve) => (answer = resolve))
+		);
+		const form = new AiForm(connected, client);
+
+		const switchedOff = form.setEnabled(false);
+		await vi.waitFor(() => expect(client.update).toHaveBeenCalled());
+		const switchedOn = form.setEnabled(true);
+		answer(settingsWith({ ...connected, enabled: false }));
+		await Promise.all([switchedOff, switchedOn]);
+
+		expect(vi.mocked(client.update).mock.calls).toEqual([
+			[{ enabled: false }],
+			[{ enabled: true }]
+		]);
+		expect(form.enabled).toBe(true);
+		expect(form.stored.enabled).toBe(true);
+	});
+
 	it('shows the switch the way the server stored it after each save', async () => {
 		const client = fakeClient(connected, {
 			update: vi.fn(() => Promise.resolve(settingsWith({ ...connected, enabled: false })))
