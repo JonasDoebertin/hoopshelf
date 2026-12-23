@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 const PATTERN_COUNT = 130;
@@ -30,4 +30,31 @@ test('she comes back to the place in the library she left for a pattern', async 
 
 	await expect(deepInTheList).toBeInViewport();
 	await expect.poll(() => scrollY(page)).toBeCloseTo(scrolledTo, -1);
+});
+
+const isListRequest = (request: Request) => new URL(request.url()).pathname === '/api/patterns';
+
+test('going back to the other view of the same list asks for no patterns again', async ({
+	page,
+	seedBarePatterns
+}, testInfo) => {
+	test.skip(testInfo.project.name === 'phone', 'The phone has no view switch in its filter bar');
+	await seedBarePatterns(PATTERN_COUNT);
+	await page.goto('/');
+	await expect(async () => {
+		await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight }));
+		await expect(cards(page)).toHaveCount(PATTERN_COUNT, { timeout: 1000 });
+	}).toPass();
+	await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'List' }).click();
+	await expect(page.getByTestId('pattern-list')).toBeVisible();
+
+	const listRequests: string[] = [];
+	page.on('request', (request) => {
+		if (isListRequest(request)) listRequests.push(request.url());
+	});
+	await page.goBack();
+	await expect(cards(page)).toHaveCount(PATTERN_COUNT);
+	await page.waitForLoadState('networkidle');
+
+	expect(listRequests).toEqual([]);
 });

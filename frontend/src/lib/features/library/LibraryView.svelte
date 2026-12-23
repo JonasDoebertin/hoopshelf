@@ -75,8 +75,11 @@
 		);
 	}
 
+	/** Coming back to the same list, as from the other view, needs no patterns asked for again. */
 	async function returnTo({ listParams: placeParams, count, scrollY }: Place): Promise<void> {
-		if (placeParams !== shownListParams || !(await startPages(count))) return;
+		if (placeParams !== shownListParams) return;
+		const shown = (pages.items?.length ?? 0) >= count;
+		if (!shown && !(await startPages(count))) return;
 		await tick();
 		window.scrollTo({ top: scrollY });
 	}
