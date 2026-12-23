@@ -124,3 +124,86 @@ test('switching the check off', async ({ page, request, allowReload }) => {
 		await setUpdateCheck(request, true);
 	}
 });
+
+async function openLicenses(page: Page) {
+	await openAbout(page);
+	await page
+		.getByRole('region', { name: 'About' })
+		.getByRole('link', { name: /^Open-source libraries/ })
+		.click();
+	await expect(page.getByRole('heading', { name: /^Interface/ })).toBeVisible();
+}
+
+test('license list opens from about', async ({ page }, testInfo) => {
+	await openLicenses(page);
+	await expectAccessible(page, testInfo, 'license list');
+
+	const svelte = page.getByRole('link', { name: /^svelte \d/ });
+	await expect(svelte).toBeVisible();
+	await expect(svelte.getByText(/^\d+\.\d+\.\d+/)).toHaveCSS('font-family', /Plex Mono/);
+	await svelte.click();
+
+	await expect(page.getByText('Permission is hereby granted').first()).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'svelte', level: isPhone(testInfo) ? 1 : 2 })
+	).toBeVisible();
+	await expectAccessible(page, testInfo, 'license text');
+});
+
+test('own license opens from the license fact', async ({ page }) => {
+	await openAbout(page);
+	await page.getByRole('region', { name: 'About' }).getByRole('link', { name: 'MIT' }).click();
+
+	await expect(page).toHaveURL(/\/settings\/licenses\/0$/);
+	await expect(page.getByText('MIT License').first()).toBeVisible();
+});
+
+test('license dialog follows the URL', async ({ page }, testInfo) => {
+	test.skip(testInfo.project.name !== 'laptop', 'Only the laptop and tablet show a dialog');
+	await page.goto('/settings/licenses');
+	await page.getByRole('link', { name: /^fastapi \d/ }).click();
+
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByRole('heading', { name: 'fastapi' })).toBeVisible();
+	await expect(page.getByRole('navigation', { name: 'Settings sections' })).toBeVisible();
+
+	await page.goBack();
+	await expect(page).toHaveURL(/\/settings\/licenses$/);
+	await expect(dialog.getByRole('heading', { name: 'Open-source libraries' })).toBeVisible();
+
+	await page.goto('/settings/licenses/1');
+	await expect(dialog.getByRole('heading', { level: 2 })).toBeVisible();
+	await expect(dialog.getByRole('link', { name: 'Back to the libraries' })).toHaveAttribute(
+		'href',
+		'/settings/licenses'
+	);
+
+	await page.keyboard.press('Escape');
+	await expect(page).toHaveURL(/\/settings\/about$/);
+	await expect(dialog).toBeHidden();
+	await expect(page.getByRole('region', { name: 'About' })).toBeVisible();
+
+	await page.goto('/settings/licenses/99999');
+	await expect(dialog.getByText('This license could not be found.')).toBeVisible();
+	await expect(dialog.getByRole('link', { name: 'Back to the libraries' })).toBeVisible();
+});
+
+test('license dialog closes with the button', async ({ page }, testInfo) => {
+	test.skip(isPhone(testInfo), 'The phone shows pages, not a dialog');
+	await page.goto('/settings/licenses');
+	await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+
+	await expect(page).toHaveURL(/\/settings\/about$/);
+	await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('phone shows the license pages with a way back', async ({ page }, testInfo) => {
+	test.skip(!isPhone(testInfo), 'Only the phone shows pages');
+	await page.goto('/settings/licenses/99999');
+	await expect(page.getByText('This license could not be found.')).toBeVisible();
+
+	await page.getByTestId('phone-page-header').getByRole('link', { name: 'Back' }).click();
+	await expect(page.getByRole('heading', { name: /^Interface/ })).toBeVisible();
+	await page.getByTestId('phone-page-header').getByRole('link', { name: 'Back' }).click();
+	await expect(page).toHaveURL(/\/settings\/about$/);
+});

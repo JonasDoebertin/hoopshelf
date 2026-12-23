@@ -31,7 +31,8 @@
 
 	const id = $props.id();
 	const updateCheck = new UpdateCheck();
-	const licensesPath = `${resolve('/settings/[[section=settingsSection]]', {})}/licenses`;
+	const licensesPath = resolve('/settings/licenses');
+	const ownLicensePath = resolve('/settings/licenses/[id=integer]', { id: 0 });
 	const status = $derived(updateCheckEnabled ? updateCheck.status : OFF);
 	const sourceCodeName = $derived(about.repository_url.replace(/^https?:\/\//, ''));
 
@@ -79,7 +80,7 @@
 			href={about.repository_url}
 			external
 		/>
-		<FactRow label={t('settings.about.license')} value={about.license} href="{licensesPath}/0" />
+		<FactRow label={t('settings.about.license')} value={about.license} href={ownLicensePath} />
 	</div>
 	<UpdateStatus {about} {status} onretry={() => void updateCheck.run({ refresh: true })} />
 	<div class="update-check">
@@ -92,7 +93,6 @@
 		</div>
 		<p class="hint">{t('settings.about.updateCheckHint')}</p>
 	</div>
-	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built on the resolved settings path -->
 	<a class="libraries" href={licensesPath}>
 		<span class="libraries-label">{t('settings.about.libraries')}</span>
 		<span class="libraries-count">

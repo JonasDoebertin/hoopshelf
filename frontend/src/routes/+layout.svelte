@@ -31,8 +31,10 @@
 	const onPatternPage = $derived(!page.error && (page.route.id?.startsWith('/patterns/') ?? false));
 	const onSettingsSection = $derived(
 		!page.error &&
-			page.route.id === '/settings/[[section=settingsSection]]' &&
-			Boolean(page.params.section)
+			((page.route.id === '/settings/[[section=settingsSection]]' &&
+				Boolean(page.params.section)) ||
+				page.route.id === '/settings/licenses' ||
+				page.route.id === '/settings/licenses/[id=integer]')
 	);
 	const onSignInPage = $derived(page.route.id === '/sign-in');
 	const withPhoneHeader = $derived(!onPatternPage && !onSettingsSection);
