@@ -21,7 +21,7 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass resolved paths -->
 <a class="pattern-link" {href} {onclick}>
-	<span class="thumb">
+	<span class="thumb" class:stitch={pattern.cover?.kind === 'stitch'}>
 		{#if pattern.cover}
 			<img
 				src={pattern.cover.thumb_url}
@@ -75,6 +75,10 @@
 		border-radius: var(--radius-sm);
 		background: var(--surface);
 		color: var(--text-muted);
+	}
+
+	.thumb.stitch {
+		padding: 4px;
 	}
 
 	.thumb img {

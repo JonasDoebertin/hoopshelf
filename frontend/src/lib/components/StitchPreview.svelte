@@ -33,14 +33,14 @@
 	}
 
 	.framed {
-		padding: calc(var(--size) * 0.075);
+		padding: max(4px, calc(var(--size) * 0.075));
 		border: 1px solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface);
 	}
 
 	.sunken {
-		padding: calc(var(--size) * 0.08);
+		padding: max(4px, calc(var(--size) * 0.08));
 		border-radius: 10px;
 		background: var(--surface-sunken);
 	}

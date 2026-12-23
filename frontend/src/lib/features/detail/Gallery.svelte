@@ -108,7 +108,7 @@
 	}
 
 	.large.stitch {
-		padding: 32px;
+		padding: 24px;
 		border: 1px solid var(--border);
 		background: var(--surface);
 	}
@@ -144,7 +144,7 @@
 	}
 
 	.tile.stitch {
-		padding: 8px;
+		padding: 6px;
 		background: var(--surface);
 	}
 
@@ -153,7 +153,7 @@
 	}
 
 	.tile.stitch[aria-pressed='true'] {
-		padding: 7px;
+		padding: 5px;
 	}
 
 	.tile:focus-visible {

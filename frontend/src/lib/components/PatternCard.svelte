@@ -28,7 +28,7 @@
 </script>
 
 <a class="pattern-card" {href}>
-	<span class="cover">
+	<span class="cover" class:stitch={pattern.cover?.kind === 'stitch'}>
 		{#if pattern.cover}
 			<img
 				src={pattern.cover.thumb_url}
@@ -97,6 +97,10 @@
 		display: flex;
 		height: 204px;
 		background: var(--surface-sunken);
+	}
+
+	.cover.stitch {
+		padding: 16px;
 	}
 
 	.cover img {

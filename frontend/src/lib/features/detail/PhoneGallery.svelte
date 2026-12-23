@@ -131,7 +131,7 @@
 	}
 
 	.slide.stitch {
-		padding: 24px;
+		padding: 16px;
 		background: var(--surface);
 	}
 
