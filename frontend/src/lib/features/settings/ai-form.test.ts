@@ -341,6 +341,49 @@ describe('AiForm', () => {
 	});
 });
 
+describe('AiForm.refresh', () => {
+	const elsewhere: AiSettings = {
+		enabled: false,
+		endpoint_url: OTHER_SERVER,
+		api_key_set: true,
+		api_key_last4: '77aa',
+		extra_params: { model: 'tiny' }
+	};
+
+	it('shows what another tab stored when she has not changed anything', async () => {
+		const form = new AiForm(connected, fakeClient());
+
+		await form.refresh(elsewhere);
+
+		expect(form.stored).toEqual(elsewhere);
+		expect(form.enabled).toBe(false);
+		expect(form.endpoint).toBe(OTHER_SERVER);
+		expect(JSON.parse(form.extraParams)).toEqual({ model: 'tiny' });
+	});
+
+	it('keeps the fields she is still editing', async () => {
+		const form = new AiForm(connected, fakeClient());
+		form.endpoint = 'https://inference.example.com/v2/chat/completions';
+		form.apiKey = 'sk-typed';
+
+		await form.refresh(elsewhere);
+
+		expect(form.endpoint).toBe('https://inference.example.com/v2/chat/completions');
+		expect(form.apiKey).toBe('sk-typed');
+		expect(JSON.parse(form.extraParams)).toEqual({ model: 'tiny' });
+	});
+
+	it('keeps the switch on while it waits for her first endpoint', async () => {
+		const off = { ...connected, enabled: false, endpoint_url: null, api_key_set: false };
+		const form = new AiForm(off, fakeClient(off));
+		await form.setEnabled(true);
+
+		await form.refresh({ ...off, extra_params: { model: 'tiny' } });
+
+		expect(form.enabled).toBe(true);
+	});
+});
+
 describe('AiForm.endpointHint', () => {
 	const UNENCRYPTED =
 		'This address sends your API key and pattern details unencrypted. Use https:// unless the service runs in your home network.';

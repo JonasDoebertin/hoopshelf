@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Lock from '@lucide/svelte/icons/lock';
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { About } from '#lib/api/about.js';
@@ -28,8 +28,8 @@
 		updateCheckEnabled && updateCheck.status?.state === 'update_available'
 	);
 
-	onMount(() => {
-		if (updateCheckEnabled) void updateCheck.run();
+	$effect(() => {
+		if (updateCheckEnabled) untrack(() => void updateCheck.run());
 	});
 
 	const aiSection = resolve('/settings/[[section=settingsSection]]', { section: 'ai' });

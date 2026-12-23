@@ -113,6 +113,10 @@ function parseParams(text: string): ExtraParams | null | undefined {
 	}
 }
 
+function sameParams(params: ExtraParams | null | undefined, stored: ExtraParams | null): boolean {
+	return params !== undefined && JSON.stringify(params) === JSON.stringify(stored);
+}
+
 export function connectionTestText(result: AiConnectionTest): string {
 	if (result.ok) {
 		const latencyMs = Math.max(result.latency_ms ?? 0, SHORTEST_SHOWN_LATENCY_MS);
@@ -227,6 +231,26 @@ export class AiForm {
 	forgetUnsavedSwitch(): Promise<void> {
 		return this.#queue(() => {
 			this.enabled = this.stored.enabled;
+		});
+	}
+
+	/**
+	 * Takes in what another tab stored, after the saves on their way. A field she changed and has
+	 * not stored yet keeps what she typed, and so does a switch that waits for its first endpoint.
+	 */
+	refresh(next: AiSettings): Promise<void> {
+		return this.#queue(() => {
+			const previous = this.stored;
+			this.stored = next;
+			if (this.enabled === previous.enabled) this.enabled = next.enabled;
+			const endpointKept = this.endpoint.trim() === (previous.endpoint_url ?? '');
+			if (endpointKept && next.endpoint_url !== previous.endpoint_url) {
+				this.endpoint = next.endpoint_url ?? '';
+			}
+			const paramsKept = sameParams(parseParams(this.extraParams), previous.extra_params);
+			if (paramsKept && !sameParams(next.extra_params, previous.extra_params)) {
+				this.extraParams = paramsText(next.extra_params);
+			}
 		});
 	}
 

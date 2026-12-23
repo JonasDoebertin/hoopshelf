@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { resolve } from '$app/paths';
 	import type { About } from '#lib/api/about.js';
@@ -36,14 +36,26 @@
 	const status = $derived(updateCheckEnabled ? updateCheck.status : OFF);
 	const sourceCodeName = $derived(about.repository_url.replace(/^https?:\/\//, ''));
 
-	onMount(() => {
-		if (updateCheckEnabled) void updateCheck.run();
+	/** The switch the check follows; another tab may flip it while this one shows. */
+	let followed: boolean | undefined;
+
+	$effect(() => {
+		const enabled = updateCheckEnabled;
+		untrack(() => {
+			if (enabled === followed) return;
+			followed = enabled;
+			if (enabled) void updateCheck.run();
+			else updateCheck.reset();
+		});
 	});
 
 	async function switchUpdateCheck(enabled: boolean) {
+		followed = enabled;
+		updateCheckEnabled = enabled;
 		try {
 			await updateSettings({ update_check_enabled: enabled });
 		} catch (failure) {
+			followed = !enabled;
 			updateCheckEnabled = !enabled;
 			toasts.show(errorMessage(failure instanceof ApiFailure ? failure.body : undefined), {
 				tone: 'danger'
@@ -87,7 +99,7 @@
 		<div class="switch">
 			<Toggle
 				label={t('settings.about.updateCheck')}
-				bind:checked={updateCheckEnabled}
+				checked={updateCheckEnabled}
 				onchange={(enabled: boolean) => void switchUpdateCheck(enabled)}
 			/>
 		</div>
