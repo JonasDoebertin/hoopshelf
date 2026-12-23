@@ -66,8 +66,36 @@ type FieldValues = {
 type DraftValue = FieldValues[keyof FieldValues];
 type Drafts = Partial<Record<Field, DraftValue>>;
 
-/** Changes she made before her session ended, waiting for the editor she opens after signing in. */
-let handedOver: { patternId: number; drafts: Drafts } | null = null;
+type HandedOver = { patternId: number; drafts: Drafts };
+
+/**
+ * Changes she made before her session ended, waiting for the editor she opens after signing in.
+ * The tab's session storage keeps them while the sign-in page is loaded again; without one they
+ * wait in memory.
+ */
+let handedOver: HandedOver | null = null;
+const HANDED_OVER_KEY = 'hoopshelf.handedOverChanges';
+
+function handOver(changes: HandedOver): void {
+	try {
+		sessionStorage.setItem(HANDED_OVER_KEY, JSON.stringify(changes));
+		handedOver = null;
+	} catch {
+		handedOver = changes;
+	}
+}
+
+function takeHandedOver(): HandedOver | null {
+	const inMemory = handedOver;
+	handedOver = null;
+	try {
+		const text = sessionStorage.getItem(HANDED_OVER_KEY);
+		sessionStorage.removeItem(HANDED_OVER_KEY);
+		return text ? (JSON.parse(text) as HandedOver) : inMemory;
+	} catch {
+		return inMemory;
+	}
+}
 
 const defaultClient: EditorClient = {
 	updatePattern: editing.updatePattern,
@@ -394,7 +422,7 @@ export class Editor {
 				([field, value]) => !isMissingName(field, value) && !this.#isStored(field, value)
 			)
 		);
-		handedOver = { patternId: this.pattern.id, drafts };
+		handOver({ patternId: this.pattern.id, drafts });
 	}
 
 	/** Takes up changes handed over by an earlier editor of this pattern. */
@@ -684,8 +712,7 @@ export class Editor {
 
 export function createEditor(detail: PatternDetail, client?: EditorClient): Editor {
 	const editor = new Editor(detail, client);
-	const changes = handedOver;
-	handedOver = null;
+	const changes = takeHandedOver();
 	if (changes?.patternId === detail.id) editor.takeOverChanges(changes.drafts);
 	return editor;
 }

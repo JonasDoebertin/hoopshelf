@@ -195,6 +195,29 @@ test.describe('a session that ends while she works', () => {
 		await expect(title).toHaveValue('Autumn Leaves');
 	});
 
+	test('an edit waits through a reload of the sign-in page', async ({
+		page,
+		allowReload
+	}, testInfo) => {
+		const patternId = await seedPattern(page.request, testInfo);
+		const review = `/patterns/${patternId}/review`;
+		await page.goto(review);
+		await expect(page.getByRole('heading', { level: 1, name: 'Review new pattern' })).toBeVisible();
+		const title = page.getByRole('textbox', { name: 'Title' });
+
+		await endSession(page);
+		await title.fill('Autumn Leaves');
+		await expect(page).toHaveURL(`/sign-in?next=${review}`);
+		allowReload();
+		await page.reload();
+		const stored = storedPatternChange(page);
+		await signIn(page, PASSWORD);
+
+		await expect(page).toHaveURL(review);
+		await expect(title).toHaveValue('Autumn Leaves');
+		await stored;
+	});
+
 	test('leaving the editor with an edit leads through the sign-in back to the editor', async ({
 		page
 	}, testInfo) => {

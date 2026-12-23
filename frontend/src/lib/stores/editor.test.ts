@@ -306,6 +306,22 @@ describe('editor store', () => {
 		expect(samePatternLater.hasUnsavedChanges).toBe(false);
 	});
 
+	it('brings handed-over changes back after the sign-in page was loaded again', async () => {
+		const editor = createEditor(autumnLeaves, fakeClient());
+		editor.setTitle('Autumn');
+		editor.setTags(['towel']);
+		editor.handOverUnsavedChanges();
+
+		vi.resetModules();
+		const reloaded = await import('./editor.svelte.js');
+		const resumed = reloaded.createEditor(autumnLeaves, fakeClient());
+		const openedAgain = reloaded.createEditor(autumnLeaves, fakeClient());
+
+		expect(resumed.title).toBe('Autumn');
+		expect(resumed.tags).toEqual(['towel']);
+		expect(openedAgain.title).toBe('Autumn Leaves Set');
+	});
+
 	it('does not send a field again while its request is still on the way', async () => {
 		const answer = deferred<PatternDetail>();
 		const client = fakeClient({ updatePattern: vi.fn(() => answer.promise) });
