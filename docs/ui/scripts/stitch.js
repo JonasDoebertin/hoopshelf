@@ -7,7 +7,7 @@
  * @input letter: string = "A"
  * @input density: number = 2.4
  */
-const W=pencil.width,H=pencil.height,S=Math.min(W,H)*0.86/100,ox=(W-100*S)/2,oy=(H-100*S)/2
+const W=pencil.width,H=pencil.height,S=Math.min(W,H)/100,ox=(W-100*S)/2,oy=(H-100*S)/2
 const P=(x,y)=>[ox+x*S,oy+y*S]
 const I=pencil.input
 const out=[]
