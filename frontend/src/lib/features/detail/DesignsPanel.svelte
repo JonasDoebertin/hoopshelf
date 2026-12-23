@@ -22,14 +22,15 @@
 
 	type Props = {
 		designs: DesignOut[];
+		/** What she typed to filter the designs of a large set. */
+		query?: string;
 	};
 
-	let { designs }: Props = $props();
+	let { designs, query = $bindable('') }: Props = $props();
 
 	const headingId = $props.id();
 	const largeSet = $derived(isLargeSet(designs.length));
 	let chosenView = $state<DesignsView | null>(storedDesignsView());
-	let query = $state('');
 
 	const view = $derived<DesignsView>(largeSet ? (chosenView ?? 'tiles') : 'details');
 	const shown = $derived(largeSet ? filterDesigns(designs, query) : designs);

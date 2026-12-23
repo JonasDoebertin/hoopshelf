@@ -138,6 +138,25 @@ test('the phone shows designs, notes and instructions in tabs', async ({ page },
 	await expect(designs).toHaveAttribute('aria-selected', 'true');
 });
 
+test('the phone keeps the chosen tab when the screen turns and after going back', async ({
+	page
+}, testInfo) => {
+	test.skip(!isPhone(testInfo), 'Only the phone puts the sections into tabs');
+	const notes = page.getByRole('tablist').getByRole('tab', { name: 'Notes' });
+	await notes.click();
+
+	await page.setViewportSize({ width: 844, height: 390 });
+	await expect(page.getByRole('tablist')).toBeHidden();
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(notes).toHaveAttribute('aria-selected', 'true');
+
+	await page.getByRole('link', { name: 'Edit' }).click();
+	await expect(page).toHaveURL('/patterns/1/edit');
+	await page.goBack();
+	await expect(title(page, TITLE)).toBeVisible();
+	await expect(notes).toHaveAttribute('aria-selected', 'true');
+});
+
 test('the phone gallery counts along as she swipes', async ({ page }, testInfo) => {
 	test.skip(!isPhone(testInfo), 'Only the phone swipes through the previews');
 

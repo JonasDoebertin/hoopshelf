@@ -20,9 +20,11 @@
 
 	type Props = {
 		pattern: PatternDetail;
+		/** What she typed to filter the designs of a large set. */
+		designQuery?: string;
 	};
 
-	let { pattern }: Props = $props();
+	let { pattern, designQuery = $bindable('') }: Props = $props();
 
 	let confirmingDelete = $state(false);
 
@@ -116,7 +118,7 @@
 	</div>
 
 	{#if pattern.designs.length > 0}
-		<DesignsPanel designs={pattern.designs} />
+		<DesignsPanel designs={pattern.designs} bind:query={designQuery} />
 	{/if}
 
 	{#if pattern.other_files.length > 0}

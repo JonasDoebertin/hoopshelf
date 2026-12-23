@@ -21,6 +21,7 @@
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { backToLibrary } from './back-to-library.svelte.js';
 	import { deletePatternAndLeave } from './delete-pattern.js';
+	import type { DetailSection as Section } from './detail-place.svelte.js';
 	import { filterDesigns, isLargeSet } from './designs-view.js';
 	import { announceDownload, downloadFileCount, splitDownloads } from './download-choice.js';
 	import InstructionsPanel from './InstructionsPanel.svelte';
@@ -29,17 +30,16 @@
 
 	type Props = {
 		pattern: PatternDetail;
+		section?: Section;
+		/** What she typed to filter the designs of a large set. */
+		query?: string;
 	};
 
-	let { pattern }: Props = $props();
+	let { pattern, section = $bindable('designs'), query = $bindable('') }: Props = $props();
 
-	type Section = 'designs' | 'notes' | 'instructions';
-
-	let section = $state<Section>('designs');
 	let tabElements = $state<HTMLButtonElement[]>([]);
 	let showingActions = $state(false);
 	let confirmingDelete = $state(false);
-	let query = $state('');
 
 	const goBack = backToLibrary();
 	const ids = $props.id();
