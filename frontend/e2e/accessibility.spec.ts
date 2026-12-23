@@ -153,7 +153,10 @@ test.describe('every overlay meets WCAG AA', () => {
 			await sheet.getByRole('button', { name: 'Move to design…' }).click();
 		} else {
 			await files.first().click();
-			await page.getByRole('menuitem', { name: 'Move to design…' }).click();
+			const menu = page.getByRole('menu');
+			await expect(menu).toBeVisible();
+			await checkScreen(page, testInfo, 'file action menu', menu);
+			await menu.getByRole('menuitem', { name: 'Move to design…' }).click();
 		}
 		await expect(page.getByRole('dialog', { name: /^Move/ })).toBeVisible();
 		await checkScreen(page, testInfo, 'design picker');
