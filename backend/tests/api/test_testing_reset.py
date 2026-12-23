@@ -1,15 +1,20 @@
 import dataclasses
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
+import hoopshelf
+from hoopshelf.about.updates import UpdateChecker
 from hoopshelf.db.connection import transaction
 from hoopshelf.main import create_app
 from hoopshelf.settings.store import Settings, load_settings, save_settings
+from tests.ai.fake_service import mock_transport
 from tests.builders.scenarios import SCENARIOS
 
 REQUEST_HEADERS = {"X-Hoopshelf-Request": "1"}
 RESET_PATH = "/api/testing/reset"
+LATEST_RELEASE_PATH = "/api/testing/latest-release"
 
 
 @pytest.fixture
@@ -98,3 +103,46 @@ def test_bare_patterns_fill_a_long_library(e2e_client):
 
 def test_bare_patterns_do_not_exist_without_end_to_end_mode(client):
     assert client.post("/api/testing/bare-patterns", json={"count": 1}).status_code == 404
+
+
+def test_the_fake_release_answers_with_the_running_version_by_default(e2e_client):
+    response = e2e_client.get(LATEST_RELEASE_PATH)
+
+    assert response.json() == {"tag_name": f"v{hoopshelf.__version__}"}
+
+
+def test_the_fake_release_can_be_a_tag_or_an_error_status(e2e_client):
+    e2e_client.put(LATEST_RELEASE_PATH, json={"tag_name": "v9.9.9"})
+    assert e2e_client.get(LATEST_RELEASE_PATH).json() == {"tag_name": "v9.9.9"}
+
+    e2e_client.put(LATEST_RELEASE_PATH, json={"status": 503})
+    assert e2e_client.get(LATEST_RELEASE_PATH).status_code == 503
+
+
+@pytest.mark.parametrize("body", [{}, {"tag_name": "v1.0.0", "status": 500}, {"status": 200}])
+def test_the_fake_release_needs_a_tag_or_a_status(e2e_client, body):
+    assert e2e_client.put(LATEST_RELEASE_PATH, json=body).status_code == 422
+
+
+def test_reset_forgets_the_fake_release_and_the_update_check(e2e_client, monkeypatch):
+    requests = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return httpx2.Response(200, json={"tag_name": "v9.9.9"})
+
+    e2e_client.app.state.update_checker = UpdateChecker(
+        "https://updates.example.test/", "0.1.0", transport=mock_transport(answer)
+    )
+    e2e_client.put(LATEST_RELEASE_PATH, json={"tag_name": "v9.9.9"})
+    e2e_client.get("/api/about/update")
+    assert e2e_client.get("/api/about/update", params={"refresh": "true"}).json()["state"] == (
+        "update_available"
+    )
+    assert len(requests) == 1
+
+    e2e_client.post(RESET_PATH)
+
+    assert e2e_client.get(LATEST_RELEASE_PATH).json() == {"tag_name": f"v{hoopshelf.__version__}"}
+    e2e_client.get("/api/about/update", params={"refresh": "true"})
+    assert len(requests) == 2

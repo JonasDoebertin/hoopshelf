@@ -16,6 +16,7 @@ export HOOPSHELF_DATA_DIR="$scratch_dir/data"
 export HOOPSHELF_LIBRARY_DIR="$scratch_dir/library"
 export HOOPSHELF_FRONTEND_DIR="$repo_root/frontend/build"
 export HOOPSHELF_E2E=1
+export HOOPSHELF_UPDATE_CHECK_URL="http://127.0.0.1:$port/api/testing/latest-release"
 mkdir -p "$HOOPSHELF_DATA_DIR" "$HOOPSHELF_LIBRARY_DIR"
 
 uv run --project "$repo_root/backend" uvicorn hoopshelf.main:create_default_app \

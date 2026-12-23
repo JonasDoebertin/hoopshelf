@@ -82,6 +82,7 @@ class AiSettingsPatch(BaseModel):
 class SettingsPatch(BaseModel):
     preferred_format: PreferredFormatCode | None = None
     language: LanguageCode | None = None
+    update_check_enabled: bool | None = None
     ai: AiSettingsPatch | None = None
 
 
@@ -301,6 +302,7 @@ def _settings_out(settings: Settings, config: Config) -> SettingsOut:
             set=locked_by_env or settings.password_hash is not None,
             locked_by_env=locked_by_env,
         ),
+        update_check_enabled=settings.update_check_enabled,
         ai=AiSettingsOut(
             enabled=settings.ai_enabled,
             endpoint_url=settings.ai_endpoint_url or None,

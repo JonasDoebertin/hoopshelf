@@ -118,7 +118,7 @@ def _post(config: AiConfig, messages: list[dict], transport: httpx2.BaseTranspor
         ):
             if response.status_code != 200:
                 raise AiError("http_error", {"status": response.status_code})
-            if _content_encoding(response) != "identity":
+            if content_encoding(response) != "identity":
                 raise AiError("invalid_response")
             content = _read_before(response, deadline)
     except httpx2.TimeoutException:
@@ -133,7 +133,7 @@ def _post(config: AiConfig, messages: list[dict], transport: httpx2.BaseTranspor
         raise AiError("invalid_response") from None
 
 
-def _content_encoding(response: httpx2.Response) -> str:
+def content_encoding(response: httpx2.Response) -> str:
     return response.headers.get("content-encoding", "").strip().lower() or "identity"
 
 

@@ -42,6 +42,8 @@ COPY --from=frontend /src/frontend/build /app/frontend
 COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 ARG HOOPSHELF_VERSION=0.0.0-dev
 ENV HOOPSHELF_VERSION=$HOOPSHELF_VERSION
+ARG HOOPSHELF_REVISION=
+ENV HOOPSHELF_REVISION=$HOOPSHELF_REVISION
 VOLUME ["/data", "/library"]
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

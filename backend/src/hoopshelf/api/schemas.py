@@ -55,7 +55,27 @@ class SettingsOut(BaseModel):
     preferred_format_choices: list[PreferredFormatChoice]
     language: str
     password: PasswordStatus
+    update_check_enabled: bool
     ai: AiSettingsOut
+
+
+class AboutOut(BaseModel):
+    version: str
+    revision: str | None
+    is_release: bool
+    maker_name: str
+    maker_url: str
+    repository_url: str
+    release_notes_url: str | None
+    license: str
+    library_count: int
+
+
+class UpdateStatusOut(BaseModel):
+    state: Literal["up_to_date", "update_available", "not_a_release", "failed", "off"]
+    latest_version: str | None
+    latest_release_notes_url: str | None
+    checked_at: str | None
 
 
 class LibrarySummary(BaseModel):

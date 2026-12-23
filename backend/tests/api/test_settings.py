@@ -14,6 +14,7 @@ def test_defaults_are_served(client):
     assert body["preferred_format"] == "PES"
     assert body["language"] == "en"
     assert body["password"] == {"set": False, "locked_by_env": False}
+    assert body["update_check_enabled"] is True
     assert body["ai"] == {
         "enabled": False,
         "endpoint_url": None,
@@ -98,3 +99,14 @@ def test_the_password_from_the_environment_is_reported_as_locked(config):
         body = client.get("/api/settings").json()
 
     assert body["password"] == {"set": True, "locked_by_env": True}
+
+
+def test_update_check_setting_round_trips(client):
+    response = client.patch("/api/settings", json={"update_check_enabled": False})
+
+    assert response.status_code == 200
+    assert response.json()["update_check_enabled"] is False
+    assert client.get("/api/settings").json()["update_check_enabled"] is False
+
+    client.patch("/api/settings", json={"update_check_enabled": True})
+    assert client.get("/api/settings").json()["update_check_enabled"] is True
