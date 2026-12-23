@@ -6790,6 +6790,7 @@
                       "type": "variants",
                       "id": "YR27z",
                       "name": "Update Status",
+                      "context": "Checked line: under one minute shows 'Checked just now' (de: 'Gerade geprüft'), otherwise 'Checked {time}' (de: 'Geprüft {time}').",
                       "stroke": "$border",
                       "strokeWidth": 1,
                       "cornerRadius": 12,
@@ -6799,6 +6800,7 @@
                       "reusable": {
                         "state": [
                           "current",
+                          "just-checked",
                           "available",
                           "dev",
                           "failed",
@@ -6850,11 +6852,66 @@
                                   "type": "text",
                                   "id": "vHj4X",
                                   "name": "Status Detail",
+                                  "context": "Checked {time}, e.g. 'Checked 2 hours ago'. de: Geprüft {time}, e.g. 'Geprüft vor 5 Min.'. Less than a minute ago: use the just-checked variant ('Checked just now' / 'Gerade geprüft').",
                                   "fill": "$text-muted",
                                   "fontFamily": "$font-body",
                                   "fontSize": 13,
                                   "fontWeight": "normal",
                                   "content": "Checked 2 hours ago"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "TscOa",
+                          "name": "Update Status",
+                          "width": 520,
+                          "reusable": {
+                            "state": "just-checked"
+                          },
+                          "gap": 12,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "tqhl2",
+                              "name": "Status Icon",
+                              "width": 20,
+                              "height": 20,
+                              "library": "lucide",
+                              "icon": "circle-check",
+                              "fill": "$success"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "LTzgf",
+                              "name": "Status Text",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "FGHHe",
+                                  "name": "Status Line",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "600",
+                                  "content": "You’re on the latest version"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "mZ18x",
+                                  "name": "Status Detail",
+                                  "context": "Shown when the last check was less than a minute ago. de: Gerade geprüft",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal",
+                                  "content": "Checked just now"
                                 }
                               ]
                             }
@@ -41376,12 +41433,13 @@
                                       "type": "text",
                                       "id": "UWKOo",
                                       "name": "AI suggestions Sub",
+                                      "context": "de: Optional. Schlägt beim Prüfen Titel, Kategorie und Tags vor. Ohne sie sendet Hoopshelf nichts an einen KI-Dienst.",
                                       "width": "fill_container",
                                       "fill": "$text-muted",
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
                                       "fontWeight": "normal",
-                                      "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to the internet.",
+                                      "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to an AI service.",
                                       "textGrowth": "fixed-width"
                                     }
                                   ]
@@ -42040,13 +42098,14 @@
                                   "type": "text",
                                   "id": "ZscPf",
                                   "name": "AI Note",
+                                  "context": "de: Optional. Schlägt beim Prüfen Titel, Kategorie und Tags vor. Ohne sie sendet Hoopshelf nichts an einen KI-Dienst.",
                                   "width": "fill_container",
                                   "fill": "$text-muted",
                                   "fontFamily": "$font-body",
                                   "fontSize": 13,
                                   "fontWeight": "normal",
                                   "lineHeight": 1.4,
-                                  "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to the internet.",
+                                  "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to an AI service.",
                                   "textGrowth": "fixed-width"
                                 }
                               ]
@@ -43481,12 +43540,13 @@
                                       "type": "text",
                                       "id": "MKN2s",
                                       "name": "AI suggestions Sub",
+                                      "context": "de: Optional. Schlägt beim Prüfen Titel, Kategorie und Tags vor. Ohne sie sendet Hoopshelf nichts an einen KI-Dienst.",
                                       "width": "fill_container",
                                       "fill": "$text-muted",
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
                                       "fontWeight": "normal",
-                                      "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to the internet.",
+                                      "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to an AI service.",
                                       "textGrowth": "fixed-width"
                                     }
                                   ]
@@ -44430,7 +44490,6 @@
                       "id": "TLrvI",
                       "name": "Body",
                       "width": "fill_container",
-                      "layout": "vertical",
                       "gap": 24,
                       "padding": [
                         32,
@@ -44441,21 +44500,196 @@
                       "children": [
                         {
                           "type": "frame",
-                          "id": "fe3mK",
+                          "id": "zXSGq",
                           "name": "Settings Nav",
-                          "width": "fill_container",
+                          "width": 184,
                           "layout": "vertical",
                           "gap": 4,
                           "children": [
                             {
                               "type": "text",
-                              "id": "afafr",
+                              "id": "UXHrc",
                               "name": "Settings Title",
                               "fill": "$text",
                               "fontFamily": "$font-heading",
                               "fontSize": 36,
                               "fontWeight": "700",
                               "content": "Settings"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "q5BPl",
+                              "name": "Nav Gap",
+                              "width": 10,
+                              "height": 12
+                            },
+                            {
+                              "type": "frame",
+                              "id": "lZE4J",
+                              "name": "SNav Preferred format",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "G7Z6he",
+                                  "name": "SNav Label",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "700",
+                                  "content": "Preferred format"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "owMak",
+                              "name": "SNav Categories",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "TIYTo",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "Categories"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ZoW0V",
+                              "name": "SNav Password",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "iSLQe",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "Password"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "DpDIS",
+                              "name": "SNav AI suggestions",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "S9cg9P",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "AI suggestions"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "aHxwx",
+                              "name": "SNav Language",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "lP7G2",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "Language"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "E5p5a",
+                              "name": "SNav About",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "xcycr",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "About"
+                                }
+                              ]
                             }
                           ]
                         },
@@ -44569,11 +44803,14 @@
                                           "type": "text",
                                           "id": "kecqA",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Melco, Bernina"
+                                          "lineHeight": 1.35,
+                                          "content": "Melco, Bernina",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -44627,11 +44864,14 @@
                                           "type": "text",
                                           "id": "bevia",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Brother, Babylock"
+                                          "lineHeight": 1.35,
+                                          "content": "Brother, Babylock",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -44685,11 +44925,14 @@
                                           "type": "text",
                                           "id": "en1oo",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Janome"
+                                          "lineHeight": 1.35,
+                                          "content": "Janome",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -44743,11 +44986,14 @@
                                           "type": "text",
                                           "id": "yvb3X",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Tajima"
+                                          "lineHeight": 1.35,
+                                          "content": "Tajima",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     }
@@ -44810,11 +45056,14 @@
                                           "type": "text",
                                           "id": "e6sBT",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Pfaff, Husqvarna"
+                                          "lineHeight": 1.35,
+                                          "content": "Pfaff, Husqvarna",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -44868,11 +45117,14 @@
                                           "type": "text",
                                           "id": "KyFrl",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Husqvarna Viking"
+                                          "lineHeight": 1.35,
+                                          "content": "Husqvarna Viking",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -44926,11 +45178,14 @@
                                           "type": "text",
                                           "id": "TeD5G",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Singer"
+                                          "lineHeight": 1.35,
+                                          "content": "Singer",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -44984,11 +45239,14 @@
                                           "type": "text",
                                           "id": "nxspt",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Pfaff"
+                                          "lineHeight": 1.35,
+                                          "content": "Pfaff",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     }
@@ -45541,12 +45799,13 @@
                                       "type": "text",
                                       "id": "N8HdyL",
                                       "name": "AI suggestions Sub",
+                                      "context": "de: Optional. Schlägt beim Prüfen Titel, Kategorie und Tags vor. Ohne sie sendet Hoopshelf nichts an einen KI-Dienst.",
                                       "width": "fill_container",
                                       "fill": "$text-muted",
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
                                       "fontWeight": "normal",
-                                      "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to the internet.",
+                                      "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to an AI service.",
                                       "textGrowth": "fixed-width"
                                     }
                                   ]
@@ -45593,7 +45852,8 @@
                                   "id": "A5kn6B",
                                   "name": "AI Fields Row",
                                   "width": "fill_container",
-                                  "gap": 16,
+                                  "layout": "vertical",
+                                  "gap": 14,
                                   "children": [
                                     {
                                       "id": "UqWON",
@@ -45617,7 +45877,7 @@
                                       "type": "ref",
                                       "ref": "Un4Zg",
                                       "name": "API Key",
-                                      "width": 280,
+                                      "width": "fill_container",
                                       "descendants": {
                                         "PEsGI": {
                                           "content": "API key"
@@ -47134,12 +47394,13 @@
                                       "type": "text",
                                       "id": "wVOq3",
                                       "name": "AI suggestions Sub",
+                                      "context": "de: Optional. Schlägt beim Prüfen Titel, Kategorie und Tags vor. Ohne sie sendet Hoopshelf nichts an einen KI-Dienst.",
                                       "width": "fill_container",
                                       "fill": "$text-muted",
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
                                       "fontWeight": "normal",
-                                      "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to the internet.",
+                                      "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to an AI service.",
                                       "textGrowth": "fixed-width"
                                     }
                                   ]
@@ -49189,12 +49450,13 @@
                                       "type": "text",
                                       "id": "E2l7k",
                                       "name": "AI suggestions Sub",
+                                      "context": "de: Optional. Schlägt beim Prüfen Titel, Kategorie und Tags vor. Ohne sie sendet Hoopshelf nichts an einen KI-Dienst.",
                                       "width": "fill_container",
                                       "fill": "$text-muted",
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
                                       "fontWeight": "normal",
-                                      "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to the internet.",
+                                      "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to an AI service.",
                                       "textGrowth": "fixed-width"
                                     }
                                   ]
@@ -49644,7 +49906,6 @@
                       "id": "LVoJ9",
                       "name": "Body",
                       "width": "fill_container",
-                      "layout": "vertical",
                       "gap": 24,
                       "padding": [
                         32,
@@ -49655,21 +49916,196 @@
                       "children": [
                         {
                           "type": "frame",
-                          "id": "GSIZu",
+                          "id": "El2Yb",
                           "name": "Settings Nav",
-                          "width": "fill_container",
+                          "width": 184,
                           "layout": "vertical",
                           "gap": 4,
                           "children": [
                             {
                               "type": "text",
-                              "id": "ILuRU",
+                              "id": "T1sNA",
                               "name": "Settings Title",
                               "fill": "$text",
                               "fontFamily": "$font-heading",
                               "fontSize": 36,
                               "fontWeight": "700",
                               "content": "Settings"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "x1xP9W",
+                              "name": "Nav Gap",
+                              "width": 10,
+                              "height": 12
+                            },
+                            {
+                              "type": "frame",
+                              "id": "LkiBs",
+                              "name": "SNav Preferred format",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "IIQhl",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "Preferred format"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "PsIJj",
+                              "name": "SNav Categories",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "plvIF",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "Categories"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "S34ES",
+                              "name": "SNav Password",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "mDYRC",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "Password"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "az78n",
+                              "name": "SNav AI suggestions",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "tHkVV",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "AI suggestions"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "AWekt",
+                              "name": "SNav Language",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "jqvQF",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "Language"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "vvgYN",
+                              "name": "SNav About",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "otwNU",
+                                  "name": "SNav Label",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "700",
+                                  "content": "About"
+                                }
+                              ]
                             }
                           ]
                         },
@@ -49783,11 +50219,14 @@
                                           "type": "text",
                                           "id": "D4fV0",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Melco, Bernina"
+                                          "lineHeight": 1.35,
+                                          "content": "Melco, Bernina",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -49841,11 +50280,14 @@
                                           "type": "text",
                                           "id": "nT7gv",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Brother, Babylock"
+                                          "lineHeight": 1.35,
+                                          "content": "Brother, Babylock",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -49899,11 +50341,14 @@
                                           "type": "text",
                                           "id": "eaf5M",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Janome"
+                                          "lineHeight": 1.35,
+                                          "content": "Janome",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -49957,11 +50402,14 @@
                                           "type": "text",
                                           "id": "piYJx",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Tajima"
+                                          "lineHeight": 1.35,
+                                          "content": "Tajima",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     }
@@ -50024,11 +50472,14 @@
                                           "type": "text",
                                           "id": "K9O6X",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Pfaff, Husqvarna"
+                                          "lineHeight": 1.35,
+                                          "content": "Pfaff, Husqvarna",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -50082,11 +50533,14 @@
                                           "type": "text",
                                           "id": "y4cSLV",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Husqvarna Viking"
+                                          "lineHeight": 1.35,
+                                          "content": "Husqvarna Viking",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -50140,11 +50594,14 @@
                                           "type": "text",
                                           "id": "wK9FE",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Singer"
+                                          "lineHeight": 1.35,
+                                          "content": "Singer",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -50198,11 +50655,14 @@
                                           "type": "text",
                                           "id": "lzyVG",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Pfaff"
+                                          "lineHeight": 1.35,
+                                          "content": "Pfaff",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     }
@@ -50755,12 +51215,13 @@
                                       "type": "text",
                                       "id": "Rg0x3",
                                       "name": "AI suggestions Sub",
+                                      "context": "de: Optional. Schlägt beim Prüfen Titel, Kategorie und Tags vor. Ohne sie sendet Hoopshelf nichts an einen KI-Dienst.",
                                       "width": "fill_container",
                                       "fill": "$text-muted",
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
                                       "fontWeight": "normal",
-                                      "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to the internet.",
+                                      "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to an AI service.",
                                       "textGrowth": "fixed-width"
                                     }
                                   ]
@@ -50807,7 +51268,8 @@
                                   "id": "gjrH1",
                                   "name": "AI Fields Row",
                                   "width": "fill_container",
-                                  "gap": 16,
+                                  "layout": "vertical",
+                                  "gap": 14,
                                   "children": [
                                     {
                                       "id": "zYMET",
@@ -50831,7 +51293,7 @@
                                       "type": "ref",
                                       "ref": "Un4Zg",
                                       "name": "API Key",
-                                      "width": 280,
+                                      "width": "fill_container",
                                       "descendants": {
                                         "PEsGI": {
                                           "content": "API key"
@@ -51532,7 +51994,6 @@
                       "id": "KBMus",
                       "name": "Body",
                       "width": "fill_container",
-                      "layout": "vertical",
                       "gap": 24,
                       "padding": [
                         32,
@@ -51543,21 +52004,196 @@
                       "children": [
                         {
                           "type": "frame",
-                          "id": "EOhDo",
+                          "id": "Uq3S4",
                           "name": "Settings Nav",
-                          "width": "fill_container",
+                          "width": 184,
                           "layout": "vertical",
                           "gap": 4,
                           "children": [
                             {
                               "type": "text",
-                              "id": "z6kdN",
+                              "id": "tIJ7p",
                               "name": "Settings Title",
                               "fill": "$text",
                               "fontFamily": "$font-heading",
                               "fontSize": 36,
                               "fontWeight": "700",
                               "content": "Settings"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "JOpeo",
+                              "name": "Nav Gap",
+                              "width": 10,
+                              "height": 12
+                            },
+                            {
+                              "type": "frame",
+                              "id": "L1viF7",
+                              "name": "SNav Preferred format",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "MCrmc",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "Preferred format"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "sxvdp",
+                              "name": "SNav Categories",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "QWpb5",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "Categories"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "g6d9v",
+                              "name": "SNav Password",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "gtmkd",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "Password"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "TWcPk",
+                              "name": "SNav AI suggestions",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Pm4YD",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "AI suggestions"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "xJP82",
+                              "name": "SNav Language",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "#00000000",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "MOnRY",
+                                  "name": "SNav Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "Language"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "RbVWA",
+                              "name": "SNav About",
+                              "width": "fill_container",
+                              "height": 44,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 10,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "kmhPw",
+                                  "name": "SNav Label",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "700",
+                                  "content": "About"
+                                }
+                              ]
                             }
                           ]
                         },
@@ -51671,11 +52307,14 @@
                                           "type": "text",
                                           "id": "Y4dLZ",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Melco, Bernina"
+                                          "lineHeight": 1.35,
+                                          "content": "Melco, Bernina",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -51729,11 +52368,14 @@
                                           "type": "text",
                                           "id": "lIpKx",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Brother, Babylock"
+                                          "lineHeight": 1.35,
+                                          "content": "Brother, Babylock",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -51787,11 +52429,14 @@
                                           "type": "text",
                                           "id": "EfR4M",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Janome"
+                                          "lineHeight": 1.35,
+                                          "content": "Janome",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -51845,11 +52490,14 @@
                                           "type": "text",
                                           "id": "q5ZpAn",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Tajima"
+                                          "lineHeight": 1.35,
+                                          "content": "Tajima",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     }
@@ -51912,11 +52560,14 @@
                                           "type": "text",
                                           "id": "U8bDJZ",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Pfaff, Husqvarna"
+                                          "lineHeight": 1.35,
+                                          "content": "Pfaff, Husqvarna",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -51970,11 +52621,14 @@
                                           "type": "text",
                                           "id": "TAEPn",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Husqvarna Viking"
+                                          "lineHeight": 1.35,
+                                          "content": "Husqvarna Viking",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -52028,11 +52682,14 @@
                                           "type": "text",
                                           "id": "JeNAA",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Singer"
+                                          "lineHeight": 1.35,
+                                          "content": "Singer",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     },
@@ -52086,11 +52743,14 @@
                                           "type": "text",
                                           "id": "mMAZp",
                                           "name": "Opt Machines",
+                                          "width": "fill_container",
                                           "fill": "$text-muted",
                                           "fontFamily": "$font-body",
                                           "fontSize": 13,
                                           "fontWeight": "normal",
-                                          "content": "Pfaff"
+                                          "lineHeight": 1.35,
+                                          "content": "Pfaff",
+                                          "textGrowth": "fixed-width"
                                         }
                                       ]
                                     }
@@ -52643,12 +53303,13 @@
                                       "type": "text",
                                       "id": "KxIiQ",
                                       "name": "AI suggestions Sub",
+                                      "context": "de: Optional. Schlägt beim Prüfen Titel, Kategorie und Tags vor. Ohne sie sendet Hoopshelf nichts an einen KI-Dienst.",
                                       "width": "fill_container",
                                       "fill": "$text-muted",
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
                                       "fontWeight": "normal",
-                                      "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to the internet.",
+                                      "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to an AI service.",
                                       "textGrowth": "fixed-width"
                                     }
                                   ]
@@ -52695,7 +53356,8 @@
                                   "id": "iD86D",
                                   "name": "AI Fields Row",
                                   "width": "fill_container",
-                                  "gap": 16,
+                                  "layout": "vertical",
+                                  "gap": 14,
                                   "children": [
                                     {
                                       "id": "HGTV0",
@@ -52719,7 +53381,7 @@
                                       "type": "ref",
                                       "ref": "Un4Zg",
                                       "name": "API Key",
-                                      "width": 280,
+                                      "width": "fill_container",
                                       "descendants": {
                                         "PEsGI": {
                                           "content": "API key"
@@ -53447,13 +54109,14 @@
                                   "type": "text",
                                   "id": "U3k4pU",
                                   "name": "AI Note",
+                                  "context": "de: Optional. Schlägt beim Prüfen Titel, Kategorie und Tags vor. Ohne sie sendet Hoopshelf nichts an einen KI-Dienst.",
                                   "width": "fill_container",
                                   "fill": "$text-muted",
                                   "fontFamily": "$font-body",
                                   "fontSize": 13,
                                   "fontWeight": "normal",
                                   "lineHeight": 1.4,
-                                  "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to the internet.",
+                                  "content": "Optional. Suggests a title, category and tags while you review. Without it, Hoopshelf sends nothing to an AI service.",
                                   "textGrowth": "fixed-width"
                                 }
                               ]
