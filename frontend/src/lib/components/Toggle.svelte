@@ -55,9 +55,8 @@
 		height: 28px;
 		margin: 0;
 		border-radius: var(--radius-pill);
-		background: var(--border-strong);
+		background: var(--text-muted);
 		cursor: inherit;
-		transition: background-color 150ms ease;
 	}
 
 	input::before {
@@ -70,7 +69,6 @@
 		border-radius: 50%;
 		background: var(--surface);
 		box-shadow: var(--shadow-sm);
-		transition: transform 150ms ease;
 	}
 
 	input:checked {
@@ -86,10 +84,13 @@
 		outline-offset: 2px;
 	}
 
-	@media (prefers-reduced-motion: reduce) {
-		input,
+	@media (prefers-reduced-motion: no-preference) {
+		input {
+			transition: background-color 150ms ease;
+		}
+
 		input::before {
-			transition: none;
+			transition: transform 150ms ease;
 		}
 	}
 </style>

@@ -11,6 +11,7 @@ WRITE_SUBSTITUTES = {"hus": "jef"}
 _PALETTE = [0xC0392B, 0x2980B9, 0x27AE60, 0xF1C40F, 0x8E44AD, 0xE67E22, 0x16A085, 0x34495E]
 _UNITS_PER_MM = 10
 _DEFAULT_ZIGZAG_CYCLES = 4
+_FIXED_WRITE_SETTINGS = {"date": "20260101000000"}
 
 
 def embroidery_bytes(
@@ -28,12 +29,13 @@ def embroidery_bytes(
     while all formats of one seed describe the same shape.
 
     Formats without a pyembroidery writer are written in their substitute format.
+    Writers that stamp the current date (JEF) get a fixed one, so equal inputs give equal bytes.
     """
     written_format = WRITE_SUBSTITUTES.get(fmt, fmt)
     pattern = _pattern(width_mm, height_mm, stitches, colors, _Rhythm.from_seed(seed))
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / f"pattern.{written_format}"
-        write(pattern, str(path))
+        write(pattern, str(path), dict(_FIXED_WRITE_SETTINGS))
         return path.read_bytes()
 
 
@@ -63,14 +65,17 @@ def _pattern(
     width = width_mm * _UNITS_PER_MM
     height = height_mm * _UNITS_PER_MM
     per_color = [stitches // colors + (1 if i < stitches % colors else 0) for i in range(colors)]
+    progresses = [index / max(stitches - 1, 1) for index in range(stitches)]
+    waves = [_triangle(progress, rhythm) for progress in progresses]
+    low, high = min(waves), max(waves)
+    heights = [(wave - low) / (high - low) if high > low else 0.0 for wave in waves]
     drawn = 0
     for color_index, count in enumerate(per_color):
         if color_index:
             pattern.add_command(COLOR_CHANGE)
         for _ in range(count):
-            progress = drawn / max(stitches - 1, 1)
             pattern.add_stitch_absolute(
-                STITCH, width * progress, height * _triangle(progress, rhythm)
+                STITCH, round(width * progresses[drawn]), round(height * heights[drawn])
             )
             drawn += 1
     pattern.end()

@@ -2,12 +2,15 @@
 name = "hoopshelf"
 version = "0.1.0"
 description = "Self-hosted embroidery pattern library"
+license = "MIT"
 authors = [
     { name = "Jonas Döbertin", email = "JonasDoebertin@users.noreply.github.com" }
 ]
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.168,<0.169",
+    "httpcore2>=2.18.1",
+    "httpx2>=2.18.1",
     "pillow>=13.0.0",
     "pyembroidery>=1.5.1",
     "pypdf>=7.4.2",
@@ -21,7 +24,6 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.18.1",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]

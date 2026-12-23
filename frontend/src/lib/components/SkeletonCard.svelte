@@ -9,6 +9,7 @@
 
 <style>
 	.skeleton-card {
+		container-type: inline-size;
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
@@ -21,7 +22,6 @@
 	.cover,
 	.line {
 		background: var(--surface-sunken);
-		animation: pulse 1600ms ease-in-out infinite;
 	}
 
 	.cover {
@@ -56,16 +56,32 @@
 		height: 20px;
 	}
 
+	@container (max-width: 280px) {
+		.cover {
+			height: 180px;
+		}
+	}
+
+	@container (max-width: 220px) {
+		.cover {
+			height: 132px;
+		}
+
+		.body {
+			padding: 10px 12px 12px;
+		}
+	}
+
 	@keyframes pulse {
 		50% {
 			opacity: 0.55;
 		}
 	}
 
-	@media (prefers-reduced-motion: reduce) {
+	@media (prefers-reduced-motion: no-preference) {
 		.cover,
 		.line {
-			animation: none;
+			animation: pulse 1600ms ease-in-out infinite;
 		}
 	}
 </style>

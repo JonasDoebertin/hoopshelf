@@ -1,0 +1,82 @@
+import { api } from './client.js';
+import { dataOrFailure, noContentOrFailure } from './failure.js';
+import type { PatternDetail } from './patterns.js';
+import type { components } from './schema.js';
+
+export type CategoryOut = components['schemas']['CategoryOut'];
+export type CategoryRef = components['schemas']['CategoryRef'];
+export type PatternUpdate = components['schemas']['PatternUpdate'];
+export type DesignUpdate = components['schemas']['DesignUpdate'];
+
+export function updatePattern(patternId: number, body: PatternUpdate): Promise<PatternDetail> {
+	return dataOrFailure(
+		api.PATCH('/api/patterns/{pattern_id}', {
+			params: { path: { pattern_id: patternId } },
+			body
+		})
+	);
+}
+
+export function deletePattern(patternId: number): Promise<void> {
+	return noContentOrFailure(
+		api.DELETE('/api/patterns/{pattern_id}', { params: { path: { pattern_id: patternId } } })
+	);
+}
+
+export function updateDesign(designId: number, body: DesignUpdate): Promise<PatternDetail> {
+	return dataOrFailure(
+		api.PATCH('/api/designs/{design_id}', {
+			params: { path: { design_id: designId } },
+			body
+		})
+	);
+}
+
+export function moveFile(fileId: number, designId: number | null): Promise<PatternDetail> {
+	return dataOrFailure(
+		api.PATCH('/api/files/{file_id}', {
+			params: { path: { file_id: fileId } },
+			body: { design_id: designId }
+		})
+	);
+}
+
+export function deleteFile(fileId: number): Promise<PatternDetail> {
+	return dataOrFailure(
+		api.DELETE('/api/files/{file_id}', { params: { path: { file_id: fileId } } })
+	);
+}
+
+export function createCategory(name: string): Promise<CategoryOut> {
+	return dataOrFailure(api.POST('/api/categories', { body: { name } }));
+}
+
+export function renameCategory(categoryId: number, name: string): Promise<CategoryOut> {
+	return dataOrFailure(
+		api.PATCH('/api/categories/{category_id}', {
+			params: { path: { category_id: categoryId } },
+			body: { name }
+		})
+	);
+}
+
+export function deleteCategory(categoryId: number): Promise<void> {
+	return noContentOrFailure(
+		api.DELETE('/api/categories/{category_id}', { params: { path: { category_id: categoryId } } })
+	);
+}
+
+export async function listCategories(fetch: typeof globalThis.fetch): Promise<CategoryOut[]> {
+	const { categories } = await dataOrFailure(api.GET('/api/categories', { fetch }));
+	return categories;
+}
+
+export const TAG_QUERY_MAX_LENGTH = 50;
+export const DESIGN_COMMENT_MAX_LENGTH = 2000;
+
+export async function suggestTags(query: string): Promise<string[]> {
+	const { tags } = await dataOrFailure(
+		api.GET('/api/tags', { params: { query: { q: query.slice(0, TAG_QUERY_MAX_LENGTH) } } })
+	);
+	return tags.map((tag) => tag.name);
+}

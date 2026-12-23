@@ -8,7 +8,8 @@ const props = {
 	title: 'Delete “Autumn Leaves Set”?',
 	text: '6 designs, 27 files and the original ZIP are deleted. This can’t be undone.',
 	confirmLabel: 'Delete pattern',
-	tone: 'danger' as const
+	tone: 'danger' as const,
+	onconfirm: () => undefined
 };
 
 describe('BottomSheet', () => {
@@ -40,6 +41,15 @@ describe('BottomSheet', () => {
 
 		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 		expect(oncancel).toHaveBeenCalledOnce();
+	});
+
+	it('offers only Cancel without a confirm handler', async () => {
+		await render(BottomSheet, { ...props, onconfirm: undefined });
+
+		await expect.element(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: 'Delete pattern' }))
+			.not.toBeInTheDocument();
 	});
 
 	it('runs the confirm handler', async () => {

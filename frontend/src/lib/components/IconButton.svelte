@@ -13,12 +13,15 @@
 	type ButtonProps = CommonProps &
 		Omit<HTMLButtonAttributes, 'children'> & {
 			href?: undefined;
+			download?: undefined;
 			element?: HTMLButtonElement;
 		};
 
 	type LinkProps = CommonProps &
-		Omit<HTMLAnchorAttributes, 'children'> & {
+		Omit<HTMLAnchorAttributes, 'children' | 'download'> & {
 			href: string;
+			/** Makes the link download its target under the name the server gives. */
+			download?: boolean;
 			element?: HTMLAnchorElement;
 		};
 
@@ -30,6 +33,7 @@
 		variant = 'outlined',
 		size = 44,
 		tone = 'default',
+		download = false,
 		element = $bindable(),
 		...rest
 	}: Props = $props();
@@ -40,6 +44,7 @@
 	<a
 		{...rest as HTMLAnchorAttributes}
 		bind:this={element}
+		download={download ? '' : undefined}
 		class="icon-button {variant} {tone}"
 		class:touch-target={size < 44}
 		style:--size="{size}px"
@@ -78,7 +83,6 @@
 		background: transparent;
 		color: var(--text);
 		cursor: pointer;
-		transition: background-color 120ms ease;
 	}
 
 	.icon-button:focus-visible {
@@ -116,5 +120,11 @@
 
 	.accent:hover:not(:disabled) {
 		background: var(--accent-hover);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.icon-button {
+			transition: background-color 120ms ease;
+		}
 	}
 </style>

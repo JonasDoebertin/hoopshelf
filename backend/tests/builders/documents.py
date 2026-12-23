@@ -1,5 +1,5 @@
 import io
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from docx import Document
 
@@ -9,27 +9,69 @@ _TOP_MARGIN = 60
 _LINE_GAP = 1.4
 
 
-def pdf_bytes(lines: list[tuple[str, float]], *, title: str | None = None, pages: int = 1) -> bytes:
-    """Hand-written minimal PDF: Helvetica with WinAnsiEncoding, one font size per line."""
-    content = _content_stream(lines).encode("cp1252")
-    page_ids = [5 + 2 * index for index in range(pages)]
+def pdf_bytes(
+    lines: list[tuple[str, float]],
+    *,
+    title: str | None = None,
+    pages: int = 1,
+    to_unicode: Mapping[str, str] | None = None,
+) -> bytes:
+    """Hand-written minimal PDF: Helvetica with WinAnsiEncoding, one font size per line.
+
+    to_unicode maps characters of the lines to the UTF-16 code units, as hex, that a text
+    extractor should read for them, the way a font's ToUnicode map does.
+    """
+    return pdf_pages_bytes([lines] * pages, title=title, to_unicode=to_unicode)
+
+
+def pdf_pages_bytes(
+    pages: Sequence[list[tuple[str, float]]],
+    *,
+    title: str | None = None,
+    to_unicode: Mapping[str, str] | None = None,
+) -> bytes:
+    """Like pdf_bytes, with its own lines on every page."""
+    page_ids = [5 + 2 * index for index in range(len(pages))]
+    to_unicode_id = 5 + 2 * len(pages)
+    font = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding"
+    if to_unicode:
+        font += f" /ToUnicode {to_unicode_id} 0 R".encode()
     objects: list[bytes] = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids ["
         + b" ".join(f"{page_id} 0 R".encode() for page_id in page_ids)
-        + f"] /Count {pages} >>".encode(),
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        + f"] /Count {len(pages)} >>".encode(),
+        font + b" >>",
         _info_object(title),
     ]
-    for page_id in page_ids:
+    for page_id, lines in zip(page_ids, pages, strict=True):
+        content = _content_stream(lines).encode("cp1252")
         objects.append(
             b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
             b"/Resources << /Font << /F1 3 0 R >> >> " + f"/Contents {page_id + 1} 0 R >>".encode()
         )
-        objects.append(
-            f"<< /Length {len(content)} >>\nstream\n".encode() + content + b"\nendstream"
-        )
+        objects.append(_stream_object(content))
+    if to_unicode:
+        objects.append(_stream_object(_to_unicode_cmap(to_unicode)))
     return _serialize(objects)
+
+
+def _stream_object(content: bytes) -> bytes:
+    return f"<< /Length {len(content)} >>\nstream\n".encode() + content + b"\nendstream"
+
+
+def _to_unicode_cmap(to_unicode: Mapping[str, str]) -> bytes:
+    mappings = "\n".join(
+        f"<{character.encode('cp1252').hex()}> <{code_units}>"
+        for character, code_units in to_unicode.items()
+    )
+    return (
+        "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"
+        "/CMapName /Test def\n/CMapType 2 def\n"
+        "1 begincodespacerange\n<00> <FF>\nendcodespacerange\n"
+        f"{len(to_unicode)} beginbfchar\n{mappings}\nendbfchar\n"
+        "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend"
+    ).encode()
 
 
 def docx_bytes(paragraphs: list[tuple[str, str]], *, table_cells: Sequence[str] = ()) -> bytes:

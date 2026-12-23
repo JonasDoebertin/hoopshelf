@@ -3,10 +3,12 @@ import tempfile
 from collections import Counter
 
 import pytest
-from builders.scenarios import autumn_leaves_zip
+from builders.documents import pdf_bytes
+from builders.scenarios import autumn_leaves_zip, school_alphabet_zip
 from builders.zips import ZipBuilder
 
-from hoopshelf.ingest.__main__ import main
+from hoopshelf.ingest import __main__ as inspect_command
+from hoopshelf.ingest.__main__ import _preview_names, main
 
 
 def _run(capsys, *argv) -> tuple[int, dict]:
@@ -73,7 +75,7 @@ def test_out_keeps_the_unpacked_files(tmp_path, capsys):
 
     _, output = _run(capsys, archive, "--out", out)
 
-    assert all((out / file["stored_path"]).is_file() for file in output["files"])
+    assert all((out / "files" / file["stored_path"]).is_file() for file in output["files"])
 
 
 def test_reports_ingest_errors(tmp_path, capsys):
@@ -111,3 +113,92 @@ def test_rejects_a_missing_archive(tmp_path, capsys):
 
     assert caught.value.code == 2
     assert "does not exist" in capsys.readouterr().err
+
+
+def test_reports_designs_and_title(tmp_path, capsys):
+    archive = school_alphabet_zip(tmp_path / "abc.zip")
+    out = tmp_path / "out"
+
+    _, output = _run(capsys, archive, "--out", out)
+
+    designs = {design["name"]: design for design in output["designs"]}
+    assert len(designs) == 27
+    flagged = {
+        name for name, d in designs.items() if d["missing_formats"] or d["duplicate_formats"]
+    }
+    assert flagged == {"ABC_O", "Schul_ABC_O"}
+    assert designs["ABC_O"]["likely_match"] == "Schul_ABC_O"
+    assert designs["Schul_ABC_O"]["missing_formats"] == ["PES"]
+    assert designs["Schul_ABC_A"]["formats"] == ["EXP", "PES", "VP3"]
+    assert designs["Schul_ABC_A"]["preview_source"] is not None
+    assert designs["Schul_ABC_A"]["stitch_count"] > 0
+    assert len(list((out / "previews").glob("*.png"))) == 27
+    assert output["title"] == {"title": "Abc", "source": "zip_name", "detail": "abc.zip"}
+
+
+def test_previews_are_not_written_without_out(tmp_path, capsys):
+    archive = school_alphabet_zip(tmp_path / "abc.zip")
+
+    _, output = _run(capsys, archive)
+
+    assert output["designs"][0]["width_mm"] is not None
+    assert list(tmp_path.glob("**/*.png")) == []
+
+
+def test_preview_names_stay_unique():
+    assert _preview_names(["Fox (A/B)", "Fox (A_B)", "fox (a\\b)"]) == [
+        "Fox (A_B).png",
+        "Fox (A_B) (2).png",
+        "fox (a_b) (3).png",
+    ]
+
+
+def test_preferred_format_is_upper_cased(tmp_path, capsys):
+    archive = school_alphabet_zip(tmp_path / "abc.zip")
+
+    exit_code, _ = _run(capsys, archive, "--preferred-format", "dst")
+
+    assert exit_code == 0
+
+
+def test_title_comes_from_the_shallowest_pdf_with_a_heading(tmp_path, capsys):
+    plain = pdf_bytes([("Nur Text", 11)])
+    deep = pdf_bytes([("Tiefe Anleitung", 24), ("Text", 11), ("Text", 11)])
+    top = pdf_bytes([("Oberste Anleitung", 24), ("Text", 11), ("Text", 11)])
+    archive = (
+        ZipBuilder()
+        .add("a/b/deep.pdf", deep)
+        .add("z/other.pdf", plain)
+        .add("top.pdf", top)
+        .build(tmp_path / "set.zip")
+    )
+
+    _, output = _run(capsys, archive)
+
+    assert output["title"] == {
+        "title": "Oberste Anleitung",
+        "source": "pdf_heading",
+        "detail": "Oberste Anleitung",
+    }
+
+
+def test_pdfs_after_the_first_heading_are_not_read(tmp_path, capsys, monkeypatch):
+    heading_pdf = pdf_bytes([("Oberste Anleitung", 24), ("Text", 11), ("Text", 11)])
+    archive = (
+        ZipBuilder()
+        .add("a.pdf", heading_pdf)
+        .add("b.pdf", heading_pdf)
+        .add("c.pdf", heading_pdf)
+        .build(tmp_path / "set.zip")
+    )
+    read_paths = []
+    original = inspect_command.read_document
+    monkeypatch.setattr(
+        inspect_command,
+        "read_document",
+        lambda path: read_paths.append(path.name) or original(path),
+    )
+
+    _run(capsys, archive)
+
+    assert read_paths == ["a.pdf"]

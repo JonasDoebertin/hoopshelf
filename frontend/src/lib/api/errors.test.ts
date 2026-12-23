@@ -22,10 +22,12 @@ describe('errorMessage', () => {
 	});
 
 	it('fills in scalar params and ignores structured ones', () => {
-		extendCatalogForTest({ 'error.category_exists': 'Category {name} already exists' });
+		extendCatalogForTest({ 'error.name_taken_for_test': 'Category {name} already exists' });
 
 		expect(
-			errorMessage({ error: { code: 'category_exists', params: { name: 'Animals', fields: [] } } })
+			errorMessage({
+				error: { code: 'name_taken_for_test', params: { name: 'Animals', fields: [] } }
+			})
 		).toBe('Category Animals already exists');
 	});
 

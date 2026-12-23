@@ -58,4 +58,55 @@ describe('toasts', () => {
 
 		expect(run).toHaveBeenCalledOnce();
 	});
+
+	it('waits while the pointer rests on the toasts and then takes the time it had left', () => {
+		toasts.show('Pattern saved to your library.', { duration: 1000 });
+		vi.advanceTimersByTime(600);
+
+		toasts.hold('hover');
+		vi.advanceTimersByTime(10_000);
+		expect(toasts.items).toHaveLength(1);
+
+		toasts.release('hover');
+		vi.advanceTimersByTime(399);
+		expect(toasts.items).toHaveLength(1);
+		vi.advanceTimersByTime(1);
+		expect(toasts.items).toEqual([]);
+	});
+
+	it('keeps waiting while focus is still inside after the pointer left', () => {
+		toasts.show('Pattern deleted.', { duration: 1000 });
+		toasts.hold('hover');
+		toasts.hold('focus');
+
+		toasts.release('hover');
+		vi.advanceTimersByTime(5000);
+		expect(toasts.items).toHaveLength(1);
+
+		toasts.release('focus');
+		vi.advanceTimersByTime(1000);
+		expect(toasts.items).toEqual([]);
+	});
+
+	it('lets a toast shown during a hold wait as well', () => {
+		toasts.hold('focus');
+		toasts.show('Pattern saved to your library.', { duration: 1000 });
+		vi.advanceTimersByTime(5000);
+		expect(toasts.items).toHaveLength(1);
+
+		toasts.release('focus');
+		vi.advanceTimersByTime(1000);
+		expect(toasts.items).toEqual([]);
+	});
+
+	it('forgets a hold when the last toast goes, so a later toast still expires', () => {
+		const id = toasts.show('Pattern deleted.', { duration: 0 });
+		toasts.hold('focus');
+		toasts.dismiss(id);
+
+		toasts.show('Pattern saved to your library.', { duration: 1000 });
+		vi.advanceTimersByTime(1000);
+
+		expect(toasts.items).toEqual([]);
+	});
 });

@@ -4,6 +4,7 @@
 	--surface-sunken: #f1ede7;
 	--border: #e6e0d8;
 	--border-strong: #cfc6ba;
+	--border-input: #8f857a;
 	--text: #221e1a;
 	--text-muted: #635a51;
 	--text-inverse: #ffffff;
@@ -24,6 +25,7 @@
 	--info: #2457a6;
 	--info-soft: #e7effa;
 	--toast-highlight: #7fd1b3;
+	--toast-danger: #f4a39a;
 	--font-heading: 'Hanken Grotesk Variable', sans-serif;
 	--font-body: 'Hanken Grotesk Variable', sans-serif;
 	--font-mono: 'IBM Plex Mono', monospace;

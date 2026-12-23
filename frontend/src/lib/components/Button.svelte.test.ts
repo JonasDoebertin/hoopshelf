@@ -32,4 +32,12 @@ describe('Button', () => {
 			.element(page.getByRole('link', { name: 'Open pattern' }))
 			.toHaveAttribute('href', '/patterns/1');
 	});
+
+	it('downloads under the name the server gives', async () => {
+		await render(Button, { children: label('Original ZIP'), href: '/api/x', download: true });
+
+		await expect
+			.element(page.getByRole('link', { name: 'Original ZIP' }))
+			.toHaveAttribute('download', '');
+	});
 });

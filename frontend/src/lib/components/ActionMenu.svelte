@@ -1,46 +1,86 @@
 <script lang="ts" module>
-	import type { LucideIcon } from '@lucide/svelte';
-
-	export type ActionMenuItem = {
-		label: string;
-		icon?: LucideIcon;
-		tone?: 'default' | 'danger';
-		onselect: () => void;
-	};
+	export type { ActionMenuItem } from './action-menu.js';
 </script>
 
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
+	import { createAttachmentKey } from 'svelte/attachments';
+	import type { HTMLButtonAttributes } from 'svelte/elements';
+	import Check from '@lucide/svelte/icons/check';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import { t } from '#lib/i18n/index.svelte.js';
+	import type { ActionMenuItem } from './action-menu.js';
 	import IconButton from './IconButton.svelte';
 
 	type Props = {
 		items: ActionMenuItem[];
 		label?: string;
 		triggerVariant?: 'outlined' | 'plain';
-		align?: 'start' | 'end';
+		/** `auto` opens toward the side with room for the menu. */
+		align?: 'start' | 'end' | 'auto';
+		/** A menu that picks values marks the picked ones: one of them, or any number. */
+		selection?: 'single' | 'multiple';
+		/** Draws its own trigger: spread `props` on a button. */
+		trigger?: Snippet<[{ props: HTMLButtonAttributes; open: boolean }]>;
+		/** Drawn above the items, for example a field that narrows them down. It takes the focus. */
+		header?: Snippet;
+		/** Drawn below the items. */
+		footer?: Snippet;
+		onclose?: () => void;
 	};
 
-	let { items, label, triggerVariant = 'plain', align = 'end' }: Props = $props();
+	let {
+		items,
+		label,
+		triggerVariant = 'plain',
+		align = 'end',
+		selection,
+		trigger: customTrigger,
+		header,
+		footer,
+		onclose
+	}: Props = $props();
+
+	const POPOVER_WIDTH = 240;
+	const WINDOW_MARGIN = 8;
 
 	const id = $props.id();
 	let open = $state(false);
+	let placement = $state<'start' | 'end'>('end');
 	let root = $state<HTMLElement>();
 	let trigger = $state<HTMLButtonElement>();
-	let itemElements = $state<HTMLButtonElement[]>([]);
+	let headerElement = $state<HTMLElement>();
+	let itemElements = $state<HTMLElement[]>([]);
 
 	const accessibleLabel = $derived(label ?? t('actionMenu.label'));
+	const itemRole = $derived(
+		{ single: 'menuitemradio', multiple: 'menuitemcheckbox', none: 'menuitem' }[selection ?? 'none']
+	);
+
+	/** Opens to the left of the trigger's end unless that leaves the window. */
+	function placementFor(): 'start' | 'end' {
+		if (align !== 'auto') return align;
+		const right = trigger?.getBoundingClientRect().right ?? Infinity;
+		return right - POPOVER_WIDTH < WINDOW_MARGIN ? 'start' : 'end';
+	}
+
+	function headerField(): HTMLElement | null {
+		return headerElement?.querySelector<HTMLElement>('input, button') ?? null;
+	}
 
 	async function openAt(index: number) {
+		placement = placementFor();
 		open = true;
 		await tick();
-		focusItem(index);
+		const field = headerField();
+		if (field) field.focus();
+		else focusItem(index);
 	}
 
 	function close({ restoreFocus }: { restoreFocus: boolean }) {
 		open = false;
 		if (restoreFocus) trigger?.focus();
+		onclose?.();
 	}
 
 	function focusItem(index: number) {
@@ -52,9 +92,30 @@
 		return itemElements.findIndex((element) => element === document.activeElement);
 	}
 
+	/** A menu that picks any number of values stays open, so she can pick several. */
 	function select(item: ActionMenuItem) {
-		close({ restoreFocus: true });
-		item.onselect();
+		if (selection !== 'multiple') close({ restoreFocus: true });
+		item.onselect?.();
+	}
+
+	function onHeaderKeydown(event: KeyboardEvent) {
+		if (event.key === 'ArrowDown') {
+			event.preventDefault();
+			focusItem(0);
+		} else if (event.key === 'Escape') {
+			event.preventDefault();
+			close({ restoreFocus: true });
+		} else if (event.key === 'Tab') {
+			close({ restoreFocus: false });
+		}
+	}
+
+	/** Above the first item lies the field of the header, when there is one. */
+	function focusAbove() {
+		const index = focusedIndex();
+		const field = headerField();
+		if (index === 0 && field) field.focus();
+		else focusItem(index - 1);
 	}
 
 	function onTriggerClick() {
@@ -72,7 +133,7 @@
 	function onMenuKeydown(event: KeyboardEvent) {
 		const moves: Record<string, () => void> = {
 			ArrowDown: () => focusItem(focusedIndex() + 1),
-			ArrowUp: () => focusItem(focusedIndex() - 1),
+			ArrowUp: focusAbove,
 			Home: () => focusItem(0),
 			End: () => focusItem(items.length - 1),
 			Escape: () => close({ restoreFocus: true })
@@ -85,6 +146,17 @@
 		}
 	}
 
+	const triggerProps = $derived({
+		'aria-haspopup': 'menu',
+		'aria-expanded': open ? 'true' : 'false',
+		'aria-controls': open ? `${id}-menu` : undefined,
+		onclick: onTriggerClick,
+		onkeydown: onTriggerKeydown,
+		[createAttachmentKey()]: (element: HTMLButtonElement) => {
+			trigger = element;
+		}
+	} satisfies HTMLButtonAttributes);
+
 	function onWindowPointerdown(event: PointerEvent) {
 		if (open && !root?.contains(event.target as Node)) close({ restoreFocus: false });
 	}
@@ -93,42 +165,85 @@
 <svelte:window onpointerdown={onWindowPointerdown} />
 
 <div class="action-menu" bind:this={root}>
-	<IconButton
-		bind:element={trigger}
-		icon={Ellipsis}
-		label={accessibleLabel}
-		variant={triggerVariant}
-		aria-haspopup="menu"
-		aria-expanded={open ? 'true' : 'false'}
-		aria-controls={open ? `${id}-menu` : undefined}
-		onclick={onTriggerClick}
-		onkeydown={onTriggerKeydown}
-	/>
+	{#if customTrigger}
+		{@render customTrigger({ props: triggerProps, open })}
+	{:else}
+		<IconButton
+			bind:element={trigger}
+			icon={Ellipsis}
+			label={accessibleLabel}
+			variant={triggerVariant}
+			aria-haspopup="menu"
+			aria-expanded={open ? 'true' : 'false'}
+			aria-controls={open ? `${id}-menu` : undefined}
+			onclick={onTriggerClick}
+			onkeydown={onTriggerKeydown}
+		/>
+	{/if}
 	{#if open}
-		<div
-			class="menu {align}"
-			id="{id}-menu"
-			role="menu"
-			tabindex="-1"
-			aria-label={accessibleLabel}
-			onkeydown={onMenuKeydown}
-		>
-			{#each items as item, index (index)}
-				<button
-					bind:this={itemElements[index]}
-					type="button"
-					class="item"
-					class:danger={item.tone === 'danger'}
-					role="menuitem"
-					tabindex="-1"
-					onclick={() => select(item)}
+		<div class="popover {placement}" style:width="{POPOVER_WIDTH}px">
+			{#if header}
+				<div
+					class="header"
+					bind:this={headerElement}
+					onkeydown={onHeaderKeydown}
+					role="presentation"
 				>
-					{#if item.icon}
-						<item.icon class="icon" size={18} aria-hidden="true" />
+					{@render header()}
+				</div>
+			{/if}
+			<div
+				class="menu"
+				id="{id}-menu"
+				role="menu"
+				tabindex="-1"
+				aria-label={accessibleLabel}
+				onkeydown={onMenuKeydown}
+			>
+				{#each items as item, index (index)}
+					{#snippet content()}
+						{#if item.icon}
+							<item.icon class="icon" size={18} aria-hidden="true" />
+						{/if}
+						<span class="label">{item.label}</span>
+						{#if item.checked}
+							<Check class="check" size={18} aria-hidden="true" />
+						{/if}
+					{/snippet}
+					{#if item.href}
+						<!-- eslint-disable svelte/no-navigation-without-resolve -- download links point at the API, not at a route -->
+						<a
+							bind:this={itemElements[index]}
+							class="item"
+							class:danger={item.tone === 'danger'}
+							role="menuitem"
+							tabindex="-1"
+							href={item.href}
+							download
+							onclick={() => select(item)}
+						>
+							{@render content()}
+						</a>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
+					{:else}
+						<button
+							bind:this={itemElements[index]}
+							type="button"
+							class="item"
+							class:danger={item.tone === 'danger'}
+							role={itemRole}
+							aria-checked={selection ? (item.checked ?? false) : undefined}
+							tabindex="-1"
+							onclick={() => select(item)}
+						>
+							{@render content()}
+						</button>
 					{/if}
-					{item.label}
-				</button>
-			{/each}
+				{/each}
+			</div>
+			{#if footer}
+				<div class="footer" role="status">{@render footer()}</div>
+			{/if}
 		</div>
 	{/if}
 </div>
@@ -139,30 +254,48 @@
 		display: inline-flex;
 	}
 
-	.menu {
+	.popover {
 		position: absolute;
 		top: calc(100% + 4px);
 		z-index: 20;
 		display: flex;
 		flex-direction: column;
-		width: 240px;
-		padding: 6px;
+		max-height: min(420px, 60dvh);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface);
 		box-shadow: var(--shadow-lg);
 	}
 
-	.menu.end {
+	.popover.end {
 		right: 0;
 	}
 
-	.menu.start {
+	.popover.start {
 		left: 0;
+	}
+
+	.header {
+		padding: 8px 8px 2px;
+	}
+
+	.menu {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		padding: 6px;
+		overflow-y: auto;
+	}
+
+	.footer {
+		padding: 0 16px 12px;
+		color: var(--text-muted);
+		font: 400 13px/1.4 var(--font-body);
 	}
 
 	.item {
 		display: flex;
+		flex-shrink: 0;
 		align-items: center;
 		gap: 10px;
 		height: 44px;
@@ -173,12 +306,25 @@
 		color: var(--text);
 		font: 400 15px/1.3 var(--font-body);
 		text-align: left;
+		text-decoration: none;
 		cursor: pointer;
 	}
 
 	.item :global(.icon) {
 		flex-shrink: 0;
 		color: var(--text-muted);
+	}
+
+	.label {
+		flex: 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.item :global(.check) {
+		flex-shrink: 0;
+		color: var(--accent);
 	}
 
 	.item:hover,

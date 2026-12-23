@@ -12,8 +12,11 @@
 		disabled?: boolean;
 		submit?: boolean;
 		href?: string;
+		/** Makes a link download its target instead of opening it. */
+		download?: boolean;
 		wide?: boolean;
 		onclick?: (event: MouseEvent) => void;
+		element?: HTMLElement;
 	};
 
 	let {
@@ -25,8 +28,10 @@
 		disabled = false,
 		submit = false,
 		href,
+		download = false,
 		wide = false,
 		onclick,
+		element = $bindable(),
 		...rest
 	}: Props = $props();
 </script>
@@ -43,11 +48,13 @@
 {#if href && !disabled && !loading}
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass resolved paths -->
 	<a
+		bind:this={element}
 		{...rest}
 		class="button {type} {size}"
 		class:wide
 		class:touch-target={size === 'sm'}
 		{href}
+		download={download ? '' : undefined}
 		{onclick}
 	>
 		{@render content()}
@@ -55,6 +62,7 @@
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {:else}
 	<button
+		bind:this={element}
 		{...rest}
 		class="button {type} {size}"
 		class:wide
@@ -84,9 +92,6 @@
 		text-decoration: none;
 		white-space: nowrap;
 		cursor: pointer;
-		transition:
-			background-color 120ms ease,
-			border-color 120ms ease;
 	}
 
 	.button:focus-visible {
@@ -95,7 +100,7 @@
 	}
 
 	.md {
-		height: 44px;
+		height: var(--button-height, 44px);
 		padding: 0 18px;
 		font-size: 15px;
 	}
@@ -163,12 +168,17 @@
 		border: 2.5px solid currentColor;
 		border-left-color: transparent;
 		border-radius: 50%;
-		animation: spin 800ms linear infinite;
 	}
 
-	@media (prefers-reduced-motion: reduce) {
+	@media (prefers-reduced-motion: no-preference) {
+		.button {
+			transition:
+				background-color 120ms ease,
+				border-color 120ms ease;
+		}
+
 		.spinner {
-			animation-duration: 2400ms;
+			animation: spin 800ms linear infinite;
 		}
 	}
 

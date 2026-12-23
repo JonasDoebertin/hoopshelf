@@ -1,17 +1,21 @@
 <script lang="ts">
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import CircleX from '@lucide/svelte/icons/circle-x';
 
 	type Props = {
 		text: string;
+		tone?: 'default' | 'danger';
 		actionLabel?: string;
 		onaction?: () => void;
 	};
 
-	let { text, actionLabel, onaction }: Props = $props();
+	let { text, tone = 'default', actionLabel, onaction }: Props = $props();
+
+	const Icon = $derived(tone === 'danger' ? CircleX : CircleCheck);
 </script>
 
-<div class="toast">
-	<CircleCheck class="icon" size={18} aria-hidden="true" />
+<div class="toast {tone}">
+	<Icon class="icon" size={18} aria-hidden="true" />
 	<p class="text">{text}</p>
 	{#if actionLabel && onaction}
 		<button type="button" class="action touch-target" onclick={onaction}>{actionLabel}</button>
@@ -29,6 +33,10 @@
 		background: var(--text);
 		box-shadow: var(--shadow-lg);
 		color: var(--toast-highlight);
+	}
+
+	.toast.danger {
+		color: var(--toast-danger);
 	}
 
 	.toast :global(.icon) {

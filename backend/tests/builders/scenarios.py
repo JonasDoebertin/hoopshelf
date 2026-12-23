@@ -11,21 +11,25 @@ _AUTUMN_DESIGNS = [
 _AUTUMN_FORMATS = ("exp", "pes", "jef", "dst")
 
 
+def _herbst_design_bytes(design: str, fmt: str) -> bytes:
+    """Bytes of a design of the HB shop, the same in every archive that carries it."""
+    size = float(design.rsplit("_", 1)[1])
+    return embroidery_bytes(fmt, width_mm=size, height_mm=size, stitches=400, colors=3, seed=design)
+
+
 def autumn_leaves_zip(path: Path) -> Path:
     archive = ZipBuilder()
     for design in _AUTUMN_DESIGNS:
-        size = float(design.rsplit("_", 1)[1])
         for fmt in _AUTUMN_FORMATS:
-            archive.add(
-                f"{design}.{fmt}",
-                embroidery_bytes(
-                    fmt, width_mm=size, height_mm=size, stitches=400, colors=3, seed=design
-                ),
-            )
+            archive.add(f"{design}.{fmt}", _herbst_design_bytes(design, fmt))
     archive.add(
         "Herbst_Anleitung.pdf",
         pdf_bytes(
-            [("Herbstblätter – Autumn Leaves Set", 24), ("Stickanleitung und Garnfarben", 11)],
+            [
+                ("Herbstblätter – Autumn Leaves Set", 24),
+                ("Stickanleitung und Garnfarben", 11),
+                ("Material: Leinen, Stickvlies", 11),
+            ],
             title="Herbstblätter",
         ),
     )
@@ -33,6 +37,15 @@ def autumn_leaves_zip(path: Path) -> Path:
     archive.add("Lizenz_Nutzungsbedingungen.txt", "Nur für den privaten Gebrauch.\n".encode())
     archive.add("__MACOSX/._HB_eiche_100.exp", b"\x00\x05\x16\x07")
     archive.add(".DS_Store", b"\x00\x00\x00\x01Bud1")
+    return archive.build(path)
+
+
+def herbst_basics_zip(path: Path) -> Path:
+    archive = ZipBuilder()
+    for fmt in _AUTUMN_FORMATS:
+        archive.add(f"HB_eiche_100.{fmt}", _herbst_design_bytes("HB_eiche_100", fmt))
+    for fmt in ("exp", "pes"):
+        archive.add(f"HB_linde_100.{fmt}", _herbst_design_bytes("HB_linde_100", fmt))
     return archive.build(path)
 
 
@@ -71,7 +84,11 @@ def christmas_gnome_zip(path: Path) -> Path:
     archive.add(
         "Anleitung.docx",
         docx_bytes(
-            [("Heading 1", "Weihnachtswichtel"), ("Normal", "Zuerst den Stoff einspannen.")]
+            [
+                ("Heading 1", "Weihnachtswichtel"),
+                ("Normal", "Zuerst den Stoff einspannen."),
+                ("Normal", "Der Wichtel bekommt zuletzt seinen langen Bart."),
+            ]
         ),
     )
     return archive.build(path)
@@ -79,6 +96,7 @@ def christmas_gnome_zip(path: Path) -> Path:
 
 SCENARIOS = {
     "autumn_leaves": autumn_leaves_zip,
+    "herbst_basics": herbst_basics_zip,
     "school_alphabet": school_alphabet_zip,
     "fox": fox_zip,
     "christmas_gnome": christmas_gnome_zip,

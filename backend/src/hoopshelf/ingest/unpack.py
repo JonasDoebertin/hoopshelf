@@ -6,7 +6,7 @@ import stat
 import zipfile
 import zlib
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
@@ -59,16 +59,26 @@ class UnpackResult:
 
 
 def unpack_zip(
-    zip_path: Path, target_dir: Path, limits: IngestLimits = _DEFAULT_LIMITS
+    zip_path: Path,
+    target_dir: Path,
+    limits: IngestLimits = _DEFAULT_LIMITS,
+    checkpoint: Callable[[], None] | None = None,
 ) -> UnpackResult:
-    """Unpack an untrusted archive into target_dir, which is removed again on any error."""
+    """Unpack an untrusted archive into target_dir, which is removed again on any error.
+
+    checkpoint runs before every entry; whatever it raises stops the unpacking.
+    """
     _require_empty_target(target_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
     try:
-        return _Unpacker(target_dir, limits).unpack(zip_path)
+        return _Unpacker(target_dir, limits, checkpoint or _keep_going).unpack(zip_path)
     except BaseException:
         shutil.rmtree(target_dir, ignore_errors=True)
         raise
+
+
+def _keep_going() -> None:
+    pass
 
 
 def _require_empty_target(target_dir: Path) -> None:
@@ -89,14 +99,17 @@ class _Scope:
 
 
 @dataclass(frozen=True)
-class _Checkpoint:
+class _RollbackPoint:
     file_count: int
     skipped_system_files: int
 
 
 class _Unpacker:
-    def __init__(self, target_dir: Path, limits: IngestLimits) -> None:
+    def __init__(
+        self, target_dir: Path, limits: IngestLimits, checkpoint: Callable[[], None]
+    ) -> None:
         self._root = target_dir.resolve()
+        self._checkpoint = checkpoint
         self._budget = UnpackBudget(limits)
         self._names = _FolderNames()
         self._files: list[UnpackedFile] = []
@@ -118,6 +131,7 @@ class _Unpacker:
             self._unpack_entry(archive, info, scope)
 
     def _unpack_entry(self, archive: zipfile.ZipFile, info: zipfile.ZipInfo, scope: _Scope) -> None:
+        self._checkpoint()
         name = _entry_name(info)
         if _is_directory(name):
             _reject_parent_references(name, scope.original_path(name))
@@ -191,14 +205,14 @@ class _Unpacker:
         folder_name = sanitize_component(archive_stem)
         folder = self._names.claim_new_folder(nested.stored_path.parent, folder_name)
         archive_path = self._destination(nested.stored_path, nested.original_path)
-        checkpoint = _Checkpoint(len(self._files), self._skipped_system_files)
+        rollback_point = _RollbackPoint(len(self._files), self._skipped_system_files)
         try:
             with _open_archive(archive_path, self._budget) as archive:
                 self._unpack_archive(archive, _Scope(depth, nested.original_path, folder))
         except IngestError as error:
             if error.code not in _NOT_EXPANDABLE:
                 raise
-            self._roll_back(folder, nested.original_path, checkpoint)
+            self._roll_back(folder, nested.original_path, rollback_point)
             self._files.append(nested)
             return
         archive_path.unlink()
@@ -206,11 +220,11 @@ class _Unpacker:
         self._budget.remove_from_disk(nested.size_bytes)
 
     def _roll_back(
-        self, folder: PurePosixPath, original_path: str, checkpoint: _Checkpoint
+        self, folder: PurePosixPath, original_path: str, rollback_point: _RollbackPoint
     ) -> None:
-        removed = self._files[checkpoint.file_count :]
-        del self._files[checkpoint.file_count :]
-        self._skipped_system_files = checkpoint.skipped_system_files
+        removed = self._files[rollback_point.file_count :]
+        del self._files[rollback_point.file_count :]
+        self._skipped_system_files = rollback_point.skipped_system_files
         rolled_back_bytes = sum(file.size_bytes for file in removed)
         self._budget.remove_from_disk(rolled_back_bytes)
         self._budget.discard_written(rolled_back_bytes)

@@ -9,19 +9,25 @@
 		children: Snippet;
 		tone?: 'info' | 'warning' | 'danger' | 'success';
 		actionLabel?: string;
+		actionHref?: string;
 		onaction?: () => void;
+		/** Announces itself; off when a live region around it announces it instead. */
+		live?: boolean;
 	};
 
-	let { children, tone = 'info', actionLabel, onaction }: Props = $props();
+	let { children, tone = 'info', actionLabel, actionHref, onaction, live = true }: Props = $props();
 
 	const icons = { info: Info, warning: TriangleAlert, danger: CircleX, success: CircleCheck };
 	const Icon = $derived(icons[tone]);
 </script>
 
-<div class="banner {tone}" role={tone === 'danger' ? 'alert' : 'status'}>
+<div class="banner {tone}" role={live ? (tone === 'danger' ? 'alert' : 'status') : undefined}>
 	<Icon class="icon" size={20} aria-hidden="true" />
 	<p class="text">{@render children()}</p>
-	{#if actionLabel && onaction}
+	{#if actionLabel && actionHref}
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- callers pass resolved paths -->
+		<a class="action touch-target" href={actionHref} onclick={onaction}>{actionLabel}</a>
+	{:else if actionLabel && onaction}
 		<button type="button" class="action touch-target" onclick={onaction}>{actionLabel}</button>
 	{/if}
 </div>
@@ -55,6 +61,7 @@
 	.success {
 		--tone: var(--success);
 		--tone-soft: var(--success-soft);
+		--tone-ink: var(--accent-ink);
 	}
 
 	.banner :global(.icon) {
@@ -73,8 +80,9 @@
 		padding: 0;
 		border: 0;
 		background: transparent;
-		color: var(--tone);
+		color: var(--tone-ink, var(--tone));
 		font: 700 14px/1.4 var(--font-body);
+		text-decoration: none;
 		cursor: pointer;
 	}
 

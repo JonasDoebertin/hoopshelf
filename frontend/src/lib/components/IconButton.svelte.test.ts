@@ -25,4 +25,12 @@ describe('IconButton', () => {
 		await expect.element(link).toHaveAttribute('rel', 'external');
 		await expect.element(link).toHaveAttribute('aria-describedby', 'upload-hint');
 	});
+
+	it('downloads under the name the server gives', async () => {
+		await render(IconButton, { icon: Upload, label: 'Download', href: '/api/x', download: true });
+
+		await expect
+			.element(page.getByRole('link', { name: 'Download' }))
+			.toHaveAttribute('download', '');
+	});
 });

@@ -48,12 +48,12 @@
 	textarea {
 		min-height: 104px;
 		padding: 10px 14px;
-		border: 1px solid var(--border-strong);
+		border: 1px solid var(--border-input);
 		border-radius: 10px;
 		outline: none;
 		background: var(--surface);
 		color: var(--text);
-		font: 400 15px/1.45 var(--font-body);
+		font: 400 16px/1.45 var(--font-body);
 		resize: vertical;
 	}
 
@@ -68,7 +68,7 @@
 
 	textarea.monospace {
 		background: var(--surface-sunken);
-		font: 400 13px/1.45 var(--font-mono);
+		font: 400 16px/1.45 var(--font-mono);
 	}
 
 	textarea.invalid {
