@@ -50,6 +50,17 @@ describe('UpdateStatus', () => {
 		await expect.element(page.getByText('Checked 2 hours ago')).toBeVisible();
 	});
 
+	it.each([
+		['en', 'Checked just now'],
+		['de', 'Gerade geprüft']
+	])('says a check from the last minute was just now (%s)', async (locale, text) => {
+		setLocale(locale);
+		const justChecked = statusOf({ checked_at: new Date(Date.now() - 20_000).toISOString() });
+		await render(UpdateStatus, { about: release, status: justChecked, onretry: vi.fn() });
+
+		await expect.element(page.getByText(text)).toBeVisible();
+	});
+
 	it('announces an available update with a link to its release notes', async () => {
 		await render(UpdateStatus, {
 			about: release,

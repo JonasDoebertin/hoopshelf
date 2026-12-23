@@ -220,7 +220,7 @@
 		flex-shrink: 0;
 	}
 
-	@media (min-width: 640px) {
+	@media (min-width: 1200px) {
 		.connection {
 			grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
 			align-items: start;

@@ -57,7 +57,7 @@ test('about shows the version and that it is up to date', async ({ page, request
 	).toHaveAttribute('href', 'https://github.com/JonasDoebertin/hoopshelf');
 	await expect(about.getByRole('link', { name: 'MIT' })).toBeVisible();
 	await expect(about.getByText('You’re on the latest version')).toBeVisible();
-	await expect(about.getByText('Checked now')).toBeVisible();
+	await expect(about.getByText('Checked just now')).toBeVisible();
 	await expect(
 		about.getByRole('link', { name: /^Open-source libraries \d+ libraries$/ })
 	).toBeVisible();

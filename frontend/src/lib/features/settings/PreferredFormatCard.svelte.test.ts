@@ -104,12 +104,12 @@ describe('PreferredFormatCard', () => {
 		await expect.element(radio('EXP')).toBeChecked();
 	});
 
-	it('shows four tiles per row on a laptop and two below it', async () => {
+	it('shows four tiles per row on a laptop and a tablet and two on a phone', async () => {
 		await render(PreferredFormatCard, { preferredFormat: 'EXP', choices });
 		expect(tilesPerRow()).toBe(4);
 
-		await page.viewport(700, 900);
-		await vi.waitFor(() => expect(tilesPerRow()).toBe(2));
+		await page.viewport(834, 1194);
+		await vi.waitFor(() => expect(tilesPerRow()).toBe(4));
 
 		await page.viewport(390, 844);
 		await vi.waitFor(() => expect(tilesPerRow()).toBe(2));
