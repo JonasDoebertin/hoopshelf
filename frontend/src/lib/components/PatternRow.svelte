@@ -27,7 +27,7 @@
 </script>
 
 <a class="pattern-row" {href}>
-	<span class="thumb">
+	<span class="thumb" class:stitch={pattern.cover?.kind === 'stitch'}>
 		{#if pattern.cover}
 			<img
 				src={pattern.cover.thumb_url}
@@ -100,6 +100,10 @@
 		border-radius: var(--radius-sm);
 		background: var(--surface-sunken);
 		color: var(--border-strong);
+	}
+
+	.thumb.stitch {
+		padding: 5px;
 	}
 
 	.thumb img {

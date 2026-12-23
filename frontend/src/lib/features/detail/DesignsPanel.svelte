@@ -250,7 +250,7 @@
 		align-items: center;
 		justify-content: center;
 		height: 96px;
-		padding: 6px;
+		padding: 8px;
 		border-radius: var(--radius-sm);
 		background: var(--surface-sunken);
 		color: var(--text-muted);

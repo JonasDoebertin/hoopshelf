@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const WCAG_AA_TEXT = 4.5;
+const WCAG_AA_NON_TEXT = 3;
 
 const tokens = new Map(
 	[
@@ -28,6 +29,13 @@ const TEXT_PAIRS: [text: string, background: string][] = [
 	['warning', 'warning-soft'],
 	['danger', 'danger-soft'],
 	['info', 'info-soft']
+];
+
+/** Boundaries that identify a control, and the backgrounds the control sits on. */
+const BOUNDARY_PAIRS: [boundary: string, background: string][] = [
+	['border-input', 'bg'],
+	['border-input', 'surface'],
+	['border-input', 'surface-sunken']
 ];
 
 function channel(value: number) {
@@ -61,5 +69,11 @@ describe('text contrast of the design tokens', () => {
 
 	it.each(TEXT_PAIRS)('%s on %s reaches AA', (text, background) => {
 		expect(contrast(token(text), token(background))).toBeGreaterThanOrEqual(WCAG_AA_TEXT);
+	});
+});
+
+describe('control boundary contrast of the design tokens', () => {
+	it.each(BOUNDARY_PAIRS)('%s on %s reaches 3:1', (boundary, background) => {
+		expect(contrast(token(boundary), token(background))).toBeGreaterThanOrEqual(WCAG_AA_NON_TEXT);
 	});
 });

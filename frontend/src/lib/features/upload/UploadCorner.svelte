@@ -29,6 +29,7 @@
 			designCount={upload.job?.result?.design_count ?? 0}
 			formatCount={upload.job?.result?.format_count ?? 0}
 			thumbUrl={ready.current?.cover?.thumb_url}
+			thumbKind={ready.current?.cover?.kind}
 			reviewHref={patternReviewPath(readyPatternId)}
 			onlater={() => upload.dismiss()}
 			onreview={dismissAfterFollowing}

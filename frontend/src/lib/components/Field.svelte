@@ -122,7 +122,7 @@
 		gap: 8px;
 		height: var(--field-height, 44px);
 		padding: 0 12px 0 14px;
-		border: 1px solid var(--border-strong);
+		border: 1px solid var(--border-input);
 		border-radius: 10px;
 		background: var(--surface);
 		color: var(--text-muted);

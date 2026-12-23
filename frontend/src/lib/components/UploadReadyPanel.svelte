@@ -12,6 +12,7 @@
 		formatCount: number;
 		reviewHref: string;
 		thumbUrl?: string | null;
+		thumbKind?: 'photo' | 'stitch';
 		onlater: () => void;
 		onreview?: (event: MouseEvent) => void;
 	};
@@ -22,6 +23,7 @@
 		formatCount,
 		reviewHref,
 		thumbUrl = null,
+		thumbKind = 'photo',
 		onlater,
 		onreview
 	}: Props = $props();
@@ -31,7 +33,7 @@
 
 <section class="panel" role="status" aria-labelledby="{id}-label {id}-title">
 	<div class="head">
-		<span class="thumb">
+		<span class="thumb" class:stitch={thumbUrl && thumbKind === 'stitch'}>
 			{#if thumbUrl}
 				<img src={thumbUrl} alt={title} width={THUMB_MAX_PX} height={THUMB_MAX_PX} />
 			{:else}
@@ -87,6 +89,10 @@
 		border-radius: 10px;
 		background: var(--accent-soft);
 		color: var(--accent);
+	}
+
+	.thumb.stitch {
+		padding: 4px;
 	}
 
 	.thumb img {
