@@ -37,3 +37,11 @@ def test_a_successful_tls_handshake_leaves_the_stream_open():
     secured = deadline_stream(inner).start_tls(ssl.create_default_context(), "ai.example.test")
     assert isinstance(secured, _DeadlineStream)
     assert not inner.closed
+
+
+def test_a_deadline_that_passed_before_the_handshake_closes_the_underlying_stream():
+    inner = FakeStream()
+    expired = _DeadlineStream(inner, time.monotonic() - 1)
+    with pytest.raises(httpcore2.ConnectTimeout):
+        expired.start_tls(ssl.create_default_context(), "ai.example.test")
+    assert inner.closed

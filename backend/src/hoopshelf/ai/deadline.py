@@ -52,8 +52,8 @@ class _DeadlineStream(httpcore2.NetworkStream):
         server_hostname: str | None = None,
         timeout: float | None = None,
     ) -> httpcore2.NetworkStream:
-        limit = _wait_limit(self._deadline, timeout, httpcore2.ConnectTimeout)
         try:
+            limit = _wait_limit(self._deadline, timeout, httpcore2.ConnectTimeout)
             secured = self._stream.start_tls(ssl_context, server_hostname, limit)
         except BaseException:
             self._stream.close()
