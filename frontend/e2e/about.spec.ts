@@ -113,7 +113,12 @@ test('switching the check off', async ({ page, request, allowReload }) => {
 		const about = page.getByRole('region', { name: 'About' });
 		await expect(about.getByText('You’re on the latest version')).toBeVisible();
 
+		const settingSaved = page.waitForResponse(
+			(response) =>
+				response.url().endsWith('/api/settings') && response.request().method() === 'PATCH'
+		);
 		await about.getByRole('switch', { name: 'Check for updates' }).uncheck();
+		expect((await settingSaved).ok()).toBe(true);
 		await expect(about.getByText('Update check is off')).toBeVisible();
 
 		allowReload();
