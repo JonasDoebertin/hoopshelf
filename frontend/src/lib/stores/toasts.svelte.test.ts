@@ -20,6 +20,18 @@ describe('toasts', () => {
 		expect(toasts.items).toEqual([]);
 	});
 
+	it('shows the same message only once while it is still showing', () => {
+		const first = toasts.show('Enter the password to continue.', { tone: 'danger' });
+		const again = toasts.show('Enter the password to continue.', { tone: 'danger' });
+		toasts.show('Enter the password to continue.');
+
+		expect(again).toBe(first);
+		expect(toasts.items.map(({ text, tone }) => [text, tone])).toEqual([
+			['Enter the password to continue.', 'danger'],
+			['Enter the password to continue.', 'default']
+		]);
+	});
+
 	it('keeps a toast without duration until it is dismissed', () => {
 		const id = toasts.show('Autumn-Leaves-Set_EXP.zip · 6 files', { duration: 0 });
 		vi.advanceTimersByTime(60_000);

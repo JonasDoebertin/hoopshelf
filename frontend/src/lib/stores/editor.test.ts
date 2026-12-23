@@ -268,6 +268,19 @@ describe('editor store', () => {
 		createEditor(autumnLeaves, fakeClient());
 	});
 
+	it('asks for the password once when several changes are turned away for a sign-in', async () => {
+		const client = fakeClient({ updatePattern: vi.fn(() => Promise.reject(signInRequired)) });
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.setTitle('Autumn');
+		editor.setNotes('Linen');
+		await editor.flush();
+
+		expect(vi.mocked(client.updatePattern).mock.calls.length).toBeGreaterThan(1);
+		expect(toasts.items.map((toast) => toast.text)).toEqual(['Enter the password to continue.']);
+		createEditor(autumnLeaves, fakeClient());
+	});
+
 	it('hands what is not stored over to the editor she opens after signing in', async () => {
 		const client = fakeClient({ updatePattern: vi.fn(() => Promise.reject(signInRequired)) });
 		const editor = createEditor(autumnLeaves, client);

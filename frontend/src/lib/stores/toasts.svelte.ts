@@ -36,7 +36,12 @@ class Toasts {
 	#timers = new Map<number, Timer>();
 	#holds = new Set<ToastHold>();
 
+	/** A message that is already showing, as when several requests fail alike, shows only once. */
 	show(text: string, { action, duration, tone = 'default' }: ShowOptions = {}): number {
+		const showing = action
+			? undefined
+			: this.items.find((toast) => !toast.action && toast.text === text && toast.tone === tone);
+		if (showing) return showing.id;
 		const id = this.#nextId++;
 		const timeout = duration ?? (action ? DEFAULT_DURATION_WITH_ACTION_MS : DEFAULT_DURATION_MS);
 		this.items.push({ id, text, tone, action });
