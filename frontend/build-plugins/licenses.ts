@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 
 interface PackageLicense {
@@ -64,13 +64,20 @@ export function licenses(): Plugin {
 	return {
 		name: 'hoopshelf:licenses',
 		apply: 'build',
-		generateBundle() {
+		generateBundle(_, bundle) {
 			if (this.environment.name !== 'client') return;
 
 			const roots = new Set<string>();
-			for (const id of this.getModuleIds()) {
-				const root = packageRootOf(id);
-				if (root && existsSync(join(root, 'package.json'))) roots.add(root);
+			const root = this.environment.config.root;
+			const sources = [...this.getModuleIds()];
+			for (const output of Object.values(bundle)) {
+				if (output.type === 'asset') {
+					sources.push(...output.originalFileNames.map((name) => resolve(root, name)));
+				}
+			}
+			for (const source of sources) {
+				const packageRoot = packageRootOf(source);
+				if (packageRoot && existsSync(join(packageRoot, 'package.json'))) roots.add(packageRoot);
 			}
 
 			const packages = new Map<string, PackageLicense>();

@@ -41,18 +41,32 @@ function installPackage(
 	return join(root, 'index.js');
 }
 
-function bundle(moduleIds: string[], environment = 'client'): Emitted[] {
+function bundle(
+	moduleIds: string[],
+	environment = 'client',
+	assetSources: string[] = []
+): Emitted[] {
 	const emitted: Emitted[] = [];
 	const context = {
-		environment: { name: environment },
+		environment: { name: environment, config: { root: project } },
 		getModuleIds: () => moduleIds[Symbol.iterator](),
 		emitFile: (file: Emitted) => emitted.push(file),
 		error: (message: string): never => {
 			throw new Error(message);
 		}
 	};
-	const hook = licenses().generateBundle as (this: unknown) => void;
-	hook.call(context);
+	const hook = licenses().generateBundle as (
+		this: unknown,
+		options: object,
+		bundle: object
+	) => void;
+	const assets = Object.fromEntries(
+		assetSources.map((source, index) => [
+			`asset-${index}`,
+			{ type: 'asset', originalFileNames: [source] }
+		])
+	);
+	hook.call(context, {}, assets);
 	return emitted;
 }
 
@@ -96,6 +110,20 @@ describe('licenses plugin', () => {
 		const second = first.replace('index.js', 'other.js?v=123');
 
 		expect(listed(bundle([first, second]))).toHaveLength(1);
+	});
+
+	it('collects packages that only reach the build through assets such as CSS-imported fonts', () => {
+		const font = installPackage(
+			'@fontsource/some-font',
+			{ license: 'OFL-1.1' },
+			{ LICENSE: 'Font license' }
+		);
+		const fontFile = join(font, '..', 'files', 'some-font.woff2');
+		const relativeFontFile = fontFile.slice(project.length + 1);
+
+		const result = listed(bundle([], 'client', [relativeFontFile]));
+
+		expect(result.map((entry) => entry.name)).toEqual(['@fontsource/some-font']);
 	});
 
 	it('does nothing outside the client build', () => {

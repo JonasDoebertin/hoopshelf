@@ -14,6 +14,7 @@ function settingsWith(password: Settings['password']): Settings {
 		preferred_format: 'EXP',
 		preferred_format_choices: [],
 		language: 'en',
+		update_check_enabled: true,
 		password,
 		ai: {
 			enabled: false,
