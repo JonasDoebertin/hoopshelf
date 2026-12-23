@@ -238,14 +238,17 @@ export class AiForm {
 
 	/**
 	 * Takes in what another tab stored, after the saves on their way. A field she changed and has
-	 * not stored yet keeps what she typed, and so does a switch that waits for its first endpoint.
+	 * not stored yet keeps what she typed, and so do the endpoint while she types a key and a
+	 * switch that waits for its first endpoint.
 	 */
 	refresh(next: AiSettings): Promise<void> {
 		return this.#queue(() => {
 			const previous = this.stored;
 			this.stored = next;
 			if (this.enabled === previous.enabled) this.enabled = next.enabled;
-			const endpointKept = this.endpoint.trim() === (previous.endpoint_url ?? '');
+			// A key she is typing belongs to the endpoint she sees, so that endpoint stays too.
+			const endpointKept =
+				this.endpoint.trim() === (previous.endpoint_url ?? '') && !this.apiKey.trim();
 			if (endpointKept && next.endpoint_url !== previous.endpoint_url) {
 				this.endpoint = next.endpoint_url ?? '';
 			}

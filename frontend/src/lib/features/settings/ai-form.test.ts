@@ -424,6 +424,16 @@ describe('AiForm.refresh', () => {
 		expect(JSON.parse(form.extraParams)).toEqual({ model: 'tiny' });
 	});
 
+	it('keeps the endpoint she sees while she types a key for it', async () => {
+		const form = new AiForm(connected, fakeClient());
+		form.apiKey = 'sk-typed';
+
+		await form.refresh(elsewhere);
+
+		expect(form.endpoint).toBe(connected.endpoint_url);
+		expect(form.apiKey).toBe('sk-typed');
+	});
+
 	it('keeps the switch on while it waits for her first endpoint', async () => {
 		const off = { ...connected, enabled: false, endpoint_url: null, api_key_set: false };
 		const form = new AiForm(off, fakeClient(off));
