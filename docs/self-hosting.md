@@ -213,7 +213,7 @@ docker compose up -d
 
 The settings page can tell you when a newer release exists. For that, Hoopshelf sends one GET request to GitHub for the latest release of the project. The request carries only the running version in its `User-Agent` header (`Hoopshelf/0.1.0`); nothing about your library is sent.
 
-The request happens at most once a day, and only while someone looks at the settings. Hoopshelf does not check in the background.
+Hoopshelf checks about once a day, and only while someone looks at the settings. After a failed check it tries again an hour later. **Try again** in the About section works once a minute. A restart starts fresh, so the first view after it checks again. Hoopshelf does not check in the background.
 
 To switch the check off, turn it off in **Settings → About**. Nothing is sent to GitHub then.
 

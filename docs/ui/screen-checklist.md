@@ -101,4 +101,4 @@ Differences the app keeps on purpose, so a walk does not report them again:
 - The switch off-track uses `text-muted` instead of the frames' lighter grey, for contrast.
 - Images whose control already carries the pattern's name have `alt=""`, so a screen reader does not read the name twice.
 - The tablet settings page keeps the side navigation, while the tablet frame (`xaM1J`) shows the cards at full width without it.
-- The license dialogs are as tall as the screen allows, up to 1040 px, so a short license leaves empty space as in the frames.
+- The AI card text says "… Without it, Hoopshelf sends nothing to an AI service." (German: "… Ohne sie sendet Hoopshelf nichts an einen KI-Dienst.") for privacy correctness, which the frame does not yet say. Remove this line when the design file is updated.
