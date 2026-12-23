@@ -66,7 +66,12 @@ test('switching the language changes the interface at once and stays after a rel
 	await openSection(page, testInfo, 'Language');
 	const documents = trackDocumentRequests(page);
 
+	const languageSaved = page.waitForResponse(
+		(response) =>
+			response.url().endsWith('/api/settings') && response.request().method() === 'PATCH'
+	);
 	await page.getByRole('radio', { name: 'Deutsch' }).check();
+	expect((await languageSaved).ok()).toBe(true);
 
 	await expect(
 		mainNavigation(page, 'Hauptmenü').getByRole('link', { name: 'Bibliothek' })
