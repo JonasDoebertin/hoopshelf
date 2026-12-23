@@ -63,7 +63,7 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [x] `u4vUO` Settings: Phone · `/settings`, phone
 - [x] `fST2X` Settings: Phone (update available) · `/settings`, phone, a newer release published
 - [x] `zHB8b` Settings: Phone: About · `/settings/about`, phone
-- [x] `xaM1J` Settings: Tablet · `/settings`, tablet (the app keeps the side navigation that the frame leaves out, see Kept differences)
+- [x] `xaM1J` Settings: Tablet · `/settings`, tablet
 - [x] `k5ISlq` Settings: Laptop (delete category) · `/settings`, laptop, "Delete" of a category chosen
 - [x] `aif9x` Settings: Phone: Categories · `/settings/categories`, phone
 - [x] `zrObt` Settings: Laptop: Open-source libraries · `/settings/licenses`, laptop
@@ -100,5 +100,3 @@ Differences the app keeps on purpose, so a walk does not report them again:
 - Success text uses `accent-ink` instead of the frames' green, for AA contrast.
 - The switch off-track uses `text-muted` instead of the frames' lighter grey, for contrast.
 - Images whose control already carries the pattern's name have `alt=""`, so a screen reader does not read the name twice.
-- The tablet settings page keeps the side navigation, while the tablet frame (`xaM1J`) shows the cards at full width without it.
-- The AI card text says "… Without it, Hoopshelf sends nothing to an AI service." (German: "… Ohne sie sendet Hoopshelf nichts an einen KI-Dienst.") for privacy correctness, which the frame does not yet say. Remove this line when the design file is updated.

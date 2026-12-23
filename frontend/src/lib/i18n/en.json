@@ -300,6 +300,7 @@
 	"settings.about.update.available": "Hoopshelf {version} is available",
 	"settings.about.update.availableText": "You’re on {current}. Pull the new image, or use Check for Updates on Unraid.",
 	"settings.about.update.checked": "Checked {time}",
+	"settings.about.update.checkedNow": "Checked just now",
 	"settings.about.update.checking": "Checking for updates…",
 	"settings.about.update.devBuild": "Development build:",
 	"settings.about.update.dot": "Update available",

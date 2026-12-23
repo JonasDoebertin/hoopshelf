@@ -144,7 +144,7 @@
 		cursor: pointer;
 	}
 
-	@media (max-width: 1199px) {
+	@media (max-width: 639px) {
 		.tiles {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}

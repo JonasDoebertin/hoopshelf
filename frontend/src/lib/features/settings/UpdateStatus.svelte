@@ -20,6 +20,13 @@
 	const buildName = $derived(
 		about.revision ? `${about.version} (sha-${about.revision})` : about.version
 	);
+
+	function checkedLine(checkedAt: string): string {
+		const justChecked = Date.now() - new Date(checkedAt).getTime() < 60_000;
+		return justChecked
+			? t('settings.about.update.checkedNow')
+			: t('settings.about.update.checked', { time: formatTimeAgo(checkedAt) });
+	}
 </script>
 
 <div class="update-status" role="status">
@@ -34,9 +41,7 @@
 			<div class="text">
 				<p class="headline">{t('settings.about.update.upToDate')}</p>
 				{#if status.checked_at}
-					<p class="detail">
-						{t('settings.about.update.checked', { time: formatTimeAgo(status.checked_at) })}
-					</p>
+					<p class="detail">{checkedLine(status.checked_at)}</p>
 				{/if}
 			</div>
 		</div>

@@ -61,6 +61,17 @@ describe('AiCard', () => {
 		await page.viewport(1280, 900);
 	});
 
+	it('puts endpoint and key side by side on a laptop and stacks them on a tablet', async () => {
+		await render(AiCard, { form: new AiForm(connected, fakeClient()) });
+		const top = (field: ReturnType<typeof endpointField>) =>
+			field.element().getBoundingClientRect().top;
+
+		expect(top(keyField())).toBe(top(endpointField()));
+
+		await page.viewport(834, 1194);
+		await vi.waitFor(() => expect(top(keyField())).toBeGreaterThan(top(endpointField())));
+	});
+
 	it('hides the three fields while the switch is off', async () => {
 		const client = fakeClient();
 		await render(AiCard, { form: new AiForm(off, client) });
