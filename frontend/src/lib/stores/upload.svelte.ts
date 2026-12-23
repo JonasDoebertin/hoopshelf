@@ -31,7 +31,7 @@ const ESTIMATE_WINDOW_MS = 3000;
 const ZIP_SUFFIX = '.zip';
 /** She deleted the pattern herself while its job ran; nothing failed. */
 const DISCARDED = 'discarded';
-/** The sign-in page explains it, and a job still running is picked up again afterwards. */
+/** The sign-in page takes over, and a job still running is picked up again afterwards. */
 const SIGN_IN_REQUIRED = 'sign_in_required';
 
 export function estimateSecondsLeft(samples: ProgressSample[], total: number): number | null {
@@ -246,6 +246,7 @@ export class UploadStore {
 	#fail({ code, params }: UploadErrorBody): void {
 		if (code === SIGN_IN_REQUIRED) {
 			this.#reset();
+			toasts.show(t('error.sign_in_required'), { tone: 'danger' });
 			return;
 		}
 		this.error = { code, params };

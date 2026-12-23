@@ -669,11 +669,10 @@ export class Editor {
 
 	#report(error: unknown): void {
 		this.#failures += 1;
-		if (isSignInRequired(error)) return;
 		const text = failureText(error);
-		toasts.show(this.#flushing > 0 ? t('editor.notStored', { error: text }) : text, {
-			tone: 'danger'
-		});
+		// A change turned away for a sign-in waits for the editor she opens after signing in.
+		const notStored = this.#flushing > 0 && !isSignInRequired(error);
+		toasts.show(notStored ? t('editor.notStored', { error: text }) : text, { tone: 'danger' });
 	}
 
 	async #trackFailures(work: () => Promise<unknown>): Promise<boolean> {

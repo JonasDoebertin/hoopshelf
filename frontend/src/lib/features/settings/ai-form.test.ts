@@ -101,6 +101,19 @@ describe('AiForm', () => {
 		]);
 	});
 
+	it('asks for the password when a save is turned away for a sign-in', async () => {
+		const signInRequired = new ApiFailure({ error: { code: 'sign_in_required', params: {} } }, 401);
+		const client = fakeClient(connected, { update: vi.fn(() => Promise.reject(signInRequired)) });
+		const form = new AiForm(connected, client);
+
+		form.extraParams = '{"model": "large"}';
+		await form.save();
+
+		expect(toasts.items).toEqual([
+			expect.objectContaining({ text: 'Enter the password to continue.', tone: 'danger' })
+		]);
+	});
+
 	it('keeps the fields and the error when the first endpoint is refused', async () => {
 		const fresh = { ...connected, enabled: false, endpoint_url: null, api_key_set: false };
 		const refused = new ApiFailure({ error: { code: 'invalid_endpoint_url', params: {} } }, 422);

@@ -265,7 +265,7 @@ describe('upload store', () => {
 		expect(store.error).toEqual({ code: 'upload_too_large', params: { max_mb: 1 } });
 	});
 
-	it('dismisses an upload turned away for a sign-in, which the sign-in page explains', async () => {
+	it('dismisses an upload turned away for a sign-in and asks for the password', async () => {
 		const dependencies = fakeDependencies({
 			uploadZip: vi.fn(() => Promise.reject(new UploadFailure('sign_in_required', {})))
 		});
@@ -276,6 +276,9 @@ describe('upload store', () => {
 		expect(store.phase).toBe('idle');
 		expect(store.error).toBeNull();
 		expect(store.filename).toBeNull();
+		expect(toasts.items).toEqual([
+			expect.objectContaining({ text: 'Enter the password to continue.', tone: 'danger' })
+		]);
 	});
 
 	it('dismisses a processing upload whose polling needs a sign-in', async () => {

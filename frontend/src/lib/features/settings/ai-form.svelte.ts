@@ -1,5 +1,5 @@
 import { errorMessage } from '#lib/api/errors.js';
-import { ApiFailure } from '#lib/api/failure.js';
+import { ApiFailure, isSignInRequired } from '#lib/api/failure.js';
 import {
 	type AiChanges,
 	type AiConnectionTest,
@@ -360,14 +360,15 @@ export class AiForm {
 	}
 
 	/**
-	 * A refusal of one field shows at the field; anything else but an ended session goes to
-	 * `elsewhere`. Answers whether it showed at a field.
+	 * A refusal of one field shows at the field, an ended session in a toast like everywhere
+	 * else, and anything else goes to `elsewhere`. Answers whether it showed at a field.
 	 */
 	#showFailure(error: unknown, elsewhere: (message: string) => void): boolean {
 		const body = failureBody(error);
 		const field = body && FIELD_OF_ERROR[body.error.code];
 		if (field) this.#setError(field, errorMessage(body));
-		else if (body?.error.code !== 'sign_in_required') elsewhere(errorMessage(body));
+		else if (isSignInRequired(error)) toasts.show(errorMessage(body), { tone: 'danger' });
+		else elsewhere(errorMessage(body));
 		return Boolean(field);
 	}
 

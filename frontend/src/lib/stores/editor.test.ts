@@ -253,7 +253,7 @@ describe('editor store', () => {
 		]);
 	});
 
-	it('leaves a change turned away for a sign-in to the sign-in page to explain', async () => {
+	it('asks for the password when a change is turned away for a sign-in', async () => {
 		const client = fakeClient({ updatePattern: vi.fn(() => Promise.reject(signInRequired)) });
 		const editor = createEditor(autumnLeaves, client);
 
@@ -262,7 +262,9 @@ describe('editor store', () => {
 
 		expect(flushed).toBe(false);
 		expect(editor.title).toBe('Autumn');
-		expect(toasts.items).toEqual([]);
+		expect(toasts.items).toEqual([
+			expect.objectContaining({ text: 'Enter the password to continue.', tone: 'danger' })
+		]);
 		createEditor(autumnLeaves, fakeClient());
 	});
 
