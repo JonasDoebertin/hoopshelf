@@ -85,9 +85,9 @@ def test_unknown_api_path_is_a_json_404(client):
 def test_wrong_method_on_a_real_route_is_a_405(client):
     response = client.post("/api/health")
     assert response.status_code == 405
-    assert response.headers["allow"] == "GET"
+    assert response.headers["allow"] == "GET, HEAD"
     assert response.json() == {
-        "error": {"code": "method_not_allowed", "params": {"allowed": ["GET"]}}
+        "error": {"code": "method_not_allowed", "params": {"allowed": ["GET", "HEAD"]}}
     }
 
 
