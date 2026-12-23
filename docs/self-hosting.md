@@ -221,7 +221,7 @@ To switch the check off, turn it off in **Settings → About**. Nothing is sent 
 
 Hoopshelf can ask an AI service for a title, a category and tags for each new pattern. You accept or dismiss each suggestion while you review the pattern. The feature is off by default.
 
-**While it is off, Hoopshelf sends nothing anywhere.** The app makes no outbound network request of any kind, and the interface loads no fonts, icons or scripts from the internet.
+**While it is off, Hoopshelf sends nothing to an AI service.** Apart from the [update check](#update-check), which you can switch off, the app makes no outbound network request, and the interface loads no fonts, icons or scripts from the internet.
 
 ### Set it up
 
