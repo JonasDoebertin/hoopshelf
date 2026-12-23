@@ -78,6 +78,26 @@ class UpdateStatusOut(BaseModel):
     checked_at: str | None
 
 
+class LicensedPackageOut(BaseModel):
+    id: int
+    name: str
+    version: str
+    license: str
+
+
+class LicenseGroupOut(BaseModel):
+    id: Literal["app", "interface"]
+    packages: list[LicensedPackageOut]
+
+
+class LicenseListOut(BaseModel):
+    groups: list[LicenseGroupOut]
+
+
+class LicenseTextOut(LicensedPackageOut):
+    text: str
+
+
 class LibrarySummary(BaseModel):
     pattern_count: int
     design_count: int

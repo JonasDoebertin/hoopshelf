@@ -172,6 +172,7 @@
 	"error.invalid_request": "Some of the entered information is not valid.",
 	"error.job_not_found": "We could not find this upload.",
 	"error.jobs_active": "Wait until the current upload has finished.",
+	"error.license_not_found": "This license could not be found.",
 	"error.method_not_allowed": "This action is not supported.",
 	"error.missing_request_header": "The request was rejected. Reload the page and try again.",
 	"error.not_a_zip": "Only ZIP files can be uploaded.",

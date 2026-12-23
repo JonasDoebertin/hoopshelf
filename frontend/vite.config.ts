@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { licenses } from './build-plugins/licenses.ts';
 
 export default defineConfig({
 	plugins: [
@@ -26,7 +27,8 @@ export default defineConfig({
 					'form-action': ['self']
 				}
 			}
-		})
+		}),
+		licenses()
 	],
 	build: {
 		assetsInlineLimit: 0
@@ -55,7 +57,7 @@ export default defineConfig({
 				test: {
 					name: 'server',
 					environment: 'node',
-					include: ['src/**/*.{test,spec}.{js,ts}'],
+					include: ['src/**/*.{test,spec}.{js,ts}', 'build-plugins/**/*.test.ts'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}
 			}
