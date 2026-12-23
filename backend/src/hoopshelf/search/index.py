@@ -4,6 +4,7 @@ from pathlib import PurePosixPath
 
 from hoopshelf.db.patterns import list_designs, list_files
 from hoopshelf.search.folding import normalize_text
+from hoopshelf.search.query import INDEX_COLUMNS
 
 _DOCUMENT_TEXT_COLUMNS = {".pdf": "pdf_text", ".docx": "docx_text"}
 
@@ -14,33 +15,37 @@ _INDEX_VERSION_KEY = "search_index_version"
 
 def reindex_pattern(conn: sqlite3.Connection, pattern_id: int) -> None:
     remove_from_index(conn, pattern_id)
+    texts = indexed_texts(conn, pattern_id)
+    if texts is None:
+        return
+    conn.execute(
+        "INSERT INTO pattern_search (rowid, title, category, tags, design_names, notes,"
+        " design_comments, pdf_text, docx_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (pattern_id, *(normalize_text(texts[column]) for column in INDEX_COLUMNS)),
+    )
+
+
+def indexed_texts(conn: sqlite3.Connection, pattern_id: int) -> dict[str, str] | None:
+    """The text of each index column as the source tables hold it, before normalizing."""
     pattern = conn.execute(
         "SELECT patterns.title, patterns.notes, categories.name AS category FROM patterns"
         " LEFT JOIN categories ON categories.id = patterns.category_id WHERE patterns.id = ?",
         (pattern_id,),
     ).fetchone()
     if pattern is None:
-        return
+        return None
     designs = list_designs(conn, pattern_id)
-    conn.execute(
-        "INSERT INTO pattern_search (rowid, title, category, tags, design_names, notes,"
-        " design_comments, pdf_text, docx_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (
-            pattern_id,
-            *map(
-                normalize_text,
-                (
-                    pattern["title"],
-                    pattern["category"] or "",
-                    _lines(_tag_names(conn, pattern_id)),
-                    _lines(design["name"] for design in designs),
-                    pattern["notes"],
-                    _lines(design["comment"] for design in designs),
-                    *_document_texts(conn, pattern_id),
-                ),
-            ),
-        ),
-    )
+    pdf_text, docx_text = _document_texts(conn, pattern_id)
+    return {
+        "title": pattern["title"],
+        "category": pattern["category"] or "",
+        "tags": _lines(_tag_names(conn, pattern_id)),
+        "design_names": _lines(design["name"] for design in designs),
+        "notes": pattern["notes"],
+        "design_comments": _lines(design["comment"] for design in designs),
+        "pdf_text": pdf_text,
+        "docx_text": docx_text,
+    }
 
 
 def rebuild_outdated_search_index(conn: sqlite3.Connection) -> bool:

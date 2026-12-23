@@ -59,6 +59,29 @@ def normalize_text(text: str) -> str:
     return unicodedata.normalize("NFKC", text).replace(SOFT_HYPHEN, "")
 
 
+def raw_span(raw: str, start: int, end: int) -> tuple[int, int]:
+    """Start and end in `raw` of the characters that `normalize_text(raw)` turns into its
+    characters `start` to `end`. A character takes its combining marks along, as they compose."""
+    if normalize_text(raw) == raw:
+        return start, end
+    raw_start = raw_end = len(raw)
+    normalized_end = 0
+    cluster_start = 0
+    while cluster_start < len(raw):
+        cluster_end = cluster_start + 1
+        while cluster_end < len(raw) and unicodedata.combining(raw[cluster_end]):
+            cluster_end += 1
+        next_normalized_end = normalized_end + len(normalize_text(raw[cluster_start:cluster_end]))
+        if raw_start == len(raw) and start < next_normalized_end:
+            raw_start = cluster_start
+        if end <= next_normalized_end and end > normalized_end:
+            raw_end = cluster_end
+            break
+        normalized_end = next_normalized_end
+        cluster_start = cluster_end
+    return raw_start, raw_end
+
+
 class IncrementalFold:
     """The fold of a text, made chunk by chunk only as far as a search has to read."""
 

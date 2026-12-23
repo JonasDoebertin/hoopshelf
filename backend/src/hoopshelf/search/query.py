@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from hoopshelf.search.folding import IncrementalFold, fold_text, normalize_text
+from hoopshelf.search.folding import IncrementalFold, fold_text, normalize_text, raw_span
 
 MIN_TRIGRAM_LENGTH = 3
 SNIPPET_LEAD = 20
@@ -43,7 +43,7 @@ _TEXT_COLUMNS: tuple[tuple[str, SearchField], ...] = (
     ("docx_text", "docx"),
 )
 _NAME_SEARCH_FIELDS = {search_field for _, search_field in _NAME_COLUMNS}
-_INDEX_COLUMNS = (
+INDEX_COLUMNS = (
     "title",
     "category",
     "tags",
@@ -54,7 +54,7 @@ _INDEX_COLUMNS = (
     "docx_text",
 )
 _ALL_COLUMNS_FOLDED = (
-    "hoopshelf_fold(" + " || char(10) || ".join(f"coalesce({c}, '')" for c in _INDEX_COLUMNS) + ")"
+    "hoopshelf_fold(" + " || char(10) || ".join(f"coalesce({c}, '')" for c in INDEX_COLUMNS) + ")"
 )
 
 
@@ -100,39 +100,66 @@ def find_matches(
             f"SELECT rowid, * FROM pattern_search WHERE rowid IN ({placeholders})", pattern_ids
         )
     }
-    return {pattern_id: _find_match(rows.get(pattern_id), terms) for pattern_id in pattern_ids}
+    return {
+        pattern_id: _find_match(conn, pattern_id, rows.get(pattern_id), terms)
+        for pattern_id in pattern_ids
+    }
 
 
-def _find_match(row: sqlite3.Row | None, terms: list[str]) -> SearchMatch | None:
+def _find_match(
+    conn: sqlite3.Connection, pattern_id: int, row: sqlite3.Row | None, terms: list[str]
+) -> SearchMatch | None:
     if row is None:
         return None
     folded_title = fold_text(row["title"] or "")
     if all(term in folded_title for term in terms):
         return None
     columns = [
-        (IncrementalFold(row[column] or ""), search_field)
+        (IncrementalFold(row[column] or ""), column, search_field)
         for column, search_field in (*_NAME_COLUMNS, *_TEXT_COLUMNS)
     ]
     for holds in (all, any):
-        for folded, search_field in columns:
+        for folded, column, search_field in columns:
             if holds(folded.find(term) is not None for term in terms):
-                return SearchMatch(search_field, _match_text(folded, search_field, terms))
+                original = _original_text(conn, pattern_id, column, folded.text)
+                return SearchMatch(search_field, _match_text(folded, original, search_field, terms))
     return None
 
 
-def _match_text(folded: IncrementalFold, search_field: SearchField, terms: list[str]) -> str:
+def _original_text(
+    conn: sqlite3.Connection, pattern_id: int, column: str, indexed_text: str
+) -> str:
+    """The column's text before normalizing, so the match line keeps `…` and `½` as written.
+    An index row that is out of step with its pattern falls back to the indexed text."""
+    from hoopshelf.search.index import (
+        indexed_texts,
+    )  # the index imports db.patterns, which imports this module
+
+    texts = indexed_texts(conn, pattern_id)
+    original = texts[column] if texts else None
+    if original is None or normalize_text(original) != indexed_text:
+        return indexed_text
+    return original
+
+
+def _match_text(
+    folded: IncrementalFold, original: str, search_field: SearchField, terms: list[str]
+) -> str:
     if search_field in _NAME_SEARCH_FIELDS:
-        return _line_with_most_terms(folded.text, terms)
+        return _line_with_most_terms(folded.text, original, terms)
     position, term = min(
         (position, term) for term in terms if (position := folded.find(term)) is not None
     )
-    return _snippet(folded.text, *folded.original_span(position, len(term)))
+    start, end = folded.original_span(position, len(term))
+    return _snippet(original, *raw_span(original, start, end))
 
 
-def _line_with_most_terms(text: str, terms: list[str]) -> str:
+def _line_with_most_terms(text: str, original: str, terms: list[str]) -> str:
     lines = text.split("\n")
     counts = [sum(term in fold_text(line) for term in terms) for line in lines]
-    return lines[counts.index(max(counts))]
+    original_lines = original.split("\n")
+    best = counts.index(max(counts))
+    return (original_lines if len(original_lines) == len(lines) else lines)[best]
 
 
 def _snippet(text: str, hit_start: int, hit_end: int) -> str:
