@@ -105,6 +105,14 @@ describe('licenses plugin', () => {
 		expect(() => bundle([unlicensed])).toThrow(/unlicensed/);
 	});
 
+	it('falls back to the license text when the declared license is empty', () => {
+		const empty = installPackage('empty', { license: '' }, { LICENSE: 'Empty license text' });
+
+		expect(listed(bundle([empty]))).toEqual([
+			{ name: 'empty', version: '1.0.0', license: 'See license text', text: 'Empty license text' }
+		]);
+	});
+
 	it('lists a package once', () => {
 		const first = installPackage('once', { license: 'MIT' }, { LICENSE: 'Once' });
 		const second = first.replace('index.js', 'other.js?v=123');

@@ -55,7 +55,7 @@ function readPackageLicense(root: string): PackageLicense {
 	return {
 		name,
 		version: manifest.version ?? '',
-		license: license ?? 'See license text',
+		license: license || 'See license text',
 		text: text ?? `${license} license; no license file was shipped with this package.`
 	};
 }

@@ -136,9 +136,9 @@ def read_interface_licenses(frontend_dir: Path | None) -> list[LicensedPackage]:
         return []
     try:
         entries = json.loads((frontend_dir / "licenses.json").read_text(encoding="utf-8"))
-    except OSError, ValueError:
+        return [LicensedPackage(**entry) for entry in entries]
+    except OSError, ValueError, TypeError:
         return []
-    return [LicensedPackage(**entry) for entry in entries]
 
 
 @cache

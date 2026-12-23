@@ -1,10 +1,13 @@
 from email.message import Message
 from pathlib import PurePosixPath
 
+import pytest
+
 from hoopshelf.about.licenses import (
     collect_python_licenses,
     license_of,
     license_text_of,
+    read_interface_licenses,
 )
 
 
@@ -92,3 +95,14 @@ def test_runtime_closure_excludes_dev_tools():
 def test_every_runtime_package_has_a_license():
     for package in collect_python_licenses():
         assert package.license.strip() not in ("", "UNKNOWN"), package.name
+
+
+@pytest.mark.parametrize(
+    "content",
+    ["not json", '{"name": "a"}', '[{"name": "a"}]', "[1]", '[{"name": "a", "extra": 1}]'],
+)
+def test_malformed_interface_licenses_are_treated_as_missing(tmp_path, content):
+    read_interface_licenses.cache_clear()
+    (tmp_path / "licenses.json").write_text(content, encoding="utf-8")
+
+    assert read_interface_licenses(tmp_path) == []
