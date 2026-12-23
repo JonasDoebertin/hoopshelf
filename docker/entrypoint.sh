@@ -2,8 +2,8 @@
 set -eu
 
 anonymous_volume_root_length=79
-system_trees="/app /bin /boot /dev /etc /lib /lib64 /proc /run /sbin /sys /usr /var"
-shared_top_level_dirs="/ /home /mnt /opt /root /srv /tmp"
+system_trees="/app /bin /boot /dev /etc /lib /lib32 /lib64 /libx32 /proc /run /sbin /sys /usr /var"
+shared_top_level_dirs="/ /home /media /mnt /opt /root /srv /tmp"
 
 warn() {
   echo "WARNING: $*" >&2
