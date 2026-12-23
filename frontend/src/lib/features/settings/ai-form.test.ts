@@ -330,6 +330,44 @@ describe('AiForm', () => {
 		expect(form.stored.enabled).toBe(true);
 	});
 
+	describe('while the first switch-on is still being saved', () => {
+		const off = { ...connected, enabled: false };
+
+		/** A server that holds what it was sent; the first answer waits until `answerFirst`. */
+		function slowFirstServer() {
+			let held: AiSettings = off;
+			let answerFirst!: () => void;
+			const client = fakeClient(off, {
+				update: vi.fn<AiFormClient['update']>((changes) => {
+					held = { ...held, enabled: changes.enabled ?? held.enabled };
+					const settings = settingsWith(held);
+					if (vi.mocked(client.update).mock.calls.length > 1) return Promise.resolve(settings);
+					return new Promise<Settings>((resolve) => (answerFirst = () => resolve(settings)));
+				})
+			});
+			return { client, held: () => held, answerFirst: () => answerFirst() };
+		}
+
+		it.each([
+			[3, true],
+			[4, false],
+			[5, true]
+		])('lets the last of %i flips win on the server and in the switch', async (flips, last) => {
+			const server = slowFirstServer();
+			const form = new AiForm(off, server.client);
+
+			const saves = [form.setEnabled(true)];
+			await vi.waitFor(() => expect(server.client.update).toHaveBeenCalled());
+			for (let flip = 2; flip <= flips; flip += 1) saves.push(form.setEnabled(flip % 2 === 1));
+			server.answerFirst();
+			await Promise.all(saves);
+
+			expect(form.enabled).toBe(last);
+			expect(form.stored.enabled).toBe(last);
+			expect(server.held().enabled).toBe(last);
+		});
+	});
+
 	it('shows the switch the way the server stored it after each save', async () => {
 		const client = fakeClient(connected, {
 			update: vi.fn(() => Promise.resolve(settingsWith({ ...connected, enabled: false })))

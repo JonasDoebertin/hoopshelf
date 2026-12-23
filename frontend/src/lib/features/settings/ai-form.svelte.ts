@@ -217,8 +217,10 @@ export class AiForm {
 		this.enabled = enabled;
 		this.#switchFlips += 1;
 		if (!enabled) {
+			const flips = this.#switchFlips;
+			// A later flip may have switched it back on by the time this step runs.
 			return this.#queue(async () => {
-				if (this.stored.enabled) await this.#send({ enabled: false });
+				if (!this.enabled && this.stored.enabled) await this.#send({ enabled: false }, flips);
 			});
 		}
 		return this.save();
@@ -263,20 +265,22 @@ export class AiForm {
 
 	/** Stores whatever differs from the stored settings; one save runs after the other. */
 	save(): Promise<void> {
+		const flips = this.#switchFlips;
 		return this.#queue(async () => {
 			this.#clearSettledErrors();
 			const changes = this.#changes();
-			if (Object.keys(changes).length > 0) await this.#send(changes);
+			if (Object.keys(changes).length > 0) await this.#send(changes, flips);
 		});
 	}
 
 	/** Without its key, the endpoint may move to any server, such as a local one without a key. */
 	removeKey(): Promise<void> {
+		const flips = this.#switchFlips;
 		return this.#queue(() => {
 			const changes: AiChanges = { api_key: '' };
 			const endpoint = this.endpoint.trim();
 			if (endpoint && endpoint !== this.stored.endpoint_url) changes.endpoint_url = endpoint;
-			return this.#send(changes);
+			return this.#send(changes, flips);
 		});
 	}
 
@@ -324,13 +328,15 @@ export class AiForm {
 		return changes;
 	}
 
-	async #send(changes: AiChanges): Promise<void> {
-		const flipsBefore = this.#switchFlips;
-		const flippedSince = () => this.#switchFlips !== flipsBefore;
+	/**
+	 * `flipsQueued` counts the flips of the switch when this save was queued: a flip she made
+	 * since waits in the queue and is stored after this answer, so the answer must not undo it.
+	 */
+	async #send(changes: AiChanges, flipsQueued: number): Promise<void> {
+		const flippedSince = () => this.#switchFlips !== flipsQueued;
 		try {
 			const { ai } = await this.#client.update(changes);
 			this.stored = ai;
-			// A flip she made meanwhile waits in the queue and is stored after this answer.
 			if (!flippedSince()) this.enabled = this.#shownSwitch(ai);
 			if (changes.api_key && this.apiKey.trim() === changes.api_key) this.apiKey = '';
 			if ('endpoint_url' in changes || 'enabled' in changes) this.#setError('endpoint', undefined);
