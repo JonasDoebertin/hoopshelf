@@ -61,8 +61,17 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 
 - [x] `dpivw` Settings: Laptop · `/settings`, laptop
 - [x] `u4vUO` Settings: Phone · `/settings`, phone
+- [x] `fST2X` Settings: Phone (update available) · `/settings`, phone, a newer release published
+- [x] `zHB8b` Settings: Phone: About · `/settings/about`, phone
+- [x] `xaM1J` Settings: Tablet · `/settings`, tablet (the app keeps the side navigation that the frame leaves out, see Kept differences)
 - [x] `k5ISlq` Settings: Laptop (delete category) · `/settings`, laptop, "Delete" of a category chosen
 - [x] `aif9x` Settings: Phone: Categories · `/settings/categories`, phone
+- [x] `zrObt` Settings: Laptop: Open-source libraries · `/settings/licenses`, laptop
+- [x] `PTFaK` Settings: Laptop: License text · `/settings/licenses/{id}`, laptop
+- [x] `dh0x5` Settings: Tablet: Open-source libraries · `/settings/licenses`, tablet
+- [x] `h6KAKk` Settings: Tablet: License text · `/settings/licenses/{id}`, tablet
+- [x] `bMNKZ` Settings: Phone: Open-source libraries · `/settings/licenses`, phone
+- [x] `xcW0m` Settings: Phone: License text · `/settings/licenses/{id}`, phone
 - [ ] `cm94g` Settings: Phone (rename category) · `/settings/categories`, phone, rename sheet open (not compared in 11.1: sheet state; compared in Task 9.3)
 - [ ] `g4QSO` Settings: Phone (delete category) · `/settings/categories`, phone, delete sheet open (not compared in 11.1: sheet state; compared in Task 9.3)
 
@@ -91,3 +100,5 @@ Differences the app keeps on purpose, so a walk does not report them again:
 - Success text uses `accent-ink` instead of the frames' green, for AA contrast.
 - The switch off-track uses `text-muted` instead of the frames' lighter grey, for contrast.
 - Images whose control already carries the pattern's name have `alt=""`, so a screen reader does not read the name twice.
+- The tablet settings page keeps the side navigation, while the tablet frame (`xaM1J`) shows the cards at full width without it.
+- The AI card text says "… Without it, Hoopshelf sends nothing to an AI service." (German: "… Ohne sie sendet Hoopshelf nichts an einen KI-Dienst.") for privacy correctness, which the frame does not yet say. Remove this line when the design file is updated.

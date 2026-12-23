@@ -30,6 +30,7 @@ const SCREENS = [
 	{ name: 'password', path: '/settings/password' },
 	{ name: 'AI suggestions', path: '/settings/ai' },
 	{ name: 'language', path: '/settings/language' },
+	{ name: 'about', path: '/settings/about' },
 	{ name: 'page not found', path: '/patterns/999' }
 ];
 

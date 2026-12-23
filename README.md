@@ -14,7 +14,7 @@ Status: version 0.1.0, the first release.
 - The original ZIP is kept unchanged and can be downloaded at any time, as can every single file.
 - Uploading the same ZIP twice is detected by checksum.
 - Categories, tags, notes, a comment per design, and search that includes the text of PDF and Word instructions.
-- Optional title, category and tag suggestions from any OpenAI-compatible API. They are off by default, and without them Hoopshelf sends nothing to the internet.
+- Optional title, category and tag suggestions from any OpenAI-compatible API. They are off by default, and without them Hoopshelf sends nothing to an AI service. Its only other request is the [update check](docs/self-hosting.md#update-check), which you can switch off.
 - An optional shared password instead of user accounts.
 - English interface with a German translation, ready for more languages.
 

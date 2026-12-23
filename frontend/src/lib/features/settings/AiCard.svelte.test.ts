@@ -27,6 +27,7 @@ function settingsWith(ai: AiSettings): Settings {
 		preferred_format: 'PES',
 		preferred_format_choices: [],
 		language: 'en',
+		update_check_enabled: true,
 		password: { set: false, locked_by_env: false },
 		ai
 	};

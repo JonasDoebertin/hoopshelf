@@ -209,11 +209,19 @@ docker compose up -d
 
 **Update on Unraid:** on the Docker page, click **Check for Updates**, then **apply update** next to Hoopshelf.
 
+## Update check
+
+The settings page can tell you when a newer release exists. For that, Hoopshelf sends one GET request to GitHub for the latest release of the project. The request carries only the running version in its `User-Agent` header (`Hoopshelf/0.1.0`); nothing about your library is sent.
+
+Hoopshelf checks about once a day, and only while someone looks at the settings. After a failed check it tries again an hour later. **Try again** in the About section works once a minute. A restart starts fresh, so the first view after it checks again. Hoopshelf does not check in the background.
+
+To switch the check off, turn it off in **Settings → About**. Nothing is sent to GitHub then.
+
 ## AI suggestions
 
 Hoopshelf can ask an AI service for a title, a category and tags for each new pattern. You accept or dismiss each suggestion while you review the pattern. The feature is off by default.
 
-**While it is off, Hoopshelf sends nothing anywhere.** The app makes no outbound network request of any kind, and the interface loads no fonts, icons or scripts from the internet.
+**While it is off, Hoopshelf sends nothing to an AI service.** Apart from the [update check](#update-check), which you can switch off, the app makes no outbound network request, and the interface loads no fonts, icons or scripts from the internet.
 
 ### Set it up
 
@@ -277,4 +285,5 @@ An invalid `HOOPSHELF_MAX_UPLOAD_MB` stops the app with `Configuration error:` a
 | `HOOPSHELF_LIBRARY_DIR` | `/library` | Folder inside the container for the ZIPs and pattern files. Same rules as `HOOPSHELF_DATA_DIR`. |
 | `HOOPSHELF_FRONTEND_DIR` | `/app/frontend` | Where the image keeps the web interface. Leave it as it is. |
 | `HOOPSHELF_VERSION` | the image's version | Set when the image is built; `/api/health` reports it. Leave it as it is. |
+| `HOOPSHELF_REVISION` | the image's commit | Set when the image is built; the About section shows its first seven characters. Leave it as it is. |
 | `HOOPSHELF_E2E` | not set | For the project's automated tests only. Never set it: it adds routes that delete the whole library. |

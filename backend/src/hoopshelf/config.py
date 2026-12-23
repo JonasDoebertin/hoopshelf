@@ -4,6 +4,7 @@ from pathlib import Path
 
 DEFAULT_MAX_UPLOAD_MB = 512
 BYTES_PER_MB = 1024 * 1024
+DEFAULT_UPDATE_CHECK_URL = "https://api.github.com/repos/JonasDoebertin/hoopshelf/releases/latest"
 
 
 class ConfigError(ValueError):
@@ -18,6 +19,7 @@ class Config:
     password: str | None
     max_upload_bytes: int
     e2e: bool = False
+    update_check_url: str = DEFAULT_UPDATE_CHECK_URL
 
 
 def load_config(env: Mapping[str, str]) -> Config:
@@ -29,6 +31,7 @@ def load_config(env: Mapping[str, str]) -> Config:
         password=env.get("HOOPSHELF_PASSWORD") or None,
         max_upload_bytes=read_max_upload_mb(env) * BYTES_PER_MB,
         e2e=env.get("HOOPSHELF_E2E") == "1",
+        update_check_url=env.get("HOOPSHELF_UPDATE_CHECK_URL") or DEFAULT_UPDATE_CHECK_URL,
     )
 
 

@@ -493,14 +493,25 @@ def test_every_api_route_is_listed():
     assert len(routes) > 30
 
 
-def test_only_health_and_session_are_open():
+def test_only_health_session_and_the_fake_release_are_open():
     assert OPEN_API_ROUTES == {
         ("GET", "/api/health"),
         ("HEAD", "/api/health"),
         ("GET", "/api/session"),
         ("HEAD", "/api/session"),
         ("POST", "/api/session"),
+        ("GET", "/api/testing/latest-release"),
     }
+
+
+def test_fake_release_is_open_but_not_changeable_without_a_session(env_config):
+    app = create_app(replace(env_config, e2e=True), start_worker=False)
+    with TestClient(app, headers=REQUEST_HEADERS) as client:
+        read = client.get("/api/testing/latest-release")
+        change = client.put("/api/testing/latest-release", json={"tag_name": "v9.9.9"})
+
+    assert read.status_code == 200
+    assert change.status_code == 401
 
 
 @pytest.mark.parametrize(("method", "path"), ALL_API_REQUESTS)

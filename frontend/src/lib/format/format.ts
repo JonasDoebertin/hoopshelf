@@ -49,3 +49,20 @@ export function formatList(items: string[]): string {
 		items
 	);
 }
+
+const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+	['day', 86_400],
+	['hour', 3_600],
+	['minute', 60]
+];
+
+/** How long before `now` the moment was, in the largest whole unit: “2 hours ago”, “now”. */
+export function formatTimeAgo(iso: string, now: number = Date.now()): string {
+	const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
+	const formatRelative = formatter(
+		'relative time',
+		(locale) => new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+	);
+	const [unit, size] = RELATIVE_UNITS.find(([, size]) => seconds >= size) ?? ['second', 1];
+	return formatRelative.format(unit === 'second' ? 0 : -Math.floor(seconds / size), unit);
+}

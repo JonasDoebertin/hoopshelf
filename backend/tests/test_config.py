@@ -16,6 +16,17 @@ def test_defaults():
     assert config.e2e is False
 
 
+def test_update_check_url_defaults_to_the_latest_github_release():
+    assert load_config({}).update_check_url == (
+        "https://api.github.com/repos/JonasDoebertin/hoopshelf/releases/latest"
+    )
+
+
+def test_update_check_url_can_be_replaced():
+    config = load_config({"HOOPSHELF_UPDATE_CHECK_URL": "http://127.0.0.1:1/latest"})
+    assert config.update_check_url == "http://127.0.0.1:1/latest"
+
+
 def test_empty_password_means_no_password():
     assert load_config({"HOOPSHELF_PASSWORD": ""}).password is None
 

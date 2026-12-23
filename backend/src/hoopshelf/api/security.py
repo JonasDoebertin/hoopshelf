@@ -26,6 +26,8 @@ OPEN_API_ROUTES = frozenset(
         ("GET", "/api/session"),
         ("HEAD", "/api/session"),
         ("POST", "/api/session"),
+        # Only mounted in end-to-end mode, where the app asks it without a session.
+        ("GET", "/api/testing/latest-release"),
     }
 )
 SECURITY_HEADERS = {

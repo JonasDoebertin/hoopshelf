@@ -7,9 +7,12 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from starlette.routing import Match
 
+import hoopshelf
+from hoopshelf.about.updates import UpdateChecker
 from hoopshelf.access_log import hide_successful_health_checks
 from hoopshelf.ai.job import make_ai_handler
 from hoopshelf.api import (
+    about,
     designs,
     downloads,
     files,
@@ -57,6 +60,7 @@ ALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 API_ROOT_PATH = "/api"
 API_CATCH_ALL_PATH = "/api/{rest:path}"
 API_ROUTERS = [
+    about.router,
     health.router,
     session.router,
     library.router,
@@ -79,6 +83,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     prepare_storage(paths)
     prepare_sessions(paths, app.state.config, app.state.clock())
     app.state.password_state.forget()
+    app.state.update_checker = UpdateChecker(
+        app.state.config.update_check_url, hoopshelf.__version__
+    )
     worker = Worker(
         paths.db_file,
         {
@@ -148,6 +155,7 @@ def create_app(
     app.state.clock = clock
     app.state.sign_in_limiter = SignInLimiter()
     app.state.password_state = PasswordState()
+    app.state.latest_release = None
     register_error_handlers(app)
     app.add_middleware(RequireRequestHeader)
     app.add_middleware(RequireSession)

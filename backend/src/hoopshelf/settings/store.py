@@ -11,6 +11,7 @@ class Settings:
     preferred_format: str = "PES"
     language: str = "en"
     password_hash: str | None = None
+    update_check_enabled: bool = True
     ai_enabled: bool = False
     ai_endpoint_url: str = ""
     ai_api_key: str = ""
