@@ -12,7 +12,7 @@ const release: About = {
 	revision: null,
 	is_release: true,
 	maker_name: 'Jonas Döbertin',
-	maker_url: 'https://github.com/JonasDoebertin',
+	maker_url: 'https://dieserjonas.dev/',
 	repository_url: 'https://github.com/JonasDoebertin/hoopshelf',
 	release_notes_url: 'https://github.com/JonasDoebertin/hoopshelf/releases/tag/v0.1.0',
 	license: 'MIT',

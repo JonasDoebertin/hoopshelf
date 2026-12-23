@@ -50,7 +50,7 @@ test('about shows the version and that it is up to date', async ({ page, request
 	await expect(about.getByText(version, { exact: true })).toBeVisible();
 	await expect(about.getByRole('link', { name: 'Jonas Döbertin' })).toHaveAttribute(
 		'href',
-		'https://github.com/JonasDoebertin'
+		'https://dieserjonas.dev/'
 	);
 	await expect(
 		about.getByRole('link', { name: 'github.com/JonasDoebertin/hoopshelf' })

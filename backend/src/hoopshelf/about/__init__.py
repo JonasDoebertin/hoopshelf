@@ -1,5 +1,5 @@
 MAKER_NAME = "Jonas Döbertin"
-MAKER_URL = "https://github.com/JonasDoebertin"
+MAKER_URL = "https://dieserjonas.dev/"
 REPOSITORY_URL = "https://github.com/JonasDoebertin/hoopshelf"
 LICENSE = "MIT"
 
