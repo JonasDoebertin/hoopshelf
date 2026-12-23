@@ -18,6 +18,7 @@ const SCREENS = [
 	{ name: 'library', path: '/' },
 	{ name: 'library as a list', path: '/?view=list' },
 	{ name: 'search results', path: '/?q=eiche' },
+	{ name: 'search results with a match in a PDF', path: '/?q=stickvlies' },
 	{ name: 'search without results', path: '/?q=nothing-like-this' },
 	{ name: 'to review', path: '/to-review' },
 	{ name: 'pattern', path: `/patterns/${SAVED_PATTERN}` },

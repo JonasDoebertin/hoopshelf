@@ -148,3 +148,13 @@ test('she finds a tag by typing and combines tags', async ({ page, seedLibrary }
 	await expect(filterBar(page).getByRole('button', { name: 'baby, gift' })).toBeVisible();
 	await expectSameDocument(page);
 });
+
+test('a search match in the PDF instructions says so', async ({ page, seedLibrary }) => {
+	await seedLibrary();
+	await page.goto('/?q=stickvlies');
+
+	const row = rows(page);
+	await expect(row).toHaveCount(1);
+	await expect(row).toContainText('Autumn Leaves');
+	await expect(row).toContainText(/found in PDF: “.*Stickvlies.*”/);
+});
