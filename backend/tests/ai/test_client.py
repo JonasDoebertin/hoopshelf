@@ -99,11 +99,13 @@ def test_refusal_without_images_raises_http_error():
     assert len(recorder.requests) == 1
 
 
-def test_refusal_after_the_retry_raises_http_error():
+def test_refusal_after_the_retry_reports_the_first_refusal_and_keeps_the_retry_as_its_cause():
     recorder = Recorder(httpx2.Response(400), httpx2.Response(422))
     with pytest.raises(AiError) as raised:
         suggest(recorder)
-    assert raised.value.params == {"status": 422}
+    assert raised.value.params == {"status": 400}
+    assert isinstance(raised.value.__cause__, AiError)
+    assert raised.value.__cause__.params == {"status": 422}
 
 
 @pytest.mark.parametrize("status", [401, 403, 429])
