@@ -96,6 +96,25 @@ test('the phone navigation stays usable while a pattern page loads', async ({
 	await expect(page).toHaveURL(/\/settings$/);
 });
 
+test('the phone skeleton covers the whole page it leaves when that page has no bars', async ({
+	page,
+	seedPattern
+}, testInfo) => {
+	test.skip(!isPhone(testInfo), 'only the phone leaves room for its bars');
+	const patternId = await seedSavedPattern(seedPattern);
+	await page.goto(`/patterns/${patternId}`);
+	await page.getByRole('link', { name: 'Edit' }).click();
+	await expect(page).toHaveURL(`/patterns/${patternId}/edit`);
+	await slowly(page, DETAIL_REQUEST);
+
+	await page.goBack();
+
+	const skeleton = page.getByTestId('pattern-page-skeleton');
+	await expect(skeleton).toBeVisible();
+	const covered = await skeleton.boundingBox();
+	expect(covered).toMatchObject({ y: 0, height: page.viewportSize()?.height });
+});
+
 test('a list that fails to load offers to try again', async ({ page, seedPattern }) => {
 	await seedSavedPattern(seedPattern);
 	await failOnce(page, LIST_REQUEST);

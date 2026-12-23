@@ -103,7 +103,7 @@
 		{/if}
 	</div>
 	{#if showPatternSkeleton}
-		<PatternPageSkeleton />
+		<PatternPageSkeleton withHeader={withPhoneHeader} {withTabBar} />
 	{/if}
 	{#if tabletOrLaptop.current}
 		<UploadCorner />
