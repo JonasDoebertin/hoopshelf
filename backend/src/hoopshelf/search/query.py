@@ -132,11 +132,10 @@ def _original_text(
     """The column's text before normalizing, so the match line keeps `…` and `½` as written.
     An index row that is out of step with its pattern falls back to the indexed text."""
     from hoopshelf.search.index import (
-        indexed_texts,
+        indexed_text as source_text,
     )  # the index imports db.patterns, which imports this module
 
-    texts = indexed_texts(conn, pattern_id)
-    original = texts[column] if texts else None
+    original = source_text(conn, pattern_id, column)
     if original is None or normalize_text(original) != indexed_text:
         return indexed_text
     return original
@@ -151,7 +150,19 @@ def _match_text(
         (position, term) for term in terms if (position := folded.find(term)) is not None
     )
     start, end = folded.original_span(position, len(term))
-    return _snippet(original, *raw_span(original, start, end))
+    written = written_hit(original, start, end, term)
+    if written is None:
+        return _snippet(folded.text, start, end)
+    return _snippet(original, *written)
+
+
+def written_hit(original: str, start: int, end: int, term: str) -> tuple[int, int] | None:
+    """Where the hit at `start` to `end` of the normalized text lies in the text as written, None
+    when the characters found there do not hold the term, as when jamo compose into a syllable."""
+    written_start, written_end = raw_span(original, start, end)
+    if term in fold_text(normalize_text(original[written_start:written_end])):
+        return written_start, written_end
+    return None
 
 
 def _line_with_most_terms(text: str, original: str, terms: list[str]) -> str:

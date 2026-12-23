@@ -4,7 +4,7 @@ import pytest
 
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.taxonomy import set_pattern_tags
-from hoopshelf.search.folding import FOLD_CHUNK_LENGTH
+from hoopshelf.search.folding import FOLD_CHUNK_LENGTH, normalize_text
 from hoopshelf.search.index import reindex_pattern
 from hoopshelf.search.query import (
     SNIPPET_LEAD,
@@ -14,6 +14,7 @@ from hoopshelf.search.query import (
     build_search_query,
     find_matches,
     search_filter,
+    written_hit,
 )
 from tests.builders.rows import add_design, add_pattern
 
@@ -311,3 +312,17 @@ def test_snippet_of_a_long_text_centres_on_the_hit_in_the_written_text(conn):
     assert "ﬁnish" in match.text
     assert "1⁄2" not in match.text
     assert "Nadel…" in match.text
+
+
+def test_a_hit_in_a_composed_text_maps_to_the_written_characters_or_to_nothing():
+    original = "\u1100\u1161\u11a8 abc finish"
+    start = normalize_text(original).index("finish")
+    span = written_hit(original, start, start + len("finish"), "finish")
+    assert span is None or original[slice(*span)] == "finish"
+
+
+def test_snippet_far_into_a_long_text_with_expanding_characters_shows_the_written_hit(conn):
+    before = "ﬁ½ " * 3000
+    pattern_id = indexed_notes(conn, f"{before}Nadel ﬁnish {before}")
+    match = match_for(conn, pattern_id, "finish")
+    assert "Nadel ﬁnish" in match.text

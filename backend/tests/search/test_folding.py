@@ -3,7 +3,7 @@ import unicodedata
 
 import pytest
 
-from hoopshelf.search.folding import IncrementalFold, fold_text
+from hoopshelf.search.folding import IncrementalFold, fold_text, normalize_text, raw_span
 
 
 def reference_fold(text):
@@ -56,3 +56,10 @@ def test_span_of_a_hit_inside_length_changing_folds(text, term, span):
     folded = IncrementalFold(text)
     assert folded.original_span(folded.find(term), len(term)) == span
     assert folded.find("zebra") is None
+
+
+def test_raw_span_far_into_a_text_equals_the_walk_from_the_start():
+    raw = "ﬁ½ " * 3000 + "Nadel ﬁnish"
+    normalized = normalize_text(raw)
+    start = normalized.index("finish")
+    assert raw_span(raw, start, start + len("finish")) == (len(raw) - len("ﬁnish"), len(raw))

@@ -7,6 +7,7 @@ from hoopshelf.search.folding import normalize_text
 from hoopshelf.search.query import INDEX_COLUMNS
 
 _DOCUMENT_TEXT_COLUMNS = {".pdf": "pdf_text", ".docx": "docx_text"}
+_PATTERN_COLUMNS = ("title", "category", "notes")
 
 SEARCH_INDEX_VERSION = 2
 """Raised whenever the text written into the index changes; 2 normalizes compatibility forms."""
@@ -27,25 +28,27 @@ def reindex_pattern(conn: sqlite3.Connection, pattern_id: int) -> None:
 
 def indexed_texts(conn: sqlite3.Connection, pattern_id: int) -> dict[str, str] | None:
     """The text of each index column as the source tables hold it, before normalizing."""
-    pattern = conn.execute(
-        "SELECT patterns.title, patterns.notes, categories.name AS category FROM patterns"
-        " LEFT JOIN categories ON categories.id = patterns.category_id WHERE patterns.id = ?",
-        (pattern_id,),
-    ).fetchone()
-    if pattern is None:
-        return None
-    designs = list_designs(conn, pattern_id)
-    pdf_text, docx_text = _document_texts(conn, pattern_id)
-    return {
-        "title": pattern["title"],
-        "category": pattern["category"] or "",
-        "tags": _lines(_tag_names(conn, pattern_id)),
-        "design_names": _lines(design["name"] for design in designs),
-        "notes": pattern["notes"],
-        "design_comments": _lines(design["comment"] for design in designs),
-        "pdf_text": pdf_text,
-        "docx_text": docx_text,
-    }
+    texts = {column: indexed_text(conn, pattern_id, column) for column in INDEX_COLUMNS}
+    return None if texts["title"] is None else texts  # type: ignore[return-value]
+
+
+def indexed_text(conn: sqlite3.Connection, pattern_id: int, column: str) -> str | None:
+    """The text of one index column as the source tables hold it, None without the pattern."""
+    if column in _PATTERN_COLUMNS:
+        pattern = conn.execute(
+            "SELECT patterns.title, patterns.notes, categories.name AS category FROM patterns"
+            " LEFT JOIN categories ON categories.id = patterns.category_id"
+            " WHERE patterns.id = ?",
+            (pattern_id,),
+        ).fetchone()
+        return None if pattern is None else pattern[column] or ""
+    if column == "tags":
+        return _lines(_tag_names(conn, pattern_id))
+    if column == "design_names":
+        return _lines(design["name"] for design in list_designs(conn, pattern_id))
+    if column == "design_comments":
+        return _lines(design["comment"] for design in list_designs(conn, pattern_id))
+    return _document_text(conn, pattern_id, column)
 
 
 def rebuild_outdated_search_index(conn: sqlite3.Connection) -> bool:
@@ -79,13 +82,13 @@ def _tag_names(conn: sqlite3.Connection, pattern_id: int) -> list[str]:
     return [row["name"] for row in rows]
 
 
-def _document_texts(conn: sqlite3.Connection, pattern_id: int) -> tuple[str, str]:
-    texts: dict[str, list[str]] = {column: [] for column in _DOCUMENT_TEXT_COLUMNS.values()}
-    for file in list_files(conn, pattern_id):
-        column = _DOCUMENT_TEXT_COLUMNS.get(PurePosixPath(file["name"]).suffix.lower())
-        if file["kind"] == "instruction" and column and file["extracted_text"]:
-            texts[column].append(file["extracted_text"])
-    return _lines(texts["pdf_text"]), _lines(texts["docx_text"])
+def _document_text(conn: sqlite3.Connection, pattern_id: int, column: str) -> str:
+    return _lines(
+        file["extracted_text"]
+        for file in list_files(conn, pattern_id)
+        if file["kind"] == "instruction"
+        and _DOCUMENT_TEXT_COLUMNS.get(PurePosixPath(file["name"]).suffix.lower()) == column
+    )
 
 
 def _lines(values) -> str:
