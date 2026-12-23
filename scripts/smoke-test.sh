@@ -164,6 +164,28 @@ for folder in /data /library; do
   pass "$folder is owned by $app_uid:$app_gid"
 done
 
+assert_license_list() {
+  local licenses text
+  licenses="$(http_get --fail "$base_url/api/about/licenses")" ||
+    fail "GET /api/about/licenses did not answer with success"
+  for group in app interface; do
+    LICENSES="$licenses" python3 -c '
+import json, os, sys
+groups = {g["id"]: g["packages"] for g in json.loads(os.environ["LICENSES"])["groups"]}
+sys.exit(0 if groups.get(sys.argv[1]) else 1)' "$group" ||
+      fail "the '$group' group of /api/about/licenses is empty"
+  done
+  [[ "$licenses" == *'@fontsource-variable/hanken-grotesk'* ]] ||
+    fail "the interface licenses do not contain @fontsource-variable/hanken-grotesk"
+  text="$(http_get --fail "$base_url/api/about/licenses/0")" ||
+    fail "GET /api/about/licenses/0 did not answer with success"
+  [[ "$text" =~ \"text\":[[:space:]]*\"MIT\ License ]] ||
+    fail "the license text of Hoopshelf does not start with 'MIT License'"
+  pass "license list has both groups, the interface fonts and the MIT license text"
+}
+
+assert_license_list
+
 docker rm --force "$root_start_container" >/dev/null || fail "could not remove $root_start_container"
 
 echo "Run 2: start with --user $app_uid:$app_gid"
