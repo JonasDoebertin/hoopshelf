@@ -25,13 +25,16 @@
 	);
 	const coverImage = $derived(images.find((image) => image.id === editor.coverImageId) ?? null);
 	const coverSrc = $derived(coverImage?.full_url ?? editor.pattern.cover?.thumb_url ?? null);
+	const coverIsStitch = $derived(
+		(coverImage?.kind ?? editor.pattern.cover?.kind) === 'stitch' && coverSrc !== null
+	);
 	const collapsed = $derived(!showAll && images.length > VISIBLE_THUMBS);
 	const shownImages = $derived(collapsed ? images.slice(0, VISIBLE_THUMBS - 1) : images);
 </script>
 
 <EditorSection title={t('editor.cover.title')} phoneHeading={false}>
 	<div class="body">
-		<span class="cover">
+		<span class="cover" class:stitch={coverIsStitch}>
 			{#if coverSrc}
 				<img
 					src={coverSrc}
@@ -89,6 +92,10 @@
 		color: var(--text-muted);
 	}
 
+	.cover.stitch {
+		padding: 24px;
+	}
+
 	.cover img {
 		width: 100%;
 		height: 100%;
@@ -124,6 +131,10 @@
 
 		.cover {
 			height: 220px;
+		}
+
+		.cover.stitch {
+			padding: 16px;
 		}
 
 		.gallery-label {
