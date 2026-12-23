@@ -1,6 +1,13 @@
 import { expect, test, vi } from 'vitest';
 import { setLocale } from '#lib/i18n/index.svelte.js';
-import { formatBytes, formatDate, formatDimensions, formatList, formatNumber } from './format';
+import {
+	formatBytes,
+	formatDate,
+	formatDimensions,
+	formatList,
+	formatNumber,
+	formatTimeAgo
+} from './format';
 
 test('formats the way the design shows', () => {
 	setLocale('en');
@@ -36,4 +43,15 @@ test('builds each formatter once per language', () => {
 
 	expect(NumberFormat).toHaveBeenCalledTimes(2);
 	NumberFormat.mockRestore();
+});
+
+test('says how long ago something happened in the active language', () => {
+	const now = Date.parse('2026-12-23T12:00:00Z');
+	setLocale('en');
+	expect(formatTimeAgo('2026-12-23T11:59:40Z', now)).toBe('now');
+	expect(formatTimeAgo('2026-12-23T11:55:00Z', now)).toBe('5 minutes ago');
+	expect(formatTimeAgo('2026-12-23T10:00:00Z', now)).toBe('2 hours ago');
+	expect(formatTimeAgo('2026-12-21T12:00:00Z', now)).toBe('2 days ago');
+	setLocale('de');
+	expect(formatTimeAgo('2026-12-23T10:00:00Z', now)).toBe('vor 2 Stunden');
 });

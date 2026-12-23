@@ -11,17 +11,31 @@
 		actionLabel?: string;
 		actionHref?: string;
 		onaction?: () => void;
+		/** Where the icon sits against text that runs over several lines. */
+		align?: 'center' | 'start';
 		/** Announces itself; off when a live region around it announces it instead. */
 		live?: boolean;
 	};
 
-	let { children, tone = 'info', actionLabel, actionHref, onaction, live = true }: Props = $props();
+	let {
+		children,
+		tone = 'info',
+		actionLabel,
+		actionHref,
+		onaction,
+		align = 'center',
+		live = true
+	}: Props = $props();
 
 	const icons = { info: Info, warning: TriangleAlert, danger: CircleX, success: CircleCheck };
 	const Icon = $derived(icons[tone]);
 </script>
 
-<div class="banner {tone}" role={live ? (tone === 'danger' ? 'alert' : 'status') : undefined}>
+<div
+	class="banner {tone}"
+	class:start={align === 'start'}
+	role={live ? (tone === 'danger' ? 'alert' : 'status') : undefined}
+>
 	<Icon class="icon" size={20} aria-hidden="true" />
 	<p class="text">{@render children()}</p>
 	{#if actionLabel && actionHref}
@@ -41,6 +55,10 @@
 		border-radius: var(--radius-md);
 		color: var(--tone);
 		background: var(--tone-soft);
+	}
+
+	.banner.start {
+		align-items: flex-start;
 	}
 
 	.info {

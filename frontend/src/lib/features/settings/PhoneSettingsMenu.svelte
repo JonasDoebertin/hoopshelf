@@ -1,22 +1,36 @@
 <script lang="ts">
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Lock from '@lucide/svelte/icons/lock';
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import type { About } from '#lib/api/about.js';
 	import type { PasswordStatus } from '#lib/api/settings.js';
 	import Toggle from '#lib/components/Toggle.svelte';
 	import { currentLocale, locales, t } from '#lib/i18n/index.svelte.js';
 	import type { AiForm } from './ai-form.svelte.js';
 	import type { SettingsSection } from './sections.js';
+	import { UpdateCheck } from './update-check.svelte.js';
 
 	type Props = {
 		preferredFormat: string;
 		categoryCount: number;
 		password: PasswordStatus;
 		ai: AiForm;
+		about: About;
+		updateCheckEnabled: boolean;
 	};
 
-	let { preferredFormat, categoryCount, password, ai }: Props = $props();
+	let { preferredFormat, categoryCount, password, ai, about, updateCheckEnabled }: Props = $props();
+
+	const updateCheck = new UpdateCheck();
+	const updateAvailable = $derived(
+		updateCheckEnabled && updateCheck.status?.state === 'update_available'
+	);
+
+	onMount(() => {
+		if (updateCheckEnabled) void updateCheck.run();
+	});
 
 	const aiSection = resolve('/settings/[[section=settingsSection]]', { section: 'ai' });
 	const aiHost = $derived.by(() => {
@@ -124,6 +138,24 @@
 			{/if}
 		</ul>
 	</section>
+	<section class="group">
+		<ul class="rows">
+			<li>
+				<a
+					class="row"
+					href={resolve('/settings/[[section=settingsSection]]', { section: 'about' })}
+				>
+					<span class="label">{t('settings.about.title')}</span>
+					<span class="value version">{about.version}</span>
+					{#if updateAvailable}
+						<span class="update-dot" aria-hidden="true"></span>
+						<span class="visually-hidden">{t('settings.about.update.dot')}</span>
+					{/if}
+					<ChevronRight class="icon" size={18} aria-hidden="true" />
+				</a>
+			</li>
+		</ul>
+	</section>
 </div>
 
 <style>
@@ -219,6 +251,18 @@
 	.value {
 		color: var(--text-muted);
 		font: 400 14px/1.3 var(--font-body);
+	}
+
+	.version {
+		font: 400 13px/1.3 var(--font-mono);
+	}
+
+	.update-dot {
+		flex-shrink: 0;
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--accent);
 	}
 
 	.row :global(.icon) {

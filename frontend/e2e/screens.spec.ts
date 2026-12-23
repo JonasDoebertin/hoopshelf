@@ -39,6 +39,7 @@ const SCREENS: Screen[] = [
 	{ name: 'password', path: '/settings/password', settingsSection: true },
 	{ name: 'AI suggestions', path: '/settings/ai', settingsSection: true },
 	{ name: 'language', path: '/settings/language', settingsSection: true },
+	{ name: 'about', path: '/settings/about', settingsSection: true },
 	{ name: 'page not found', path: '/patterns/999' }
 ];
 

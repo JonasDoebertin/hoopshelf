@@ -3,11 +3,13 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import type { About } from '#lib/api/about.js';
 	import type { CategoryOut } from '#lib/api/editing.js';
 	import type { Settings } from '#lib/api/settings.js';
 	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { AiForm } from './ai-form.svelte.js';
+	import AboutCard from './AboutCard.svelte';
 	import AiCard from './AiCard.svelte';
 	import CategoriesCard from './CategoriesCard.svelte';
 	import LanguageCard from './LanguageCard.svelte';
@@ -19,11 +21,12 @@
 	type Props = {
 		settings: Settings;
 		categories: CategoryOut[];
+		about: About;
 		/** The section in the URL; without one the phone shows the menu. */
 		section: SettingsSection | null;
 	};
 
-	let { settings, categories: loadedCategories, section }: Props = $props();
+	let { settings, categories: loadedCategories, about, section }: Props = $props();
 
 	const phone = new MediaQuery('max-width: 639px');
 
@@ -33,6 +36,7 @@
 	 */
 	let preferredFormat = $state(untrack(() => settings.preferred_format));
 	let password = $state(untrack(() => settings.password));
+	let updateCheckEnabled = $state(untrack(() => settings.update_check_enabled));
 	let categories = $state(untrack(() => loadedCategories));
 	const aiForm = new AiForm(untrack(() => settings.ai));
 
@@ -41,7 +45,8 @@
 		categories: t('settings.categories.title'),
 		password: t('settings.password.title'),
 		ai: t('settings.ai.title'),
-		language: t('settings.language.title')
+		language: t('settings.language.title'),
+		about: t('settings.about.title')
 	});
 
 	const currentSection = $derived(section ?? SETTINGS_SECTIONS[0]);
@@ -62,7 +67,14 @@
 </script>
 
 {#if phone.current && !section}
-	<PhoneSettingsMenu {preferredFormat} categoryCount={categories.length} {password} ai={aiForm} />
+	<PhoneSettingsMenu
+		{preferredFormat}
+		categoryCount={categories.length}
+		{password}
+		ai={aiForm}
+		{about}
+		{updateCheckEnabled}
+	/>
 {:else}
 	{#if phone.current && section}
 		<PhonePageHeader
@@ -106,6 +118,9 @@
 			{/if}
 			{#if shows('language')}
 				<LanguageCard />
+			{/if}
+			{#if shows('about')}
+				<AboutCard {about} bind:updateCheckEnabled />
 			{/if}
 		</div>
 	</div>

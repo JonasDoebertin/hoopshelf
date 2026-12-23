@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LogoMark from './LogoMark.svelte';
+
 	type Props = {
 		size?: 'md' | 'sm';
 	};
@@ -7,10 +9,7 @@
 </script>
 
 <span class="logo {size}">
-	<svg class="mark" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-		<circle class="hoop" cx="16" cy="16" r="14.25" />
-		<circle class="stitch" cx="16" cy="16" r="8" />
-	</svg>
+	<LogoMark />
 	<span class="wordmark">Hoopshelf</span>
 </span>
 
@@ -19,22 +18,6 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 10px;
-	}
-
-	.mark {
-		flex-shrink: 0;
-		fill: none;
-	}
-
-	.hoop {
-		stroke: var(--accent);
-		stroke-width: 3.5;
-	}
-
-	.stitch {
-		stroke: var(--secondary-strong);
-		stroke-width: 2.5;
-		stroke-dasharray: 3 2.4;
 	}
 
 	.wordmark {

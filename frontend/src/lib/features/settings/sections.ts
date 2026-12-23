@@ -4,7 +4,8 @@ export const SETTINGS_SECTIONS = [
 	'categories',
 	'password',
 	'ai',
-	'language'
+	'language',
+	'about'
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
