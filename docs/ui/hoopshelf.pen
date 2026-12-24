@@ -5315,6 +5315,7 @@
                           "type": "frame",
                           "id": "T373ax",
                           "name": "Document Preview",
+                          "context": "Default shows the rendered first page (Doc Render). DOCX/DOC files and PDFs that can't be rendered show Doc Sheet instead.",
                           "width": 300,
                           "stroke": "$border",
                           "strokeWidth": 1,
@@ -5337,22 +5338,52 @@
                                 0,
                                 36
                               ],
+                              "justifyContent": "center",
+                              "clip": true,
                               "children": [
                                 {
                                   "type": "frame",
-                                  "id": "kunHL",
-                                  "name": "Doc Sheet",
+                                  "id": "ajyL5",
+                                  "name": "Doc Render",
+                                  "context": "Rendered page 1 of the PDF. Width = page area width minus 2 × 36 px, max 228 px; height follows the page's aspect ratio (A4 portrait 228 × 323, Letter 228 × 295, A4 landscape 228 × 161). Top-aligned 20 px below the area top; a portrait page runs out at the bottom edge, a landscape page fits whole. No border, shadow-sm. The page area opens the PDF like the Open button (pointer only, not a separate tab stop).",
                                   "width": "fill_container",
-                                  "height": "fill_container",
+                                  "height": 323,
                                   "effect": {
                                     "type": "shadow",
                                     "shadowType": "outer",
-                                    "color": "#00000014",
+                                    "color": "#2A1E120A",
                                     "offset": {
                                       "x": 0,
                                       "y": 2
                                     },
-                                    "blur": 6
+                                    "blur": 8
+                                  },
+                                  "fill": {
+                                    "type": "image",
+                                    "enabled": true,
+                                    "url": "pdf-page-herbst.png",
+                                    "mode": "cover"
+                                  }
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "kunHL",
+                                  "x": 36,
+                                  "y": 20,
+                                  "name": "Doc Sheet",
+                                  "context": "Placeholder for DOCX/DOC files and PDFs whose first page can't be rendered.",
+                                  "enabled": false,
+                                  "width": "fill_container(228)",
+                                  "height": "fill_container(180)",
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "color": "#2A1E120A",
+                                    "offset": {
+                                      "x": 0,
+                                      "y": 2
+                                    },
+                                    "blur": 8
                                   },
                                   "fill": "#FFFFFF",
                                   "layout": "vertical",
@@ -5363,6 +5394,7 @@
                                       "type": "text",
                                       "id": "hKdO1",
                                       "name": "Doc Heading",
+                                      "context": "PDF heading, or the DOCX/DOC title. Shown only by the placeholder.",
                                       "fill": "$text",
                                       "fontFamily": "$font-body",
                                       "fontSize": 10,
@@ -5370,23 +5402,10 @@
                                       "content": "Herbstblätter – Stickanleitung"
                                     },
                                     {
-                                      "type": "script",
-                                      "id": "Cx0Y1",
-                                      "name": "Doc Motif",
-                                      "width": 44,
-                                      "height": 44,
-                                      "scriptUri": "scripts/stitch.js",
-                                      "inputs": {
-                                        "motif": "leaf",
-                                        "c1": "#D9822B",
-                                        "c2": "#8A3B12"
-                                      }
-                                    },
-                                    {
                                       "type": "rectangle",
                                       "id": "NfFpw",
                                       "name": "Doc Line",
-                                      "width": 150,
+                                      "width": 132,
                                       "height": 4,
                                       "fill": "$border",
                                       "cornerRadius": 2
@@ -5395,7 +5414,7 @@
                                       "type": "rectangle",
                                       "id": "p2wkC",
                                       "name": "Doc Line",
-                                      "width": 170,
+                                      "width": 150,
                                       "height": 4,
                                       "fill": "$border",
                                       "cornerRadius": 2
@@ -5404,7 +5423,7 @@
                                       "type": "rectangle",
                                       "id": "NIPGk",
                                       "name": "Doc Line",
-                                      "width": 120,
+                                      "width": 106,
                                       "height": 4,
                                       "fill": "$border",
                                       "cornerRadius": 2
@@ -5413,7 +5432,7 @@
                                       "type": "rectangle",
                                       "id": "P9OgdA",
                                       "name": "Doc Line",
-                                      "width": 160,
+                                      "width": 140,
                                       "height": 4,
                                       "fill": "$border",
                                       "cornerRadius": 2
@@ -5469,6 +5488,7 @@
                                       "type": "text",
                                       "id": "MYZHW",
                                       "name": "Doc Sub",
+                                      "context": "de: PDF · 4 Seiten",
                                       "width": "fill_container",
                                       "fill": "$text-muted",
                                       "fontFamily": "$font-body",
@@ -5485,9 +5505,127 @@
                                   "ref": "gnafL",
                                   "name": "Doc Open",
                                   "stroke": "#00000000",
+                                  "context": "Open Herbst_Anleitung.pdf (de: Herbst_Anleitung.pdf öffnen). DOCX/DOC: download icon, Download {file} (de: {file} herunterladen).",
                                   "descendants": {
                                     "XRjh1": {
                                       "icon": "external-link"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "v8UQEC",
+                          "name": "Document Preview States",
+                          "layout": "vertical",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "nL5qX",
+                              "name": "States Label",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 13,
+                              "fontWeight": "700",
+                              "content": "Landscape page · placeholder (DOCX) · hover · keyboard focus"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "s62Gxv",
+                              "name": "States Row",
+                              "gap": 24,
+                              "children": [
+                                {
+                                  "id": "sMENZ",
+                                  "type": "ref",
+                                  "ref": "T373ax",
+                                  "name": "Document Preview (landscape page)",
+                                  "descendants": {
+                                    "ajyL5": {
+                                      "height": 161,
+                                      "fill": {
+                                        "type": "image",
+                                        "enabled": true,
+                                        "url": "pdf-page-alphabet.png",
+                                        "mode": "cover"
+                                      }
+                                    },
+                                    "gvSSJ": {
+                                      "content": "Schulalphabet_Farbtabelle.pdf"
+                                    },
+                                    "MYZHW": {
+                                      "content": "PDF · 2 pages",
+                                      "context": "de: PDF · 2 Seiten"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "T6XNb",
+                                  "type": "ref",
+                                  "ref": "T373ax",
+                                  "name": "Document Preview (placeholder, DOCX)",
+                                  "context": "Also used for PDFs whose first page can't be rendered (then with PDF · N pages and the Open button).",
+                                  "descendants": {
+                                    "ajyL5": {
+                                      "enabled": false
+                                    },
+                                    "kunHL": {
+                                      "enabled": true
+                                    },
+                                    "hKdO1": {
+                                      "content": "Weihnachtswichtel – Anleitung"
+                                    },
+                                    "gvSSJ": {
+                                      "content": "Wichtel_Anleitung.docx"
+                                    },
+                                    "MYZHW": {
+                                      "content": "DOCX"
+                                    },
+                                    "b91jQ/XRjh1": {
+                                      "icon": "download"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "guFsk",
+                                  "type": "ref",
+                                  "ref": "T373ax",
+                                  "name": "Document Preview (hover)",
+                                  "stroke": "$border-strong",
+                                  "context": "Pointer over the page area or the card: border-strong on the card, shadow-md on the page, Open button in its hover fill, pointer cursor. Click opens the PDF in a new tab like the Open button.",
+                                  "descendants": {
+                                    "ajyL5": {
+                                      "effect": {
+                                        "type": "shadow",
+                                        "shadowType": "outer",
+                                        "color": "#2A1E1214",
+                                        "offset": {
+                                          "x": 0,
+                                          "y": 8
+                                        },
+                                        "blur": 28
+                                      }
+                                    },
+                                    "b91jQ": {
+                                      "fill": "$surface-sunken"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "vb7wr",
+                                  "type": "ref",
+                                  "ref": "T373ax",
+                                  "name": "Document Preview (keyboard focus)",
+                                  "context": "The page area is a pointer shortcut (tabindex -1, aria-hidden); keyboard focus lands on the Open button: 2 px accent outline, 2 px offset.",
+                                  "descendants": {
+                                    "b91jQ": {
+                                      "stroke": "$accent",
+                                      "strokeWidth": 2,
+                                      "strokeAlignment": "outer"
                                     }
                                   }
                                 }
@@ -15950,7 +16088,12 @@
                                       "type": "ref",
                                       "ref": "T373ax",
                                       "name": "PDF Instruction",
-                                      "width": 280
+                                      "width": 280,
+                                      "descendants": {
+                                        "ajyL5": {
+                                          "height": 294
+                                        }
+                                      }
                                     },
                                     {
                                       "type": "frame",
@@ -18033,7 +18176,12 @@
                                       "type": "ref",
                                       "ref": "T373ax",
                                       "name": "PDF Instruction",
-                                      "width": 280
+                                      "width": 280,
+                                      "descendants": {
+                                        "ajyL5": {
+                                          "height": 294
+                                        }
+                                      }
                                     },
                                     {
                                       "type": "frame",
@@ -20010,7 +20158,12 @@
                                       "type": "ref",
                                       "ref": "T373ax",
                                       "name": "PDF Instruction",
-                                      "width": 240
+                                      "width": 240,
+                                      "descendants": {
+                                        "ajyL5": {
+                                          "height": 238
+                                        }
+                                      }
                                     },
                                     {
                                       "type": "frame",
@@ -22757,7 +22910,12 @@
                                       "ref": "T373ax",
                                       "name": "PDF Instruction",
                                       "width": 280,
-                                      "enabled": false
+                                      "enabled": false,
+                                      "descendants": {
+                                        "ajyL5": {
+                                          "height": 294
+                                        }
+                                      }
                                     },
                                     {
                                       "type": "frame",
@@ -26121,7 +26279,12 @@
                                       "type": "ref",
                                       "ref": "T373ax",
                                       "name": "PDF Instruction",
-                                      "width": 280
+                                      "width": 280,
+                                      "descendants": {
+                                        "ajyL5": {
+                                          "height": 294
+                                        }
+                                      }
                                     },
                                     {
                                       "type": "frame",
@@ -29948,6 +30111,9 @@
                                       "descendants": {
                                         "wUpLg": {
                                           "height": 150
+                                        },
+                                        "ajyL5": {
+                                          "height": 252
                                         }
                                       }
                                     }
@@ -31518,6 +31684,9 @@
                                       "descendants": {
                                         "wUpLg": {
                                           "height": 150
+                                        },
+                                        "ajyL5": {
+                                          "height": 252
                                         }
                                       }
                                     }
@@ -35029,6 +35198,9 @@
                                       "descendants": {
                                         "wUpLg": {
                                           "height": 150
+                                        },
+                                        "ajyL5": {
+                                          "height": 252
                                         }
                                       }
                                     }
@@ -36573,6 +36745,322 @@
                 },
                 {
                   "type": "frame",
+                  "id": "wbgNA",
+                  "name": "Detail: Phone (Instructions tab)",
+                  "context": "Phone page area: 150 px tall like the other detail screens; the page is capped at 228 px wide and centered.",
+                  "width": 390,
+                  "height": 844,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "clip": true,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "TZazd",
+                      "name": "Detail Phone Header",
+                      "width": "fill_container",
+                      "height": 56,
+                      "fill": "$surface",
+                      "padding": [
+                        0,
+                        4
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "Adk2h",
+                          "type": "ref",
+                          "ref": "gnafL",
+                          "name": "Back",
+                          "stroke": "#00000000",
+                          "descendants": {
+                            "XRjh1": {
+                              "icon": "chevron-left"
+                            }
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "id": "f2OoGJ",
+                          "name": "Back Label",
+                          "fill": "$accent-ink",
+                          "fontFamily": "$font-body",
+                          "fontSize": 16,
+                          "fontWeight": "600",
+                          "content": "Library"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "TRSOi",
+                          "name": "Spacer",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "id": "gsEBr",
+                          "type": "ref",
+                          "ref": "gnafL",
+                          "name": "Edit",
+                          "stroke": "#00000000",
+                          "descendants": {
+                            "XRjh1": {
+                              "icon": "pencil"
+                            }
+                          }
+                        },
+                        {
+                          "id": "v2rop5",
+                          "type": "ref",
+                          "ref": "gnafL",
+                          "name": "More",
+                          "stroke": "#00000000",
+                          "descendants": {
+                            "XRjh1": {
+                              "icon": "ellipsis"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "r9DvM",
+                      "name": "Content",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 14,
+                      "padding": [
+                        0,
+                        16,
+                        16,
+                        16
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "tv8y2",
+                          "name": "Cover Large",
+                          "width": "fill_container",
+                          "height": 230,
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "generated.png",
+                            "mode": "cover"
+                          },
+                          "cornerRadius": 16,
+                          "padding": 10,
+                          "justifyContent": "end",
+                          "alignItems": "end",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "y7gTq6",
+                              "name": "Count Pill",
+                              "fill": "#221E1ACC",
+                              "cornerRadius": 999,
+                              "padding": [
+                                4,
+                                10
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "latN0",
+                                  "name": "Count Text",
+                                  "fill": "$text-inverse",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "600",
+                                  "content": "1 / 7"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ZLxv2",
+                          "name": "Title Block",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "OOykU",
+                              "name": "Title",
+                              "fill": "$text",
+                              "fontFamily": "$font-heading",
+                              "fontSize": 28,
+                              "fontWeight": "700",
+                              "content": "Autumn Leaves Set"
+                            },
+                            {
+                              "type": "text",
+                              "id": "e7vqM",
+                              "name": "Meta",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "normal",
+                              "content": "Seasons · towel, gift"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "lx2PU",
+                          "name": "Download Block",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "id": "sg5DA",
+                              "type": "ref",
+                              "ref": "TOuPs",
+                              "name": "Download All",
+                              "width": "fill_container",
+                              "height": 52,
+                              "variant": {
+                                "type": "primary",
+                                "size": "md"
+                              },
+                              "descendants": {
+                                "k39hPp": {
+                                  "enabled": true,
+                                  "icon": "download"
+                                },
+                                "HRnaO": {
+                                  "content": "Download all as EXP",
+                                  "fontSize": 16
+                                }
+                              }
+                            },
+                            {
+                              "type": "text",
+                              "id": "W0o3u",
+                              "name": "Download Detail",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 13,
+                              "fontWeight": "normal",
+                              "content": "6 files · 254 KB"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "RlUZD",
+                          "name": "Section Tabs",
+                          "width": "fill_container",
+                          "fill": "$surface-sunken",
+                          "cornerRadius": 10,
+                          "padding": 3,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "llpbf",
+                              "name": "Tab Designs · 6",
+                              "width": "fill_container",
+                              "height": 40,
+                              "fill": "#00000000",
+                              "cornerRadius": 8,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "h19CM",
+                                  "name": "Tab Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "600",
+                                  "content": "Designs · 6"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "IOo9j",
+                              "name": "Tab Notes",
+                              "width": "fill_container",
+                              "height": 40,
+                              "fill": "#00000000",
+                              "cornerRadius": 8,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "A4Nr19",
+                                  "name": "Tab Label",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "600",
+                                  "content": "Notes"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "PzLPA",
+                              "name": "Tab Instructions",
+                              "width": "fill_container",
+                              "height": 40,
+                              "fill": "$surface",
+                              "cornerRadius": 8,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "j3cvkX",
+                                  "name": "Tab Label",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "600",
+                                  "content": "Instructions"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "RHOoM",
+                          "type": "ref",
+                          "ref": "T373ax",
+                          "name": "Instructions PDF",
+                          "width": "fill_container",
+                          "descendants": {
+                            "wUpLg": {
+                              "height": 150
+                            },
+                            "ajyL5": {
+                              "width": 228,
+                              "height": 323
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "mU8TD",
+                      "type": "ref",
+                      "ref": "Fx02C",
+                      "name": "Tab Bar",
+                      "x": 0,
+                      "y": 760,
+                      "layoutPosition": "absolute"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
                   "id": "DFEEt",
                   "name": "Detail: Laptop (stitch preview on stage)",
                   "width": 1440,
@@ -37211,6 +37699,9 @@
                                       "descendants": {
                                         "wUpLg": {
                                           "height": 150
+                                        },
+                                        "ajyL5": {
+                                          "height": 252
                                         }
                                       }
                                     }
@@ -38795,6 +39286,9 @@
                                       "descendants": {
                                         "wUpLg": {
                                           "height": 150
+                                        },
+                                        "ajyL5": {
+                                          "height": 252
                                         }
                                       }
                                     }
@@ -40991,6 +41485,9 @@
                                       "descendants": {
                                         "wUpLg": {
                                           "height": 150
+                                        },
+                                        "ajyL5": {
+                                          "height": 252
                                         }
                                       }
                                     }

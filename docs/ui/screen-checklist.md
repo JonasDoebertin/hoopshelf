@@ -59,6 +59,7 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [x] `f93iuA` Detail: Laptop (School Alphabet, 26 designs) · `/patterns/3`, laptop
 - [x] `P2eOo` Detail: Tablet · `/patterns/1`, tablet
 - [x] `J2bdHm` Detail: Phone · `/patterns/1`, phone
+- [x] `wbgNA` Detail: Phone (Instructions tab) · `/patterns/1`, phone, "Instructions" chosen
 - [x] `NgLKB` Delete: Laptop dialog · `/patterns/{id}`, laptop, "Delete" chosen
 - [x] `C6iCjx` Delete: Phone sheet · `/patterns/{id}`, phone, "Delete" chosen from ⋯
 
@@ -93,7 +94,7 @@ Differences the app keeps on purpose, so a walk does not report them again:
 - Previews and photos are never cropped; frames that draw a cropped fill show the whole image on the frame background.
 - The tablet library keeps the Tags chip, the "Newest first" label and the count line.
 - The "To review" count pill uses dark text on a light background for AA contrast instead of white on orange.
-- Pattern pages on the phone have no tab bar; the download block sits in the sticky bar at the bottom (`J2bdHm`).
+- Pattern pages on the phone have no tab bar; the download block sits in the sticky bar at the bottom (`J2bdHm`, `wbgNA`).
 - File rows are 44 px high for touch instead of 40 px.
 - A delete sheet on the phone has a red confirm button, as the dialog does.
 - The phone upload screen is a page with the tab bar instead of a sheet over the library (`NoDm3`, `Tgx3a`); the phone duplicate notice is inline instead of a sheet (`PSZEg`).
