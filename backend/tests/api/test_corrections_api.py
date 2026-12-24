@@ -347,8 +347,8 @@ def test_a_pattern_deleted_while_a_file_correction_draws_is_not_found(
     pes = file_named(conn_for_client, fox, "FX_0423_4x4.pes")
     monkeypatch.setattr(
         corrections,
-        "render_stitch_preview",
-        delete_pattern_on_first_call(conn_for_client, fox, corrections.render_stitch_preview),
+        "draw_stitch_preview",
+        delete_pattern_on_first_call(conn_for_client, fox, corrections.draw_stitch_preview),
     )
     kwargs = {"json": {"design_id": None}} if method == "patch" else {}
 

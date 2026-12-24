@@ -24,7 +24,6 @@ import logging
 import os
 import secrets
 import sqlite3
-import tempfile
 import threading
 import time
 from dataclasses import dataclass
@@ -62,7 +61,11 @@ from hoopshelf.ingest.grouping import DesignGroup, EmbroideryFile
 from hoopshelf.ingest.library import pattern_folder_state
 from hoopshelf.ingest.reading import measurement_columns, read_design
 from hoopshelf.paths import Paths
-from hoopshelf.previews.embroidery import DesignInfo, render_stitch_preview
+from hoopshelf.previews.embroidery import (
+    STITCH_DRAWING_VERSION,
+    DesignInfo,
+    draw_stitch_preview,
+)
 from hoopshelf.previews.images import write_derivatives
 from hoopshelf.search.index import reindex_pattern
 from hoopshelf.settings.store import Settings, load_settings
@@ -323,12 +326,10 @@ class _Drawing:
     derivatives: dict[str, Path] | None
 
     def move_into_place(self, paths: Paths, pattern_id: int, image_id: int) -> None:
-        for size, temporary in self.derivatives.items():
-            os.replace(temporary, paths.image_derivative(pattern_id, image_id, size))
+        move_derivatives_into_place(self.derivatives, paths, pattern_id, image_id)
 
     def discard(self) -> None:
-        for temporary in (self.derivatives or {}).values():
-            temporary.unlink(missing_ok=True)
+        discard_derivatives(self.derivatives or {})
 
 
 def _take_snapshot(conn: sqlite3.Connection, design_id: int) -> _Snapshot | None:
@@ -370,31 +371,39 @@ def _draw(paths: Paths, settings: Settings, snapshot: _Snapshot) -> _Drawing:
         for file in snapshot.files
         if PurePosixPath(file["stored_path"]) == reading.source.stored_path
     )
-    derivatives = _draw_derivatives(paths, snapshot, reading.pattern)
+    derivatives = draw_derivatives(paths, snapshot.pattern_id, snapshot.design_id, reading.pattern)
     return _Drawing(source_file_id=source_file_id, info=reading.info, derivatives=derivatives)
 
 
-def _draw_derivatives(
-    paths: Paths, snapshot: _Snapshot, embroidery: EmbPattern
+def draw_derivatives(
+    paths: Paths, pattern_id: int, design_id: int, embroidery: EmbPattern
 ) -> dict[str, Path] | None:
     """Draw into temporary files next to the final derivatives, so a rename moves them there."""
     token = secrets.token_hex(8)
     temporaries = {
-        size: paths.pattern_previews_dir(snapshot.pattern_id)
-        / f".design-{snapshot.design_id}-{token}-{size}.webp"
+        size: paths.pattern_previews_dir(pattern_id) / f".design-{design_id}-{token}-{size}.webp"
         for size in DERIVATIVE_SIZES
     }
     try:
-        with tempfile.TemporaryDirectory(prefix="hoopshelf-stitches-") as scratch:
-            stitch_png = Path(scratch) / "stitches.png"
-            render_stitch_preview(embroidery, stitch_png)
-            if write_derivatives(stitch_png, temporaries["thumb"], temporaries["full"]):
-                return temporaries
+        drawing = draw_stitch_preview(embroidery)
+        if write_derivatives(drawing, temporaries["thumb"], temporaries["full"]):
+            return temporaries
     except Exception:
-        logger.warning("Preview of design %d could not be drawn", snapshot.design_id, exc_info=True)
-    for temporary in temporaries.values():
-        temporary.unlink(missing_ok=True)
+        logger.warning("Preview of design %d could not be drawn", design_id, exc_info=True)
+    discard_derivatives(temporaries)
     return None
+
+
+def move_derivatives_into_place(
+    derivatives: dict[str, Path], paths: Paths, pattern_id: int, image_id: int
+) -> None:
+    for size, temporary in derivatives.items():
+        os.replace(temporary, paths.image_derivative(pattern_id, image_id, size))
+
+
+def discard_derivatives(derivatives: dict[str, Path]) -> None:
+    for temporary in derivatives.values():
+        temporary.unlink(missing_ok=True)
 
 
 def _apply(
@@ -422,10 +431,11 @@ def _apply(
                     pattern_id=snapshot.pattern_id,
                     kind="stitch",
                     design_id=snapshot.design_id,
+                    drawing_version=STITCH_DRAWING_VERSION,
                 )
             else:
                 image_id = image["id"]
-                bump_image_version(conn, image_id)
+                bump_image_version(conn, image_id, drawing_version=STITCH_DRAWING_VERSION)
             drawing.move_into_place(paths, snapshot.pattern_id, image_id)
         elif image is not None:
             delete_image(conn, image["id"])

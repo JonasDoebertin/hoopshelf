@@ -48,6 +48,7 @@ from hoopshelf.ingest.export import remove_leftover_archives
 from hoopshelf.ingest.library import reconcile_folders, staged_job_ids
 from hoopshelf.ingest.limits import IngestLimits
 from hoopshelf.ingest.pipeline import make_ingest_handler
+from hoopshelf.ingest.redrawing import PreviewRedrawing
 from hoopshelf.jobs.worker import Worker
 from hoopshelf.paths import Paths
 from hoopshelf.search.index import rebuild_outdated_search_index
@@ -93,13 +94,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "ai_suggest": make_ai_handler(paths),
         },
     )
+    redrawing = PreviewRedrawing(paths)
     app.state.worker = worker
+    app.state.preview_redrawing = redrawing
     if app.state.start_worker:
         worker.start()
         app.state.correction_repair = start_repair_in_background(paths)
+        redrawing.start()
     try:
         yield
     finally:
+        redrawing.stop()
         worker.stop()
 
 

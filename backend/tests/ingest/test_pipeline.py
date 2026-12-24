@@ -401,7 +401,7 @@ def test_failure_after_the_pattern_exists_keeps_the_pattern(paths, conn, tmp_pat
     def broken_renderer(*_args, **_kwargs):
         raise RuntimeError("renderer broke")
 
-    monkeypatch.setattr(pipeline, "render_stitch_preview", broken_renderer)
+    monkeypatch.setattr(pipeline, "draw_stitch_preview", broken_renderer)
 
     job = ingest(paths, conn, fox_zip(tmp_path / "FX_0423_4x4.zip"))
 
@@ -486,16 +486,16 @@ def test_index_row(paths, conn, tmp_path):
 
 def test_abandoned_job_stops_before_its_next_write(paths, conn, tmp_path, monkeypatch):
     job = stage_upload(paths, conn, autumn_leaves_zip(tmp_path / "Herbstblaetter_2026.zip"))
-    render = pipeline.render_stitch_preview
+    render = pipeline.draw_stitch_preview
     rendered = []
 
-    def time_out_while_rendering(embroidery, target):
-        rendered.append(target)
+    def time_out_while_rendering(embroidery):
+        rendered.append(embroidery)
         with transaction(conn):
             fail_job(conn, job.id, "timed_out")
-        render(embroidery, target)
+        return render(embroidery)
 
-    monkeypatch.setattr(pipeline, "render_stitch_preview", time_out_while_rendering)
+    monkeypatch.setattr(pipeline, "draw_stitch_preview", time_out_while_rendering)
     with transaction(conn):
         claimed = claim_next_job(conn)
 
