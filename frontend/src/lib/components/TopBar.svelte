@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Button from '#lib/components/Button.svelte';
-	import Logo from '#lib/components/Logo.svelte';
+	import LogoLink from '#lib/components/LogoLink.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { currentMark } from '#lib/navigation.js';
 	import { takeChosenFiles, ZIP_ACCEPT } from './zip-picker.js';
@@ -33,7 +33,7 @@
 
 <header class="top-bar" data-testid="top-bar">
 	<span class="logo">
-		<Logo />
+		<LogoLink />
 	</span>
 	<nav class="sections" aria-label={t('nav.main')}>
 		{#each sections as section (section.href)}

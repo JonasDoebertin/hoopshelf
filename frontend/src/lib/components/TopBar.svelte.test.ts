@@ -33,6 +33,15 @@ describe('TopBar', () => {
 			.toHaveAttribute('href', '/settings');
 	});
 
+	it.each([1440, 640])('names the logo link to the library at %i px', async (width) => {
+		await page.viewport(width, 1024);
+		await render(TopBar, { toReviewCount: 0, onupload: () => {} });
+
+		await expect
+			.element(page.getByRole('link', { name: 'Hoopshelf, start page' }))
+			.toHaveAttribute('href', '/');
+	});
+
 	it('hands the chosen ZIP to the upload', async () => {
 		const onupload = vi.fn<(files: File[]) => void>();
 		const { container } = await render(TopBar, { toReviewCount: 0, onupload });
