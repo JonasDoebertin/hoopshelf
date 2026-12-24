@@ -11,14 +11,14 @@
 		pattern: components['schemas']['PatternSummary'];
 	};
 
+	const SEPARATOR = ' · ';
+
 	let { pattern }: Props = $props();
 
-	const detail = $derived(
-		pattern.match
-			? t(`match.${pattern.match.field}`, { text: pattern.match.text })
-			: t('pattern.designs', { count: pattern.design_count })
+	const match = $derived(
+		pattern.match ? t(`match.${pattern.match.field}`, { text: pattern.match.text }) : null
 	);
-	const meta = $derived(pattern.category ? `${pattern.category.name} · ${detail}` : detail);
+	const designs = $derived(t('pattern.designs', { count: pattern.design_count }));
 	const href = $derived(
 		pattern.status === 'to_review'
 			? resolve('/patterns/[id]/review', { id: String(pattern.id) })
@@ -27,40 +27,47 @@
 </script>
 
 <a class="pattern-row" {href}>
-	<span class="thumb" class:stitch={pattern.cover?.kind === 'stitch'}>
-		{#if pattern.cover}
-			<img
-				src={pattern.cover.thumb_url}
-				alt=""
-				loading="lazy"
-				width={THUMB_MAX_PX}
-				height={THUMB_MAX_PX}
-			/>
-		{:else}
-			<Image size={24} aria-hidden="true" />
-		{/if}
-	</span>
-	<span class="text">
-		<span class="title">{pattern.title}</span>
-		<span class="meta">{meta}</span>
-	</span>
-	<span class="tags">
-		{#each pattern.tags as tag (tag)}
-			<Badge>{tag}</Badge>
-		{/each}
-	</span>
-	<span class="badges">
-		{#if pattern.status === 'to_review'}
-			<Badge tone="review">{t('pattern.toReview')}</Badge>
-		{/if}
-		{#if pattern.has_preferred_format}
-			<Badge tone="accent">{pattern.preferred_format}</Badge>
-		{:else}
-			<Badge>{t('patternCard.noPreferred', { format: pattern.preferred_format })}</Badge>
-		{/if}
-	</span>
-	<span class="chevron">
-		<ChevronRight size={20} aria-hidden="true" />
+	<span class="layout">
+		<span class="thumb" class:stitch={pattern.cover?.kind === 'stitch'}>
+			{#if pattern.cover}
+				<img
+					src={pattern.cover.thumb_url}
+					alt=""
+					loading="lazy"
+					width={THUMB_MAX_PX}
+					height={THUMB_MAX_PX}
+				/>
+			{:else}
+				<Image size={24} aria-hidden="true" />
+			{/if}
+		</span>
+		<span class="title" class:alone={match && !pattern.category}>{pattern.title}</span>
+		<span class="meta" class:with-match={match}>
+			{#if pattern.category}
+				<span class="category">{pattern.category.name}</span><span class="separator">
+					{SEPARATOR}
+				</span>
+			{/if}
+			<span class="detail">{match ?? designs}</span>
+		</span>
+		<span class="tags">
+			{#each pattern.tags as tag (tag)}
+				<Badge>{tag}</Badge>
+			{/each}
+		</span>
+		<span class="badges">
+			{#if pattern.status === 'to_review'}
+				<Badge tone="review">{t('pattern.toReview')}</Badge>
+			{/if}
+			{#if pattern.has_preferred_format}
+				<Badge tone="accent">{pattern.preferred_format}</Badge>
+			{:else}
+				<Badge>{t('patternCard.noPreferred', { format: pattern.preferred_format })}</Badge>
+			{/if}
+		</span>
+		<span class="chevron">
+			<ChevronRight size={20} aria-hidden="true" />
+		</span>
 	</span>
 </a>
 
@@ -69,7 +76,6 @@
 		container-type: inline-size;
 		display: flex;
 		align-items: center;
-		gap: 16px;
 		min-height: 88px;
 		padding: 13px 16px 13px 10px;
 		border: 1px solid var(--border);
@@ -89,9 +95,21 @@
 		outline-offset: 2px;
 	}
 
+	.layout {
+		display: grid;
+		flex: 1;
+		grid-template:
+			'thumb title tags badges chevron' 1fr
+			'thumb meta tags badges chevron' 1fr
+			/ auto minmax(0, 1fr) 200px auto auto;
+		align-items: center;
+		gap: 2px 16px;
+		min-width: 0;
+	}
+
 	.thumb {
 		display: flex;
-		flex-shrink: 0;
+		grid-area: thumb;
 		align-items: center;
 		justify-content: center;
 		width: 60px;
@@ -112,60 +130,72 @@
 		object-fit: contain;
 	}
 
-	.text {
-		display: flex;
-		flex: 1;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
-	}
-
 	.title,
-	.meta {
+	.meta,
+	.category {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
 	.title {
+		grid-area: title;
+		align-self: end;
 		color: var(--text);
 		font: 700 16px/1.3 var(--font-body);
 	}
 
 	.meta {
+		grid-area: meta;
+		align-self: start;
 		color: var(--text-muted);
 		font: 400 14px/1.3 var(--font-body);
 	}
 
 	.tags {
 		display: flex;
-		flex-shrink: 0;
+		grid-area: tags;
 		gap: 6px;
-		width: 200px;
 		overflow: hidden;
 	}
 
 	.badges {
 		display: flex;
-		flex-shrink: 0;
+		grid-area: badges;
 		align-items: center;
 		gap: 16px;
 	}
 
 	.chevron {
 		display: flex;
-		flex-shrink: 0;
+		grid-area: chevron;
 		color: var(--text-muted);
 	}
 
 	@container (max-width: 880px) {
+		.layout {
+			grid-template:
+				'thumb title badges chevron' 1fr
+				'thumb meta badges chevron' 1fr
+				/ auto minmax(0, 1fr) auto auto;
+		}
+
 		.tags {
 			display: none;
 		}
 	}
 
 	@container (max-width: 640px) {
-		.chevron {
+		.layout {
+			grid-template:
+				'thumb title badges' 1fr
+				'thumb meta badges' 1fr
+				'match match match' auto
+				/ auto minmax(0, 1fr) auto;
+		}
+
+		.chevron,
+		.with-match .separator {
 			display: none;
 		}
 
@@ -175,8 +205,25 @@
 			gap: 6px;
 		}
 
-		.meta {
+		.title.alone {
+			grid-row: 1 / span 2;
+			align-self: center;
+		}
+
+		.meta.with-match {
+			display: contents;
+		}
+
+		.with-match .category {
+			grid-area: meta;
+			align-self: start;
+		}
+
+		.with-match .detail {
 			display: -webkit-box;
+			grid-area: match;
+			margin-top: 6px;
+			overflow: hidden;
 			-webkit-box-orient: vertical;
 			-webkit-line-clamp: 2;
 			line-clamp: 2;

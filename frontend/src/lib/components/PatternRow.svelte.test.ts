@@ -67,6 +67,30 @@ describe('PatternRow', () => {
 			.toBeVisible();
 	});
 
+	it('gives a match its own line under the category in a narrow row', async () => {
+		await page.viewport(390, 844);
+		const text =
+			'…so use heavy linen and two layers of tear-away stabilizer under the satin edges,…';
+		await renderRow({ ...mapleNapkin, match: { field: 'design_comment', text } });
+
+		const row = page.getByRole('link').element();
+		const box = (selector: string) => row.querySelector(selector)!.getBoundingClientRect();
+		await expect.element(page.getByText('Seasons', { exact: true })).toBeVisible();
+		expect(box('.detail').top).toBeGreaterThan(box('.thumb').bottom);
+		expect(box('.detail').left).toBe(box('.thumb').left);
+		expect(box('.detail').right).toBe(box('.badges').right);
+		expect(box('.detail').height).toBeCloseTo(2 * 14 * 1.3, 0);
+		expect(box('.category').top).toBeGreaterThan(box('.title').top);
+		expect(box('.separator').width).toBe(0);
+	});
+
+	it('keeps category and design count on one line in a narrow row without a match', async () => {
+		await page.viewport(390, 844);
+		await renderRow(mapleNapkin);
+
+		await expect.element(page.getByText('Seasons · 2 designs')).toBeVisible();
+	});
+
 	it('says when the preferred format is missing', async () => {
 		await renderRow({ ...mapleNapkin, has_preferred_format: false, formats: ['PES'] });
 
