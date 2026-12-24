@@ -24,7 +24,6 @@ import logging
 import os
 import secrets
 import sqlite3
-import tempfile
 import threading
 import time
 from dataclasses import dataclass
@@ -65,7 +64,7 @@ from hoopshelf.paths import Paths
 from hoopshelf.previews.embroidery import (
     STITCH_DRAWING_VERSION,
     DesignInfo,
-    render_stitch_preview,
+    draw_stitch_preview,
 )
 from hoopshelf.previews.images import write_derivatives
 from hoopshelf.search.index import reindex_pattern
@@ -386,11 +385,9 @@ def draw_derivatives(
         for size in DERIVATIVE_SIZES
     }
     try:
-        with tempfile.TemporaryDirectory(prefix="hoopshelf-stitches-") as scratch:
-            stitch_png = Path(scratch) / "stitches.png"
-            render_stitch_preview(embroidery, stitch_png)
-            if write_derivatives(stitch_png, temporaries["thumb"], temporaries["full"]):
-                return temporaries
+        drawing = draw_stitch_preview(embroidery)
+        if write_derivatives(drawing, temporaries["thumb"], temporaries["full"]):
+            return temporaries
     except Exception:
         logger.warning("Preview of design %d could not be drawn", design_id, exc_info=True)
     discard_derivatives(temporaries)

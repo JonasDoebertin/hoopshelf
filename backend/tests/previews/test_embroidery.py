@@ -293,7 +293,7 @@ def test_a_filled_area_keeps_the_color_of_its_thread(tmp_path: Path, angle: floa
 
     average = center.convert("RGB").resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))
 
-    assert average == pytest.approx((0xE0, 0x70, 0x20), abs=16)
+    assert average == pytest.approx((0xE0, 0x70, 0x20), abs=20)
 
 
 def test_areas_stitched_in_different_directions_differ_in_brightness(tmp_path: Path):

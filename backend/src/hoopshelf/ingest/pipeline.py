@@ -1,11 +1,12 @@
 import shutil
 import sqlite3
-import tempfile
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from uuid import uuid4
+
+from PIL import Image
 
 from hoopshelf.ai.job import ai_config_from
 from hoopshelf.db.connection import transaction
@@ -64,8 +65,8 @@ from hoopshelf.paths import Paths
 from hoopshelf.previews.embroidery import (
     STITCH_DRAWING_VERSION,
     DesignInfo,
+    draw_stitch_preview,
     load_pattern,
-    render_stitch_preview,
 )
 from hoopshelf.previews.images import write_derivatives
 from hoopshelf.search.index import reindex_pattern
@@ -317,16 +318,14 @@ class _IngestRun:
         total = len(designs)
         with self._writing():
             self._set_step("drawing_previews", "active", {"done": 0, "total": total})
-        with tempfile.TemporaryDirectory(prefix="hoopshelf-stitches-") as scratch:
-            stitch_png = Path(scratch) / "stitches.png"
-            for done, design in enumerate(designs, start=1):
-                source_id = design["preview_source_file_id"]
-                if source_id is not None:
-                    self._add_stitch_image(
-                        pattern_id, design["id"], files_dir / stored_paths[source_id], stitch_png
-                    )
-                with self._writing():
-                    self._set_step("drawing_previews", "active", {"done": done, "total": total})
+        for done, design in enumerate(designs, start=1):
+            source_id = design["preview_source_file_id"]
+            if source_id is not None:
+                self._add_stitch_image(
+                    pattern_id, design["id"], files_dir / stored_paths[source_id]
+                )
+            with self._writing():
+                self._set_step("drawing_previews", "active", {"done": done, "total": total})
         for photo in _in_path_order(file for file in files if file["kind"] == "image"):
             ensure_running(self._conn, self._job.id)
             self._add_image(
@@ -339,19 +338,18 @@ class _IngestRun:
             touch_pattern(conn, pattern_id)
             self._set_step("drawing_previews", "done")
 
-    def _add_stitch_image(
-        self, pattern_id: int, design_id: int, source: Path, stitch_png: Path
-    ) -> None:
+    def _add_stitch_image(self, pattern_id: int, design_id: int, source: Path) -> None:
         embroidery = load_pattern(source)
         if embroidery is None:
             return
-        render_stitch_preview(embroidery, stitch_png)
-        self._add_image(pattern_id, stitch_png, kind="stitch", design_id=design_id)
+        self._add_image(
+            pattern_id, draw_stitch_preview(embroidery), kind="stitch", design_id=design_id
+        )
 
     def _add_image(
         self,
         pattern_id: int,
-        source: Path,
+        source: Path | Image.Image,
         *,
         kind: str,
         file_id: int | None = None,

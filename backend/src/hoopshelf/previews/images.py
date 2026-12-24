@@ -14,29 +14,27 @@ _WEBP_EFFORT = 2
 """Half the time of the default effort of 4, for files a few percent larger."""
 
 
-def write_derivatives(source: Path, thumb: Path, full: Path) -> bool:
+def write_derivatives(source: Path | Image.Image, thumb: Path, full: Path) -> bool:
     """Write WebP thumbnail and full-size derivatives; False if the source is unusable.
 
     Nothing is written when the result is False. If writing fails, the files already at
     the output paths stay as they were.
     """
-    resized = _read_resized(source, (THUMB_MAX_PX, FULL_MAX_PX))
-    if resized is None:
+    image = source if isinstance(source, Image.Image) else _read(source)
+    if image is None:
         return False
-    thumb_image, full_image = resized
-    _write_both(((thumb_image, thumb), (full_image, full)))
+    _write_both(((_shrunk(image, THUMB_MAX_PX), thumb), (_shrunk(image, FULL_MAX_PX), full)))
     return True
 
 
-def _read_resized(source: Path, max_sides: tuple[int, ...]) -> list[Image.Image] | None:
+def _read(source: Path) -> Image.Image | None:
     try:
         with Image.open(source, formats=SOURCE_FORMATS) as opened:
             if opened.width * opened.height > MAX_SOURCE_PIXELS:
                 return None
             upright = ImageOps.exif_transpose(opened)
             upright.load()
-        upright = upright.convert("RGBA" if _has_alpha(upright) else "RGB")
-        return [_shrunk(upright, max_side) for max_side in max_sides]
+        return upright.convert("RGBA" if _has_alpha(upright) else "RGB")
     except Exception:  # noqa: BLE001  (decoders raise anything; huge sizes raise DecompressionBombError)
         return None
 

@@ -37,9 +37,11 @@ STITCH_DRAWING_VERSION = 2
 
 _UNITS_PER_MM = 10
 _MAX_PX_PER_UNIT = 2.0
+_ENLARGED_SIDE_PX = 900
+"""How large a small design is drawn at most; more pixels only make the upload slower."""
 _THREAD_WIDTH_UNITS = 4.6
 _MIN_THREAD_WIDTH_PX = 3.0
-_PNG_MARGIN_PX = 6
+_MARGIN_PX = 6
 _OVERSAMPLING = 2
 _LIGHT_FROM_TOP_LEFT = math.pi / 4
 _LIGHT_LEVELS = 8
@@ -144,34 +146,38 @@ def choose_preview_source(
 
 
 def render_stitch_preview(pattern: EmbPattern, target_png: Path, max_side_px: int = 1200) -> None:
-    """Draw the pattern into a transparent PNG; missing parent folders are created.
+    """Draw the pattern into a transparent PNG; missing parent folders are created."""
+    with atomic_target(target_png) as temporary_png:
+        draw_stitch_preview(pattern, max_side_px).save(temporary_png, "PNG")
+
+
+def draw_stitch_preview(pattern: EmbPattern, max_side_px: int = 1200) -> Image.Image:
+    """Draw the pattern on a transparent background.
 
     Every stitch is a thread of its real width with a dark edge and a light core, brighter the
     more it lies across the light, so the direction of the stitches shows in filled areas.
     """
     min_x, min_y, max_x, max_y = pattern.bounds()
     longest_side = max(max_x - min_x, max_y - min_y, 1)
-    scale = min(_MAX_PX_PER_UNIT, (max_side_px - 2 * _PNG_MARGIN_PX) / longest_side)
-    size = (
-        round((max_x - min_x) * scale) + 2 * _PNG_MARGIN_PX,
-        round((max_y - min_y) * scale) + 2 * _PNG_MARGIN_PX,
-    )
-    canvas = Image.new("RGBA", (size[0] * _OVERSAMPLING, size[1] * _OVERSAMPLING))
+    enlarged = max(1.0, _ENLARGED_SIDE_PX / longest_side)
+    scale = min(_MAX_PX_PER_UNIT, enlarged, (max_side_px - 2 * _MARGIN_PX) / longest_side)
+    width = round((max_x - min_x) * scale) + 2 * _MARGIN_PX
+    height = round((max_y - min_y) * scale) + 2 * _MARGIN_PX
+    canvas = Image.new("RGBA", (width * _OVERSAMPLING, height * _OVERSAMPLING))
     drawing = ImageDraw.Draw(canvas)
     thread_width = max(_MIN_THREAD_WIDTH_PX, _THREAD_WIDTH_UNITS * scale) * _OVERSAMPLING
     for points, thread_index in _stitch_runs(pattern):
         shades = _thread_shades(_thread_color(pattern, thread_index))
         scaled_points = [
             (
-                ((x - min_x) * scale + _PNG_MARGIN_PX) * _OVERSAMPLING,
-                ((y - min_y) * scale + _PNG_MARGIN_PX) * _OVERSAMPLING,
+                ((x - min_x) * scale + _MARGIN_PX) * _OVERSAMPLING,
+                ((y - min_y) * scale + _MARGIN_PX) * _OVERSAMPLING,
             )
             for x, y in points
         ]
         for start, end in pairwise(scaled_points):
             _draw_stitch(drawing, start, end, thread_width, shades)
-    with atomic_target(target_png) as temporary_png:
-        canvas.resize(size, Image.Resampling.BOX).save(temporary_png, "PNG")
+    return canvas.reduce(_OVERSAMPLING)
 
 
 def _draw_stitch(

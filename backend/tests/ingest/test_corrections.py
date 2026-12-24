@@ -269,7 +269,7 @@ def test_failed_drawing_keeps_no_preview_and_the_correction_succeeds(
     def fail(*args, **kwargs):
         raise RuntimeError("drawing failed")
 
-    monkeypatch.setattr(corrections, "render_stitch_preview", fail)
+    monkeypatch.setattr(corrections, "draw_stitch_preview", fail)
 
     move_file(conn, paths, settings, file_named(conn, fox, "FX_0423_4x4.pes")["id"], None)
 
@@ -396,7 +396,7 @@ def lock_checks(paths, monkeypatch):
 
     monkeypatch.setattr(corrections, "read_design", checking(corrections.read_design))
     monkeypatch.setattr(
-        corrections, "render_stitch_preview", checking(corrections.render_stitch_preview)
+        corrections, "draw_stitch_preview", checking(corrections.draw_stitch_preview)
     )
     return checked
 
@@ -412,7 +412,7 @@ def test_moving_does_not_hold_the_write_lock_while_drawing(
 
     move_file(conn, paths, settings, file_named(conn, school, "ABC_O.pes")["id"], target["id"])
 
-    assert lock_checks == ["read_design", "render_stitch_preview"]
+    assert lock_checks == ["read_design", "draw_stitch_preview"]
     assert scratch_files(paths, school) == []
 
 
@@ -421,7 +421,7 @@ def test_deleting_does_not_hold_the_write_lock_while_drawing(
 ):
     delete_file(conn, paths, settings, file_named(conn, fox, "FX_0423_4x4.pes")["id"])
 
-    assert lock_checks == ["read_design", "render_stitch_preview"]
+    assert lock_checks == ["read_design", "draw_stitch_preview"]
     assert scratch_files(paths, fox) == []
 
 
@@ -433,7 +433,7 @@ def autumn(paths, conn, tmp_path):
 def change_during_drawing(paths, monkeypatch, *changes):
     """Run one change on another connection during each drawing, as a parallel request would."""
     pending = list(changes)
-    real_render = corrections.render_stitch_preview
+    real_render = corrections.draw_stitch_preview
     drawn = []
 
     def render(*args, **kwargs):
@@ -447,7 +447,7 @@ def change_during_drawing(paths, monkeypatch, *changes):
                 other.close()
         return real_render(*args, **kwargs)
 
-    monkeypatch.setattr(corrections, "render_stitch_preview", render)
+    monkeypatch.setattr(corrections, "draw_stitch_preview", render)
     return drawn
 
 
