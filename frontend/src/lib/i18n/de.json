@@ -464,6 +464,7 @@
 	"upload.progress.hideSteps": "Schritte ausblenden",
 	"upload.progress.note": "Du kannst einfach weiterstöbern.",
 	"upload.progress.showSteps": "Schritte einblenden",
+	"upload.ready.gettingSuggestions": "KI-Vorschläge werden geholt …",
 	"upload.ready.label": "Bereit zum Prüfen",
 	"upload.ready.later": "Später",
 	"upload.ready.note": "„Später“ behält es in der Bibliothek, markiert als Zu prüfen.",

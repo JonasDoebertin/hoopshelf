@@ -54,6 +54,29 @@ function zip(name = 'Herbstblaetter_2026.zip', size = 6 * MB): File {
 	return new File([new Uint8Array(size)], name, { type: 'application/zip' });
 }
 
+function jobAwaitingSuggestions(overrides: Partial<JobOut> = {}): JobOut {
+	const done = { detail: {}, state: 'done' } as const;
+	return job({
+		state: 'running',
+		pattern_id: 4,
+		result: {
+			title: 'Autumn Leaves Set',
+			design_count: 6,
+			format_count: 4,
+			has_duplicate_files: false
+		},
+		steps: [
+			{ key: 'uploading', ...done },
+			{ key: 'unpacking', ...done },
+			{ key: 'reading_designs', ...done },
+			{ key: 'checking_duplicates', ...done },
+			{ key: 'drawing_previews', ...done },
+			{ key: 'ai_suggestions', state: 'active', detail: {} }
+		],
+		...overrides
+	});
+}
+
 function deferred<T>() {
 	let resolve!: (value: T) => void;
 	let reject!: (reason: unknown) => void;
@@ -197,8 +220,8 @@ describe('upload store', () => {
 		expect(store.job?.result).toEqual(result);
 		expect(dependencies.refreshLibrary).toHaveBeenCalledOnce();
 
-		await vi.advanceTimersByTimeAsync(5000);
-		expect(dependencies.getJob).toHaveBeenCalledTimes(2);
+		expect(store.awaitsSuggestions).toBe(true);
+		store.dismiss();
 	});
 
 	it('shows the existing pattern when the same ZIP was uploaded before', async () => {
@@ -332,26 +355,7 @@ describe('upload store', () => {
 	});
 
 	it('leaves an upload alone at start that only waits for AI suggestions', async () => {
-		const done = { detail: {}, state: 'done' } as const;
-		const awaitingSuggestions = job({
-			id: 'job-2',
-			state: 'running',
-			pattern_id: 4,
-			result: {
-				title: 'Autumn Leaves Set',
-				design_count: 6,
-				format_count: 4,
-				has_duplicate_files: false
-			},
-			steps: [
-				{ key: 'uploading', ...done },
-				{ key: 'unpacking', ...done },
-				{ key: 'reading_designs', ...done },
-				{ key: 'checking_duplicates', ...done },
-				{ key: 'drawing_previews', ...done },
-				{ key: 'ai_suggestions', state: 'active', detail: {} }
-			]
-		});
+		const awaitingSuggestions = jobAwaitingSuggestions({ id: 'job-2' });
 		const dependencies = fakeDependencies({
 			listJobs: vi.fn(() => Promise.resolve([awaitingSuggestions]))
 		});
@@ -363,6 +367,91 @@ describe('upload store', () => {
 		expect(store.job).toBeNull();
 		await vi.advanceTimersByTimeAsync(500);
 		expect(dependencies.getJob).not.toHaveBeenCalled();
+	});
+
+	describe('while a ready pattern waits for its AI suggestions', () => {
+		async function readyStore(...answers: (JobOut | Error)[]) {
+			const getJob = vi.fn<UploadDependencies['getJob']>();
+			getJob.mockResolvedValueOnce(jobAwaitingSuggestions());
+			for (const answer of answers) {
+				if (answer instanceof Error) getJob.mockRejectedValueOnce(answer);
+				else getJob.mockResolvedValueOnce(answer);
+			}
+			const store = new UploadStore(
+				fakeDependencies({
+					uploadZip: vi.fn(() => Promise.resolve({ outcome: 'accepted', job: job() } as const)),
+					getJob
+				})
+			);
+			await store.start([zip()]);
+			await vi.advanceTimersByTimeAsync(500);
+			expect(store.phase).toBe('ready');
+			expect(store.awaitsSuggestions).toBe(true);
+			return { store, getJob };
+		}
+
+		it('waits until they arrive', async () => {
+			const { store, getJob } = await readyStore(
+				jobAwaitingSuggestions(),
+				jobAwaitingSuggestions({ state: 'done' })
+			);
+
+			await vi.advanceTimersByTimeAsync(500);
+			expect(store.awaitsSuggestions).toBe(true);
+			await vi.advanceTimersByTimeAsync(500);
+
+			expect(store.phase).toBe('ready');
+			expect(store.awaitsSuggestions).toBe(false);
+			await vi.advanceTimersByTimeAsync(2000);
+			expect(getJob).toHaveBeenCalledTimes(3);
+		});
+
+		it('stays ready when the job fails or is gone', async () => {
+			const failed = await readyStore(
+				jobAwaitingSuggestions({ state: 'failed', error: { code: 'internal_error', params: {} } })
+			);
+			await vi.advanceTimersByTimeAsync(500);
+			expect(failed.store.phase).toBe('ready');
+			expect(failed.store.awaitsSuggestions).toBe(false);
+
+			const gone = await readyStore(new UploadFailure('job_not_found', {}));
+			await vi.advanceTimersByTimeAsync(500);
+			expect(gone.store.phase).toBe('ready');
+			expect(gone.store.awaitsSuggestions).toBe(false);
+		});
+
+		it('asks again after a lost connection', async () => {
+			const { store } = await readyStore(
+				new TypeError('Failed to fetch'),
+				jobAwaitingSuggestions({ state: 'done' })
+			);
+
+			await vi.advanceTimersByTimeAsync(500);
+			expect(store.awaitsSuggestions).toBe(true);
+			await vi.advanceTimersByTimeAsync(500);
+
+			expect(store.awaitsSuggestions).toBe(false);
+		});
+
+		it('closes when the pattern was discarded', async () => {
+			const { store } = await readyStore(
+				jobAwaitingSuggestions({ state: 'failed', error: { code: 'discarded', params: {} } })
+			);
+
+			await vi.advanceTimersByTimeAsync(500);
+
+			expect(store.phase).toBe('idle');
+		});
+
+		it('stops asking once dismissed', async () => {
+			const { store, getJob } = await readyStore();
+
+			store.dismiss();
+			await vi.advanceTimersByTimeAsync(2000);
+
+			expect(store.awaitsSuggestions).toBe(false);
+			expect(getJob).toHaveBeenCalledTimes(1);
+		});
 	});
 
 	it('forgets a ready upload once its pattern is deleted', async () => {

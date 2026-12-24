@@ -330,6 +330,69 @@ test('each upload error shows its own text in the panel', async ({ page }, testI
 	}
 });
 
+function jobAwaitingSuggestions(patternId: number, state: 'running' | 'done') {
+	const done = { state: 'done', detail: {} };
+	return {
+		...fakeJob('running'),
+		state,
+		pattern_id: patternId,
+		result: {
+			title: 'Autumn Leaves Set',
+			design_count: 6,
+			format_count: 4,
+			has_duplicate_files: false
+		},
+		steps: [
+			{ key: 'uploading', ...done },
+			{ key: 'unpacking', state: 'done', detail: { file_count: 27 } },
+			{ key: 'reading_designs', state: 'done', detail: { design_count: 6, format_count: 4 } },
+			{ key: 'checking_duplicates', ...done },
+			{ key: 'drawing_previews', state: 'done', detail: { done: 6, total: 6 } },
+			{ key: 'ai_suggestions', state: state === 'done' ? 'done' : 'active', detail: {} }
+		]
+	};
+}
+
+test('a ready pattern can be reviewed while its AI suggestions are on their way', async ({
+	page,
+	seedPattern
+}, testInfo) => {
+	const patternId = await seedPattern('autumn_leaves');
+	let state: 'running' | 'done' = 'running';
+	await page.route(UPLOAD_REQUEST, (route) =>
+		fulfillUpload(route, 202, { outcome: 'accepted', job: fakeJob('running') })
+	);
+	await page.route(FAKE_JOB_REQUEST, (route) =>
+		fulfillUpload(route, 200, jobAwaitingSuggestions(patternId, state))
+	);
+	await page.goto(isPhone(testInfo) ? '/upload' : '/');
+	await chooseFiles(page, testInfo, [{ name: 'pattern.zip', body: 'PK' }]);
+
+	await expect(page.getByText('Ready to review')).toBeVisible();
+	await expect(page.getByText('Getting AI suggestions…')).toBeVisible();
+	await page.getByRole('button', { name: 'Show steps' }).click();
+
+	const suggestions = page.getByRole('listitem').filter({ hasText: 'Getting AI suggestions' });
+	await expect(suggestions).toContainText('In progress');
+	const reviewNow = page.getByRole('link', { name: 'Review now' });
+	await suggestions.scrollIntoViewIfNeeded();
+	await expect(reviewNow).toBeInViewport({ ratio: 1 });
+	if (isPhone(testInfo)) {
+		await page.evaluate(() => window.scrollTo(0, 0));
+		await expect(reviewNow).toBeInViewport({ ratio: 1 });
+		const [actions, tabBar] = await Promise.all([
+			page.getByText('Keeps it under To review').boundingBox(),
+			page.getByTestId('phone-tab-bar').boundingBox()
+		]);
+		expect(actions!.y + actions!.height).toBeLessThanOrEqual(tabBar!.y);
+	}
+
+	state = 'done';
+	await expect(page.getByText('Getting AI suggestions')).toHaveCount(0);
+	await expect(page.getByText('Ready to review')).toBeVisible();
+	await expect(reviewNow).toBeVisible();
+});
+
 test('a connection lost during processing keeps the panel and polling resumes', async ({
 	page,
 	sampleZip

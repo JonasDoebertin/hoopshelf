@@ -7,7 +7,12 @@
 	import Button from '#lib/components/Button.svelte';
 	import UploadProgressPanel from '#lib/components/UploadProgressPanel.svelte';
 	import { THUMB_MAX_PX } from '#lib/components/image-size.js';
-	import { designsInFormats, duplicateZipRows } from '#lib/components/upload-steps.js';
+	import UploadSuggestionsStatus from '#lib/components/UploadSuggestionsStatus.svelte';
+	import {
+		designsInFormats,
+		duplicateZipRows,
+		uploadStepRows
+	} from '#lib/components/upload-steps.js';
 	import { takeChosenFiles, ZIP_ACCEPT } from '#lib/components/zip-picker.js';
 	import DuplicateZipPanel from '#lib/features/upload/DuplicateZipPanel.svelte';
 	import { dismissAfterFollowing } from '#lib/features/upload/dismiss-after-following.js';
@@ -20,6 +25,7 @@
 	const tabletOrLaptop = new MediaQuery('min-width: 640px');
 
 	let fileInput = $state<HTMLInputElement>();
+	let stepsShown = $state(false);
 
 	const readyPatternId = $derived(
 		upload.phase === 'ready' ? (upload.job?.pattern_id ?? null) : null
@@ -129,8 +135,23 @@
 						{/if}
 					</ul>
 				{/if}
+				{#if upload.awaitsSuggestions}
+					<div class="suggestions-status">
+						<UploadSuggestionsStatus
+							steps={uploadStepRows(upload.job, upload)}
+							bind:stepsShown
+							toggleSize={44}
+							--suggestions-status-gap="16px"
+							--suggestions-status-font-size="14px"
+						/>
+					</div>
+				{/if}
 			</section>
-			<div class="actions">
+			<div
+				class="actions"
+				class:pinned={upload.awaitsSuggestions}
+				class:divided={upload.awaitsSuggestions && stepsShown}
+			>
 				<Button
 					wide
 					href={resolve('/patterns/[id]/review', { id: String(readyPatternId) })}
@@ -313,5 +334,22 @@
 		flex-direction: column;
 		gap: 10px;
 		margin-top: auto;
+	}
+
+	.actions.pinned {
+		position: sticky;
+		bottom: calc(84px + env(safe-area-inset-bottom));
+		margin: auto -16px -16px;
+		padding: 0 16px 16px;
+		background: var(--bg);
+	}
+
+	.actions.divided {
+		padding-top: 12px;
+		border-top: 1px solid var(--border);
+	}
+
+	.suggestions-status {
+		align-self: stretch;
 	}
 </style>

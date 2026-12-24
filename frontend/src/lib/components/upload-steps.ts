@@ -68,6 +68,8 @@ function detailText(step: JobStep, transfer: UploadTransfer): string | null {
 			if (done === null || total === null) return null;
 			return t('upload.detail.designsDrawn', { done, count: total });
 		}
+		case 'ai_suggestions':
+			return step.state === 'active' ? t('upload.stepState.active') : null;
 		default:
 			return null;
 	}

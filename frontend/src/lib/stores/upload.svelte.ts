@@ -94,6 +94,8 @@ export class UploadStore {
 	job = $state<JobOut | null>(null);
 	existing = $state<PatternSummary | null>(null);
 	error = $state<UploadErrorBody | null>(null);
+	/** The pattern is ready while the AI service still thinks about its suggestions. */
+	awaitsSuggestions = $state(false);
 
 	#dependencies: UploadDependencies;
 	#run = 0;
@@ -195,6 +197,7 @@ export class UploadStore {
 		this.job = null;
 		this.existing = null;
 		this.error = null;
+		this.awaitsSuggestions = false;
 		return this.#run;
 	}
 
@@ -214,17 +217,48 @@ export class UploadStore {
 		this.secondsLeft = null;
 		if (!isFinished(job) && !onlyAwaitsSuggestions(job)) {
 			this.phase = 'processing';
-			this.#pollTimer = setTimeout(() => void this.#poll(job.id, run), POLL_INTERVAL_MS);
+			this.#pollAgain(job.id, run);
 			return;
 		}
 		if ((job.state === 'done' || onlyAwaitsSuggestions(job)) && job.pattern_id !== null) {
 			this.phase = 'ready';
+			this.awaitsSuggestions = onlyAwaitsSuggestions(job);
+			if (this.awaitsSuggestions) this.#pollSuggestions(job.id, run);
 		} else if (job.error?.code === DISCARDED) {
 			this.#reset();
 		} else {
 			this.#fail(job.error ?? failure('internal_error'));
 		}
 		void this.#dependencies.refreshLibrary().catch(() => undefined);
+	}
+
+	#pollAgain(jobId: string, run: number): void {
+		this.#pollTimer = setTimeout(() => void this.#poll(jobId, run), POLL_INTERVAL_MS);
+	}
+
+	#pollSuggestions(jobId: string, run: number): void {
+		this.#pollTimer = setTimeout(() => void this.#checkSuggestions(jobId, run), POLL_INTERVAL_MS);
+	}
+
+	/** The pattern stays ready whatever happens here; only the wait for its suggestions ends. */
+	async #checkSuggestions(jobId: string, run: number): Promise<void> {
+		let job: JobOut;
+		try {
+			job = await this.#dependencies.getJob(jobId);
+		} catch (error) {
+			if (run !== this.#run) return;
+			if (error instanceof UploadFailure) this.awaitsSuggestions = false;
+			else this.#pollSuggestions(jobId, run);
+			return;
+		}
+		if (run !== this.#run) return;
+		if (job.error?.code === DISCARDED) {
+			this.#reset();
+			return;
+		}
+		this.job = job;
+		this.awaitsSuggestions = onlyAwaitsSuggestions(job);
+		if (this.awaitsSuggestions) this.#pollSuggestions(jobId, run);
 	}
 
 	async #poll(jobId: string, run: number): Promise<void> {
@@ -236,7 +270,7 @@ export class UploadStore {
 			if (error instanceof UploadFailure) {
 				this.#fail(error);
 			} else {
-				this.#pollTimer = setTimeout(() => void this.#poll(jobId, run), POLL_INTERVAL_MS);
+				this.#pollAgain(jobId, run);
 			}
 			return;
 		}

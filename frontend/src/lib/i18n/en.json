@@ -464,6 +464,7 @@
 	"upload.progress.hideSteps": "Hide steps",
 	"upload.progress.note": "You can keep browsing.",
 	"upload.progress.showSteps": "Show steps",
+	"upload.ready.gettingSuggestions": "Getting AI suggestions…",
 	"upload.ready.label": "Ready to review",
 	"upload.ready.later": "Later",
 	"upload.ready.note": "“Later” keeps it in the library, marked To review.",
