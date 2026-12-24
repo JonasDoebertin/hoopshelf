@@ -1,11 +1,12 @@
 import io
 import math
 import time
+import tracemalloc
 from pathlib import Path, PurePosixPath
 
 import pytest
 from PIL import Image, ImageStat
-from pyembroidery import JUMP, STITCH, EmbPattern, EmbThread
+from pyembroidery import COLOR_CHANGE, JUMP, STITCH, EmbPattern, EmbThread
 
 from hoopshelf.ingest.grouping import EmbroideryFile
 from hoopshelf.previews import embroidery
@@ -315,6 +316,22 @@ def test_a_single_line_stays_visible_in_a_very_large_design(tmp_path: Path):
     with Image.open(tmp_path / "preview.png") as image:
         column = [image.getpixel((600, y))[3] for y in range(14)]
     assert sum(column) >= 2 * 255
+
+
+def test_a_file_made_of_color_changes_is_drawn_in_little_memory(tmp_path: Path):
+    pattern = EmbPattern()
+    pattern.add_stitch_absolute(STITCH, 0, 0)
+    pattern.stitches.extend([[0, 0, COLOR_CHANGE]] * 200_000)
+    pattern.add_stitch_absolute(STITCH, 100, 0)
+
+    tracemalloc.start()
+    try:
+        render_stitch_preview(pattern, tmp_path / "preview.png")
+        peak_bytes = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+    assert peak_bytes < 10 * 1024**2
 
 
 @pytest.mark.slow

@@ -1,6 +1,7 @@
 import math
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from itertools import pairwise
 from pathlib import Path
 
@@ -51,6 +52,7 @@ MAX_DESIGN_MM = 2000
 
 
 type Point = tuple[float, float]
+type ThreadColor = tuple[int, int, int]
 type Color = tuple[int, int, int, int]
 
 
@@ -157,8 +159,8 @@ def render_stitch_preview(pattern: EmbPattern, target_png: Path, max_side_px: in
     canvas = Image.new("RGBA", (size[0] * _OVERSAMPLING, size[1] * _OVERSAMPLING))
     drawing = ImageDraw.Draw(canvas)
     thread_width = max(_MIN_THREAD_WIDTH_PX, _THREAD_WIDTH_UNITS * scale) * _OVERSAMPLING
-    shades = [_thread_shades(thread) for thread in _drawing_threads(pattern)]
     for points, thread_index in _stitch_runs(pattern):
+        shades = _thread_shades(_thread_color(pattern, thread_index))
         scaled_points = [
             (
                 ((x - min_x) * scale + _PNG_MARGIN_PX) * _OVERSAMPLING,
@@ -167,7 +169,7 @@ def render_stitch_preview(pattern: EmbPattern, target_png: Path, max_side_px: in
             for x, y in points
         ]
         for start, end in pairwise(scaled_points):
-            _draw_stitch(drawing, start, end, thread_width, shades[thread_index])
+            _draw_stitch(drawing, start, end, thread_width, shades)
     with atomic_target(target_png) as temporary_png:
         canvas.resize(size, Image.Resampling.BOX).save(temporary_png, "PNG")
 
@@ -189,9 +191,12 @@ def _draw_stitch(
     drawing.line((core_start, core_end), fill=shade.core, width=round(width * _THREAD_CORE_WIDTH))
 
 
-def _thread_shades(thread: EmbThread) -> list[ThreadShade]:
-    """The shades of a thread from lying along the light to lying across it."""
-    color = (thread.get_red(), thread.get_green(), thread.get_blue())
+@lru_cache(maxsize=256)
+def _thread_shades(color: ThreadColor) -> list[ThreadShade]:
+    """The shades of a thread from lying along the light to lying across it.
+
+    Made per color and only when drawn: a hostile file can change the color a million times.
+    """
     lights = [level / (_LIGHT_LEVELS - 1) for level in range(_LIGHT_LEVELS)]
     return [
         ThreadShade(
@@ -206,7 +211,7 @@ def _between(limits: tuple[float, float], share: float) -> float:
     return limits[0] + (limits[1] - limits[0]) * share
 
 
-def _with_brightness(color: tuple[int, int, int], brightness: float) -> Color:
+def _with_brightness(color: ThreadColor, brightness: float) -> Color:
     """Darken the color below a brightness of 1, and mix it with white above."""
     if brightness <= 1:
         red, green, blue = (round(channel * brightness) for channel in color)
@@ -271,13 +276,13 @@ def _drawable(points: list[Point]) -> list[Point]:
     return points if len(points) > 1 else points * 2
 
 
-def _drawing_threads(pattern: EmbPattern) -> list[EmbThread]:
-    return [
-        pattern.threadlist[index]
-        if index < len(pattern.threadlist)
-        else EmbThread(FALLBACK_THREAD_COLORS[index % len(FALLBACK_THREAD_COLORS)])
-        for index in range(_thread_count(pattern))
-    ]
+def _thread_color(pattern: EmbPattern, thread_index: int) -> ThreadColor:
+    if thread_index < len(pattern.threadlist):
+        thread = pattern.threadlist[thread_index]
+    else:
+        fallback = FALLBACK_THREAD_COLORS[thread_index % len(FALLBACK_THREAD_COLORS)]
+        thread = EmbThread(fallback)
+    return thread.get_red(), thread.get_green(), thread.get_blue()
 
 
 def _stitch_count(pattern: EmbPattern) -> int:
