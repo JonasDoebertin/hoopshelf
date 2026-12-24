@@ -1,4 +1,5 @@
 import hashlib
+from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
@@ -18,8 +19,12 @@ from tests.builders.scenarios import SCENARIOS
 
 @pytest.fixture
 def config(tmp_path):
-    data_dir = tmp_path / "data"
-    library_dir = tmp_path / "library"
+    return config_in(tmp_path)
+
+
+def config_in(folder: Path) -> Config:
+    data_dir = folder / "data"
+    library_dir = folder / "library"
     data_dir.mkdir()
     library_dir.mkdir()
     return Config(
@@ -98,17 +103,18 @@ def stage_upload(paths: Paths, conn, zip_path: Path, filename: str | None = None
 def uploaded(client, tmp_path):
     """Upload a scenario through the API, ingest it and return its pattern id."""
 
-    def upload(scenario: str) -> int:
-        (tmp_path / "zips").mkdir(exist_ok=True)
-        zip_path = SCENARIOS[scenario](tmp_path / "zips" / f"{scenario}.zip")
-        response = client.post(
-            "/api/uploads", params={"filename": zip_path.name}, content=zip_path.read_bytes()
-        )
-        assert response.status_code == 202, response.json()
-        client.app.state.worker.run_pending()
-        return client.get(f"/api/uploads/{response.json()['job']['id']}").json()["pattern_id"]
+    return partial(upload_scenario, client, tmp_path)
 
-    return upload
+
+def upload_scenario(client: TestClient, folder: Path, scenario: str) -> int:
+    (folder / "zips").mkdir(exist_ok=True)
+    zip_path = SCENARIOS[scenario](folder / "zips" / f"{scenario}.zip")
+    response = client.post(
+        "/api/uploads", params={"filename": zip_path.name}, content=zip_path.read_bytes()
+    )
+    assert response.status_code == 202, response.json()
+    client.app.state.worker.run_pending()
+    return client.get(f"/api/uploads/{response.json()['job']['id']}").json()["pattern_id"]
 
 
 @pytest.fixture
