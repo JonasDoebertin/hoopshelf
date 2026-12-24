@@ -413,7 +413,9 @@ describe('upload store', () => {
 		expect(store.phase).toBe('uploading');
 		expect(store.filename).toBe('first.zip');
 		expect(dependencies.uploadZip).toHaveBeenCalledTimes(1);
-		expect(toasts.items.map((toast) => toast.text)).toEqual(['One ZIP at a time']);
+		expect(toasts.items.map((toast) => toast.text)).toEqual([
+			'Another ZIP is still uploading. Try again when it’s done.'
+		]);
 		store.dismiss();
 	});
 

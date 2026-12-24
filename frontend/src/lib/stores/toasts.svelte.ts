@@ -6,7 +6,7 @@ export type ToastAction = {
 	run: () => void;
 };
 
-export type ToastTone = 'default' | 'danger';
+export type ToastTone = 'default' | 'download' | 'warning' | 'danger';
 
 export type ToastMessage = {
 	id: number;

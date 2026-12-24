@@ -138,7 +138,7 @@ describe('PhoneDetailView', () => {
 		await all.click();
 
 		expect(toasts.items.map((toast) => toast.text)).toEqual([
-			'Autumn-Leaves-Set_EXP.zip · 6 files'
+			'Downloading Autumn-Leaves-Set_EXP.zip · 6 files'
 		]);
 	});
 

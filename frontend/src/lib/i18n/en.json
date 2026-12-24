@@ -49,7 +49,7 @@
 	"detail.designs.tiles": "Tiles",
 	"detail.downloadAll": "Download all as {format}",
 	"detail.downloadDetail": "{files} · {size}",
-	"detail.downloadToast": "{name} · {files}",
+	"detail.downloadToast": "Downloading {name} · {files}",
 	"detail.edit": "Edit",
 	"detail.gallery.counter": "{current} / {total}",
 	"detail.gallery.label": "Previews",
@@ -145,7 +145,7 @@
 	"editor.moreActions": "More actions",
 	"editor.move.current": "current design",
 	"editor.move.title": "Move “{file}” to…",
-	"editor.notStored": "{error} Your change was not stored, so you stay on this page.",
+	"editor.notStored": "{error} Your change wasn’t saved, so you stay on this page.",
 	"editor.phoneSave": "Save",
 	"editor.phoneSubtitle": "{zip} · To review",
 	"editor.save": "Save to library",
@@ -186,7 +186,7 @@
 	"error.request_too_large": "This request is too large.",
 	"error.sign_in_required": "Enter the password to continue.",
 	"error.suggestion_not_found": "This suggestion is no longer available. Reload the page.",
-	"error.too_many_attempts": "Too many attempts. Wait a minute and try again.",
+	"error.too_many_attempts": "Too many attempts. Try again in {wait}.",
 	"error.unknown": "Something went wrong. Please try again.",
 	"error.upload_too_large": "This file is too large. You can upload up to {max_mb} MB.",
 	"error.wrong_password": "That password didn’t match. Try again.",
@@ -385,7 +385,7 @@
 	"settings.password.remove": "Remove password",
 	"settings.password.removeText": "Anyone on your network can open the library again. Other browsers are signed out.",
 	"settings.password.removeTitle": "Remove the password?",
-	"settings.password.removed": "Password removed. Hoopshelf opens without asking.",
+	"settings.password.removed": "Password removed. Hoopshelf no longer asks for one.",
 	"settings.password.save": "Save",
 	"settings.password.saved": "Password saved. Other browsers need to sign in again.",
 	"settings.password.text": "Optional. When set, Hoopshelf asks for it before showing your library.",
@@ -478,5 +478,14 @@
 	"upload.stepState.active": "In progress",
 	"upload.stepState.done": "Done",
 	"upload.stepState.failed": "Failed",
-	"upload.stepState.skipped": "Skipped"
+	"upload.stepState.skipped": "Skipped",
+	"upload.stillUploading": "Another ZIP is still uploading. Try again when it’s done.",
+	"wait.minutes": {
+		"one": "{count} minute",
+		"other": "{count} minutes"
+	},
+	"wait.seconds": {
+		"one": "{count} second",
+		"other": "{count} seconds"
+	}
 }

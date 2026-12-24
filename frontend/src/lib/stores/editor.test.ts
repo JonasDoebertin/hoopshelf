@@ -248,7 +248,7 @@ describe('editor store', () => {
 		expect(editor.title).toBe('Autumn');
 		expect(toasts.items).toEqual([
 			expect.objectContaining({
-				text: 'Wait until this pattern has finished processing. Your change was not stored, so you stay on this page.',
+				text: 'Wait until this pattern has finished processing. Your change wasn’t saved, so you stay on this page.',
 				tone: 'danger'
 			})
 		]);

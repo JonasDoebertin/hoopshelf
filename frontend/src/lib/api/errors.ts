@@ -16,11 +16,24 @@ function interpolatableParams(
 	);
 }
 
+/** How long the server asks her to wait, in the words the message puts in place of {wait}. */
+function waitParam(params: ErrorOut['error']['params']): { wait?: string } {
+	const seconds = params.retry_after_seconds;
+	if (typeof seconds !== 'number') return {};
+	return {
+		wait:
+			seconds < 60
+				? t('wait.seconds', { count: seconds })
+				: t('wait.minutes', { count: Math.ceil(seconds / 60) })
+	};
+}
+
 export function errorMessage(error: ErrorOut | undefined): string {
 	if (!error) {
 		return t(UNKNOWN_ERROR_KEY);
 	}
 	const key = `error.${error.error.code}`;
-	const message = t(key, interpolatableParams(error.error.params));
+	const { params } = error.error;
+	const message = t(key, { ...interpolatableParams(params), ...waitParam(params) });
 	return message === key ? t(UNKNOWN_ERROR_KEY) : message;
 }

@@ -31,6 +31,22 @@ describe('errorMessage', () => {
 		).toBe('Category Animals already exists');
 	});
 
+	it.each([
+		['en', 1, 'Too many attempts. Try again in 1 second.'],
+		['en', 30, 'Too many attempts. Try again in 30 seconds.'],
+		['en', 60, 'Too many attempts. Try again in 1 minute.'],
+		['de', 30, 'Zu viele Versuche. Versuch es in 30 Sekunden noch einmal.'],
+		['de', 90, 'Zu viele Versuche. Versuch es in 2 Minuten noch einmal.']
+	])('says in %s how long %i seconds of waiting are', (language, seconds, text) => {
+		setLocale(language);
+
+		expect(
+			errorMessage({
+				error: { code: 'too_many_attempts', params: { retry_after_seconds: seconds } }
+			})
+		).toBe(text);
+	});
+
 	it('falls back to the generic message for an unknown code', () => {
 		expect(errorMessage({ error: { code: 'never_heard_of_it', params: {} } })).toBe(
 			'Something went wrong. Please try again.'

@@ -43,7 +43,9 @@ test('the pattern downloads as a whole, file by file and as the original ZIP', a
 		page.getByRole('link', { name: 'Download all as EXP' }).click()
 	);
 	expect(all).toBe('Herbstblätter-Autumn-Leaves-Set_EXP.zip');
-	await expect(page.getByText('Herbstblätter-Autumn-Leaves-Set_EXP.zip · 6 files')).toBeVisible();
+	await expect(
+		page.getByText('Downloading Herbstblätter-Autumn-Leaves-Set_EXP.zip · 6 files')
+	).toBeVisible();
 
 	const single = await downloadOf(page, () =>
 		page.getByRole('link', { name: 'Download HB_eiche_100.exp' }).click()
@@ -69,7 +71,9 @@ test('another format downloads under its own name', async ({ page }, testInfo) =
 	const other = await downloadOf(page, () => entry.click());
 
 	expect(other).toBe('Herbstblätter-Autumn-Leaves-Set_PES.zip');
-	await expect(page.getByText('Herbstblätter-Autumn-Leaves-Set_PES.zip · 6 files')).toBeVisible();
+	await expect(
+		page.getByText('Downloading Herbstblätter-Autumn-Leaves-Set_PES.zip · 6 files')
+	).toBeVisible();
 });
 
 test('the PDF instructions open in the browser', async ({ page }, testInfo) => {

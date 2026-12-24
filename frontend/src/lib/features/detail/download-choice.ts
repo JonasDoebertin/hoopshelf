@@ -21,6 +21,7 @@ export function announceDownload(title: string, entry: DownloadOut): void {
 		t('detail.downloadToast', {
 			name: downloadFileName(title, entry.format),
 			files: downloadFileCount(entry)
-		})
+		}),
+		{ tone: 'download' }
 	);
 }

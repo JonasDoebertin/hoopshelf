@@ -107,7 +107,7 @@ test('upload, review, save, search and download speak German', async ({
 		const download = page.waitForEvent('download');
 		await page.getByRole('link', { name: 'Alle als PES herunterladen' }).click();
 		expect((await download).suggestedFilename()).toBe(`${TITLE}_PES.zip`);
-		await expect(page.getByText(`${TITLE}_PES.zip · 6 Dateien`)).toBeVisible();
+		await expect(page.getByText(`${TITLE}_PES.zip wird heruntergeladen · 6 Dateien`)).toBeVisible();
 	});
 
 	await test.step('search', async () => {

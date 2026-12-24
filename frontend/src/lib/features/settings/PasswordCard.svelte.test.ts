@@ -99,7 +99,7 @@ describe('PasswordCard', () => {
 			.element(page.getByText('A password is set. Save a new one to change it.'))
 			.not.toBeInTheDocument();
 		expect(toasts.items.map((toast) => toast.text)).toContain(
-			'Password removed. Hoopshelf opens without asking.'
+			'Password removed. Hoopshelf no longer asks for one.'
 		);
 	});
 

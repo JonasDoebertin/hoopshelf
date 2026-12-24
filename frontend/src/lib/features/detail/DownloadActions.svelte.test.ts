@@ -66,7 +66,7 @@ describe('DownloadActions', () => {
 		await page.getByRole('link', { name: 'Download all as EXP' }).click();
 
 		expect(toasts.items.map((toast) => toast.text)).toEqual([
-			'Autumn-Leaves-Set_EXP.zip · 6 files'
+			'Downloading Autumn-Leaves-Set_EXP.zip · 6 files'
 		]);
 	});
 
@@ -84,7 +84,7 @@ describe('DownloadActions', () => {
 		await page.getByRole('menuitem', { name: /^JEF/ }).click();
 
 		expect(toasts.items.map((toast) => toast.text)).toEqual([
-			'Autumn-Leaves-Set_JEF.zip · 6 files'
+			'Downloading Autumn-Leaves-Set_JEF.zip · 6 files'
 		]);
 		await expect.element(page.getByRole('menu')).not.toBeInTheDocument();
 	});

@@ -149,7 +149,7 @@ describe('sign-in page', () => {
 		await submit('wrong');
 
 		await expect
-			.element(page.getByText('Too many attempts. Wait a minute and try again.'))
+			.element(page.getByText('Too many attempts. Try again in 42 seconds.'))
 			.toBeVisible();
 	});
 

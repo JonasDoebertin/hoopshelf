@@ -112,7 +112,7 @@ export class UploadStore {
 	async start(files: File[]): Promise<void> {
 		if (files.length === 0) return;
 		if (this.busy) {
-			toasts.show(t('upload.failure.one_zip_at_a_time'));
+			toasts.show(t('upload.stillUploading'), { tone: 'warning' });
 			return;
 		}
 		const run = this.#reset();
