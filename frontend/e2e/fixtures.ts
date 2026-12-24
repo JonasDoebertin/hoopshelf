@@ -178,6 +178,16 @@ export async function signInThroughApi(request: APIRequestContext, password: str
 	expect(response.status(), await response.text()).toBe(204);
 }
 
+/** What the page guards check once a test is over; the guards' own test calls it too. */
+export function expectNothingCaught(guard: PageGuard): void {
+	expect(guard.problems, 'every page stays one document on its own origin without errors').toEqual(
+		[]
+	);
+	expect(guard.allowedReloads, 'a test that calls allowReload() reloads the page that often').toBe(
+		0
+	);
+}
+
 export const test = base.extend<TestOptions & Fixtures>({
 	password: ['', { option: true }],
 	// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern
@@ -200,14 +210,7 @@ export const test = base.extend<TestOptions & Fixtures>({
 		guardOrigin(page.context(), origin, pageGuard);
 		page.context().on('page', (opened) => guardPage(opened, true));
 		await use(page);
-		expect(
-			pageGuard.problems,
-			'every page stays one document on its own origin without errors'
-		).toEqual([]);
-		expect(
-			pageGuard.allowedReloads,
-			'a test that calls allowReload() reloads the page that often'
-		).toBe(0);
+		expectNothingCaught(pageGuard);
 	},
 	// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern
 	sampleZip: async ({}, use, testInfo) => {

@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, expectNothingCaught, test } from './fixtures';
 
 const OTHER_ORIGIN = 'http://other-origin.invalid';
 
@@ -58,8 +58,11 @@ test.describe('the page guards of the fixtures', () => {
 
 	test('catch an allowed reload that never happened', async ({ page, allowReload, pageGuard }) => {
 		await page.goto('/');
+		expectNothingCaught(pageGuard);
 		allowReload();
-		expect(pageGuard.allowedReloads).toBe(1);
+		expect(() => expectNothingCaught(pageGuard)).toThrow(
+			'a test that calls allowReload() reloads the page that often'
+		);
 		pageGuard.allowedReloads = 0;
 	});
 });
