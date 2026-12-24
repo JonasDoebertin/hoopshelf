@@ -3,7 +3,7 @@
 	import Upload from '@lucide/svelte/icons/upload';
 	import { resolve } from '$app/paths';
 	import IconButton from '#lib/components/IconButton.svelte';
-	import Logo from '#lib/components/Logo.svelte';
+	import LogoLink from '#lib/components/LogoLink.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 
 	type Props = {
@@ -14,7 +14,7 @@
 </script>
 
 <header class="phone-header" data-testid="phone-header">
-	<Logo size="sm" />
+	<LogoLink size="sm" />
 	<span class="spacer"></span>
 	{#if onsearch}
 		<IconButton icon={Search} label={t('search.label')} variant="plain" onclick={onsearch} />
