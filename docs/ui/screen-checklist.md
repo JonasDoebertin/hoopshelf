@@ -15,6 +15,8 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [ ] `c7mSXe` Upload 1: Dragging a ZIP over the window · `/`, laptop, a ZIP dragged over the window (not compared in 11.1: a drag cannot be captured headless; compared in Task 5.6)
 - [ ] `fpsR5` Upload 2: Progress while browsing · `/`, laptop, an upload running (corner panel) (not compared in 11.1: the running state is too short to capture; compared in Task 5.6)
 - [x] `yTSB5` Upload 3: Ready to review · `/`, laptop, an upload finished (corner panel)
+- [x] `sbtQ7` Upload 3b: Ready, AI still working · `/`, laptop, an upload finished while its AI suggestions are on their way
+- [x] `OmiOu` Upload 3c: Ready, AI still working, steps shown · the same, "Show steps" chosen
 
 ## 3 · Review a new pattern `PhNaW`
 
@@ -40,6 +42,8 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [ ] `ZQi89` Phone 2: System file picker · the browser's own picker, not drawn by the app (the browser's own picker, not drawn by the app)
 - [ ] `puZdD` Phone 3: Progress · `/upload`, phone, an upload running (not compared in 11.1: the running state is too short to capture; compared in Task 5.7)
 - [x] `Tgx3a` Phone 4: Ready: review now or later · `/upload`, phone, an upload finished
+- [x] `cMPd4` Phone 4b: Ready, AI still working · `/upload`, phone, an upload finished while its AI suggestions are on their way
+- [x] `BmKer` Phone 4c: Ready, AI still working, steps shown · the same, "Show steps" chosen
 
 ## 6 · Browse and find `HhDtl`
 
@@ -47,6 +51,7 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [x] `ortH3` Search Results: Laptop, list · `/?q=leaf`, laptop
 - [x] `D1V5p` Library: Tablet · `/`, tablet
 - [x] `eZuMm` Library: Phone · `/`, phone
+- [x] `N3riA` Search Results: Phone, list · `/?q=stickvlies`, phone
 
 ## 7 · Pattern detail · 8 · Get the files onto the machine `vTLPJ`
 
