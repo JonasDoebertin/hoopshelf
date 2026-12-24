@@ -101,6 +101,19 @@ describe('AiForm', () => {
 		]);
 	});
 
+	it('asks for the password when a save is turned away for a sign-in', async () => {
+		const signInRequired = new ApiFailure({ error: { code: 'sign_in_required', params: {} } }, 401);
+		const client = fakeClient(connected, { update: vi.fn(() => Promise.reject(signInRequired)) });
+		const form = new AiForm(connected, client);
+
+		form.extraParams = '{"model": "large"}';
+		await form.save();
+
+		expect(toasts.items).toEqual([
+			expect.objectContaining({ text: 'Enter the password to continue.', tone: 'danger' })
+		]);
+	});
+
 	it('keeps the fields and the error when the first endpoint is refused', async () => {
 		const fresh = { ...connected, enabled: false, endpoint_url: null, api_key_set: false };
 		const refused = new ApiFailure({ error: { code: 'invalid_endpoint_url', params: {} } }, 422);
@@ -295,6 +308,66 @@ describe('AiForm', () => {
 		expect(form.enabled).toBe(true);
 	});
 
+	it('keeps the switch on when she switches it back on while switching off is saved', async () => {
+		let answer!: (settings: Settings) => void;
+		const client = fakeClient(connected);
+		vi.mocked(client.update).mockImplementationOnce(
+			() => new Promise<Settings>((resolve) => (answer = resolve))
+		);
+		const form = new AiForm(connected, client);
+
+		const switchedOff = form.setEnabled(false);
+		await vi.waitFor(() => expect(client.update).toHaveBeenCalled());
+		const switchedOn = form.setEnabled(true);
+		answer(settingsWith({ ...connected, enabled: false }));
+		await Promise.all([switchedOff, switchedOn]);
+
+		expect(vi.mocked(client.update).mock.calls).toEqual([
+			[{ enabled: false }],
+			[{ enabled: true }]
+		]);
+		expect(form.enabled).toBe(true);
+		expect(form.stored.enabled).toBe(true);
+	});
+
+	describe('while the first switch-on is still being saved', () => {
+		const off = { ...connected, enabled: false };
+
+		/** A server that holds what it was sent; the first answer waits until `answerFirst`. */
+		function slowFirstServer() {
+			let held: AiSettings = off;
+			let answerFirst!: () => void;
+			const client = fakeClient(off, {
+				update: vi.fn<AiFormClient['update']>((changes) => {
+					held = { ...held, enabled: changes.enabled ?? held.enabled };
+					const settings = settingsWith(held);
+					if (vi.mocked(client.update).mock.calls.length > 1) return Promise.resolve(settings);
+					return new Promise<Settings>((resolve) => (answerFirst = () => resolve(settings)));
+				})
+			});
+			return { client, held: () => held, answerFirst: () => answerFirst() };
+		}
+
+		it.each([
+			[3, true],
+			[4, false],
+			[5, true]
+		])('lets the last of %i flips win on the server and in the switch', async (flips, last) => {
+			const server = slowFirstServer();
+			const form = new AiForm(off, server.client);
+
+			const saves = [form.setEnabled(true)];
+			await vi.waitFor(() => expect(server.client.update).toHaveBeenCalled());
+			for (let flip = 2; flip <= flips; flip += 1) saves.push(form.setEnabled(flip % 2 === 1));
+			server.answerFirst();
+			await Promise.all(saves);
+
+			expect(form.enabled).toBe(last);
+			expect(form.stored.enabled).toBe(last);
+			expect(server.held().enabled).toBe(last);
+		});
+	});
+
 	it('shows the switch the way the server stored it after each save', async () => {
 		const client = fakeClient(connected, {
 			update: vi.fn(() => Promise.resolve(settingsWith({ ...connected, enabled: false })))
@@ -316,6 +389,59 @@ describe('AiForm', () => {
 		await form.forgetUnsavedSwitch();
 
 		expect(form.enabled).toBe(false);
+	});
+});
+
+describe('AiForm.refresh', () => {
+	const elsewhere: AiSettings = {
+		enabled: false,
+		endpoint_url: OTHER_SERVER,
+		api_key_set: true,
+		api_key_last4: '77aa',
+		extra_params: { model: 'tiny' }
+	};
+
+	it('shows what another tab stored when she has not changed anything', async () => {
+		const form = new AiForm(connected, fakeClient());
+
+		await form.refresh(elsewhere);
+
+		expect(form.stored).toEqual(elsewhere);
+		expect(form.enabled).toBe(false);
+		expect(form.endpoint).toBe(OTHER_SERVER);
+		expect(JSON.parse(form.extraParams)).toEqual({ model: 'tiny' });
+	});
+
+	it('keeps the fields she is still editing', async () => {
+		const form = new AiForm(connected, fakeClient());
+		form.endpoint = 'https://inference.example.com/v2/chat/completions';
+		form.apiKey = 'sk-typed';
+
+		await form.refresh(elsewhere);
+
+		expect(form.endpoint).toBe('https://inference.example.com/v2/chat/completions');
+		expect(form.apiKey).toBe('sk-typed');
+		expect(JSON.parse(form.extraParams)).toEqual({ model: 'tiny' });
+	});
+
+	it('keeps the endpoint she sees while she types a key for it', async () => {
+		const form = new AiForm(connected, fakeClient());
+		form.apiKey = 'sk-typed';
+
+		await form.refresh(elsewhere);
+
+		expect(form.endpoint).toBe(connected.endpoint_url);
+		expect(form.apiKey).toBe('sk-typed');
+	});
+
+	it('keeps the switch on while it waits for her first endpoint', async () => {
+		const off = { ...connected, enabled: false, endpoint_url: null, api_key_set: false };
+		const form = new AiForm(off, fakeClient(off));
+		await form.setEnabled(true);
+
+		await form.refresh({ ...off, extra_params: { model: 'tiny' } });
+
+		expect(form.enabled).toBe(true);
 	});
 });
 

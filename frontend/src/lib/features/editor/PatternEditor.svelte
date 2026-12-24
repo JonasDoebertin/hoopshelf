@@ -156,10 +156,13 @@
 		}
 	}
 
+	/** A navigation that fails or that another one replaces leaves her here to try again. */
+	function stayHere() {}
+
 	async function saveToLibrary() {
 		busy = 'save';
 		try {
-			if (await editor.save()) await leavePage(patternHref);
+			if (await editor.save()) await leavePage(patternHref).catch(stayHere);
 		} finally {
 			busy = null;
 		}
@@ -168,7 +171,7 @@
 	async function finishLater() {
 		busy = 'later';
 		try {
-			if (await editor.flush()) await goto(resolve('/'));
+			if (await editor.flush()) await goto(resolve('/')).catch(stayHere);
 		} finally {
 			busy = null;
 		}
@@ -200,7 +203,7 @@
 
 	async function discard(): Promise<boolean> {
 		if (!(await editor.discard())) return false;
-		await goto(resolve('/'));
+		await goto(resolve('/')).catch(stayHere);
 		return true;
 	}
 </script>

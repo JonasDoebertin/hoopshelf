@@ -66,8 +66,63 @@ type FieldValues = {
 type DraftValue = FieldValues[keyof FieldValues];
 type Drafts = Partial<Record<Field, DraftValue>>;
 
-/** Changes she made before her session ended, waiting for the editor she opens after signing in. */
-let handedOver: { patternId: number; drafts: Drafts } | null = null;
+type HandedOver = { patternId: number; drafts: Drafts; handedOverAt: number };
+
+/**
+ * Changes she made before her session ended, waiting for the editor she opens after signing in.
+ * The tab's session storage keeps them while the sign-in page is loaded again; without one they
+ * wait in memory. Changes older than `HANDED_OVER_MAX_AGE_MS` no longer belong to what she does.
+ */
+let handedOver: HandedOver | null = null;
+const HANDED_OVER_KEY = 'hoopshelf.handedOverChanges';
+const HANDED_OVER_MAX_AGE_MS = 10 * 60 * 1000;
+const EDITOR_PATH = /\/patterns\/(\d+)\/(?:review|edit)\/?$/;
+
+function handOver(changes: HandedOver): void {
+	try {
+		sessionStorage.setItem(HANDED_OVER_KEY, JSON.stringify(changes));
+		handedOver = null;
+	} catch {
+		handedOver = changes;
+	}
+}
+
+function readHandedOver(): HandedOver | null {
+	try {
+		const text = sessionStorage.getItem(HANDED_OVER_KEY);
+		return text ? (JSON.parse(text) as HandedOver) : handedOver;
+	} catch {
+		return handedOver;
+	}
+}
+
+function forgetHandedOver(): void {
+	handedOver = null;
+	try {
+		sessionStorage.removeItem(HANDED_OVER_KEY);
+	} catch {
+		// Nothing was stored there.
+	}
+}
+
+function takeHandedOver(): HandedOver | null {
+	const changes = readHandedOver();
+	forgetHandedOver();
+	const fresh = changes && Date.now() - changes.handedOverAt <= HANDED_OVER_MAX_AGE_MS;
+	return fresh ? changes : null;
+}
+
+/**
+ * Signing in opens `destination`: changes handed over for another page than their pattern's
+ * editor would otherwise turn up the next time she opens that editor.
+ */
+export function forgetHandedOverChangesUnlessFor(destination: string): void {
+	const changes = readHandedOver();
+	if (!changes) return;
+	const [pathname] = destination.split(/[?#]/);
+	const editorOf = EDITOR_PATH.exec(pathname)?.[1];
+	if (Number(editorOf) !== changes.patternId) forgetHandedOver();
+}
 
 const defaultClient: EditorClient = {
 	updatePattern: editing.updatePattern,
@@ -394,7 +449,7 @@ export class Editor {
 				([field, value]) => !isMissingName(field, value) && !this.#isStored(field, value)
 			)
 		);
-		handedOver = { patternId: this.pattern.id, drafts };
+		handOver({ patternId: this.pattern.id, drafts, handedOverAt: Date.now() });
 	}
 
 	/** Takes up changes handed over by an earlier editor of this pattern. */
@@ -669,11 +724,10 @@ export class Editor {
 
 	#report(error: unknown): void {
 		this.#failures += 1;
-		if (isSignInRequired(error)) return;
 		const text = failureText(error);
-		toasts.show(this.#flushing > 0 ? t('editor.notStored', { error: text }) : text, {
-			tone: 'danger'
-		});
+		// A change turned away for a sign-in waits for the editor she opens after signing in.
+		const notStored = this.#flushing > 0 && !isSignInRequired(error);
+		toasts.show(notStored ? t('editor.notStored', { error: text }) : text, { tone: 'danger' });
 	}
 
 	async #trackFailures(work: () => Promise<unknown>): Promise<boolean> {
@@ -685,8 +739,7 @@ export class Editor {
 
 export function createEditor(detail: PatternDetail, client?: EditorClient): Editor {
 	const editor = new Editor(detail, client);
-	const changes = handedOver;
-	handedOver = null;
+	const changes = takeHandedOver();
 	if (changes?.patternId === detail.id) editor.takeOverChanges(changes.drafts);
 	return editor;
 }

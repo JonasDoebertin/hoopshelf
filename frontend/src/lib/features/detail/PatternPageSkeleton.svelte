@@ -1,9 +1,26 @@
 <!--
 	Stands in for a pattern page while its data loads. It covers the page she is leaving instead of
 	replacing it, so that page keeps its scroll position for the way back. On the phone it leaves the
-	header and the tab bar free, so she can always leave a load that hangs.
+	header and the tab bar free while that page shows them, so she can always leave a load that hangs.
 -->
-<div class="pattern-page-skeleton" aria-hidden="true" data-testid="pattern-page-skeleton">
+<script lang="ts">
+	type Props = {
+		/** The page she is leaving shows the phone header, which stays free. */
+		withHeader: boolean;
+		/** The page she is leaving shows the phone tab bar, which stays free. */
+		withTabBar: boolean;
+	};
+
+	let { withHeader, withTabBar }: Props = $props();
+</script>
+
+<div
+	class="pattern-page-skeleton"
+	class:with-header={withHeader}
+	class:with-tab-bar={withTabBar}
+	aria-hidden="true"
+	data-testid="pattern-page-skeleton"
+>
 	<div class="page">
 		<span class="block crumb"></span>
 		<div class="hero">
@@ -22,10 +39,18 @@
 <style>
 	.pattern-page-skeleton {
 		position: fixed;
-		inset: 60px 0 calc(84px + env(safe-area-inset-bottom));
+		inset: 0;
 		z-index: 11;
 		overflow: hidden;
 		background: var(--bg);
+	}
+
+	.with-header {
+		top: 60px;
+	}
+
+	.with-tab-bar {
+		bottom: calc(84px + env(safe-area-inset-bottom));
 	}
 
 	.block {

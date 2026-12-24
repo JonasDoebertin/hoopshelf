@@ -167,7 +167,8 @@
 				<Button
 					type="ghost"
 					onclick={() =>
-						toasts.show('Autumn-Leaves-Set_EXP.zip · 6 files', {
+						toasts.show('Downloading Autumn-Leaves-Set_EXP.zip · 6 files', {
+							tone: 'download',
 							action: { label: 'Undo', run: () => undefined }
 						})}
 				>

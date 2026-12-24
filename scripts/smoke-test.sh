@@ -224,7 +224,7 @@ docker rm --force "$changed_ids_container" >/dev/null || fail "could not remove 
 start_container "$other_owner_container" --env "PUID=$new_app_uid" --env "PGID=$new_app_gid"
 wait_for_health
 other_owner_logs="$(docker logs "$other_owner_container" 2>&1)"
-[[ "$other_owner_logs" == *"WARNING: 1 entries in /library do not belong to user $new_app_uid"*"chown -R $new_app_uid:$new_app_gid"* ]] ||
+[[ "$other_owner_logs" == *"WARNING: 1 entry in /library does not belong to user $new_app_uid"*"chown -R $new_app_uid:$new_app_gid"* ]] ||
   fail "no warning about the pattern folder of another owner"
 pass "warns once about pattern folders of another owner and names the fix"
 [[ "$(owner_of /library/pattern-of-another-owner)" == "0:0" ]] || fail "the pattern folder was handed over automatically"

@@ -1,17 +1,26 @@
 <script lang="ts">
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
-	import CircleX from '@lucide/svelte/icons/circle-x';
+	import Download from '@lucide/svelte/icons/download';
+	import type { ToastTone } from '#lib/stores/toasts.svelte.js';
+
+	const ICONS = {
+		default: CircleCheck,
+		download: Download,
+		warning: CircleAlert,
+		danger: CircleAlert
+	};
 
 	type Props = {
 		text: string;
-		tone?: 'default' | 'danger';
+		tone?: ToastTone;
 		actionLabel?: string;
 		onaction?: () => void;
 	};
 
 	let { text, tone = 'default', actionLabel, onaction }: Props = $props();
 
-	const Icon = $derived(tone === 'danger' ? CircleX : CircleCheck);
+	const Icon = $derived(ICONS[tone]);
 </script>
 
 <div class="toast {tone}">
@@ -35,8 +44,12 @@
 		color: var(--toast-highlight);
 	}
 
+	.toast.warning {
+		color: var(--warning-soft);
+	}
+
 	.toast.danger {
-		color: var(--toast-danger);
+		color: var(--danger-soft);
 	}
 
 	.toast :global(.icon) {

@@ -5,7 +5,7 @@ test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const isPhone = (testInfo: TestInfo) => testInfo.project.name === 'phone';
 
-const NOT_STORED = 'Your change was not stored, so you stay on this page.';
+const NOT_STORED = 'Your change wasn’t saved, so you stay on this page.';
 
 async function chooseZip(page: Page, testInfo: TestInfo, file: string) {
 	const chooser = page.waitForEvent('filechooser');

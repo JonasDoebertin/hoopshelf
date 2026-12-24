@@ -49,7 +49,7 @@
 	"detail.designs.tiles": "Kacheln",
 	"detail.downloadAll": "Alle als {format} herunterladen",
 	"detail.downloadDetail": "{files} · {size}",
-	"detail.downloadToast": "{name} · {files}",
+	"detail.downloadToast": "{name} wird heruntergeladen · {files}",
 	"detail.edit": "Bearbeiten",
 	"detail.gallery.counter": "{current} / {total}",
 	"detail.gallery.label": "Vorschauen",
@@ -186,7 +186,7 @@
 	"error.request_too_large": "Diese Anfrage ist zu groß.",
 	"error.sign_in_required": "Gib das Passwort ein, um weiterzumachen.",
 	"error.suggestion_not_found": "Diesen Vorschlag gibt es nicht mehr. Lade die Seite neu.",
-	"error.too_many_attempts": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal.",
+	"error.too_many_attempts": "Zu viele Versuche. Versuch es in {wait} noch einmal.",
 	"error.unknown": "Etwas ist schiefgelaufen. Versuch es bitte noch einmal.",
 	"error.upload_too_large": "Diese Datei ist zu groß. Du kannst bis zu {max_mb} MB hochladen.",
 	"error.wrong_password": "Dieses Passwort passt nicht. Versuch es noch einmal.",
@@ -385,7 +385,7 @@
 	"settings.password.remove": "Passwort entfernen",
 	"settings.password.removeText": "Alle in deinem Netzwerk können die Bibliothek wieder öffnen. Andere Browser werden abgemeldet.",
 	"settings.password.removeTitle": "Passwort entfernen?",
-	"settings.password.removed": "Passwort entfernt. Hoopshelf öffnet sich ohne Nachfrage.",
+	"settings.password.removed": "Passwort entfernt. Hoopshelf fragt nicht mehr danach.",
 	"settings.password.save": "Speichern",
 	"settings.password.saved": "Passwort gespeichert. Andere Browser müssen sich neu anmelden.",
 	"settings.password.text": "Optional. Wenn gesetzt, fragt Hoopshelf danach, bevor es deine Bibliothek zeigt.",
@@ -464,6 +464,7 @@
 	"upload.progress.hideSteps": "Schritte ausblenden",
 	"upload.progress.note": "Du kannst einfach weiterstöbern.",
 	"upload.progress.showSteps": "Schritte einblenden",
+	"upload.ready.gettingSuggestions": "KI-Vorschläge werden geholt …",
 	"upload.ready.label": "Bereit zum Prüfen",
 	"upload.ready.later": "Später",
 	"upload.ready.note": "„Später“ behält es in der Bibliothek, markiert als Zu prüfen.",
@@ -478,5 +479,14 @@
 	"upload.stepState.active": "Läuft",
 	"upload.stepState.done": "Erledigt",
 	"upload.stepState.failed": "Fehlgeschlagen",
-	"upload.stepState.skipped": "Übersprungen"
+	"upload.stepState.skipped": "Übersprungen",
+	"upload.stillUploading": "Es läuft noch ein Upload. Versuch es danach noch einmal.",
+	"wait.minutes": {
+		"one": "{count} Minute",
+		"other": "{count} Minuten"
+	},
+	"wait.seconds": {
+		"one": "{count} Sekunde",
+		"other": "{count} Sekunden"
+	}
 }

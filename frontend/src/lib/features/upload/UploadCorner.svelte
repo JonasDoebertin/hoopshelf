@@ -1,6 +1,7 @@
 <script lang="ts">
 	import UploadProgressPanel from '#lib/components/UploadProgressPanel.svelte';
 	import UploadReadyPanel from '#lib/components/UploadReadyPanel.svelte';
+	import { uploadStepRows } from '#lib/components/upload-steps.js';
 	import { patternReviewPath } from '#lib/navigation.js';
 	import { upload } from '#lib/stores/upload.svelte.js';
 	import DuplicateZipPanel from './DuplicateZipPanel.svelte';
@@ -30,6 +31,9 @@
 			formatCount={upload.job?.result?.format_count ?? 0}
 			thumbUrl={ready.current?.cover?.thumb_url}
 			thumbKind={ready.current?.cover?.kind}
+			stepsAwaitingSuggestions={upload.awaitsSuggestions
+				? uploadStepRows(upload.job, upload)
+				: null}
 			reviewHref={patternReviewPath(readyPatternId)}
 			onlater={() => upload.dismiss()}
 			onreview={dismissAfterFollowing}

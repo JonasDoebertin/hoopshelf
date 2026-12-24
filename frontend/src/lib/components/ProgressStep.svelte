@@ -15,6 +15,8 @@
 	};
 
 	let { state, label, detail = null, last = false }: Props = $props();
+
+	const stateText = $derived(state === 'pending' ? null : t(`upload.stepState.${state}`));
 </script>
 
 <li class="step {state}" data-state={state} aria-current={state === 'active' ? 'step' : undefined}>
@@ -35,8 +37,8 @@
 	<span class="text">
 		<span class="label">
 			{label}
-			{#if state !== 'pending'}
-				<span class="visually-hidden">({t(`upload.stepState.${state}`)})</span>
+			{#if stateText && stateText !== detail}
+				<span class="visually-hidden">({stateText})</span>
 			{/if}
 		</span>
 		{#if detail}

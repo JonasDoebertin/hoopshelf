@@ -143,6 +143,24 @@ test('a category is renamed in place, or through a sheet on the phone', async ({
 	await expect(page.getByText('Kids & Baby', { exact: true })).toBeVisible();
 });
 
+test('coming back to the tab shows what another tab changed and keeps a name being typed', async ({
+	page
+}, testInfo) => {
+	await createCategory(page, 'Kids');
+	await openSection(page, testInfo, 'Categories');
+	await page.getByRole('button', { name: 'Rename Kids' }).click();
+	const field = isPhone(testInfo)
+		? page.getByRole('dialog', { name: 'Rename “Kids”' }).getByRole('textbox')
+		: page.getByRole('textbox', { name: 'Category name' });
+	await field.fill('Kids & Baby');
+
+	await createCategory(page, 'Seasons');
+	await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+	await expect(page.getByText('Seasons', { exact: true })).toBeVisible();
+	await expect(field).toHaveValue('Kids & Baby');
+});
+
 test('the phone lists the sections in groups and opens one per page', async ({
 	page
 }, testInfo) => {

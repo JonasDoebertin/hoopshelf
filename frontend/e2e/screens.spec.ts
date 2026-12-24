@@ -28,6 +28,7 @@ const SCREENS: Screen[] = [
 	{ name: 'library', path: '/', grid: true },
 	{ name: 'library as a list', path: '/?view=list' },
 	{ name: 'search results', path: '/?q=eiche' },
+	{ name: 'search results with a match in a PDF', path: '/?q=stickvlies' },
 	{ name: 'to review', path: '/to-review', grid: true },
 	{ name: 'pattern', path: `/patterns/${SAVED_PATTERN}`, patternPage: true },
 	{ name: 'edit', path: `/patterns/${SAVED_PATTERN}/edit`, patternPage: true },

@@ -3,7 +3,8 @@
 	import FileArchive from '@lucide/svelte/icons/file-archive';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import Button from './Button.svelte';
-	import { designsInFormats } from './upload-steps.js';
+	import UploadSuggestionsStatus from './UploadSuggestionsStatus.svelte';
+	import { designsInFormats, type UploadStepRow } from './upload-steps.js';
 	import { THUMB_MAX_PX } from './image-size.js';
 
 	type Props = {
@@ -13,6 +14,8 @@
 		reviewHref: string;
 		thumbUrl?: string | null;
 		thumbKind?: 'photo' | 'stitch';
+		/** The steps of the upload while its AI suggestions are still on their way. */
+		stepsAwaitingSuggestions?: UploadStepRow[] | null;
 		onlater: () => void;
 		onreview?: (event: MouseEvent) => void;
 	};
@@ -24,6 +27,7 @@
 		reviewHref,
 		thumbUrl = null,
 		thumbKind = 'photo',
+		stepsAwaitingSuggestions = null,
 		onlater,
 		onreview
 	}: Props = $props();
@@ -56,6 +60,9 @@
 		<Button href={reviewHref} onclick={onreview}>{t('upload.ready.review')}</Button>
 	</div>
 	<p class="note">{t('upload.ready.note')}</p>
+	{#if stepsAwaitingSuggestions}
+		<UploadSuggestionsStatus steps={stepsAwaitingSuggestions} />
+	{/if}
 </section>
 
 <style>

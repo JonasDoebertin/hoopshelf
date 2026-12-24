@@ -2,8 +2,8 @@
 set -eu
 
 anonymous_volume_root_length=79
-system_trees="/app /bin /boot /dev /etc /lib /lib64 /proc /run /sbin /sys /usr /var"
-shared_top_level_dirs="/ /home /mnt /opt /root /srv /tmp"
+system_trees="/app /bin /boot /dev /etc /lib /lib32 /lib64 /libx32 /proc /run /sbin /sys /usr /var"
+shared_top_level_dirs="/ /home /media /mnt /opt /root /srv /tmp"
 
 warn() {
   echo "WARNING: $*" >&2
@@ -96,7 +96,14 @@ warn_about_pattern_folders_of_other_owners() {
   gid="$2"
   count="$(find "$library_dir" -mindepth 1 -maxdepth 1 ! -name .hoopshelf ! -user "$uid" 2>/dev/null | wc -l | tr -d ' ')"
   if [ "$count" != "0" ]; then
-    warn "$count entries in $library_dir do not belong to user $uid, so the app cannot edit or delete those patterns. Run 'chown -R $uid:$gid' on the library share from the host to fix this."
+    if [ "$count" = "1" ]; then
+      noun="entry"
+      verb="does"
+    else
+      noun="entries"
+      verb="do"
+    fi
+    warn "$count $noun in $library_dir $verb not belong to user $uid, so the app cannot edit or delete those patterns. Run 'chown -R $uid:$gid' on the library share from the host to fix this."
   fi
 }
 

@@ -2215,6 +2215,154 @@
                           "fill": "$text-muted"
                         }
                       ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "f3GS0",
+                      "name": "Pattern Row Compact",
+                      "context": "PatternRow at ≤ 640 px. A search match gets its own line under the category, full row width, clamped to 2 lines (-webkit-line-clamp: 2; line-clamp: 2). Title and category stay one line with ellipsis. Snippet unchanged: up to 80 characters, at most 20 before the hit, so the hit lands in line 1 or early in line 2. Without a match the line is absent and the category line shows ‘Category · N designs’.",
+                      "width": 358,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "fill": "$surface",
+                      "cornerRadius": 12,
+                      "reusable": true,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "padding": [
+                        13,
+                        16,
+                        13,
+                        10
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "P8x7Z",
+                          "name": "Row Top",
+                          "width": "fill_container",
+                          "gap": 16,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "vkHDp",
+                              "name": "Row Thumb",
+                              "width": 60,
+                              "height": 60,
+                              "fill": "$surface-sunken",
+                              "cornerRadius": 8,
+                              "padding": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "clip": true,
+                              "children": [
+                                {
+                                  "type": "script",
+                                  "id": "DdQGk",
+                                  "name": "Thumb Stitches",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "scriptUri": "scripts/stitch.js",
+                                  "inputs": {
+                                    "motif": "fox",
+                                    "c1": "#D9722B",
+                                    "c2": "#5A2A12",
+                                    "c3": "#F4E8D8"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Q0721",
+                              "name": "Row Text",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "qtBfy",
+                                  "name": "Row Title",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 16,
+                                  "fontWeight": "700",
+                                  "content": "Fox in the Woods"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "rWd9r",
+                                  "name": "Row Category",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal",
+                                  "content": "Animals"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "fWaot",
+                              "name": "Row Badges",
+                              "layout": "vertical",
+                              "gap": 6,
+                              "alignItems": "end",
+                              "children": [
+                                {
+                                  "id": "NKSJj",
+                                  "type": "ref",
+                                  "ref": "jN17F",
+                                  "variant": {
+                                    "tone": "review"
+                                  },
+                                  "name": "Row Review",
+                                  "enabled": false
+                                },
+                                {
+                                  "id": "FAuir",
+                                  "type": "ref",
+                                  "ref": "jN17F",
+                                  "variant": {
+                                    "tone": "accent"
+                                  },
+                                  "name": "Row Preferred",
+                                  "descendants": {
+                                    "GLp8q": {
+                                      "content": "EXP"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "x73b4N",
+                          "name": "Match Clamp",
+                          "width": "fill_container",
+                          "height": 37,
+                          "clip": true,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "efn5E",
+                              "name": "Row Match",
+                              "width": "fill_container",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "normal",
+                              "lineHeight": 1.3,
+                              "content": "found in a design comment: “…so use heavy linen and two layers of tear-away stabilizer under the…",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        }
+                      ]
                     }
                   ]
                 }
@@ -2787,6 +2935,7 @@
                           "type": "text",
                           "id": "OyLZ7",
                           "name": "Drop Hint",
+                          "context": "Drop-zone hint stays. de: Immer nur eine ZIP",
                           "fill": "$text-muted",
                           "fontFamily": "$font-body",
                           "fontSize": 15,
@@ -3663,6 +3812,7 @@
                           "type": "frame",
                           "id": "UIkFI",
                           "name": "Toast",
+                          "context": "Texts: see Message Texts below. Download toast: Downloading {name} · {files} (de: {name} wird heruntergeladen · {files}).",
                           "effect": {
                             "type": "shadow",
                             "shadowType": "outer",
@@ -3690,7 +3840,7 @@
                               "width": 18,
                               "height": 18,
                               "library": "lucide",
-                              "icon": "circle-check",
+                              "icon": "download",
                               "fill": "#7FD1B3"
                             },
                             {
@@ -3701,7 +3851,7 @@
                               "fontFamily": "$font-body",
                               "fontSize": 14,
                               "fontWeight": "normal",
-                              "content": "Autumn-Leaves-Set_EXP.zip · 6 files"
+                              "content": "Downloading Autumn-Leaves-Set_EXP.zip · 6 files"
                             },
                             {
                               "type": "text",
@@ -3715,6 +3865,152 @@
                               "fontSize": 14,
                               "fontWeight": "700",
                               "content": "Action"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Eh4dh",
+                          "name": "Message Texts",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 12,
+                          "padding": [
+                            8,
+                            0,
+                            0,
+                            0
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "PwTeb",
+                              "name": "Toasts Label",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 13,
+                              "fontWeight": "700",
+                              "content": "More toasts (the download toast is the component above)"
+                            },
+                            {
+                              "id": "nRgK4",
+                              "type": "ref",
+                              "ref": "UIkFI",
+                              "name": "Toast Password saved",
+                              "context": "de: Passwort gespeichert. Andere Browser müssen sich neu anmelden.",
+                              "descendants": {
+                                "ArWEC": {
+                                  "icon": "circle-check",
+                                  "fill": "#7FD1B3"
+                                },
+                                "F2sH9L": {
+                                  "content": "Password saved. Other browsers need to sign in again."
+                                },
+                                "KgrNa": {
+                                  "enabled": false
+                                }
+                              }
+                            },
+                            {
+                              "id": "z4Y8G",
+                              "type": "ref",
+                              "ref": "UIkFI",
+                              "name": "Toast Password removed",
+                              "context": "de: Passwort entfernt. Hoopshelf fragt nicht mehr danach.",
+                              "descendants": {
+                                "ArWEC": {
+                                  "icon": "circle-check",
+                                  "fill": "#7FD1B3"
+                                },
+                                "F2sH9L": {
+                                  "content": "Password removed. Hoopshelf no longer asks for one."
+                                },
+                                "KgrNa": {
+                                  "enabled": false
+                                }
+                              }
+                            },
+                            {
+                              "id": "lXbuF",
+                              "type": "ref",
+                              "ref": "UIkFI",
+                              "name": "Toast Upload refused",
+                              "context": "de: Es läuft noch ein Upload. Versuch es danach noch einmal.",
+                              "descendants": {
+                                "ArWEC": {
+                                  "icon": "circle-alert",
+                                  "fill": "$warning-soft"
+                                },
+                                "F2sH9L": {
+                                  "content": "Another ZIP is still uploading. Try again when it’s done."
+                                },
+                                "KgrNa": {
+                                  "enabled": false
+                                }
+                              }
+                            },
+                            {
+                              "id": "Q4TXpv",
+                              "type": "ref",
+                              "ref": "UIkFI",
+                              "name": "Toast Editor failure",
+                              "context": "de: {error} Deine Änderung wurde nicht gespeichert, deshalb bleibst du auf dieser Seite.",
+                              "descendants": {
+                                "ArWEC": {
+                                  "icon": "circle-alert",
+                                  "fill": "$danger-soft"
+                                },
+                                "F2sH9L": {
+                                  "content": "Another design of this pattern already has this name. Your change wasn’t saved, so you stay on this page.",
+                                  "width": 440,
+                                  "textGrowth": "fixed-width",
+                                  "lineHeight": 1.4
+                                },
+                                "KgrNa": {
+                                  "enabled": false
+                                }
+                              }
+                            },
+                            {
+                              "type": "text",
+                              "id": "Mrnhf",
+                              "name": "Sign-in Label",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 13,
+                              "fontWeight": "700",
+                              "content": "Sign-in error under the password field"
+                            },
+                            {
+                              "id": "ZCMvi",
+                              "type": "ref",
+                              "ref": "Un4Zg",
+                              "name": "Password (too many attempts)",
+                              "width": 400,
+                              "context": "en: Too many attempts. Try again in {wait}. {wait} = “30 seconds” / “1 minute”, from the server’s retry time. de: Zu viele Versuche. Versuch es in {wait} noch einmal. {wait} = „30 Sekunden“ / „1 Minute“.",
+                              "descendants": {
+                                "PEsGI": {
+                                  "content": "Password"
+                                },
+                                "Ag3DQ": {
+                                  "stroke": "$danger",
+                                  "strokeWidth": 2,
+                                  "height": 48
+                                },
+                                "q0GqZ": {
+                                  "content": "•••••••",
+                                  "fill": "$text"
+                                },
+                                "fTyN8": {
+                                  "enabled": true,
+                                  "icon": "eye"
+                                },
+                                "zNNu7": {
+                                  "enabled": true,
+                                  "content": "Too many attempts. Try again in 30 seconds.",
+                                  "fill": "$danger"
+                                }
+                              }
                             }
                           ]
                         }
@@ -9438,11 +9734,194 @@
               "type": "text",
               "id": "ZS5vf",
               "name": "Ready Note",
+              "context": "de: „Später“ behält es in der Bibliothek, markiert als Zu prüfen.",
               "fill": "$text-muted",
               "fontFamily": "$font-body",
               "fontSize": 13,
               "fontWeight": "normal",
               "content": "“Later” keeps it in the library, marked To review."
+            },
+            {
+              "type": "frame",
+              "id": "v193x",
+              "x": 0,
+              "y": 0,
+              "name": "AI Status",
+              "context": "Shown only while the AI step is still running after the pattern is saved. Disappears when suggestions arrive and also when they fail (the review says so). de: KI-Vorschläge werden geholt …",
+              "enabled": false,
+              "width": "fill_container(0)",
+              "stroke": "$border",
+              "strokeWidth": {
+                "top": 1
+              },
+              "gap": 10,
+              "padding": [
+                8,
+                0,
+                0,
+                0
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "lp7qE",
+                  "name": "AI Dot",
+                  "width": 16,
+                  "height": 16,
+                  "stroke": "$accent",
+                  "strokeWidth": 2,
+                  "fill": "$surface",
+                  "cornerRadius": 999,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "H2KFN",
+                      "name": "Dot Spin",
+                      "width": 6,
+                      "height": 6,
+                      "fill": "$accent"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "Uv6zJ",
+                  "name": "AI Status Text",
+                  "width": "fill_container",
+                  "fill": "$text-muted",
+                  "fontFamily": "$font-body",
+                  "fontSize": 13,
+                  "fontWeight": "normal",
+                  "content": "Getting AI suggestions…",
+                  "textGrowth": "fixed-width"
+                },
+                {
+                  "id": "hZTak",
+                  "type": "ref",
+                  "ref": "gnafL",
+                  "name": "Steps Toggle",
+                  "width": 36,
+                  "height": 36,
+                  "stroke": "#00000000",
+                  "context": "Show steps / Hide steps (de: Schritte einblenden / Schritte ausblenden)",
+                  "descendants": {
+                    "XRjh1": {
+                      "icon": "plus",
+                      "fill": "$text-muted",
+                      "width": 18,
+                      "height": 18
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "jxvRB",
+              "x": 0,
+              "y": 0,
+              "name": "Ready Steps",
+              "enabled": false,
+              "width": "fill_container(0)",
+              "layout": "vertical",
+              "children": [
+                {
+                  "id": "BxFTi",
+                  "type": "ref",
+                  "ref": "v2Y1a",
+                  "variant": {
+                    "state": "done"
+                  },
+                  "name": "Step Uploading",
+                  "width": "fill_container",
+                  "descendants": {
+                    "o5Ktw": {
+                      "content": "Uploading"
+                    },
+                    "w5Tfi": {
+                      "content": "3.1 MB"
+                    }
+                  }
+                },
+                {
+                  "id": "C3aLgK",
+                  "type": "ref",
+                  "ref": "v2Y1a",
+                  "variant": {
+                    "state": "done"
+                  },
+                  "name": "Step Unpacking",
+                  "width": "fill_container",
+                  "descendants": {
+                    "o5Ktw": {
+                      "content": "Unpacking"
+                    },
+                    "w5Tfi": {
+                      "content": "27 files found"
+                    }
+                  }
+                },
+                {
+                  "id": "Xkdet",
+                  "type": "ref",
+                  "ref": "v2Y1a",
+                  "variant": {
+                    "state": "done"
+                  },
+                  "name": "Step Reading designs",
+                  "width": "fill_container",
+                  "descendants": {
+                    "o5Ktw": {
+                      "content": "Reading designs"
+                    },
+                    "w5Tfi": {
+                      "content": "6 designs in 4 formats"
+                    }
+                  }
+                },
+                {
+                  "id": "SmHae",
+                  "type": "ref",
+                  "ref": "v2Y1a",
+                  "variant": {
+                    "state": "done"
+                  },
+                  "name": "Step Drawing previews",
+                  "width": "fill_container",
+                  "descendants": {
+                    "o5Ktw": {
+                      "content": "Drawing previews"
+                    },
+                    "w5Tfi": {
+                      "content": "6 of 6 designs"
+                    }
+                  }
+                },
+                {
+                  "id": "R1ZAHT",
+                  "type": "ref",
+                  "ref": "v2Y1a",
+                  "variant": {
+                    "state": "active"
+                  },
+                  "name": "Step Getting AI suggestions",
+                  "width": "fill_container",
+                  "descendants": {
+                    "srBQA": {
+                      "enabled": false
+                    },
+                    "N0mPbo": {
+                      "content": "Getting AI suggestions"
+                    },
+                    "LNf5S": {
+                      "content": "In progress"
+                    }
+                  }
+                }
+              ]
             }
           ]
         },
@@ -9512,6 +9991,66 @@
               ]
             }
           ]
+        },
+        {
+          "id": "xkKc2",
+          "type": "ref",
+          "ref": "za0J4",
+          "name": "Upload Ready Panel (AI still working)",
+          "x": 2100,
+          "y": 2400,
+          "descendants": {
+            "o8QqYo": {
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "generated.png",
+                "mode": "cover"
+              }
+            },
+            "Ns4eR": {
+              "content": "Autumn Leaves Set"
+            },
+            "YIjch": {
+              "content": "6 designs · 4 formats"
+            },
+            "v193x": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "id": "V61DWO",
+          "type": "ref",
+          "ref": "za0J4",
+          "name": "Upload Ready Panel (AI still working, steps shown)",
+          "x": 2500,
+          "y": 2400,
+          "descendants": {
+            "o8QqYo": {
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "generated.png",
+                "mode": "cover"
+              }
+            },
+            "Ns4eR": {
+              "content": "Autumn Leaves Set"
+            },
+            "YIjch": {
+              "content": "6 designs · 4 formats"
+            },
+            "v193x": {
+              "enabled": true
+            },
+            "hZTak/XRjh1": {
+              "icon": "minus"
+            },
+            "jxvRB": {
+              "enabled": true
+            }
+          }
         }
       ]
     },
@@ -11140,6 +11679,303 @@
                       "layoutPosition": "absolute",
                       "x": 0,
                       "y": 760
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "N3riA",
+                  "name": "Search Results: Phone, list",
+                  "width": 390,
+                  "height": 844,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "clip": true,
+                  "children": [
+                    {
+                      "id": "j7dvYi",
+                      "type": "ref",
+                      "ref": "HH1qy",
+                      "name": "Phone Header",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "E9D8mu",
+                      "name": "Content",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 14,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "id": "gTvwf",
+                          "type": "ref",
+                          "ref": "Un4Zg",
+                          "name": "Search",
+                          "width": "fill_container",
+                          "descendants": {
+                            "PEsGI": {
+                              "enabled": false
+                            },
+                            "Ag3DQ": {
+                              "fill": "$surface",
+                              "cornerRadius": 10
+                            },
+                            "lsZ4e": {
+                              "enabled": true
+                            },
+                            "q0GqZ": {
+                              "fill": "$text",
+                              "content": "linen"
+                            },
+                            "fTyN8": {
+                              "enabled": true,
+                              "icon": "x"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "nOj5B",
+                          "name": "Chip Scroller",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "clip": true,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "FFFzI",
+                              "name": "Chip All",
+                              "height": 40,
+                              "stroke": "#00000000",
+                              "strokeWidth": 1,
+                              "fill": "$text",
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Psqqu",
+                                  "name": "Chip Label",
+                                  "fill": "$text-inverse",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "600",
+                                  "content": "All"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "W8BZci",
+                              "name": "Chip To review · 3",
+                              "height": 40,
+                              "stroke": "$border-strong",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "MvD3m",
+                                  "name": "Chip Label",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "600",
+                                  "content": "To review · 3"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "iKuD2",
+                              "name": "Chip Category",
+                              "height": 40,
+                              "stroke": "$border-strong",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "El21A",
+                                  "name": "Chip Label",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "600",
+                                  "content": "Category"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "MlED4",
+                              "name": "Chip Tags",
+                              "height": 40,
+                              "stroke": "$border-strong",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "QPzRT",
+                                  "name": "Chip Label",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "600",
+                                  "content": "Tags"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "CMEgz",
+                              "name": "Chip Sort",
+                              "height": 40,
+                              "stroke": "$border-strong",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Y1OIuP",
+                                  "name": "Chip Label",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "600",
+                                  "content": "Sort"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ncCY0",
+                          "name": "Page Head",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "alignItems": "end",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "T07jmY",
+                              "name": "Page Title",
+                              "fill": "$text",
+                              "fontFamily": "$font-heading",
+                              "fontSize": 20,
+                              "fontWeight": "700",
+                              "content": "Results for “linen”"
+                            },
+                            {
+                              "type": "text",
+                              "id": "cr2CL",
+                              "name": "Page Sub",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "normal",
+                              "content": "2 patterns"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Y8jMxc",
+                          "name": "List",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "id": "yAwTl",
+                              "type": "ref",
+                              "ref": "f3GS0",
+                              "name": "Row Fox in the Woods",
+                              "width": "fill_container",
+                              "descendants": {
+                                "qtBfy": {
+                                  "content": "Fox in the Woods"
+                                },
+                                "rWd9r": {
+                                  "content": "Animals"
+                                },
+                                "efn5E": {
+                                  "content": "found in a design comment: “…so use heavy linen and two layers of tear-away stabilizer under the…",
+                                  "context": "Full: found in a design comment: “…so use heavy linen and two layers of tear-away stabilizer under the satin edges,…” (clamped to 2 lines). de: gefunden in einem Designkommentar: „{text}“"
+                                }
+                              }
+                            },
+                            {
+                              "id": "VeItA",
+                              "type": "ref",
+                              "ref": "f3GS0",
+                              "name": "Row Spring Meadow Border",
+                              "width": "fill_container",
+                              "descendants": {
+                                "DdQGk": {
+                                  "inputs": {
+                                    "motif": "flower",
+                                    "c1": "#E58FA6",
+                                    "c2": "#D89A1E",
+                                    "c3": "#9CC9A8"
+                                  }
+                                },
+                                "qtBfy": {
+                                  "content": "Spring Meadow Border"
+                                },
+                                "rWd9r": {
+                                  "content": "Seasons"
+                                },
+                                "efn5E": {
+                                  "content": "found in PDF: “…wash and press the linen so the border does not shrink later. Hoop it…",
+                                  "context": "Full: found in PDF: “…wash and press the linen so the border does not shrink later. Hoop it tightly…” (clamped to 2 lines). de: gefunden im PDF: „{text}“"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "fY1Ib",
+                      "type": "ref",
+                      "ref": "Fx02C",
+                      "name": "Tab Bar",
+                      "x": 0,
+                      "y": 760,
+                      "layoutPosition": "absolute"
                     }
                   ]
                 }
@@ -12780,6 +13616,852 @@
                         },
                         "YIjch": {
                           "content": "6 designs · 4 formats"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "sbtQ7",
+                  "name": "Upload 3b: Ready, AI still working",
+                  "width": 1440,
+                  "height": 1024,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "clip": true,
+                  "children": [
+                    {
+                      "id": "lGEBV",
+                      "type": "ref",
+                      "ref": "k09CO",
+                      "name": "Top Bar",
+                      "width": "fill_container",
+                      "descendants": {
+                        "lhqsM": {
+                          "content": "4"
+                        },
+                        "df04l/Ag3DQ": {
+                          "cornerRadius": 10
+                        },
+                        "baTaH/k39hPp": {
+                          "enabled": true
+                        }
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "gJa7s",
+                      "name": "Content",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 24,
+                      "padding": [
+                        36,
+                        64
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Fsib6",
+                          "name": "Page Head",
+                          "width": "fill_container",
+                          "gap": 16,
+                          "alignItems": "end",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "xYZW6",
+                              "name": "Page Title",
+                              "fill": "$text",
+                              "fontFamily": "$font-heading",
+                              "fontSize": 36,
+                              "fontWeight": "700",
+                              "content": "Library"
+                            },
+                            {
+                              "type": "text",
+                              "id": "l7J1Dl",
+                              "name": "Page Sub",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 15,
+                              "fontWeight": "normal",
+                              "content": "24 patterns · 118 designs"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "Y30eCJ",
+                          "type": "ref",
+                          "ref": "KsDNu",
+                          "name": "Filter Bar",
+                          "width": "fill_container"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Dvm0g",
+                          "name": "Grid",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 24,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "gWnzj",
+                              "name": "Grid Row",
+                              "width": "fill_container",
+                              "gap": 24,
+                              "children": [
+                                {
+                                  "id": "U9DRCN",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card Autumn Leaves Set",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "EdPve": {
+                                      "fill": {
+                                        "type": "image",
+                                        "enabled": true,
+                                        "url": "generated.png",
+                                        "mode": "cover"
+                                      }
+                                    },
+                                    "o1l19A": {
+                                      "enabled": false
+                                    },
+                                    "WeMJi": {
+                                      "enabled": false
+                                    },
+                                    "vo7l7": {
+                                      "content": "Autumn Leaves Set"
+                                    },
+                                    "svL43": {
+                                      "content": "Seasons · 6 designs"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "+ PES, JEF, DST"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "ddxC6",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card School Alphabet",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "EdPve": {
+                                      "fill": {
+                                        "type": "image",
+                                        "enabled": true,
+                                        "url": "generated-1.png",
+                                        "mode": "cover"
+                                      }
+                                    },
+                                    "o1l19A": {
+                                      "enabled": false
+                                    },
+                                    "WeMJi": {
+                                      "enabled": false
+                                    },
+                                    "vo7l7": {
+                                      "content": "School Alphabet"
+                                    },
+                                    "svL43": {
+                                      "content": "Fonts · 26 designs"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "+ PES, VP3"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "n5ytn",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card Fox in the Woods",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "o1l19A": {
+                                      "inputs": {
+                                        "motif": "fox",
+                                        "c1": "#D9722B",
+                                        "c2": "#5A2A12",
+                                        "c3": "#F4E8D8"
+                                      }
+                                    },
+                                    "WeMJi": {
+                                      "enabled": false
+                                    },
+                                    "vo7l7": {
+                                      "content": "Fox in the Woods"
+                                    },
+                                    "svL43": {
+                                      "content": "Animals · 1 design"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "+ PES"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "FFTeC",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card Christmas Gnome",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "o1l19A": {
+                                      "inputs": {
+                                        "motif": "gnome",
+                                        "c1": "#C0392B",
+                                        "c2": "#4A2A20",
+                                        "c3": "#D9D2C8"
+                                      }
+                                    },
+                                    "WeMJi": {
+                                      "enabled": true
+                                    },
+                                    "vo7l7": {
+                                      "content": "Christmas Gnome"
+                                    },
+                                    "svL43": {
+                                      "content": "Christmas · 2 designs"
+                                    },
+                                    "ZupLo": {
+                                      "variant": {
+                                        "tone": "neutral"
+                                      }
+                                    },
+                                    "ZupLo/R1IXf": {
+                                      "content": "No EXP"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "PES, JEF, HUS"
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "XFhI0",
+                              "name": "Grid Row",
+                              "width": "fill_container",
+                              "gap": 24,
+                              "children": [
+                                {
+                                  "id": "N2wXAj",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card Spring Meadow Border",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "o1l19A": {
+                                      "inputs": {
+                                        "motif": "flower",
+                                        "c1": "#E58FA6",
+                                        "c2": "#D89A1E",
+                                        "c3": "#9CC9A8"
+                                      }
+                                    },
+                                    "WeMJi": {
+                                      "enabled": false
+                                    },
+                                    "vo7l7": {
+                                      "content": "Spring Meadow Border"
+                                    },
+                                    "svL43": {
+                                      "content": "Seasons · 4 designs"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "+ PES, JEF"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "V8doZN",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card Little Acorn Appliqué",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "o1l19A": {
+                                      "inputs": {
+                                        "motif": "acorn",
+                                        "c1": "#B7793A",
+                                        "c2": "#6B4423",
+                                        "c3": "#C9A36B"
+                                      }
+                                    },
+                                    "WeMJi": {
+                                      "enabled": false
+                                    },
+                                    "vo7l7": {
+                                      "content": "Little Acorn Appliqué"
+                                    },
+                                    "svL43": {
+                                      "content": "Kids · 3 designs"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "+ DST"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "KgotU",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card Maple Napkin Corner",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "o1l19A": {
+                                      "inputs": {
+                                        "motif": "maple",
+                                        "c1": "#C8502A",
+                                        "c2": "#7A2A12",
+                                        "c3": "#E9DCC6"
+                                      }
+                                    },
+                                    "WeMJi": {
+                                      "enabled": true
+                                    },
+                                    "vo7l7": {
+                                      "content": "Maple Napkin Corner"
+                                    },
+                                    "svL43": {
+                                      "content": "Seasons · 2 designs"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "+ PES"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "TLekC",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card Herb Garden Labels",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "o1l19A": {
+                                      "inputs": {
+                                        "motif": "leaf",
+                                        "c1": "#5E9C5A",
+                                        "c2": "#2F5A2E",
+                                        "c3": "#CFE3C9"
+                                      }
+                                    },
+                                    "WeMJi": {
+                                      "enabled": false
+                                    },
+                                    "vo7l7": {
+                                      "content": "Herb Garden Labels"
+                                    },
+                                    "svL43": {
+                                      "content": "Seasons · 8 designs"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "+ PES, JEF, DST"
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "KvkVs",
+                              "name": "Grid Row Loading",
+                              "width": "fill_container",
+                              "gap": 24,
+                              "children": [
+                                {
+                                  "id": "LyDwF",
+                                  "type": "ref",
+                                  "ref": "h3Oei",
+                                  "name": "Skeleton",
+                                  "width": "fill_container"
+                                },
+                                {
+                                  "id": "KWjZA",
+                                  "type": "ref",
+                                  "ref": "h3Oei",
+                                  "name": "Skeleton",
+                                  "width": "fill_container"
+                                },
+                                {
+                                  "id": "Z0nZCS",
+                                  "type": "ref",
+                                  "ref": "h3Oei",
+                                  "name": "Skeleton",
+                                  "width": "fill_container"
+                                },
+                                {
+                                  "id": "DxAla",
+                                  "type": "ref",
+                                  "ref": "h3Oei",
+                                  "name": "Skeleton",
+                                  "width": "fill_container"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "soRaP",
+                      "type": "ref",
+                      "ref": "za0J4",
+                      "name": "Ready Panel",
+                      "x": 1056,
+                      "y": 702,
+                      "layoutPosition": "absolute",
+                      "descendants": {
+                        "o8QqYo": {
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "generated.png",
+                            "mode": "cover"
+                          }
+                        },
+                        "Ns4eR": {
+                          "content": "Autumn Leaves Set"
+                        },
+                        "YIjch": {
+                          "content": "6 designs · 4 formats"
+                        },
+                        "v193x": {
+                          "enabled": true
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "OmiOu",
+                  "name": "Upload 3c: Ready, AI still working, steps shown",
+                  "width": 1440,
+                  "height": 1024,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "clip": true,
+                  "children": [
+                    {
+                      "id": "sTrm8",
+                      "type": "ref",
+                      "ref": "k09CO",
+                      "name": "Top Bar",
+                      "width": "fill_container",
+                      "descendants": {
+                        "lhqsM": {
+                          "content": "4"
+                        },
+                        "df04l/Ag3DQ": {
+                          "cornerRadius": 10
+                        },
+                        "baTaH/k39hPp": {
+                          "enabled": true
+                        }
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "qxQhU",
+                      "name": "Content",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 24,
+                      "padding": [
+                        36,
+                        64
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "kMy86",
+                          "name": "Page Head",
+                          "width": "fill_container",
+                          "gap": 16,
+                          "alignItems": "end",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "n24PP",
+                              "name": "Page Title",
+                              "fill": "$text",
+                              "fontFamily": "$font-heading",
+                              "fontSize": 36,
+                              "fontWeight": "700",
+                              "content": "Library"
+                            },
+                            {
+                              "type": "text",
+                              "id": "gWc4n",
+                              "name": "Page Sub",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 15,
+                              "fontWeight": "normal",
+                              "content": "24 patterns · 118 designs"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "Qwvku",
+                          "type": "ref",
+                          "ref": "KsDNu",
+                          "name": "Filter Bar",
+                          "width": "fill_container"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Q3wXX",
+                          "name": "Grid",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 24,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "LoRYJ",
+                              "name": "Grid Row",
+                              "width": "fill_container",
+                              "gap": 24,
+                              "children": [
+                                {
+                                  "id": "K3gAX",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card Autumn Leaves Set",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "EdPve": {
+                                      "fill": {
+                                        "type": "image",
+                                        "enabled": true,
+                                        "url": "generated.png",
+                                        "mode": "cover"
+                                      }
+                                    },
+                                    "o1l19A": {
+                                      "enabled": false
+                                    },
+                                    "WeMJi": {
+                                      "enabled": false
+                                    },
+                                    "vo7l7": {
+                                      "content": "Autumn Leaves Set"
+                                    },
+                                    "svL43": {
+                                      "content": "Seasons · 6 designs"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "+ PES, JEF, DST"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "rkpa5",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card School Alphabet",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "EdPve": {
+                                      "fill": {
+                                        "type": "image",
+                                        "enabled": true,
+                                        "url": "generated-1.png",
+                                        "mode": "cover"
+                                      }
+                                    },
+                                    "o1l19A": {
+                                      "enabled": false
+                                    },
+                                    "WeMJi": {
+                                      "enabled": false
+                                    },
+                                    "vo7l7": {
+                                      "content": "School Alphabet"
+                                    },
+                                    "svL43": {
+                                      "content": "Fonts · 26 designs"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "+ PES, VP3"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "U6SYE",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card Fox in the Woods",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "o1l19A": {
+                                      "inputs": {
+                                        "motif": "fox",
+                                        "c1": "#D9722B",
+                                        "c2": "#5A2A12",
+                                        "c3": "#F4E8D8"
+                                      }
+                                    },
+                                    "WeMJi": {
+                                      "enabled": false
+                                    },
+                                    "vo7l7": {
+                                      "content": "Fox in the Woods"
+                                    },
+                                    "svL43": {
+                                      "content": "Animals · 1 design"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "+ PES"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "iATcS",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card Christmas Gnome",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "o1l19A": {
+                                      "inputs": {
+                                        "motif": "gnome",
+                                        "c1": "#C0392B",
+                                        "c2": "#4A2A20",
+                                        "c3": "#D9D2C8"
+                                      }
+                                    },
+                                    "WeMJi": {
+                                      "enabled": true
+                                    },
+                                    "vo7l7": {
+                                      "content": "Christmas Gnome"
+                                    },
+                                    "svL43": {
+                                      "content": "Christmas · 2 designs"
+                                    },
+                                    "ZupLo": {
+                                      "variant": {
+                                        "tone": "neutral"
+                                      }
+                                    },
+                                    "ZupLo/R1IXf": {
+                                      "content": "No EXP"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "PES, JEF, HUS"
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "qp71j",
+                              "name": "Grid Row",
+                              "width": "fill_container",
+                              "gap": 24,
+                              "children": [
+                                {
+                                  "id": "j50pA",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card Spring Meadow Border",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "o1l19A": {
+                                      "inputs": {
+                                        "motif": "flower",
+                                        "c1": "#E58FA6",
+                                        "c2": "#D89A1E",
+                                        "c3": "#9CC9A8"
+                                      }
+                                    },
+                                    "WeMJi": {
+                                      "enabled": false
+                                    },
+                                    "vo7l7": {
+                                      "content": "Spring Meadow Border"
+                                    },
+                                    "svL43": {
+                                      "content": "Seasons · 4 designs"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "+ PES, JEF"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "JIOTP",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card Little Acorn Appliqué",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "o1l19A": {
+                                      "inputs": {
+                                        "motif": "acorn",
+                                        "c1": "#B7793A",
+                                        "c2": "#6B4423",
+                                        "c3": "#C9A36B"
+                                      }
+                                    },
+                                    "WeMJi": {
+                                      "enabled": false
+                                    },
+                                    "vo7l7": {
+                                      "content": "Little Acorn Appliqué"
+                                    },
+                                    "svL43": {
+                                      "content": "Kids · 3 designs"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "+ DST"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "rvOtn",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card Maple Napkin Corner",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "o1l19A": {
+                                      "inputs": {
+                                        "motif": "maple",
+                                        "c1": "#C8502A",
+                                        "c2": "#7A2A12",
+                                        "c3": "#E9DCC6"
+                                      }
+                                    },
+                                    "WeMJi": {
+                                      "enabled": true
+                                    },
+                                    "vo7l7": {
+                                      "content": "Maple Napkin Corner"
+                                    },
+                                    "svL43": {
+                                      "content": "Seasons · 2 designs"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "+ PES"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "cBPaw",
+                                  "type": "ref",
+                                  "ref": "d22Oz",
+                                  "name": "Card Herb Garden Labels",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "o1l19A": {
+                                      "inputs": {
+                                        "motif": "leaf",
+                                        "c1": "#5E9C5A",
+                                        "c2": "#2F5A2E",
+                                        "c3": "#CFE3C9"
+                                      }
+                                    },
+                                    "WeMJi": {
+                                      "enabled": false
+                                    },
+                                    "vo7l7": {
+                                      "content": "Herb Garden Labels"
+                                    },
+                                    "svL43": {
+                                      "content": "Seasons · 8 designs"
+                                    },
+                                    "a9Je5Q": {
+                                      "content": "+ PES, JEF, DST"
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "EviZk",
+                              "name": "Grid Row Loading",
+                              "width": "fill_container",
+                              "gap": 24,
+                              "children": [
+                                {
+                                  "id": "qWHlv",
+                                  "type": "ref",
+                                  "ref": "h3Oei",
+                                  "name": "Skeleton",
+                                  "width": "fill_container"
+                                },
+                                {
+                                  "id": "X7Hqr",
+                                  "type": "ref",
+                                  "ref": "h3Oei",
+                                  "name": "Skeleton",
+                                  "width": "fill_container"
+                                },
+                                {
+                                  "id": "cXQ66",
+                                  "type": "ref",
+                                  "ref": "h3Oei",
+                                  "name": "Skeleton",
+                                  "width": "fill_container"
+                                },
+                                {
+                                  "id": "R7ph32",
+                                  "type": "ref",
+                                  "ref": "h3Oei",
+                                  "name": "Skeleton",
+                                  "width": "fill_container"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "ohg3c",
+                      "type": "ref",
+                      "ref": "za0J4",
+                      "name": "Ready Panel",
+                      "x": 1056,
+                      "y": 414,
+                      "layoutPosition": "absolute",
+                      "descendants": {
+                        "o8QqYo": {
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "generated.png",
+                            "mode": "cover"
+                          }
+                        },
+                        "Ns4eR": {
+                          "content": "Autumn Leaves Set"
+                        },
+                        "YIjch": {
+                          "content": "6 designs · 4 formats"
+                        },
+                        "v193x": {
+                          "enabled": true
+                        },
+                        "hZTak/XRjh1": {
+                          "icon": "minus"
+                        },
+                        "jxvRB": {
+                          "enabled": true
                         }
                       }
                     }
@@ -26739,6 +28421,847 @@
                       ]
                     }
                   ]
+                },
+                {
+                  "type": "frame",
+                  "id": "cMPd4",
+                  "name": "Phone 4b: Ready, AI still working",
+                  "width": 390,
+                  "height": 844,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "clip": true,
+                  "children": [
+                    {
+                      "id": "WEMdH",
+                      "type": "ref",
+                      "ref": "HH1qy",
+                      "name": "Phone Header",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "snVCl",
+                      "name": "Content",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 16,
+                      "padding": [
+                        24,
+                        16
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "I7Bhq1",
+                          "name": "Ready Cover",
+                          "width": "fill_container",
+                          "height": 240,
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "generated.png",
+                            "mode": "cover"
+                          },
+                          "cornerRadius": 16
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ehxAp",
+                          "name": "Ready Status",
+                          "gap": 6,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "nr625",
+                              "name": "Ready Icon",
+                              "width": 18,
+                              "height": 18,
+                              "library": "lucide",
+                              "icon": "circle-check",
+                              "fill": "$success"
+                            },
+                            {
+                              "type": "text",
+                              "id": "h5PSn",
+                              "name": "Ready Label",
+                              "fill": "$success",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "700",
+                              "content": "Ready to review"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "bz4wd",
+                          "name": "Ready Title",
+                          "fill": "$text",
+                          "fontFamily": "$font-heading",
+                          "fontSize": 26,
+                          "fontWeight": "700",
+                          "content": "Autumn Leaves Set"
+                        },
+                        {
+                          "type": "text",
+                          "id": "sWBcL",
+                          "name": "Ready Sub",
+                          "width": "fill_container",
+                          "fill": "$text-muted",
+                          "fontFamily": "$font-body",
+                          "fontSize": 14,
+                          "fontWeight": "normal",
+                          "textAlign": "center",
+                          "content": "6 designs · 4 formats",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "S2eD7c",
+                          "name": "Ready Previews",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "o4Z9z",
+                              "name": "Mini Preview",
+                              "width": 72,
+                              "height": 72,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 10,
+                              "padding": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "script",
+                                  "id": "KMc5K",
+                                  "name": "Mini Stitches",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "scriptUri": "scripts/stitch.js",
+                                  "inputs": {
+                                    "motif": "oak",
+                                    "c1": "#D9822B",
+                                    "c2": "#8A3B12",
+                                    "c3": "#E9DCC6"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Xc07x",
+                              "name": "Mini Preview",
+                              "width": 72,
+                              "height": 72,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 10,
+                              "padding": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "script",
+                                  "id": "y9MASL",
+                                  "name": "Mini Stitches",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "scriptUri": "scripts/stitch.js",
+                                  "inputs": {
+                                    "motif": "maple",
+                                    "c1": "#C8502A",
+                                    "c2": "#7A2A12",
+                                    "c3": "#E9DCC6"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "befSn",
+                              "name": "Mini Preview",
+                              "width": 72,
+                              "height": 72,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 10,
+                              "padding": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "script",
+                                  "id": "n04MDO",
+                                  "name": "Mini Stitches",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "scriptUri": "scripts/stitch.js",
+                                  "inputs": {
+                                    "motif": "acorn",
+                                    "c1": "#B7793A",
+                                    "c2": "#6B4423",
+                                    "c3": "#C9A36B"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "X1Yj8O",
+                              "name": "Mini More",
+                              "width": 72,
+                              "height": 72,
+                              "fill": "$surface-sunken",
+                              "cornerRadius": 10,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "f5SrV",
+                                  "name": "More Text",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "700",
+                                  "content": "+3"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Uw5YK",
+                          "name": "AI Status",
+                          "context": "Disappears when suggestions arrive or fail. de: KI-Vorschläge werden geholt …",
+                          "width": "fill_container",
+                          "stroke": "$border",
+                          "strokeWidth": {
+                            "top": 1
+                          },
+                          "gap": 10,
+                          "padding": [
+                            8,
+                            0,
+                            0,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "A3Bf8",
+                              "name": "AI Dot",
+                              "width": 16,
+                              "height": 16,
+                              "stroke": "$accent",
+                              "strokeWidth": 2,
+                              "fill": "$surface",
+                              "cornerRadius": 999,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "ellipse",
+                                  "id": "M89Xa",
+                                  "name": "Dot Spin",
+                                  "width": 6,
+                                  "height": 6,
+                                  "fill": "$accent"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "kB9pl",
+                              "name": "AI Status Text",
+                              "width": "fill_container",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "normal",
+                              "content": "Getting AI suggestions…",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "id": "kNmty",
+                              "type": "ref",
+                              "ref": "gnafL",
+                              "name": "Steps Toggle",
+                              "stroke": "#00000000",
+                              "context": "Show steps / Hide steps (de: Schritte einblenden / Schritte ausblenden)",
+                              "fill": "#00000000",
+                              "descendants": {
+                                "XRjh1": {
+                                  "icon": "plus",
+                                  "fill": "$text-muted"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "baLFs",
+                      "x": 0,
+                      "y": 640,
+                      "name": "Ready Actions",
+                      "layoutPosition": "absolute",
+                      "width": 390,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": [
+                        0,
+                        16,
+                        34,
+                        16
+                      ],
+                      "children": [
+                        {
+                          "id": "G6glam",
+                          "type": "ref",
+                          "ref": "TOuPs",
+                          "name": "Review Now",
+                          "width": "fill_container",
+                          "height": 52,
+                          "variant": {
+                            "type": "primary",
+                            "size": "md"
+                          },
+                          "descendants": {
+                            "k39hPp": {
+                              "enabled": false,
+                              "icon": "arrow-right"
+                            },
+                            "HRnaO": {
+                              "content": "Review now"
+                            }
+                          }
+                        },
+                        {
+                          "id": "T1wXTv",
+                          "type": "ref",
+                          "ref": "TOuPs",
+                          "name": "Later",
+                          "width": "fill_container",
+                          "height": 52,
+                          "variant": {
+                            "type": "secondary",
+                            "size": "md"
+                          },
+                          "descendants": {
+                            "nyM6d": {
+                              "enabled": false
+                            },
+                            "Mel4k": {
+                              "content": "Later"
+                            }
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "id": "QoorE",
+                          "name": "Later Caption",
+                          "width": "fill_container",
+                          "fill": "$text-muted",
+                          "fontFamily": "$font-body",
+                          "fontSize": 13,
+                          "fontWeight": "normal",
+                          "textAlign": "center",
+                          "content": "Keeps it under To review",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "BmKer",
+                  "name": "Phone 4c: Ready, AI still working, steps shown",
+                  "context": "Scrolled down: the step list pushes the content up; the actions stay pinned at the bottom.",
+                  "width": 390,
+                  "height": 844,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "clip": true,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "mf4IW",
+                      "x": 0,
+                      "y": -216,
+                      "name": "Content",
+                      "layoutPosition": "absolute",
+                      "width": 390,
+                      "layout": "vertical",
+                      "gap": 16,
+                      "padding": [
+                        24,
+                        16
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "gHwuv",
+                          "name": "Ready Cover",
+                          "width": "fill_container",
+                          "height": 240,
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "generated.png",
+                            "mode": "cover"
+                          },
+                          "cornerRadius": 16
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Y8jClD",
+                          "name": "Ready Status",
+                          "gap": 6,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "g0PSac",
+                              "name": "Ready Icon",
+                              "width": 18,
+                              "height": 18,
+                              "library": "lucide",
+                              "icon": "circle-check",
+                              "fill": "$success"
+                            },
+                            {
+                              "type": "text",
+                              "id": "B38qcd",
+                              "name": "Ready Label",
+                              "fill": "$success",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "700",
+                              "content": "Ready to review"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "D474Bh",
+                          "name": "Ready Title",
+                          "fill": "$text",
+                          "fontFamily": "$font-heading",
+                          "fontSize": 26,
+                          "fontWeight": "700",
+                          "content": "Autumn Leaves Set"
+                        },
+                        {
+                          "type": "text",
+                          "id": "N5wKl",
+                          "name": "Ready Sub",
+                          "width": "fill_container",
+                          "fill": "$text-muted",
+                          "fontFamily": "$font-body",
+                          "fontSize": 14,
+                          "fontWeight": "normal",
+                          "textAlign": "center",
+                          "content": "6 designs · 4 formats",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "U73dKm",
+                          "name": "Ready Previews",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "lt5oy",
+                              "name": "Mini Preview",
+                              "width": 72,
+                              "height": 72,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 10,
+                              "padding": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "script",
+                                  "id": "N7DrPq",
+                                  "name": "Mini Stitches",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "scriptUri": "scripts/stitch.js",
+                                  "inputs": {
+                                    "motif": "oak",
+                                    "c1": "#D9822B",
+                                    "c2": "#8A3B12",
+                                    "c3": "#E9DCC6"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "VvWFR",
+                              "name": "Mini Preview",
+                              "width": 72,
+                              "height": 72,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 10,
+                              "padding": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "script",
+                                  "id": "a957eU",
+                                  "name": "Mini Stitches",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "scriptUri": "scripts/stitch.js",
+                                  "inputs": {
+                                    "motif": "maple",
+                                    "c1": "#C8502A",
+                                    "c2": "#7A2A12",
+                                    "c3": "#E9DCC6"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "x9fMl",
+                              "name": "Mini Preview",
+                              "width": 72,
+                              "height": 72,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 10,
+                              "padding": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "script",
+                                  "id": "p2Itl",
+                                  "name": "Mini Stitches",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "scriptUri": "scripts/stitch.js",
+                                  "inputs": {
+                                    "motif": "acorn",
+                                    "c1": "#B7793A",
+                                    "c2": "#6B4423",
+                                    "c3": "#C9A36B"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "W4Va55",
+                              "name": "Mini More",
+                              "width": 72,
+                              "height": 72,
+                              "fill": "$surface-sunken",
+                              "cornerRadius": 10,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "yuW3B",
+                                  "name": "More Text",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "700",
+                                  "content": "+3"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "RFuYh",
+                          "name": "AI Status",
+                          "context": "Disappears when suggestions arrive or fail. de: KI-Vorschläge werden geholt …",
+                          "width": "fill_container",
+                          "stroke": "$border",
+                          "strokeWidth": {
+                            "top": 1
+                          },
+                          "gap": 10,
+                          "padding": [
+                            8,
+                            0,
+                            0,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "MVwn2",
+                              "name": "AI Dot",
+                              "width": 16,
+                              "height": 16,
+                              "stroke": "$accent",
+                              "strokeWidth": 2,
+                              "fill": "$surface",
+                              "cornerRadius": 999,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "ellipse",
+                                  "id": "RwPCV",
+                                  "name": "Dot Spin",
+                                  "width": 6,
+                                  "height": 6,
+                                  "fill": "$accent"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "d3I3V",
+                              "name": "AI Status Text",
+                              "width": "fill_container",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "normal",
+                              "content": "Getting AI suggestions…",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "id": "Fy54h",
+                              "type": "ref",
+                              "ref": "gnafL",
+                              "name": "Steps Toggle",
+                              "stroke": "#00000000",
+                              "context": "Show steps / Hide steps (de: Schritte einblenden / Schritte ausblenden)",
+                              "fill": "#00000000",
+                              "descendants": {
+                                "XRjh1": {
+                                  "icon": "minus",
+                                  "fill": "$text-muted"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "KlPqq",
+                          "name": "Ready Steps",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "id": "GwEBd",
+                              "type": "ref",
+                              "ref": "v2Y1a",
+                              "variant": {
+                                "state": "done"
+                              },
+                              "name": "Step Uploading",
+                              "width": "fill_container",
+                              "descendants": {
+                                "o5Ktw": {
+                                  "content": "Uploading"
+                                },
+                                "w5Tfi": {
+                                  "content": "3.1 MB"
+                                }
+                              }
+                            },
+                            {
+                              "id": "yXIA3",
+                              "type": "ref",
+                              "ref": "v2Y1a",
+                              "variant": {
+                                "state": "done"
+                              },
+                              "name": "Step Unpacking",
+                              "width": "fill_container",
+                              "descendants": {
+                                "o5Ktw": {
+                                  "content": "Unpacking"
+                                },
+                                "w5Tfi": {
+                                  "content": "27 files found"
+                                }
+                              }
+                            },
+                            {
+                              "id": "OYlqJ",
+                              "type": "ref",
+                              "ref": "v2Y1a",
+                              "variant": {
+                                "state": "done"
+                              },
+                              "name": "Step Reading designs",
+                              "width": "fill_container",
+                              "descendants": {
+                                "o5Ktw": {
+                                  "content": "Reading designs"
+                                },
+                                "w5Tfi": {
+                                  "content": "6 designs in 4 formats"
+                                }
+                              }
+                            },
+                            {
+                              "id": "L41Gd",
+                              "type": "ref",
+                              "ref": "v2Y1a",
+                              "variant": {
+                                "state": "done"
+                              },
+                              "name": "Step Drawing previews",
+                              "width": "fill_container",
+                              "descendants": {
+                                "o5Ktw": {
+                                  "content": "Drawing previews"
+                                },
+                                "w5Tfi": {
+                                  "content": "6 of 6 designs"
+                                }
+                              }
+                            },
+                            {
+                              "id": "GRixM",
+                              "type": "ref",
+                              "ref": "v2Y1a",
+                              "variant": {
+                                "state": "active"
+                              },
+                              "name": "Step Getting AI suggestions",
+                              "width": "fill_container",
+                              "descendants": {
+                                "srBQA": {
+                                  "enabled": false
+                                },
+                                "N0mPbo": {
+                                  "content": "Getting AI suggestions"
+                                },
+                                "LNf5S": {
+                                  "content": "In progress"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "Zz4Eq",
+                      "type": "ref",
+                      "ref": "HH1qy",
+                      "name": "Phone Header",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Jpegx",
+                      "x": 0,
+                      "y": 628,
+                      "name": "Ready Actions",
+                      "layoutPosition": "absolute",
+                      "width": 390,
+                      "stroke": "$border",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "fill": "$bg",
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": [
+                        12,
+                        16,
+                        34,
+                        16
+                      ],
+                      "children": [
+                        {
+                          "id": "c3iNkB",
+                          "type": "ref",
+                          "ref": "TOuPs",
+                          "name": "Review Now",
+                          "width": "fill_container",
+                          "height": 52,
+                          "variant": {
+                            "type": "primary",
+                            "size": "md"
+                          },
+                          "descendants": {
+                            "k39hPp": {
+                              "enabled": false,
+                              "icon": "arrow-right"
+                            },
+                            "HRnaO": {
+                              "content": "Review now"
+                            }
+                          }
+                        },
+                        {
+                          "id": "gVXTK",
+                          "type": "ref",
+                          "ref": "TOuPs",
+                          "name": "Later",
+                          "width": "fill_container",
+                          "height": 52,
+                          "variant": {
+                            "type": "secondary",
+                            "size": "md"
+                          },
+                          "descendants": {
+                            "nyM6d": {
+                              "enabled": false
+                            },
+                            "Mel4k": {
+                              "content": "Later"
+                            }
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "id": "LJ0cd",
+                          "name": "Later Caption",
+                          "width": "fill_container",
+                          "fill": "$text-muted",
+                          "fontFamily": "$font-body",
+                          "fontSize": 13,
+                          "fontWeight": "normal",
+                          "textAlign": "center",
+                          "content": "Keeps it under To review",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }
@@ -28344,9 +30867,13 @@
                       "layoutPosition": "absolute",
                       "x": 470,
                       "y": 1467,
+                      "context": "de: Autumn-Leaves-Set_EXP.zip wird heruntergeladen · 6 Dateien",
                       "descendants": {
+                        "ArWEC": {
+                          "icon": "download"
+                        },
                         "F2sH9L": {
-                          "content": "Autumn-Leaves-Set_EXP.zip · 6 files"
+                          "content": "Downloading Autumn-Leaves-Set_EXP.zip · 6 files"
                         },
                         "KgrNa": {
                           "enabled": false,
@@ -35603,9 +38130,13 @@
                       "x": 470,
                       "y": 1467,
                       "layoutPosition": "absolute",
+                      "context": "de: Autumn-Leaves-Set_EXP.zip wird heruntergeladen · 6 Dateien",
                       "descendants": {
+                        "ArWEC": {
+                          "icon": "download"
+                        },
                         "F2sH9L": {
-                          "content": "Autumn-Leaves-Set_EXP.zip · 6 files"
+                          "content": "Downloading Autumn-Leaves-Set_EXP.zip · 6 files"
                         },
                         "KgrNa": {
                           "enabled": false,

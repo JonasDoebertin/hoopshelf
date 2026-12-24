@@ -104,6 +104,21 @@ describe('PreferredFormatCard', () => {
 		await expect.element(radio('EXP')).toBeChecked();
 	});
 
+	it('goes back to the stored choice, not an unanswered one, when the newest one fails', async () => {
+		const olderAnswer = deferred<Settings>();
+		vi.mocked(updateSettings)
+			.mockReturnValueOnce(olderAnswer.promise)
+			.mockRejectedValueOnce(new ApiFailure(undefined, null));
+		await render(PreferredFormatCard, { preferredFormat: 'EXP', choices });
+
+		await radio('PES').click();
+		await radio('JEF').click();
+		await expect.element(radio('EXP')).toBeChecked();
+
+		olderAnswer.settle(storedAs('PES'));
+		await expect.element(radio('PES')).toBeChecked();
+	});
+
 	it('shows four tiles per row on a laptop and a tablet and two on a phone', async () => {
 		await render(PreferredFormatCard, { preferredFormat: 'EXP', choices });
 		expect(tilesPerRow()).toBe(4);

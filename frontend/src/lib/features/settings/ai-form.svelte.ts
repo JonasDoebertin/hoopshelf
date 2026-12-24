@@ -1,5 +1,5 @@
 import { errorMessage } from '#lib/api/errors.js';
-import { ApiFailure } from '#lib/api/failure.js';
+import { ApiFailure, isSignInRequired } from '#lib/api/failure.js';
 import {
 	type AiChanges,
 	type AiConnectionTest,
@@ -113,6 +113,10 @@ function parseParams(text: string): ExtraParams | null | undefined {
 	}
 }
 
+function sameParams(params: ExtraParams | null | undefined, stored: ExtraParams | null): boolean {
+	return params !== undefined && JSON.stringify(params) === JSON.stringify(stored);
+}
+
 export function connectionTestText(result: AiConnectionTest): string {
 	if (result.ok) {
 		const latencyMs = Math.max(result.latency_ms ?? 0, SHORTEST_SHOWN_LATENCY_MS);
@@ -150,6 +154,8 @@ export class AiForm {
 	#extraParams = $state('');
 	#client: AiFormClient;
 	#saving: Promise<void> = Promise.resolve();
+	/** Counts her flips of the switch, so an answer to an older one cannot undo a newer one. */
+	#switchFlips = 0;
 
 	constructor(stored: AiSettings, client: AiFormClient = defaultClient) {
 		this.#client = client;
@@ -209,9 +215,12 @@ export class AiForm {
 	/** Switching off goes out on its own, so nothing else she typed can keep it from the server. */
 	setEnabled(enabled: boolean): Promise<void> {
 		this.enabled = enabled;
+		this.#switchFlips += 1;
 		if (!enabled) {
+			const flips = this.#switchFlips;
+			// A later flip may have switched it back on by the time this step runs.
 			return this.#queue(async () => {
-				if (this.stored.enabled) await this.#send({ enabled: false });
+				if (!this.enabled && this.stored.enabled) await this.#send({ enabled: false }, flips);
 			});
 		}
 		return this.save();
@@ -227,6 +236,29 @@ export class AiForm {
 		});
 	}
 
+	/**
+	 * Takes in what another tab stored, after the saves on their way. A field she changed and has
+	 * not stored yet keeps what she typed, and so do the endpoint while she types a key and a
+	 * switch that waits for its first endpoint.
+	 */
+	refresh(next: AiSettings): Promise<void> {
+		return this.#queue(() => {
+			const previous = this.stored;
+			this.stored = next;
+			if (this.enabled === previous.enabled) this.enabled = next.enabled;
+			// A key she is typing belongs to the endpoint she sees, so that endpoint stays too.
+			const endpointKept =
+				this.endpoint.trim() === (previous.endpoint_url ?? '') && !this.apiKey.trim();
+			if (endpointKept && next.endpoint_url !== previous.endpoint_url) {
+				this.endpoint = next.endpoint_url ?? '';
+			}
+			const paramsKept = sameParams(parseParams(this.extraParams), previous.extra_params);
+			if (paramsKept && !sameParams(next.extra_params, previous.extra_params)) {
+				this.extraParams = paramsText(next.extra_params);
+			}
+		});
+	}
+
 	/** Marks extra parameters that are not a JSON object as she leaves the field. */
 	checkExtraParams(): boolean {
 		const valid = parseParams(this.extraParams) !== undefined;
@@ -236,20 +268,22 @@ export class AiForm {
 
 	/** Stores whatever differs from the stored settings; one save runs after the other. */
 	save(): Promise<void> {
+		const flips = this.#switchFlips;
 		return this.#queue(async () => {
 			this.#clearSettledErrors();
 			const changes = this.#changes();
-			if (Object.keys(changes).length > 0) await this.#send(changes);
+			if (Object.keys(changes).length > 0) await this.#send(changes, flips);
 		});
 	}
 
 	/** Without its key, the endpoint may move to any server, such as a local one without a key. */
 	removeKey(): Promise<void> {
+		const flips = this.#switchFlips;
 		return this.#queue(() => {
 			const changes: AiChanges = { api_key: '' };
 			const endpoint = this.endpoint.trim();
 			if (endpoint && endpoint !== this.stored.endpoint_url) changes.endpoint_url = endpoint;
-			return this.#send(changes);
+			return this.#send(changes, flips);
 		});
 	}
 
@@ -297,11 +331,16 @@ export class AiForm {
 		return changes;
 	}
 
-	async #send(changes: AiChanges): Promise<void> {
+	/**
+	 * `flipsQueued` counts the flips of the switch when this save was queued: a flip she made
+	 * since waits in the queue and is stored after this answer, so the answer must not undo it.
+	 */
+	async #send(changes: AiChanges, flipsQueued: number): Promise<void> {
+		const flippedSince = () => this.#switchFlips !== flipsQueued;
 		try {
 			const { ai } = await this.#client.update(changes);
 			this.stored = ai;
-			this.enabled = this.#shownSwitch(ai);
+			if (!flippedSince()) this.enabled = this.#shownSwitch(ai);
 			if (changes.api_key && this.apiKey.trim() === changes.api_key) this.apiKey = '';
 			if ('endpoint_url' in changes || 'enabled' in changes) this.#setError('endpoint', undefined);
 			if ('api_key' in changes) this.#setError('apiKey', undefined);
@@ -312,7 +351,7 @@ export class AiForm {
 			);
 			// The switch must never show a state the server does not hold, except that it may wait
 			// for a first endpoint the way it does after a save that went through.
-			if ('enabled' in changes) {
+			if ('enabled' in changes && !flippedSince()) {
 				this.enabled = this.#shownSwitch(this.stored);
 				if (atField && !this.enabled) {
 					toasts.show(errorMessage(failureBody(error)), { tone: 'danger' });
@@ -330,14 +369,15 @@ export class AiForm {
 	}
 
 	/**
-	 * A refusal of one field shows at the field; anything else but an ended session goes to
-	 * `elsewhere`. Answers whether it showed at a field.
+	 * A refusal of one field shows at the field, an ended session in a toast like everywhere
+	 * else, and anything else goes to `elsewhere`. Answers whether it showed at a field.
 	 */
 	#showFailure(error: unknown, elsewhere: (message: string) => void): boolean {
 		const body = failureBody(error);
 		const field = body && FIELD_OF_ERROR[body.error.code];
 		if (field) this.#setError(field, errorMessage(body));
-		else if (body?.error.code !== 'sign_in_required') elsewhere(errorMessage(body));
+		else if (isSignInRequired(error)) toasts.show(errorMessage(body), { tone: 'danger' });
+		else elsewhere(errorMessage(body));
 		return Boolean(field);
 	}
 

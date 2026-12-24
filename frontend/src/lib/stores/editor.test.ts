@@ -5,6 +5,7 @@ import type { PatternDetail } from '#lib/api/patterns.js';
 import type { components } from '#lib/api/schema.js';
 import {
 	createEditor,
+	forgetHandedOverChangesUnlessFor,
 	SUGGESTION_POLL_MS,
 	TEXT_PAUSE_MS,
 	type EditorClient
@@ -247,13 +248,13 @@ describe('editor store', () => {
 		expect(editor.title).toBe('Autumn');
 		expect(toasts.items).toEqual([
 			expect.objectContaining({
-				text: 'Wait until this pattern has finished processing. Your change was not stored, so you stay on this page.',
+				text: 'Wait until this pattern has finished processing. Your change wasn’t saved, so you stay on this page.',
 				tone: 'danger'
 			})
 		]);
 	});
 
-	it('leaves a change turned away for a sign-in to the sign-in page to explain', async () => {
+	it('asks for the password when a change is turned away for a sign-in', async () => {
 		const client = fakeClient({ updatePattern: vi.fn(() => Promise.reject(signInRequired)) });
 		const editor = createEditor(autumnLeaves, client);
 
@@ -262,7 +263,22 @@ describe('editor store', () => {
 
 		expect(flushed).toBe(false);
 		expect(editor.title).toBe('Autumn');
-		expect(toasts.items).toEqual([]);
+		expect(toasts.items).toEqual([
+			expect.objectContaining({ text: 'Enter the password to continue.', tone: 'danger' })
+		]);
+		createEditor(autumnLeaves, fakeClient());
+	});
+
+	it('asks for the password once when several changes are turned away for a sign-in', async () => {
+		const client = fakeClient({ updatePattern: vi.fn(() => Promise.reject(signInRequired)) });
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.setTitle('Autumn');
+		editor.setNotes('Linen');
+		await editor.flush();
+
+		expect(vi.mocked(client.updatePattern).mock.calls.length).toBeGreaterThan(1);
+		expect(toasts.items.map((toast) => toast.text)).toEqual(['Enter the password to continue.']);
 		createEditor(autumnLeaves, fakeClient());
 	});
 
@@ -302,6 +318,50 @@ describe('editor store', () => {
 		expect(otherPattern.title).toBe('Autumn Leaves Set');
 		expect(samePatternLater.title).toBe('Autumn Leaves Set');
 		expect(samePatternLater.hasUnsavedChanges).toBe(false);
+	});
+
+	it('brings handed-over changes back after the sign-in page was loaded again', async () => {
+		const editor = createEditor(autumnLeaves, fakeClient());
+		editor.setTitle('Autumn');
+		editor.setTags(['towel']);
+		editor.handOverUnsavedChanges();
+
+		vi.resetModules();
+		const reloaded = await import('./editor.svelte.js');
+		const resumed = reloaded.createEditor(autumnLeaves, fakeClient());
+		const openedAgain = reloaded.createEditor(autumnLeaves, fakeClient());
+
+		expect(resumed.title).toBe('Autumn');
+		expect(resumed.tags).toEqual(['towel']);
+		expect(openedAgain.title).toBe('Autumn Leaves Set');
+	});
+
+	it('drops handed-over changes after ten minutes', async () => {
+		const editor = createEditor(autumnLeaves, fakeClient());
+		editor.setTitle('Autumn');
+		editor.handOverUnsavedChanges();
+
+		await vi.advanceTimersByTimeAsync(10 * 60 * 1000 + 1);
+
+		expect(createEditor(autumnLeaves, fakeClient()).title).toBe('Autumn Leaves Set');
+	});
+
+	it('drops handed-over changes when signing in opens another page than their editor', () => {
+		const editor = createEditor(autumnLeaves, fakeClient());
+		editor.setTitle('Autumn');
+		editor.handOverUnsavedChanges();
+
+		forgetHandedOverChangesUnlessFor('/patterns/1/review?from=upload');
+		forgetHandedOverChangesUnlessFor('/patterns/1/edit');
+		expect(createEditor(autumnLeaves, fakeClient()).title).toBe('Autumn');
+
+		editor.handOverUnsavedChanges();
+		forgetHandedOverChangesUnlessFor('/patterns/2/review');
+		expect(createEditor(autumnLeaves, fakeClient()).title).toBe('Autumn Leaves Set');
+
+		editor.handOverUnsavedChanges();
+		forgetHandedOverChangesUnlessFor('/');
+		expect(createEditor(autumnLeaves, fakeClient()).title).toBe('Autumn Leaves Set');
 	});
 
 	it('does not send a field again while its request is still on the way', async () => {

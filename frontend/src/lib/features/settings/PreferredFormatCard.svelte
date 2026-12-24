@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { ApiFailure } from '#lib/api/failure.js';
 	import { errorMessage } from '#lib/api/errors.js';
 	import { refreshLibrary } from '#lib/api/refresh-library.js';
@@ -18,23 +19,32 @@
 
 	/** Only the answer to the latest choice counts; an older one may arrive after it. */
 	let latestChoice = 0;
+	let latestFailed = false;
+	let unanswered = 0;
+	/** What the server last said it holds; a choice still on its way is not stored yet. */
+	let stored: PreferredFormat = untrack(() => preferredFormat);
 
 	async function choose(code: PreferredFormat) {
-		const previous = preferredFormat;
-		if (code === previous) return;
+		if (code === preferredFormat) return;
+		if (unanswered === 0) stored = preferredFormat;
 		const choice = ++latestChoice;
+		latestFailed = false;
+		unanswered += 1;
 		preferredFormat = code;
 		try {
-			const stored = await updateSettings({ preferred_format: code });
-			if (choice !== latestChoice) return;
-			preferredFormat = stored.preferred_format;
+			stored = (await updateSettings({ preferred_format: code })).preferred_format;
+			if (choice !== latestChoice && !latestFailed) return;
+			preferredFormat = stored;
 			void refreshLibrary();
 		} catch (failure) {
 			if (choice !== latestChoice) return;
-			preferredFormat = previous;
+			latestFailed = true;
+			preferredFormat = stored;
 			toasts.show(errorMessage(failure instanceof ApiFailure ? failure.body : undefined), {
 				tone: 'danger'
 			});
+		} finally {
+			unanswered -= 1;
 		}
 	}
 </script>

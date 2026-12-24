@@ -99,6 +99,15 @@ const fileClient = vi.hoisted(() => ({
 	moveFile: vi.fn()
 }));
 
+const goto = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+
+vi.mock('$app/navigation', () => ({
+	goto,
+	invalidate: vi.fn(() => Promise.resolve()),
+	beforeNavigate: vi.fn(),
+	afterNavigate: vi.fn()
+}));
+
 const updatePattern = vi.hoisted(() =>
 	vi.fn((_: number, body: PatternUpdate) => Promise.resolve(body))
 );
@@ -171,6 +180,26 @@ describe('review page', () => {
 		vi.clearAllMocks();
 		getPatternDetail.mockImplementation(() => Promise.resolve(autumnLeaves));
 		await page.viewport(1280, 900);
+	});
+
+	it('lets her save again when leaving the page failed', async () => {
+		goto.mockRejectedValueOnce(new Error('navigation aborted'));
+		await render(Page, pageData(autumnLeaves));
+
+		await page.getByRole('button', { name: 'Save to library' }).click();
+
+		await expect.poll(() => goto.mock.calls.length).toBe(1);
+		await expect.element(page.getByRole('button', { name: 'Save to library' })).toBeEnabled();
+	});
+
+	it('lets her finish later again when leaving the page failed', async () => {
+		goto.mockRejectedValueOnce(new Error('navigation aborted'));
+		await render(Page, pageData(autumnLeaves));
+
+		await page.getByRole('button', { name: 'Finish later' }).click();
+
+		await expect.poll(() => goto.mock.calls.length).toBe(1);
+		await expect.element(page.getByRole('button', { name: 'Finish later' })).toBeEnabled();
 	});
 
 	it('says where the title was suggested from', async () => {

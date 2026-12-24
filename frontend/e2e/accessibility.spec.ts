@@ -18,6 +18,7 @@ const SCREENS = [
 	{ name: 'library', path: '/' },
 	{ name: 'library as a list', path: '/?view=list' },
 	{ name: 'search results', path: '/?q=eiche' },
+	{ name: 'search results with a match in a PDF', path: '/?q=stickvlies' },
 	{ name: 'search without results', path: '/?q=nothing-like-this' },
 	{ name: 'to review', path: '/to-review' },
 	{ name: 'pattern', path: `/patterns/${SAVED_PATTERN}` },
@@ -153,7 +154,10 @@ test.describe('every overlay meets WCAG AA', () => {
 			await sheet.getByRole('button', { name: 'Move to design…' }).click();
 		} else {
 			await files.first().click();
-			await page.getByRole('menuitem', { name: 'Move to design…' }).click();
+			const menu = page.getByRole('menu');
+			await expect(menu).toBeVisible();
+			await checkScreen(page, testInfo, 'file action menu', menu);
+			await menu.getByRole('menuitem', { name: 'Move to design…' }).click();
 		}
 		await expect(page.getByRole('dialog', { name: /^Move/ })).toBeVisible();
 		await checkScreen(page, testInfo, 'design picker');

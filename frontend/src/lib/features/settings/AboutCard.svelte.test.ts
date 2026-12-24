@@ -89,6 +89,19 @@ describe('AboutCard', () => {
 		expect(getUpdateStatus).toHaveBeenCalledOnce();
 	});
 
+	it('follows the check switched on and off in another tab', async () => {
+		const card = await render(AboutCard, { about, updateCheckEnabled: false });
+		await expect.element(page.getByText('Update check is off')).toBeVisible();
+
+		await card.rerender({ updateCheckEnabled: true });
+		await expect.element(page.getByText('You’re on the latest version')).toBeVisible();
+		await card.rerender({ updateCheckEnabled: false });
+
+		await expect.element(page.getByText('Update check is off')).toBeVisible();
+		expect(getUpdateStatus).toHaveBeenCalledOnce();
+		expect(updateSettings).not.toHaveBeenCalled();
+	});
+
 	it('asks GitHub again when trying again after a failure', async () => {
 		vi.mocked(getUpdateStatus).mockResolvedValueOnce({
 			state: 'failed',

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import {
 	type APIRequestContext,
+	type BrowserContext,
 	type ConsoleMessage,
 	expect,
 	type Page,
@@ -106,8 +107,13 @@ function isNewDocument(page: Page, request: Request) {
 	);
 }
 
-/** Every document after the first one is a full page load, unless the test itself asked for it. */
-function guardDocuments(page: Page, guard: PageGuard) {
+/**
+ * Every document after the first one is a full page load, unless the test itself asked for it.
+ * A page the context opens later starts with its own first document.
+ */
+function guardDocuments(page: Page, guard: PageGuard, opened: boolean) {
+	let awaitingFirstDocument = opened;
+	if (opened) page.once('domcontentloaded', () => (awaitingFirstDocument = false));
 	const goto = page.goto.bind(page);
 	page.goto = async (url, options) => {
 		guard.loadingByTest = true;
@@ -119,16 +125,28 @@ function guardDocuments(page: Page, guard: PageGuard) {
 	};
 	page.on('request', (request) => {
 		if (!isNewDocument(page, request) || guard.loadingByTest) return;
+		if (awaitingFirstDocument) {
+			awaitingFirstDocument = false;
+			return;
+		}
 		if (guard.allowedReloads > 0) guard.allowedReloads -= 1;
 		else guard.problems.push(`The page loaded another document: ${request.url()}`);
 	});
 }
 
-function guardOrigin(page: Page, origin: string, guard: PageGuard) {
-	page.context().on('request', (request) => {
+function guardOrigin(context: BrowserContext, origin: string, guard: PageGuard) {
+	context.on('request', (request) => {
 		const { protocol, origin: requestOrigin } = new URL(request.url());
 		if (protocol === 'data:' || protocol === 'blob:' || requestOrigin === origin) return;
 		guard.problems.push(`The page sent a request to another origin: ${request.url()}`);
+	});
+}
+
+/** The request event of the context sees HTTP only, so a WebSocket needs its own check. */
+function guardWebSockets(page: Page, origin: string, guard: PageGuard) {
+	page.on('websocket', (socket) => {
+		if (new URL(socket.url()).host === new URL(origin).host) return;
+		guard.problems.push(`The page opened a WebSocket to another origin: ${socket.url()}`);
 	});
 }
 
@@ -160,6 +178,16 @@ export async function signInThroughApi(request: APIRequestContext, password: str
 	expect(response.status(), await response.text()).toBe(204);
 }
 
+/** What the page guards check once a test is over; the guards' own test calls it too. */
+export function expectNothingCaught(guard: PageGuard): void {
+	expect(guard.problems, 'every page stays one document on its own origin without errors').toEqual(
+		[]
+	);
+	expect(guard.allowedReloads, 'a test that calls allowReload() reloads the page that often').toBe(
+		0
+	);
+}
+
 export const test = base.extend<TestOptions & Fixtures>({
 	password: ['', { option: true }],
 	// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern
@@ -173,14 +201,16 @@ export const test = base.extend<TestOptions & Fixtures>({
 	},
 	page: async ({ page, baseURL, pageGuard }, use) => {
 		const origin = new URL(baseURL ?? '').origin;
-		guardDocuments(page, pageGuard);
-		guardOrigin(page, origin, pageGuard);
-		guardConsole(page, origin, pageGuard);
+		const guardPage = (guarded: Page, opened: boolean) => {
+			guardDocuments(guarded, pageGuard, opened);
+			guardWebSockets(guarded, origin, pageGuard);
+			guardConsole(guarded, origin, pageGuard);
+		};
+		guardPage(page, false);
+		guardOrigin(page.context(), origin, pageGuard);
+		page.context().on('page', (opened) => guardPage(opened, true));
 		await use(page);
-		expect(
-			pageGuard.problems,
-			'the page stays one document on its own origin without errors'
-		).toEqual([]);
+		expectNothingCaught(pageGuard);
 	},
 	// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern
 	sampleZip: async ({}, use, testInfo) => {

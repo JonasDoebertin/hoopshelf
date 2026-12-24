@@ -5,6 +5,7 @@ import { type CategoryOut, deleteCategory, renameCategory } from '#lib/api/editi
 import { ApiFailure } from '#lib/api/failure.js';
 import { refreshLibrary } from '#lib/api/refresh-library.js';
 import { setLocale } from '#lib/i18n/index.svelte.js';
+import { toasts } from '#lib/stores/toasts.svelte.js';
 import CategoriesCard from './CategoriesCard.svelte';
 
 vi.mock('#lib/api/editing.js', async (importOriginal) => ({
@@ -118,6 +119,31 @@ describe('CategoriesCard', () => {
 		expect(page.getByRole('listitem').elements()).toHaveLength(2);
 		await expect.element(page.getByText('Christmas')).not.toBeInTheDocument();
 		expect(refreshLibrary).toHaveBeenCalled();
+	});
+
+	it('drops a category the server no longer knows and says so', async () => {
+		vi.mocked(deleteCategory).mockRejectedValue(new ApiFailure(undefined, 404));
+		await render(CategoriesCard, { categories: categories() });
+
+		await page.getByRole('button', { name: 'Delete Christmas' }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Delete category' }).click();
+
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+		expect(page.getByRole('listitem').elements()).toHaveLength(2);
+		await expect.element(page.getByText('Christmas')).not.toBeInTheDocument();
+		expect(toasts.items.at(-1)?.tone).toBe('danger');
+	});
+
+	it('keeps the category when the delete fails for another reason', async () => {
+		vi.mocked(deleteCategory).mockRejectedValue(new ApiFailure(undefined, 500));
+		await render(CategoriesCard, { categories: categories() });
+
+		await page.getByRole('button', { name: 'Delete Christmas' }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Delete category' }).click();
+
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+		expect(page.getByRole('listitem').elements()).toHaveLength(3);
+		expect(toasts.items.at(-1)?.tone).toBe('danger');
 	});
 
 	it('keeps the category when deleting is cancelled', async () => {

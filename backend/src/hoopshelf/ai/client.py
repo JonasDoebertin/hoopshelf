@@ -64,7 +64,13 @@ def request_suggestions(
     except AiError as error:
         if not (request.images_jpeg and _is_retryable_without_images(error)):
             raise
-        reply = _post(config, build_messages(request, include_images=False), transport)
+        try:
+            reply = _post(config, build_messages(request, include_images=False), transport)
+        except AiError as retry_error:
+            error.add_note(
+                f"The retry without images failed too: {retry_error.code} {retry_error.params}"
+            )
+            raise error from None
     return parse_reply(reply)
 
 

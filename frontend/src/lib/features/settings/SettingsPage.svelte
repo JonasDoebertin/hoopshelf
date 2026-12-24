@@ -4,8 +4,8 @@
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { About } from '#lib/api/about.js';
-	import type { CategoryOut } from '#lib/api/editing.js';
-	import type { Settings } from '#lib/api/settings.js';
+	import { type CategoryOut, listCategories } from '#lib/api/editing.js';
+	import { getSettings, type Settings } from '#lib/api/settings.js';
 	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { AiForm } from './ai-form.svelte.js';
@@ -60,11 +60,38 @@
 		return !phone.current || candidate === section;
 	}
 
+	/** Only the answer to the latest refresh counts; an older one may arrive after it. */
+	let latestRefresh = 0;
+
+	/**
+	 * Another tab may have changed the settings while this one was hidden. What she is typing,
+	 * such as a password or a new category name, stays as it is.
+	 */
+	async function refreshWhenShown() {
+		if (document.visibilityState !== 'visible') return;
+		const refresh = ++latestRefresh;
+		let next: Settings;
+		let nextCategories: CategoryOut[];
+		try {
+			[next, nextCategories] = await Promise.all([getSettings(fetch), listCategories(fetch)]);
+		} catch {
+			return;
+		}
+		if (refresh !== latestRefresh) return;
+		preferredFormat = next.preferred_format;
+		password = next.password;
+		updateCheckEnabled = next.update_check_enabled;
+		categories = nextCategories;
+		void aiForm.refresh(next.ai);
+	}
+
 	afterNavigate(({ type }) => {
 		if (phone.current || !section || type === 'popstate') return;
 		document.getElementById(section)?.scrollIntoView({ block: 'start' });
 	});
 </script>
+
+<svelte:document onvisibilitychange={refreshWhenShown} />
 
 {#if phone.current && !section}
 	<PhoneSettingsMenu
