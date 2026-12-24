@@ -17,6 +17,7 @@ from hoopshelf.db.jobs import (
     attach_pattern,
     create_job,
     ensure_running,
+    get_job,
     set_step,
     store_job_result,
     will_ask_for_suggestions,
@@ -129,8 +130,9 @@ class _IngestRun:
         """Queue the request to the AI service as a job of its own, so the upload ends now.
 
         The step is done once the job is queued; that job asks the service and shows its
-        progress. Queueing and marking the step happen in one transaction, so a restart can
-        never queue a second request.
+        progress. If a person asked for suggestions while the upload ran, that job goes first.
+        Queueing and marking the step happen in one transaction, so a restart can never queue
+        a second request.
         """
         with self._writing() as conn:
             store_job_result(conn, self._job.id, result)
@@ -143,6 +145,7 @@ class _IngestRun:
                 kind=AI_JOB_KIND,
                 step_keys=(AI_STEP,),
                 pattern_id=pattern_id,
+                asked_by_person=get_job(conn, self._job.id).asked_by_person,
             )
             self._set_step(AI_STEP, "done")
 

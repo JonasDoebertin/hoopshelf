@@ -14,8 +14,9 @@ from hoopshelf.ai import job as ai_job
 from hoopshelf.ai.client import AiConfig
 from hoopshelf.ai.job import ai_config_from, collect_request, run_suggestion_step
 from hoopshelf.db.connection import connect, transaction
-from hoopshelf.db.jobs import STEP_KEYS, create_job, get_job
+from hoopshelf.db.jobs import STEP_KEYS, claim_next_job, create_job, get_job
 from hoopshelf.db.patterns import list_designs, list_images, path_order_key
+from hoopshelf.ingest import pipeline
 from hoopshelf.settings.store import Settings, save_settings
 from tests.ai.fake_service import (
     DEFAULT_SUGGESTION,
@@ -703,17 +704,38 @@ class TestAskAgain:
         assert response.json()["id"] != ingest["id"]
         assert response.json()["kind"] == "ai_suggest"
 
-    def test_a_later_upload_goes_before_the_request(
+    def test_the_request_goes_before_queued_uploads(
         self, client, fox, tmp_path, ai_service, enable_ai
     ):
         enable_ai(ai_service.url)
-        self.ask(client, fox)
         upload = upload_zip(client, tmp_path, "christmas_gnome")
+        self.ask(client, fox)
 
         with service_holding_its_answer(client, ai_service):
-            assert client.get(f"/api/uploads/{upload['id']}").json()["state"] == "done"
+            assert client.get(f"/api/uploads/{upload['id']}").json()["state"] == "queued"
 
-        assert len(ai_service.requests) == 2
+        assert client.get(f"/api/uploads/{upload['id']}").json()["state"] == "done"
+
+    def test_asking_while_the_upload_runs_puts_its_request_before_queued_uploads(
+        self, client, conn_for_client, tmp_path, ai_service, enable_ai, monkeypatch
+    ):
+        enable_ai(ai_service.url)
+        upload_zip(client, tmp_path, "fox")
+        waiting = upload_zip(client, tmp_path, "christmas_gnome")
+        hand_over = pipeline._IngestRun._hand_over_suggestions
+        first_claimed = []
+
+        def ask_then_hand_over(run, pattern_id, result):
+            self.ask(client, pattern_id)
+            hand_over(run, pattern_id, result)
+            with transaction(conn_for_client):
+                first_claimed.append(claim_next_job(conn_for_client))
+
+        monkeypatch.setattr(pipeline._IngestRun, "_hand_over_suggestions", ask_then_hand_over)
+        client.app.state.worker.run_pending()
+
+        assert first_claimed[0].kind == "ai_suggest"
+        assert client.get(f"/api/uploads/{waiting['id']}").json()["state"] == "done"
 
     def test_without_a_configuration_it_is_refused(self, client, fox):
         response = self.ask(client, fox)
