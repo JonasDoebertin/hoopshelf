@@ -211,6 +211,7 @@ def delete_file(conn: sqlite3.Connection, paths: Paths, settings: Settings, file
         removed_images = images_before - _image_ids(conn, pattern_id)
     _remove_stored_file(paths, folder_name, file["stored_path"])
     _remove_derivatives(paths, pattern_id, removed_images)
+    _remove_page_preview(paths, pattern_id, file_id)
     for remaining_design_id in remaining:
         refresh_design(conn, paths, settings, remaining_design_id)
     return pattern_id
@@ -541,3 +542,10 @@ def _remove_derivatives(paths: Paths, pattern_id: int, image_ids: set[int]) -> N
                 paths.image_derivative(pattern_id, image_id, size).unlink(missing_ok=True)
             except OSError:
                 logger.warning("Preview of deleted image %d stays on disk", image_id, exc_info=True)
+
+
+def _remove_page_preview(paths: Paths, pattern_id: int, file_id: int) -> None:
+    try:
+        paths.page_preview(pattern_id, file_id).unlink(missing_ok=True)
+    except OSError:
+        logger.warning("Page preview of deleted file %d stays on disk", file_id, exc_info=True)

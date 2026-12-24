@@ -23,20 +23,45 @@
 	);
 	/** A PDF opens in the browser's viewer; other documents download. */
 	const viewUrl = $derived(instruction.view_url);
+	const pagePreview = $derived(instruction.page_preview);
+	let brokenPreviewUrl = $state<string>();
 </script>
 
 <article class="document-preview" aria-label={instruction.name}>
-	<div class="page" aria-hidden="true">
-		<div class="sheet">
-			{#if instruction.heading}
-				<span class="heading">{instruction.heading}</span>
-			{/if}
-			<span class="line" style:width="66%"></span>
-			<span class="line" style:width="75%"></span>
-			<span class="line" style:width="53%"></span>
-			<span class="line" style:width="70%"></span>
-		</div>
-	</div>
+	<!-- A shortcut for the pointer; the button below carries the name and the keyboard focus. -->
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- the API gives the URLs -->
+	<a
+		class="page"
+		href={viewUrl ?? instruction.download_url}
+		target={viewUrl ? '_blank' : undefined}
+		rel={viewUrl ? 'noopener' : undefined}
+		download={viewUrl ? undefined : ''}
+		tabindex="-1"
+		aria-hidden="true"
+	>
+		{#if pagePreview && pagePreview.url !== brokenPreviewUrl}
+			<img
+				class="sheet drawn"
+				src={pagePreview.url}
+				width={pagePreview.width_px}
+				height={pagePreview.height_px}
+				alt=""
+				loading="lazy"
+				onerror={() => (brokenPreviewUrl = pagePreview.url)}
+			/>
+		{:else}
+			<span class="sheet placeholder">
+				{#if instruction.heading}
+					<span class="heading">{instruction.heading}</span>
+				{/if}
+				<span class="line" style:width="66%"></span>
+				<span class="line" style:width="75%"></span>
+				<span class="line" style:width="53%"></span>
+				<span class="line" style:width="70%"></span>
+			</span>
+		{/if}
+	</a>
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	<div class="meta">
 		<FileText class="icon" size={20} aria-hidden="true" />
 		<span class="text">
@@ -74,24 +99,45 @@
 		background: var(--surface);
 	}
 
-	.page {
-		display: flex;
-		justify-content: center;
-		height: 200px;
-		padding: 20px 36px 0;
-		overflow: hidden;
+	.document-preview:hover {
+		border-color: var(--border-strong);
+	}
+
+	.document-preview:hover .sheet {
+		box-shadow: var(--shadow-md);
+	}
+
+	.document-preview:hover .meta :global(.icon-button) {
 		background: var(--surface-sunken);
 	}
 
-	.sheet {
+	.page {
 		display: flex;
-		flex: 1;
-		flex-direction: column;
-		gap: 7px;
+		justify-content: center;
+		height: var(--document-page-height, 200px);
+		padding: 20px 36px 0;
+		overflow: hidden;
+		background: var(--surface-sunken);
+		text-decoration: none;
+	}
+
+	.sheet {
+		width: 100%;
 		max-width: 228px;
-		padding: 14px;
 		background: var(--surface);
 		box-shadow: var(--shadow-sm);
+	}
+
+	.drawn {
+		align-self: flex-start;
+		height: auto;
+	}
+
+	.placeholder {
+		display: flex;
+		flex-direction: column;
+		gap: 7px;
+		padding: 14px;
 	}
 
 	.heading {
@@ -139,5 +185,15 @@
 	.sub {
 		color: var(--text-muted);
 		font: 400 13px/1.3 var(--font-body);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.document-preview {
+			transition: border-color 120ms ease;
+		}
+
+		.sheet {
+			transition: box-shadow 120ms ease;
+		}
 	}
 </style>

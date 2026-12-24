@@ -167,11 +167,18 @@ class FileOut(BaseModel):
     download_url: str
 
 
+class PagePreviewOut(BaseModel):
+    url: str
+    width_px: int
+    height_px: int
+
+
 class InstructionOut(FileOut):
     document_type: Literal["pdf", "docx", "doc"]
     heading: str | None
     page_count: int | None
     view_url: str | None
+    page_preview: PagePreviewOut | None
 
 
 class ImageOut(BaseModel):

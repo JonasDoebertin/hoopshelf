@@ -41,3 +41,7 @@ def classify_file(name: str) -> tuple[FileKind, str | None]:
     if extension in INSTRUCTION_EXTENSIONS:
         return "instruction", None
     return "other", None
+
+
+def is_pdf(name: str) -> bool:
+    return PurePosixPath(name).suffix.lower() == ".pdf"

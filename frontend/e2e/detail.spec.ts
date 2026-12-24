@@ -89,6 +89,21 @@ test('the PDF instructions open in the browser', async ({ page }, testInfo) => {
 	expect(response.headers()['content-type']).toBe('application/pdf');
 });
 
+test('the first page of the PDF opens it too', async ({ page }, testInfo) => {
+	if (isPhone(testInfo)) await page.getByRole('tab', { name: 'Instructions' }).click();
+	const document = page.getByRole('article', { name: 'Herbst_Anleitung.pdf' });
+
+	const drawnPage = document.locator('img');
+	await drawnPage.scrollIntoViewIfNeeded();
+	await expect(drawnPage).toHaveJSProperty('naturalWidth', 684);
+
+	await expect(document.locator('a.page')).toHaveAttribute('target', '_blank');
+	await expect(document.locator('a.page')).toHaveAttribute(
+		'href',
+		(await document.getByRole('link').getAttribute('href')) ?? ''
+	);
+});
+
 test('an edited title shows on the pattern page', async ({ page }) => {
 	await page.getByRole('link', { name: 'Edit' }).click();
 	await expect(page).toHaveURL(/\/patterns\/1\/edit$/);

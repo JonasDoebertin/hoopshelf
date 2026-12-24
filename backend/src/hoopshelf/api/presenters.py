@@ -19,6 +19,7 @@ from hoopshelf.api.schemas import (
     JobOut,
     JobResult,
     JobStepOut,
+    PagePreviewOut,
     PatternDetail,
     PatternMatch,
     PatternSummary,
@@ -281,6 +282,19 @@ def _present_instruction(file: sqlite3.Row, settings: Settings) -> InstructionOu
         heading=file["heading"],
         page_count=file["page_count"],
         view_url=f"/api/files/{file['id']}/view" if document_type == "pdf" else None,
+        page_preview=_present_page_preview(file),
+    )
+
+
+def _present_page_preview(file: sqlite3.Row) -> PagePreviewOut | None:
+    """The version covers the content too, because SQLite can give a new file an old id."""
+    if file["page_preview_width_px"] is None:
+        return None
+    version = f"{file['page_drawing_version']}-{file['sha256'][:12]}"
+    return PagePreviewOut(
+        url=f"/api/files/{file['id']}/page?v={version}",
+        width_px=file["page_preview_width_px"],
+        height_px=file["page_preview_height_px"],
     )
 
 

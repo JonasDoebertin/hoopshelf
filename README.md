@@ -10,6 +10,7 @@ Status: version 0.1.0, the first release.
 
 - One entry per ZIP. A set such as a 26-letter alphabet becomes one entry with 26 designs, and each design keeps all the formats that came with it.
 - Stitch previews drawn from the embroidery files themselves, next to the images from the ZIP. Any image can be the cover.
+- The first page of PDF instructions as a preview; one click opens the whole PDF.
 - A preferred format, for example EXP, shown first for every design and downloadable for a whole set as one ZIP. All other formats stay available.
 - The original ZIP is kept unchanged and can be downloaded at any time, as can every single file.
 - Uploading the same ZIP twice is detected by checksum.
