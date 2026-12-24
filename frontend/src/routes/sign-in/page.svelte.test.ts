@@ -4,12 +4,14 @@ import { render } from 'vitest-browser-svelte';
 import { goto } from '$app/navigation';
 import { ApiFailure } from '#lib/api/failure.js';
 import { signIn } from '#lib/api/session.js';
+import { forgetHandedOverChangesUnlessFor } from '#lib/stores/editor.svelte.js';
 import { session } from '#lib/stores/session.svelte.js';
 import Page from './+page.svelte';
 import { load } from './+page';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }));
 vi.mock('#lib/api/session.js', () => ({ signIn: vi.fn() }));
+vi.mock('#lib/stores/editor.svelte.js', () => ({ forgetHandedOverChangesUnlessFor: vi.fn() }));
 
 type PasswordSource = 'env' | 'settings' | null;
 
@@ -77,6 +79,26 @@ describe('sign-in page', () => {
 			replace: true,
 			refreshAll: true
 		});
+	});
+
+	it('keeps edits handed over before the sign-in only for the page it opens', async () => {
+		vi.mocked(signIn).mockResolvedValue();
+		await render(Page, pageData('env', '/settings/language'));
+
+		await submit('secret');
+
+		await vi.waitFor(() => expect(goto).toHaveBeenCalled());
+		expect(forgetHandedOverChangesUnlessFor).toHaveBeenCalledWith('/settings/language');
+	});
+
+	it('keeps edits handed over before a wrong password', async () => {
+		vi.mocked(signIn).mockRejectedValue(failure(401, 'wrong_password'));
+		await render(Page, pageData('env', '/settings/language'));
+
+		await submit('wrong');
+
+		await expect.element(passwordField()).toHaveFocus();
+		expect(forgetHandedOverChangesUnlessFor).not.toHaveBeenCalled();
 	});
 
 	it('opens the library when the page she asked for cannot be opened', async () => {

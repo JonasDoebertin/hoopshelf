@@ -8,6 +8,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
+	import { forgetHandedOverChangesUnlessFor } from '#lib/stores/editor.svelte.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -43,6 +44,7 @@
 			field?.focus();
 			return;
 		}
+		forgetHandedOverChangesUnlessFor(data.next);
 		const letHerTryAgain = () => undefined;
 		await openPage(data.next)
 			.catch(() => openPage(resolve('/')))

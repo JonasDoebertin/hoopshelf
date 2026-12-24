@@ -5,6 +5,7 @@ import type { PatternDetail } from '#lib/api/patterns.js';
 import type { components } from '#lib/api/schema.js';
 import {
 	createEditor,
+	forgetHandedOverChangesUnlessFor,
 	SUGGESTION_POLL_MS,
 	TEXT_PAUSE_MS,
 	type EditorClient
@@ -333,6 +334,34 @@ describe('editor store', () => {
 		expect(resumed.title).toBe('Autumn');
 		expect(resumed.tags).toEqual(['towel']);
 		expect(openedAgain.title).toBe('Autumn Leaves Set');
+	});
+
+	it('drops handed-over changes after ten minutes', async () => {
+		const editor = createEditor(autumnLeaves, fakeClient());
+		editor.setTitle('Autumn');
+		editor.handOverUnsavedChanges();
+
+		await vi.advanceTimersByTimeAsync(10 * 60 * 1000 + 1);
+
+		expect(createEditor(autumnLeaves, fakeClient()).title).toBe('Autumn Leaves Set');
+	});
+
+	it('drops handed-over changes when signing in opens another page than their editor', () => {
+		const editor = createEditor(autumnLeaves, fakeClient());
+		editor.setTitle('Autumn');
+		editor.handOverUnsavedChanges();
+
+		forgetHandedOverChangesUnlessFor('/patterns/1/review?from=upload');
+		forgetHandedOverChangesUnlessFor('/patterns/1/edit');
+		expect(createEditor(autumnLeaves, fakeClient()).title).toBe('Autumn');
+
+		editor.handOverUnsavedChanges();
+		forgetHandedOverChangesUnlessFor('/patterns/2/review');
+		expect(createEditor(autumnLeaves, fakeClient()).title).toBe('Autumn Leaves Set');
+
+		editor.handOverUnsavedChanges();
+		forgetHandedOverChangesUnlessFor('/');
+		expect(createEditor(autumnLeaves, fakeClient()).title).toBe('Autumn Leaves Set');
 	});
 
 	it('does not send a field again while its request is still on the way', async () => {
