@@ -38,6 +38,7 @@ class Job:
     pattern_id: int | None
     result: dict | None
     error: dict | None
+    asked_by_person: bool
 
 
 class JobAbandoned(Exception):
@@ -69,6 +70,7 @@ def _to_job(row: sqlite3.Row) -> Job:
         pattern_id=row["pattern_id"],
         result=_load_json(row["result"]),
         error=_load_json(row["error"]),
+        asked_by_person=bool(row["asked_by_person"]),
     )
 
 
@@ -83,6 +85,7 @@ def create_job(
     size_bytes: int | None = None,
     zip_sha256: str | None = None,
     pattern_id: int | None = None,
+    asked_by_person: bool = False,
 ) -> Job:
     unknown_keys = set(done_step_keys) - set(step_keys)
     if unknown_keys:
@@ -90,12 +93,27 @@ def create_job(
     steps = [Step(key, "done" if key in done_step_keys else "pending", {}) for key in step_keys]
     conn.execute(
         "INSERT INTO jobs (id, kind, state, filename, size_bytes, zip_sha256, steps,"
-        " pattern_id, created_at) VALUES (?, ?, 'queued', ?, ?, ?, ?, ?, ?)",
-        (job_id, kind, filename, size_bytes, zip_sha256, _dump_steps(steps), pattern_id, _now()),
+        " pattern_id, asked_by_person, created_at) VALUES (?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?)",
+        (
+            job_id,
+            kind,
+            filename,
+            size_bytes,
+            zip_sha256,
+            _dump_steps(steps),
+            pattern_id,
+            asked_by_person,
+            _now(),
+        ),
     )
     job = get_job(conn, job_id)
     assert job is not None
     return job
+
+
+def mark_asked_by_person(conn: sqlite3.Connection, job_id: str) -> None:
+    """Put a person's request on the job, so it goes before the jobs nobody waits for."""
+    conn.execute("UPDATE jobs SET asked_by_person = 1 WHERE id = ?", (job_id,))
 
 
 def get_job(conn: sqlite3.Connection, job_id: str) -> Job | None:
@@ -161,12 +179,15 @@ def _with_step_state(
 
 
 def claim_next_job(conn: sqlite3.Connection) -> Job | None:
-    """Claim the oldest queued job; uploads go before requests to the AI service.
+    """Claim the oldest queued job, first those a person asked for, then uploads.
 
-    A slow AI service then delays only the suggestions, never the next upload.
+    Requests to the AI service that follow an upload come last, so a slow service delays only
+    the suggestions, never the next upload. A person who asks for suggestions waits on the
+    review page, so that request goes before the uploads still queued.
     """
     row = conn.execute(
-        "SELECT * FROM jobs WHERE state = 'queued' ORDER BY kind = ?, created_at, rowid LIMIT 1",
+        "SELECT * FROM jobs WHERE state = 'queued'"
+        " ORDER BY asked_by_person DESC, kind = ?, created_at, rowid LIMIT 1",
         (AI_JOB_KIND,),
     ).fetchone()
     if row is None:

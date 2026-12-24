@@ -35,6 +35,7 @@ from hoopshelf.db.jobs import (
     Job,
     create_job,
     list_active_jobs_of_pattern,
+    mark_asked_by_person,
     will_ask_for_suggestions,
 )
 from hoopshelf.db.patterns import get_pattern
@@ -51,20 +52,26 @@ def ask_for_suggestions(
 ) -> JobOut:
     """Queues a job that asks the AI service again.
 
-    A job of the pattern that will still ask, an ingest included, is returned instead. The
-    worker runs one job at a time, so a new job waits for any other job of the pattern.
+    The job goes before queued uploads, because a person waits for it. A job of the pattern
+    that will still ask, an ingest included, moves to the front and is returned instead. The
+    worker runs one job at a time, so a new job waits for the job that is running.
     """
     with transaction(conn):
         existing_pattern(conn, pattern_id)
         if ai_config_from(load_settings(conn)) is None:
             raise ApiError(409, "ai_not_configured")
-        job = _active_suggestion_job(conn, pattern_id) or create_job(
-            conn,
-            job_id=uuid4().hex,
-            kind=AI_JOB_KIND,
-            step_keys=(AI_STEP,),
-            pattern_id=pattern_id,
-        )
+        job = _active_suggestion_job(conn, pattern_id)
+        if job is None:
+            job = create_job(
+                conn,
+                job_id=uuid4().hex,
+                kind=AI_JOB_KIND,
+                step_keys=(AI_STEP,),
+                pattern_id=pattern_id,
+                asked_by_person=True,
+            )
+        else:
+            mark_asked_by_person(conn, job.id)
     request.app.state.worker.wake()
     return present_job(job)
 

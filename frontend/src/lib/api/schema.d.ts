@@ -331,8 +331,9 @@ export interface paths {
          * Ask For Suggestions
          * @description Queues a job that asks the AI service again.
          *
-         *     A job of the pattern that will still ask, an ingest included, is returned instead. The
-         *     worker runs one job at a time, so a new job waits for any other job of the pattern.
+         *     The job goes before queued uploads, because a person waits for it. A job of the pattern
+         *     that will still ask, an ingest included, moves to the front and is returned instead. The
+         *     worker runs one job at a time, so a new job waits for the job that is running.
          */
         post: operations["ask_for_suggestions"];
         delete?: never;

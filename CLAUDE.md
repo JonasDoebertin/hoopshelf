@@ -40,7 +40,7 @@ Backend commands run in `backend/` (uv, Python 3.14), frontend commands in `fron
 
 **Jobs** (`db/jobs.py`, `jobs/worker.py`): a job table in SQLite and one worker thread started in the app's lifespan (`main.py`).
 - An upload lands in `incoming/` and becomes an `ingest` job: unpack with limits, classify files, group designs, read them with pyembroidery, draw previews, write the pattern folder, index it (`ingest/pipeline.py`).
-- AI suggestions are a separate `ai_suggest` job queued at the end of an ingest. `claim_next_job` runs uploads before AI jobs.
+- AI suggestions are a separate `ai_suggest` job queued at the end of an ingest. `claim_next_job` runs uploads before these, but a request someone made with "Ask AI again" before both.
 - The AI client (`ai/client.py`) speaks the OpenAI chat-completions format with a whole-request deadline (`ai/deadline.py`) and a size cap. Any failure leaves the upload complete, just without suggestions.
 
 **API errors** (`api/errors.py`): raise `ApiError(status, code, params)`.

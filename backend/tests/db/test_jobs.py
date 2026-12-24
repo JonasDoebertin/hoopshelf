@@ -18,6 +18,7 @@ from hoopshelf.db.jobs import (
     get_job,
     is_pattern_busy,
     list_active_jobs,
+    mark_asked_by_person,
     requeue_interrupted,
     set_step,
     store_job_result,
@@ -81,17 +82,51 @@ def test_jobs_are_claimed_oldest_first_and_never_twice(conn):
     assert get_job(conn, first.id).state == "running"
 
 
-def test_uploads_are_claimed_before_requests_to_the_ai_service(conn):
+def make_ai_job(conn, **kwargs):
     with transaction(conn):
-        asking = create_job(
-            conn, job_id=uuid4().hex, kind="ai_suggest", step_keys=("ai_suggestions",)
+        return create_job(
+            conn, job_id=uuid4().hex, kind="ai_suggest", step_keys=("ai_suggestions",), **kwargs
         )
+
+
+def claim_all(conn):
+    with transaction(conn):
+        return [job.id for job in iter(lambda: claim_next_job(conn), None)]
+
+
+def test_uploads_are_claimed_before_requests_to_the_ai_service(conn):
+    asking = make_ai_job(conn)
+    upload = make_job(conn)
+
+    assert claim_all(conn) == [upload.id, asking.id]
+
+
+def test_a_request_a_person_asked_for_is_claimed_before_queued_uploads(conn):
+    automatic = make_ai_job(conn)
+    uploads = [make_job(conn), make_job(conn)]
+    asked = [make_ai_job(conn, asked_by_person=True), make_ai_job(conn, asked_by_person=True)]
+
+    assert claim_all(conn) == [job.id for job in (*asked, *uploads, automatic)]
+
+
+def test_a_queued_request_moves_to_the_front_once_a_person_asks_for_it(conn):
+    other, waiting = make_ai_job(conn), make_ai_job(conn)
     upload = make_job(conn)
 
     with transaction(conn):
-        claimed = [claim_next_job(conn).id, claim_next_job(conn).id]
+        mark_asked_by_person(conn, waiting.id)
 
-    assert claimed == [upload.id, asking.id]
+    assert claim_all(conn) == [waiting.id, upload.id, other.id]
+
+
+def test_a_request_a_person_asked_for_stays_first_after_a_restart(conn):
+    upload = make_job(conn)
+    asked = make_ai_job(conn, asked_by_person=True)
+    with transaction(conn):
+        claim_next_job(conn)
+        requeue_interrupted(conn)
+
+    assert claim_all(conn) == [asked.id, upload.id]
 
 
 def test_set_step_changes_only_that_step(conn):
