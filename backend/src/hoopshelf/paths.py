@@ -49,6 +49,9 @@ class Paths:
     ) -> Path:
         return self.pattern_previews_dir(pattern_id) / f"image-{image_id}-{size}.webp"
 
+    def page_preview(self, pattern_id: int, file_id: int) -> Path:
+        return self.pattern_previews_dir(pattern_id) / f"page-{file_id}.webp"
+
     def incoming_part(self, job_id: str) -> Path:
         return self.incoming_dir / f"{job_id}.zip.part"
 

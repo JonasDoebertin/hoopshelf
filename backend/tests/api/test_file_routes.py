@@ -63,7 +63,7 @@ def test_other_files_are_not_viewable(client, pattern):
     assert response.headers["x-content-type-options"] == "nosniff"
 
 
-@pytest.mark.parametrize("action", ["download", "view"])
+@pytest.mark.parametrize("action", ["download", "view", "page"])
 def test_unknown_file_is_not_found(client, action):
     response = client.get(f"/api/files/999/{action}")
 
@@ -96,3 +96,36 @@ def test_file_of_an_unfinished_pattern_is_not_found(client, pattern, conn_for_cl
         )
 
     assert client.get(file["download_url"]).status_code == 404
+
+
+def test_the_first_page_of_a_pdf_is_served_as_immutable_webp(client, pattern):
+    [instruction] = pattern["instructions"]
+    preview = instruction["page_preview"]
+
+    response = client.get(preview["url"])
+
+    assert (preview["width_px"], preview["height_px"]) == (684, 968)
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/webp"
+    assert response.headers["cache-control"] == "private, max-age=31536000, immutable"
+    assert response.content[:4] == b"RIFF"
+
+
+def test_instructions_other_than_pdfs_have_no_page_preview(client, uploaded):
+    [docx] = client.get(f"/api/patterns/{uploaded('christmas_gnome')}").json()["instructions"]
+
+    assert docx["page_preview"] is None
+    response = client.get(f"/api/files/{docx['id']}/page")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "image_not_found"
+
+
+def test_deleting_a_pdf_removes_its_page_preview(client, pattern, paths):
+    [instruction] = pattern["instructions"]
+    preview = paths.page_preview(pattern["id"], instruction["id"])
+    assert preview.is_file()
+
+    assert client.delete(f"/api/files/{instruction['id']}").status_code == 200
+
+    assert not preview.exists()
+    assert client.get(instruction["page_preview"]["url"]).status_code == 404

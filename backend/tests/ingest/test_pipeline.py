@@ -15,13 +15,20 @@ from hoopshelf.db.jobs import (
     requeue_interrupted,
 )
 from hoopshelf.db.migrate import migrate
-from hoopshelf.db.patterns import get_pattern, list_designs, list_files, list_images
+from hoopshelf.db.patterns import (
+    get_pattern,
+    list_designs,
+    list_files,
+    list_images,
+    list_pdfs_with_outdated_page_preview,
+)
 from hoopshelf.ingest import library, pipeline
 from hoopshelf.ingest.duplicates import find_matching_files
 from hoopshelf.ingest.limits import IngestLimits
 from hoopshelf.ingest.pipeline import make_ingest_handler
 from hoopshelf.jobs.worker import Worker
 from hoopshelf.paths import Paths
+from hoopshelf.previews.pdf_page import PAGE_DRAWING_VERSION
 from hoopshelf.search.index import reindex_pattern
 from hoopshelf.settings.store import save_settings
 from tests.builders.documents import pdf_bytes
@@ -392,7 +399,13 @@ def test_restart_while_drawing_previews_draws_them_again(paths, conn, tmp_path, 
     images = list_images(conn, job.pattern_id)
     assert len(images) == 7
     derivatives = {path.name for path in paths.pattern_previews_dir(job.pattern_id).iterdir()}
-    assert derivatives == {
+    page_previews = {
+        f"page-{file['id']}.webp"
+        for file in list_files(conn, job.pattern_id)
+        if file["page_preview_width_px"]
+    }
+    assert len(page_previews) == 1
+    assert derivatives == page_previews | {
         f"image-{image['id']}-{size}.webp" for image in images for size in ("thumb", "full")
     }
 
@@ -567,3 +580,16 @@ def test_a_resumed_ingest_still_reports_the_matching_files_it_found(
     job = get_job(conn, job_id)
     assert job.state == "done"
     assert job.result["has_duplicate_files"] is True
+
+
+def test_pdf_pages_that_take_too_long_wait_for_the_next_start(paths, conn, tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "MAX_PDF_PAGES_SECONDS", 0)
+    job = stage_upload(paths, conn, autumn_leaves_zip(tmp_path / "Herbstblaetter_2026.zip"))
+
+    run_worker(paths)
+
+    job = get_job(conn, job.id)
+    assert job.state == "done"
+    assert list_pdfs_with_outdated_page_preview(conn, PAGE_DRAWING_VERSION) == [
+        file["id"] for file in list_files(conn, job.pattern_id) if file["name"].endswith(".pdf")
+    ]

@@ -179,6 +179,42 @@ def delete_file_row(conn: sqlite3.Connection, file_id: int) -> None:
     conn.execute("DELETE FROM files WHERE id = ?", (file_id,))
 
 
+def list_pdfs_with_outdated_page_preview(
+    conn: sqlite3.Connection, drawing_version: int
+) -> list[int]:
+    """PDF instructions whose first page this version has not tried to draw, the newest first."""
+    rows = conn.execute(
+        "SELECT id FROM files WHERE kind = 'instruction' AND name LIKE '%.pdf'"
+        " AND page_drawing_version < ? ORDER BY id DESC",
+        (drawing_version,),
+    )
+    return [row["id"] for row in rows]
+
+
+def set_page_preview(
+    conn: sqlite3.Connection,
+    file_id: int,
+    size_px: tuple[int, int] | None,
+    *,
+    drawing_version: int,
+) -> None:
+    """Store the size of the drawn first page, or None for a page that cannot be drawn."""
+    width_px, height_px = size_px or (None, None)
+    conn.execute(
+        "UPDATE files SET page_drawing_version = ?, page_preview_width_px = ?,"
+        " page_preview_height_px = ? WHERE id = ?",
+        (drawing_version, width_px, height_px, file_id),
+    )
+
+
+def forget_page_previews(conn: sqlite3.Connection, pattern_id: int) -> None:
+    conn.execute(
+        "UPDATE files SET page_drawing_version = 0, page_preview_width_px = NULL,"
+        " page_preview_height_px = NULL WHERE pattern_id = ?",
+        (pattern_id,),
+    )
+
+
 def insert_image(
     conn: sqlite3.Connection,
     *,

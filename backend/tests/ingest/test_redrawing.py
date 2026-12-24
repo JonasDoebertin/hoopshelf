@@ -8,12 +8,14 @@ from hoopshelf.db.jobs import get_job
 from hoopshelf.db.migrate import migrate
 from hoopshelf.db.patterns import (
     bump_image_version,
+    delete_file_row,
+    forget_page_previews,
     get_pattern,
     get_stitch_image,
     list_designs,
     list_files,
 )
-from hoopshelf.ingest import redrawing
+from hoopshelf.ingest import document_pages, redrawing
 from hoopshelf.ingest.limits import IngestLimits
 from hoopshelf.ingest.pipeline import make_ingest_handler
 from hoopshelf.ingest.redrawing import redraw_outdated_previews
@@ -21,7 +23,8 @@ from hoopshelf.jobs.worker import Worker
 from hoopshelf.main import create_app
 from hoopshelf.paths import Paths
 from hoopshelf.previews.embroidery import STITCH_DRAWING_VERSION
-from tests.builders.scenarios import fox_zip, school_alphabet_zip
+from hoopshelf.previews.pdf_page import PAGE_DRAWING_VERSION
+from tests.builders.scenarios import autumn_leaves_zip, fox_zip, school_alphabet_zip
 from tests.conftest import stage_upload
 
 OLD_PICTURE = b"drawn by an older version"
@@ -219,3 +222,97 @@ def test_the_app_redraws_outdated_previews_after_the_start(config, paths, conn, 
     [image] = stitch_images(conn, fox)
     assert image["drawing_version"] == STITCH_DRAWING_VERSION
     assert not shows_old_picture(paths, image)
+
+
+@pytest.fixture
+def autumn(paths, conn, tmp_path):
+    """A pattern with a PDF that was uploaded before the app drew the pages of PDFs."""
+    pattern_id = ingest_outdated(paths, conn, autumn_leaves_zip(tmp_path / "autumn.zip"))
+    with transaction(conn):
+        forget_page_previews(conn, pattern_id)
+        conn.execute("UPDATE images SET drawing_version = ?", (STITCH_DRAWING_VERSION,))
+    paths.page_preview(pattern_id, pdf_of(conn, pattern_id)["id"]).unlink()
+    return pattern_id
+
+
+@pytest.fixture
+def drawn_pages(monkeypatch):
+    """The PDFs whose page was drawn, in order."""
+    names = []
+    draw_first_page = document_pages.draw_first_page
+
+    def recording(source, target):
+        names.append(source.name)
+        return draw_first_page(source, target)
+
+    monkeypatch.setattr(document_pages, "draw_first_page", recording)
+    return names
+
+
+def pdf_of(conn, pattern_id):
+    [pdf] = [file for file in list_files(conn, pattern_id) if file["name"].endswith(".pdf")]
+    return pdf
+
+
+def test_pdfs_from_before_the_page_previews_get_one_once(paths, conn, autumn, drawn_pages):
+    redraw(conn, paths)
+    redraw(conn, paths)
+
+    pdf = pdf_of(conn, autumn)
+    assert drawn_pages == [pdf["name"]]
+    assert (pdf["page_preview_width_px"], pdf["page_preview_height_px"]) == (684, 968)
+    assert paths.page_preview(autumn, pdf["id"]).is_file()
+    assert not list(paths.pattern_previews_dir(autumn).glob(".*"))
+
+
+def test_a_pdf_that_cannot_be_drawn_is_tried_once(paths, conn, autumn, drawn_pages):
+    folder = paths.pattern_files_dir(get_pattern(conn, autumn)["folder_name"])
+    (folder / pdf_of(conn, autumn)["stored_path"]).write_bytes(b"damaged since the upload")
+
+    redraw(conn, paths)
+    redraw(conn, paths)
+
+    pdf = pdf_of(conn, autumn)
+    assert len(drawn_pages) == 1
+    assert pdf["page_drawing_version"] == PAGE_DRAWING_VERSION
+    assert pdf["page_preview_width_px"] is None
+
+
+def test_a_pdf_missing_from_the_library_is_tried_again(paths, conn, autumn):
+    folder = paths.pattern_files_dir(get_pattern(conn, autumn)["folder_name"])
+    (folder / pdf_of(conn, autumn)["stored_path"]).unlink()
+
+    redraw(conn, paths)
+
+    assert pdf_of(conn, autumn)["page_drawing_version"] == 0
+
+
+def test_a_pdf_deleted_while_its_page_is_drawn_leaves_nothing(paths, conn, autumn, monkeypatch):
+    pdf = pdf_of(conn, autumn)
+    draw_first_page = document_pages.draw_first_page
+
+    def draw_while_the_file_is_deleted(source, target):
+        with transaction(conn):
+            delete_file_row(conn, pdf["id"])
+        return draw_first_page(source, target)
+
+    monkeypatch.setattr(document_pages, "draw_first_page", draw_while_the_file_is_deleted)
+
+    redraw(conn, paths)
+
+    assert not paths.page_preview(autumn, pdf["id"]).exists()
+    assert not list(paths.pattern_previews_dir(autumn).glob(".*"))
+
+
+def test_the_page_of_a_pattern_a_job_works_on_waits(paths, conn, autumn, drawn_pages):
+    with transaction(conn):
+        conn.execute(
+            "UPDATE jobs SET state = 'queued',"
+            " steps = json_set(steps, '$[4].state', 'pending') WHERE pattern_id = ?",
+            (autumn,),
+        )
+
+    redraw(conn, paths)
+
+    assert drawn_pages == []
+    assert pdf_of(conn, autumn)["page_drawing_version"] == 0

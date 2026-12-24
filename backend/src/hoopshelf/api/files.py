@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from hoopshelf.api.corrections import rejections_as_api_errors
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
+from hoopshelf.api.images import IMMUTABLE_PRIVATE
 from hoopshelf.api.presenters import present_pattern_detail
 from hoopshelf.api.schemas import FileUpdate, PatternDetail
 from hoopshelf.ingest.corrections import delete_file, move_file
@@ -60,6 +61,17 @@ def view_file(
         filename=_own_name(row),
         content_disposition_type="inline",
     )
+
+
+@router.get("/{file_id}/page", operation_id="get_file_page", response_class=FileResponse)
+def get_file_page(
+    file_id: int, request: Request, conn: Annotated[sqlite3.Connection, Depends(get_db)]
+) -> FileResponse:
+    row = find_file(conn, file_id)
+    path = request.app.state.paths.page_preview(row["pattern_id"], file_id)
+    if row["page_preview_width_px"] is None or not path.is_file():
+        raise ApiError(404, "image_not_found")
+    return FileResponse(path, media_type="image/webp", headers={"Cache-Control": IMMUTABLE_PRIVATE})
 
 
 @router.patch("/{file_id}", operation_id="update_file", response_model=PatternDetail)

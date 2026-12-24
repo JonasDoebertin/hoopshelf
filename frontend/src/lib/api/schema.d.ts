@@ -163,6 +163,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/files/{file_id}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get File Page */
+        get: operations["get_file_page"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/files/{file_id}/view": {
         parameters: {
             query?: never;
@@ -830,6 +847,7 @@ export interface components {
             name: string;
             /** Page Count */
             page_count: number | null;
+            page_preview: components["schemas"]["PagePreviewOut"] | null;
             /** Size Bytes */
             size_bytes: number;
             /** View Url */
@@ -943,6 +961,15 @@ export interface components {
         NewPassword: {
             /** Password */
             password: string;
+        };
+        /** PagePreviewOut */
+        PagePreviewOut: {
+            /** Height Px */
+            height_px: number;
+            /** Url */
+            url: string;
+            /** Width Px */
+            width_px: number;
         };
         /** PasswordStatus */
         PasswordStatus: {
@@ -1778,6 +1805,53 @@ export interface operations {
         };
     };
     download_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_file_page: {
         parameters: {
             query?: never;
             header?: never;

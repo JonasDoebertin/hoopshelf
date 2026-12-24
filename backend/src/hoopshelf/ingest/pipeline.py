@@ -1,5 +1,6 @@
 import shutil
 import sqlite3
+import time
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -27,6 +28,7 @@ from hoopshelf.db.patterns import (
     choose_default_cover,
     delete_image,
     delete_images,
+    forget_page_previews,
     get_pattern,
     insert_design,
     insert_file,
@@ -40,6 +42,8 @@ from hoopshelf.db.patterns import (
     set_preview_source,
     touch_pattern,
 )
+from hoopshelf.ingest.classify import is_pdf
+from hoopshelf.ingest.document_pages import draw_page_preview
 from hoopshelf.ingest.documents import DocumentText, read_document
 from hoopshelf.ingest.duplicates import MatchingFile, find_matching_files
 from hoopshelf.ingest.grouping import DesignGroup, group_designs
@@ -73,6 +77,7 @@ from hoopshelf.search.index import reindex_pattern
 from hoopshelf.settings.store import load_settings
 
 FALLBACK_ZIP_NAME = "pattern.zip"
+MAX_PDF_PAGES_SECONDS = 60
 
 
 @dataclass(frozen=True)
@@ -293,6 +298,7 @@ class _IngestRun:
         )
         with self._writing() as conn:
             delete_images(conn, pattern_id)
+            forget_page_previews(conn, pattern_id)
         shutil.rmtree(self._paths.pattern_previews_dir(pattern_id), ignore_errors=True)
 
     def _check_duplicates(self, pattern_id: int) -> list[MatchingFile]:
@@ -331,12 +337,24 @@ class _IngestRun:
             self._add_image(
                 pattern_id, files_dir / photo["stored_path"], kind="photo", file_id=photo["id"]
             )
+        self._draw_pdf_pages(files)
         with self._writing() as conn:
             if get_pattern(conn, pattern_id)["cover_image_id"] in (None, self._own_cover_id):
                 self._set_default_cover(conn, pattern_id)
             reindex_pattern(conn, pattern_id)
             touch_pattern(conn, pattern_id)
             self._set_step("drawing_previews", "done")
+
+    def _draw_pdf_pages(self, files: Iterable[sqlite3.Row]) -> None:
+        """Draw first pages for a limited time; the redrawing after the next start does the rest."""
+        deadline = time.monotonic() + MAX_PDF_PAGES_SECONDS
+        for file in files:
+            if file["kind"] != "instruction" or not is_pdf(file["name"]):
+                continue
+            if time.monotonic() >= deadline:
+                return
+            ensure_running(self._conn, self._job.id)
+            draw_page_preview(self._conn, self._paths, file["id"])
 
     def _add_stitch_image(self, pattern_id: int, design_id: int, source: Path) -> None:
         embroidery = load_pattern(source)

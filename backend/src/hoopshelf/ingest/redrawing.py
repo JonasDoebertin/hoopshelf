@@ -1,4 +1,4 @@
-"""Redraws the stitch previews an older version of the drawing made.
+"""Redraws the stitch previews and PDF pages an older version of the drawing made.
 
 Runs in the background after a start, so the first start after an update brings the previews
 of the whole library up to date. Only the pictures change: measurements, preview sources and
@@ -9,6 +9,7 @@ import logging
 import sqlite3
 import threading
 import time
+from collections.abc import Callable, Iterable
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,6 +22,7 @@ from hoopshelf.db.patterns import (
     get_pattern,
     get_stitch_image,
     list_designs_with_outdated_drawing,
+    list_pdfs_with_outdated_page_preview,
     set_drawing_version,
 )
 from hoopshelf.ingest.corrections import (
@@ -28,9 +30,11 @@ from hoopshelf.ingest.corrections import (
     draw_derivatives,
     move_derivatives_into_place,
 )
+from hoopshelf.ingest.document_pages import draw_page_preview
 from hoopshelf.ingest.library import pattern_folder_state
 from hoopshelf.paths import Paths
 from hoopshelf.previews.embroidery import STITCH_DRAWING_VERSION, load_pattern
+from hoopshelf.previews.pdf_page import PAGE_DRAWING_VERSION
 
 _STOP_JOIN_SECONDS = 2.0
 
@@ -65,19 +69,48 @@ class PreviewRedrawing:
 def redraw_outdated_previews(
     conn: sqlite3.Connection, paths: Paths, stop_event: threading.Event
 ) -> None:
+    _one_at_a_time(
+        list_designs_with_outdated_drawing(conn, STITCH_DRAWING_VERSION),
+        lambda design_id: _redraw(conn, paths, design_id),
+        stop_event,
+        failure_message="Design %d keeps its old preview",
+    )
+    _one_at_a_time(
+        list_pdfs_with_outdated_page_preview(conn, PAGE_DRAWING_VERSION),
+        lambda file_id: _redraw_page(conn, paths, file_id),
+        stop_event,
+        failure_message="PDF %d keeps its old page preview",
+    )
+
+
+def _one_at_a_time(
+    ids: Iterable[int],
+    redraw: Callable[[int], None],
+    stop_event: threading.Event,
+    *,
+    failure_message: str,
+) -> None:
     """Redraw one preview after the other, resting as long as each one took.
 
     The rests keep the app quick while a large library is redrawn.
     """
-    for design_id in list_designs_with_outdated_drawing(conn, STITCH_DRAWING_VERSION):
+    for row_id in ids:
         if stop_event.is_set():
             return
         started = time.monotonic()
         try:
-            _redraw(conn, paths, design_id)
+            redraw(row_id)
         except Exception:
-            logger.warning("Design %d keeps its old preview", design_id, exc_info=True)
+            logger.warning(failure_message, row_id, exc_info=True)
         stop_event.wait(time.monotonic() - started)
+
+
+def _redraw_page(conn: sqlite3.Connection, paths: Paths, file_id: int) -> None:
+    """Draw the page of a PDF, or leave it for the next start while a job holds its pattern."""
+    file = get_file(conn, file_id)
+    pattern = file and get_pattern(conn, file["pattern_id"])
+    if pattern and _is_in_place(conn, paths, pattern):
+        draw_page_preview(conn, paths, file_id)
 
 
 @dataclass(frozen=True)
@@ -129,7 +162,7 @@ def _find_preview(conn: sqlite3.Connection, paths: Paths, design_id: int) -> _Pr
     if not file:
         return None
     pattern = get_pattern(conn, design["pattern_id"])
-    if pattern_folder_state(conn, paths, pattern["id"], pattern["folder_name"]) != "in_place":
+    if not _is_in_place(conn, paths, pattern):
         return None
     return _Preview(
         pattern_id=pattern["id"],
@@ -137,3 +170,7 @@ def _find_preview(conn: sqlite3.Connection, paths: Paths, design_id: int) -> _Pr
         image_version=image["version"],
         source=paths.pattern_files_dir(pattern["folder_name"]) / file["stored_path"],
     )
+
+
+def _is_in_place(conn: sqlite3.Connection, paths: Paths, pattern: sqlite3.Row) -> bool:
+    return pattern_folder_state(conn, paths, pattern["id"], pattern["folder_name"]) == "in_place"

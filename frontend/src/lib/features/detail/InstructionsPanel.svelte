@@ -17,6 +17,8 @@
 
 <style>
 	.instructions-panel {
+		--document-page-height: 150px;
+
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
