@@ -1,10 +1,11 @@
 import io
+import math
 import time
 from pathlib import Path, PurePosixPath
 
 import pytest
-from PIL import Image
-from pyembroidery import JUMP, STITCH, EmbPattern
+from PIL import Image, ImageStat
+from pyembroidery import JUMP, STITCH, EmbPattern, EmbThread
 
 from hoopshelf.ingest.grouping import EmbroideryFile
 from hoopshelf.previews import embroidery
@@ -137,8 +138,8 @@ def test_needle_changes_switch_the_drawing_color(tmp_path: Path):
     render_stitch_preview(_needle_set_pattern(), tmp_path / "preview.png", max_side_px=104)
 
     with Image.open(tmp_path / "preview.png") as image:
-        top = image.getpixel((50, 2))
-        bottom = image.getpixel((50, 101))
+        top = image.getpixel((50, 6))
+        bottom = image.getpixel((50, 97))
     assert top[3] == bottom[3] == 255
     assert top[:3] != bottom[:3]
 
@@ -251,9 +252,69 @@ def test_jumps_break_the_drawn_lines(tmp_path: Path):
     render_stitch_preview(pattern, tmp_path / "preview.png", max_side_px=102)
 
     with Image.open(tmp_path / "preview.png") as image:
-        assert image.getpixel((51, 2))[3] == 255
-        assert image.getpixel((51, 99))[3] == 255
-        assert image.getpixel((99, 51))[3] == 0
+        assert image.getpixel((51, 6))[3] == 255
+        assert image.getpixel((51, 95))[3] == 255
+        assert image.getpixel((95, 51))[3] == 0
+
+
+def _filled_square(angle: float, color: int = 0xE07020) -> EmbPattern:
+    """Rows of 3.5 mm stitches, one thread width apart, turned by the angle."""
+    pattern = EmbPattern()
+    pattern.add_thread(EmbThread(color))
+    for row in range(-40, 41):
+        columns = range(-5, 6) if row % 2 else range(5, -6, -1)
+        for column in columns:
+            x, y = column * 35, row * 4
+            pattern.add_stitch_absolute(
+                STITCH,
+                x * math.cos(angle) - y * math.sin(angle),
+                x * math.sin(angle) + y * math.cos(angle),
+            )
+    return pattern
+
+
+def _center_of(pattern: EmbPattern, target: Path) -> Image.Image:
+    render_stitch_preview(pattern, target)
+    with Image.open(target) as image:
+        x, y = image.width // 2, image.height // 2
+        return image.crop((x - 40, y - 40, x + 40, y + 40))
+
+
+def test_rows_of_stitches_close_to_an_area_without_gaps(tmp_path: Path):
+    center = _center_of(_filled_square(0.3), tmp_path / "preview.png")
+
+    assert center.getchannel("A").getextrema() == (255, 255)
+
+
+@pytest.mark.parametrize("angle", [0, math.pi / 4, math.pi / 2, 3 * math.pi / 4])
+def test_a_filled_area_keeps_the_color_of_its_thread(tmp_path: Path, angle: float):
+    center = _center_of(_filled_square(angle, 0xE07020), tmp_path / "preview.png")
+
+    average = center.convert("RGB").resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))
+
+    assert average == pytest.approx((0xE0, 0x70, 0x20), abs=16)
+
+
+def test_areas_stitched_in_different_directions_differ_in_brightness(tmp_path: Path):
+    along, across = (
+        ImageStat.Stat(_center_of(_filled_square(angle), tmp_path / "preview.png").convert("L"))
+        for angle in (math.pi / 4, 3 * math.pi / 4)
+    )
+
+    assert across.mean[0] - along.mean[0] > 5
+
+
+def test_a_single_line_stays_visible_in_a_very_large_design(tmp_path: Path):
+    pattern = EmbPattern()
+    pattern.add_stitch_absolute(STITCH, 0, 0)
+    pattern.add_stitch_absolute(STITCH, 10_000, 0)
+    pattern.add_stitch_absolute(STITCH, 10_000, 10_000)
+
+    render_stitch_preview(pattern, tmp_path / "preview.png")
+
+    with Image.open(tmp_path / "preview.png") as image:
+        column = [image.getpixel((600, y))[3] for y in range(14)]
+    assert sum(column) >= 2 * 255
 
 
 @pytest.mark.slow
