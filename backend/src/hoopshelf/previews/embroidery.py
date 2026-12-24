@@ -31,6 +31,9 @@ FALLBACK_THREAD_COLORS = (
     0x635A51,
 )
 
+STITCH_DRAWING_VERSION = 2
+"""Raise it when the drawing changes, and every library redraws its previews after the update."""
+
 _UNITS_PER_MM = 10
 _MAX_PX_PER_UNIT = 2.0
 _THREAD_WIDTH_UNITS = 4.6

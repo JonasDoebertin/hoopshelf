@@ -186,10 +186,12 @@ def insert_image(
     kind: str,
     file_id: int | None = None,
     design_id: int | None = None,
+    drawing_version: int = 1,
 ) -> int:
     cursor = conn.execute(
-        "INSERT INTO images (pattern_id, kind, file_id, design_id) VALUES (?, ?, ?, ?)",
-        (pattern_id, kind, file_id, design_id),
+        "INSERT INTO images (pattern_id, kind, file_id, design_id, drawing_version)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (pattern_id, kind, file_id, design_id, drawing_version),
     )
     return cursor.lastrowid
 
@@ -198,8 +200,25 @@ def delete_image(conn: sqlite3.Connection, image_id: int) -> None:
     conn.execute("DELETE FROM images WHERE id = ?", (image_id,))
 
 
-def bump_image_version(conn: sqlite3.Connection, image_id: int) -> None:
-    conn.execute("UPDATE images SET version = version + 1 WHERE id = ?", (image_id,))
+def bump_image_version(conn: sqlite3.Connection, image_id: int, *, drawing_version: int) -> None:
+    conn.execute(
+        "UPDATE images SET version = version + 1, drawing_version = ? WHERE id = ?",
+        (drawing_version, image_id),
+    )
+
+
+def list_designs_with_outdated_drawing(conn: sqlite3.Connection, drawing_version: int) -> list[int]:
+    """Designs whose preview an older version of the drawing made, the newest first."""
+    rows = conn.execute(
+        "SELECT design_id FROM images WHERE kind = 'stitch' AND drawing_version < ?"
+        " ORDER BY id DESC",
+        (drawing_version,),
+    )
+    return [row["design_id"] for row in rows]
+
+
+def set_drawing_version(conn: sqlite3.Connection, image_id: int, drawing_version: int) -> None:
+    conn.execute("UPDATE images SET drawing_version = ? WHERE id = ?", (drawing_version, image_id))
 
 
 def get_stitch_image(conn: sqlite3.Connection, design_id: int) -> sqlite3.Row | None:

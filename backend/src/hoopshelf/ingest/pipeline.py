@@ -61,7 +61,12 @@ from hoopshelf.ingest.titles import TitleSuggestion
 from hoopshelf.ingest.unpack import unpack_zip
 from hoopshelf.jobs.worker import JobHandler
 from hoopshelf.paths import Paths
-from hoopshelf.previews.embroidery import DesignInfo, load_pattern, render_stitch_preview
+from hoopshelf.previews.embroidery import (
+    STITCH_DRAWING_VERSION,
+    DesignInfo,
+    load_pattern,
+    render_stitch_preview,
+)
 from hoopshelf.previews.images import write_derivatives
 from hoopshelf.search.index import reindex_pattern
 from hoopshelf.settings.store import load_settings
@@ -354,7 +359,12 @@ class _IngestRun:
     ) -> None:
         with self._writing() as conn:
             image_id = insert_image(
-                conn, pattern_id=pattern_id, kind=kind, file_id=file_id, design_id=design_id
+                conn,
+                pattern_id=pattern_id,
+                kind=kind,
+                file_id=file_id,
+                design_id=design_id,
+                drawing_version=STITCH_DRAWING_VERSION,
             )
         written = write_derivatives(
             source,
