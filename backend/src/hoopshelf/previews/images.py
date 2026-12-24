@@ -10,6 +10,8 @@ FULL_MAX_PX = 1600
 MAX_SOURCE_PIXELS = 60_000_000
 SOURCE_FORMATS = ("BMP", "GIF", "JPEG", "PNG", "WEBP")
 _WEBP_QUALITY = 82
+_WEBP_EFFORT = 2
+"""Half the time of the default effort of 4, for files a few percent larger."""
 
 
 def write_derivatives(source: Path, thumb: Path, full: Path) -> bool:
@@ -54,4 +56,4 @@ def _write_both(outputs: tuple[tuple[Image.Image, Path], ...]) -> None:
     with ExitStack() as stack:
         for image, target in outputs:
             temporary = stack.enter_context(atomic_target(target))
-            image.save(temporary, "WEBP", quality=_WEBP_QUALITY)
+            image.save(temporary, "WEBP", quality=_WEBP_QUALITY, method=_WEBP_EFFORT)
