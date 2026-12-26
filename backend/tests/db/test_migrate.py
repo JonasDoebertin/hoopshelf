@@ -23,7 +23,7 @@ EXPECTED_TABLES = {
 }
 
 
-NEWEST_VERSION = 9
+NEWEST_VERSION = 10
 
 
 def test_migrate_applies_every_migration_and_is_idempotent(tmp_path):
@@ -291,3 +291,22 @@ def test_new_designs_are_not_waiting_for_a_refresh(conn):
 
     row = conn.execute("SELECT refresh_pending FROM designs WHERE id = ?", (design_id,))
     assert row.fetchone()[0] == 0
+
+
+def test_upgraded_patterns_keep_their_title_source_and_accept_a_folder(tmp_path, monkeypatch):
+    conn = migrated_to_version_1(tmp_path, monkeypatch)
+    fill_version_1(conn)
+    conn.execute(
+        "INSERT INTO patterns (id, title, status, folder_name, zip_name, zip_size_bytes,"
+        " zip_sha256, title_suggestion, title_suggestion_source, title_suggestion_detail,"
+        " created_at, updated_at) VALUES (2, 'Owl', 'to_review', 'Owl (2)', 'owl.zip', 10,"
+        " 'def', 'Owl', 'pdf_heading', 'Owl', 'now', 'now')"
+    )
+
+    migrate(conn)
+
+    sources = dict(conn.execute("SELECT id, title_suggestion_source FROM patterns").fetchall())
+    assert sources == {1: "zip_name", 2: "pdf_heading"}
+    conn.execute("UPDATE patterns SET title_suggestion_source = 'folder_name' WHERE id = 1")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("UPDATE patterns SET title_suggestion_source = 'guess' WHERE id = 1")

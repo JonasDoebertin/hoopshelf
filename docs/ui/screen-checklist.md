@@ -24,6 +24,7 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [ ] `xy4TI` Review: Laptop (AI suggestions on) · `/patterns/{id}/review`, laptop, AI on with pending suggestions (not compared in 11.1: needs a running AI service; compared in the M10 frame pass (0d35a30))
 - [x] `naWwD` Review: Tablet · `/patterns/{id}/review`, tablet
 - [x] `x5UDil` Review: Phone (details) · `/patterns/{id}/review`, phone, top of the page
+- [x] `cSbGW` Title hints · `/patterns/{id}/review`, all widths, a title from a PDF heading, the folder or the ZIP name
 - [ ] `qBuTE` Review: Phone (designs, file menu) · `/patterns/{id}/review`, phone, ⋯ of a file opened (not compared in 11.1: menu state; compared in Task 6.6)
 - [x] `fXigW` Review: Laptop (26 designs) · `/patterns/3/edit` or the review of a large set, laptop
 - [ ] `eDGRi` Review: Phone (26 designs) · review of a large set, phone, "Needs a look" filter (not compared in 11.1: filter state; compared in Task 6.6)

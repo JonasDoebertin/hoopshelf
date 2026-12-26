@@ -78,6 +78,7 @@ def _analyze(
     classified = classify_unpacked(result.files)
     title = suggest_title_from_files(
         zip_path.name,
+        group_designs(embroidery_files(classified)),
         instruction_paths(classified),
         lambda path: _pdf_heading(files_root / path),
     )

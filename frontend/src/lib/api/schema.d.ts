@@ -1219,7 +1219,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "pdf_heading" | "zip_name";
+            source: "pdf_heading" | "folder_name" | "zip_name";
             /** Value */
             value: string;
         };

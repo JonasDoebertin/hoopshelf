@@ -212,7 +212,7 @@ class DesignOut(BaseModel):
 
 class TitleSuggestion(BaseModel):
     value: str
-    source: Literal["pdf_heading", "zip_name"]
+    source: Literal["pdf_heading", "folder_name", "zip_name"]
     detail: str
 
 

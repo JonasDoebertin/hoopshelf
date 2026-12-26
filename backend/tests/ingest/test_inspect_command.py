@@ -88,6 +88,18 @@ def test_reports_ingest_errors(tmp_path, capsys):
     assert set(output["error"]) == {"code", "params"}
 
 
+def test_suggests_the_folder_as_title(tmp_path, capsys):
+    archive = ZipBuilder().add("Sewing-Machine/abc.pes", b"x").build(tmp_path / "download_8.zip")
+
+    _, output = _run(capsys, archive)
+
+    assert output["title"] == {
+        "title": "Sewing Machine",
+        "source": "folder_name",
+        "detail": "Sewing-Machine",
+    }
+
+
 def test_requires_an_archive_argument():
     with pytest.raises(SystemExit):
         main([])
