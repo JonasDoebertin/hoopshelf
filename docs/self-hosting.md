@@ -239,21 +239,29 @@ A configuration that works well and costs little, with the Hetzner Inference API
 - Extra request parameters:
 
   ```json
-  {"model": "Qwen/Qwen4-35B-A3B", "reasoning_effort": "none"}
+  {
+    "model": "zai-org/GLM-5.3-Flash",
+    "reasoning_effort": "low",
+    "response_format": {"type": "json_object"}
+  }
   ```
 
-`reasoning_effort: "none"` matters for reasoning models: without it they think before they answer, which costs more per pattern and can run past the time limit. You can add `"max_tokens"` to the same object to cap the length of each answer.
+Keep `reasoning_effort` in there. Without it, this model thinks at its highest level before it answers, which costs about three times as much per pattern and can run past the time limit. `response_format` makes the service return valid JSON.
+
+`Qwen/Qwen4-35B-A3B` with `"reasoning_effort": "none"` costs about half as much, but its titles, categories and tags are right a little less often. Pick a model that can read images. You can add `"max_tokens"` to the same object to cap the length of each answer.
 
 ### What is sent
 
 Hoopshelf asks after each upload, and again when you click **Ask AI again** while you review or edit a pattern. Each request goes only to the endpoint you entered and contains:
 
 - an instruction to answer with a title, a category and up to six tags as JSON, in the language of the interface,
-- the name of the uploaded ZIP and the current title of the pattern,
-- the names of your existing categories (up to 100, most used first) and tags (up to 200),
-- the names of the files in the ZIP (up to 200),
+- the name of the uploaded ZIP, and the title of the pattern once you have changed it,
+- the names of your existing categories (up to 100) and tags (up to 200); if you have more, the least used ones are left out. The default categories come with a short description,
+- the names of the folders in the ZIP (up to 20),
+- the designs (up to 100), each with its name, size, stitch count and number of colors,
+- the names of the other files in the ZIP (up to 200),
 - the text of the PDF and Word instructions in the ZIP (up to 6,000 characters),
-- up to four images: photos from the ZIP first, then stitch previews, each as a JPEG of at most 768 pixels,
+- up to four images, each as a JPEG of at most 768 pixels: photos from the ZIP and stitch previews, two of each when there are enough,
 - your extra request parameters.
 
 If the service refuses the images (any 4xx answer other than 401, 403 or 429), Hoopshelf asks once more without them. A request ends after 70 seconds at the latest. If the service fails, the upload still finishes, just without suggestions.

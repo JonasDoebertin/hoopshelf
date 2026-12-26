@@ -1,5 +1,6 @@
 import io
 import json
+import shutil
 import sqlite3
 import threading
 from collections.abc import Iterator
@@ -13,7 +14,9 @@ from PIL import Image
 from hoopshelf.ai import job as ai_job
 from hoopshelf.ai.client import AiConfig
 from hoopshelf.ai.job import ai_config_from, collect_request, run_suggestion_step
+from hoopshelf.ai.prompt import PromptCategory
 from hoopshelf.db.connection import connect, transaction
+from hoopshelf.db.default_categories import DEFAULT_CATEGORIES
 from hoopshelf.db.jobs import STEP_KEYS, claim_next_job, create_job, get_job
 from hoopshelf.db.patterns import list_designs, list_images, path_order_key
 from hoopshelf.ingest import pipeline
@@ -143,12 +146,16 @@ class TestCollectRequest:
         request = collect_request(conn_for_client, paths, settings, autumn)
 
         assert request.zip_name == "autumn_leaves.zip"
-        assert request.current_title == "Herbstblätter – Autumn Leaves Set"
-        assert "HB_eiche_100.pes" in request.file_names
-        assert "Herbst_Anleitung.pdf" in request.file_names
-        assert request.file_names == tuple(sorted(request.file_names, key=path_order_key))
+        assert request.chosen_title is None
+        assert "HB_eiche_100" in [design.name for design in request.designs]
+        assert all(design.stitch_count for design in request.designs)
+        assert "Herbst_Anleitung.pdf" in request.other_file_names
+        assert not any(name.endswith(".pes") for name in request.other_file_names)
+        assert request.other_file_names == tuple(
+            sorted(request.other_file_names, key=path_order_key)
+        )
         assert "Stickanleitung und Garnfarben" in request.instruction_text
-        assert request.categories == ("Flowers",)
+        assert request.categories == (PromptCategory("Flowers"),)
         assert request.tags == ("leaf",)
         assert request.language == "de"
 
@@ -169,7 +176,68 @@ class TestCollectRequest:
         request = collect_request(conn_for_client, paths, Settings(), autumn)
 
         assert request.tags == ("zebra", "apple")
-        assert request.categories == ("Animals", "Seasons", "Aardvarks")
+        assert [category.name for category in request.categories] == [
+            "Animals",
+            "Seasons",
+            "Aardvarks",
+        ]
+
+    def test_default_categories_follow_the_own_ones_in_deciding_order(
+        self, client, conn_for_client, paths, autumn
+    ):
+        client.post("/api/categories", json={"name": "Seasons"})
+        categories = client.get("/api/categories").json()["categories"]
+        filled = next(category for category in categories if category["name"] == "Filled designs")
+        client.patch(f"/api/patterns/{autumn}", json={"category_id": filled["id"]})
+
+        request = collect_request(conn_for_client, paths, Settings(), autumn)
+
+        assert request.categories == (
+            PromptCategory("Seasons"),
+            *(
+                PromptCategory(default.name_in("en"), default.description)
+                for default in DEFAULT_CATEGORIES.values()
+            ),
+        )
+        assert request.categories[-1].name == "Filled designs"
+
+    def test_a_title_someone_changed_is_sent(self, client, conn_for_client, paths, autumn):
+        client.patch(f"/api/patterns/{autumn}", json={"title": "Autumn leaves"})
+
+        request = collect_request(conn_for_client, paths, Settings(), autumn)
+
+        assert request.chosen_title == "Autumn leaves"
+
+    def test_names_the_folders_of_the_zip(self, conn_for_client, paths, autumn):
+        with transaction(conn_for_client):
+            conn_for_client.execute(
+                "UPDATE files SET stored_path = 'Autumn/' || stored_path"
+                " WHERE pattern_id = ? AND kind = 'embroidery'",
+                (autumn,),
+            )
+
+        request = collect_request(conn_for_client, paths, Settings(), autumn)
+
+        assert request.folder_names == ("Autumn",)
+
+    def test_many_photos_leave_room_for_two_stitch_previews(self, conn_for_client, paths, autumn):
+        photo = next(i for i in list_images(conn_for_client, autumn) if i["kind"] == "photo")
+        with transaction(conn_for_client):
+            for _ in range(5):
+                image_id = conn_for_client.execute(
+                    "INSERT INTO images (pattern_id, kind, file_id) VALUES (?, 'photo', ?)",
+                    (autumn, photo["file_id"]),
+                ).lastrowid
+                shutil.copy(
+                    paths.image_derivative(autumn, photo["id"], "full"),
+                    paths.image_derivative(autumn, image_id, "full"),
+                )
+
+        request = collect_request(conn_for_client, paths, Settings(), autumn)
+
+        photo_size = (768, 576)
+        sizes = [Image.open(io.BytesIO(image)).size for image in request.images_jpeg]
+        assert [size == photo_size for size in sizes] == [True, True, False, False]
 
     def test_takes_the_photo_first_then_stitch_previews_in_design_order(
         self, conn_for_client, paths, autumn
@@ -202,7 +270,7 @@ class TestCollectRequest:
         assert first.getpixel((20, 10))[0] > 200
         assert second.getpixel((20, 10))[2] > 200
 
-    def test_transparency_is_flattened_on_white(self, conn_for_client, paths, uploaded):
+    def test_transparency_is_flattened_on_a_fabric_color(self, conn_for_client, paths, uploaded):
         pattern_id = uploaded("fox")
         [image] = list_images(conn_for_client, pattern_id)
         Image.new("RGBA", (2000, 1000), (0, 0, 0, 0)).save(
@@ -213,7 +281,8 @@ class TestCollectRequest:
 
         decoded = Image.open(io.BytesIO(jpeg))
         assert decoded.size == (768, 384)
-        assert decoded.convert("RGB").getpixel((10, 10)) >= (250, 250, 250)
+        red, green, blue = decoded.convert("RGB").getpixel((10, 10))
+        assert all(200 < channel < 240 for channel in (red, green, blue))
 
     def test_an_image_missing_on_disk_is_left_out(self, conn_for_client, paths, uploaded):
         pattern_id = uploaded("fox")

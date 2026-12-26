@@ -23,8 +23,9 @@ def live_config() -> AiConfig:
         ),
         api_key=Path(KEY_FILE).read_text().strip(),
         extra_params={
-            "model": os.environ.get("HOOPSHELF_LIVE_AI_MODEL", "Qwen/Qwen4-35B-A3B"),
-            "reasoning_effort": "none",
+            "model": os.environ.get("HOOPSHELF_LIVE_AI_MODEL", "zai-org/GLM-5.3-Flash"),
+            "reasoning_effort": "low",
+            "response_format": {"type": "json_object"},
         },
     )
 
@@ -35,6 +36,6 @@ def test_live_connection(live_config):
 
 
 def test_live_suggestion(live_config):
-    request = make_request(images_jpeg=(), file_names=("rose.pes",), instruction_text="")
+    request = make_request(images_jpeg=(), other_file_names=(), instruction_text="")
     suggestion = client.request_suggestions(live_config, request)
     assert suggestion.title or suggestion.category or suggestion.tags

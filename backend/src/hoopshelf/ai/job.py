@@ -1,15 +1,23 @@
 import io
 import logging
 import sqlite3
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import httpx2
 from PIL import Image
 
 from hoopshelf.ai.client import AiConfig, AiError, request_suggestions
-from hoopshelf.ai.prompt import MAX_CATEGORIES, MAX_IMAGES, MAX_TAGS, SuggestionRequest
+from hoopshelf.ai.prompt import (
+    MAX_CATEGORIES,
+    MAX_IMAGES,
+    MAX_TAGS,
+    PromptCategory,
+    PromptDesign,
+    SuggestionRequest,
+)
 from hoopshelf.ai.suggestions import store_failure, store_suggestion
 from hoopshelf.db.connection import read_snapshot, transaction
+from hoopshelf.db.default_categories import DEFAULT_CATEGORIES
 from hoopshelf.db.jobs import AI_STEP, Job, set_step, will_ask_for_suggestions
 from hoopshelf.db.patterns import get_pattern, list_designs, list_files, list_images, path_order_key
 from hoopshelf.db.taxonomy import list_categories, suggest_tags
@@ -19,6 +27,9 @@ from hoopshelf.settings.store import Settings, load_settings
 
 PROMPT_IMAGE_MAX_PX = 768
 PROMPT_JPEG_QUALITY = 85
+PROMPT_FABRIC_COLOR = (225, 222, 215)
+"""Behind the transparent stitch previews, so designs in white thread stay visible."""
+MIN_IMAGES_OF_EACH_KIND = 2
 INSTRUCTION_SEPARATOR = "\n\n"
 
 logger = logging.getLogger(__name__)
@@ -44,7 +55,7 @@ def collect_request(
     """Everything the AI service is told about the pattern and the library.
 
     The caller reads it inside one `read_snapshot`, so the rows fit together.
-    Categories and tags come most used first, so the least used ones are left out.
+    When there are too many categories or tags, the least used ones are left out.
     """
     pattern = get_pattern(conn, pattern_id)
     if pattern is None:
@@ -54,14 +65,29 @@ def collect_request(
     )
     return SuggestionRequest(
         zip_name=pattern["zip_name"],
-        current_title=pattern["title"],
-        file_names=tuple(file["stored_path"] for file in files),
+        chosen_title=(
+            pattern["title"] if pattern["title"] != pattern["title_suggestion"] else None
+        ),
+        folder_names=_top_level_folders(files),
+        designs=tuple(
+            PromptDesign(
+                name=design["name"],
+                width_mm=design["width_mm"],
+                height_mm=design["height_mm"],
+                stitch_count=design["stitch_count"],
+                color_count=design["color_count"],
+            )
+            for design in list_designs(conn, pattern_id)
+        ),
+        other_file_names=tuple(
+            file["stored_path"] for file in files if file["kind"] != "embroidery"
+        ),
         instruction_text=INSTRUCTION_SEPARATOR.join(
             file["extracted_text"]
             for file in files
             if file["kind"] == "instruction" and file["extracted_text"]
         ),
-        categories=_most_used_categories(conn),
+        categories=_prompt_categories(conn),
         tags=tuple(row["name"] for row in suggest_tags(conn, "", MAX_TAGS)),
         images_jpeg=_prompt_images(conn, paths, pattern_id, files),
         language=settings.language,
@@ -128,15 +154,34 @@ def _record_failure(conn: sqlite3.Connection, job: Job, pattern_id: int, code: s
         logger.exception("The failed suggestions for pattern %s could not be recorded", pattern_id)
 
 
-def _most_used_categories(conn: sqlite3.Connection) -> tuple[str, ...]:
-    by_use = sorted(list_categories(conn), key=lambda row: -row["pattern_count"])
-    return tuple(row["name"] for row in by_use[:MAX_CATEGORIES])
+def _top_level_folders(files: list[sqlite3.Row]) -> tuple[str, ...]:
+    paths = (PurePosixPath(file["stored_path"]) for file in files)
+    return tuple(dict.fromkeys(path.parts[0] for path in paths if len(path.parts) > 1))
+
+
+def _prompt_categories(conn: sqlite3.Connection) -> tuple[PromptCategory, ...]:
+    """The most used categories: the ones people made, then the defaults in deciding order."""
+    by_use = sorted(list_categories(conn), key=lambda row: -row["pattern_count"])[:MAX_CATEGORIES]
+    default_order = {key: place for place, key in enumerate(DEFAULT_CATEGORIES)}
+    by_use.sort(key=lambda row: default_order.get(row["default_key"], -1))
+    return tuple(
+        PromptCategory(
+            row["name"],
+            DEFAULT_CATEGORIES[row["default_key"]].description
+            if row["default_key"] in DEFAULT_CATEGORIES
+            else None,
+        )
+        for row in by_use
+    )
 
 
 def _prompt_images(
     conn: sqlite3.Connection, paths: Paths, pattern_id: int, files: list[sqlite3.Row]
 ) -> tuple[bytes, ...]:
-    """Photos in path order, then stitch previews in design order, as small JPEGs."""
+    """Photos in path order and stitch previews in design order, as small JPEGs.
+
+    Two of each go first, so many photos never push out every preview.
+    """
     images = list_images(conn, pattern_id)
     stored_path_of_file = {file["id"]: file["stored_path"] for file in files}
     photos = sorted(
@@ -150,7 +195,14 @@ def _prompt_images(
         if design["id"] in stitch_of_design
     ]
     encoded: list[bytes] = []
-    for image in [*photos, *stitches]:
+    reserved = MIN_IMAGES_OF_EACH_KIND
+    in_order = [
+        *photos[:reserved],
+        *stitches[:reserved],
+        *photos[reserved:],
+        *stitches[reserved:],
+    ]
+    for image in in_order:
         if len(encoded) == MAX_IMAGES:
             break
         jpeg = _prompt_jpeg(paths.image_derivative(pattern_id, image["id"], "full"))
@@ -167,7 +219,7 @@ def _prompt_jpeg(source: Path) -> bytes | None:
     except OSError:
         logger.warning("Preview %s could not be read for the AI service", source)
         return None
-    flattened = Image.new("RGB", rgba.size, "white")
+    flattened = Image.new("RGB", rgba.size, PROMPT_FABRIC_COLOR)
     flattened.paste(rgba, mask=rgba.getchannel("A"))
     flattened.thumbnail((PROMPT_IMAGE_MAX_PX, PROMPT_IMAGE_MAX_PX), Image.Resampling.LANCZOS)
     output = io.BytesIO()
