@@ -249,7 +249,7 @@ async function chooseFiles(
 ) {
 	const chooser = page.waitForEvent('filechooser');
 	if (isPhone(testInfo)) {
-		await page.getByRole('button', { name: 'Choose ZIP file' }).click();
+		await page.getByRole('button', { name: 'Choose ZIP files' }).click();
 	} else {
 		await page.getByTestId('top-bar').getByRole('button', { name: 'Upload' }).click();
 	}
@@ -262,20 +262,6 @@ async function chooseFiles(
 			buffer: Buffer.from(body)
 		}))
 	);
-}
-
-/** Only tablet and laptop take files dropped on the window, and with them more than one at once. */
-async function dropFiles(page: Page, files: { name: string; body: string }[]) {
-	const dataTransfer = await page.evaluateHandle((dropped) => {
-		const transfer = new DataTransfer();
-		for (const { name, body } of dropped) {
-			transfer.items.add(new File([body], name, { type: 'application/zip' }));
-		}
-		return transfer;
-	}, files);
-	await page.dispatchEvent('body', 'dragenter', { dataTransfer });
-	await expect(page.getByText('Drop to add to your library')).toBeVisible();
-	await page.dispatchEvent('body', 'drop', { dataTransfer });
 }
 
 async function expectFailure(page: Page, { patternId, text }: UploadFailureCase) {
@@ -293,13 +279,6 @@ test('each upload error shows its own text in the panel', async ({ page }, testI
 	await page.goto(isPhone(testInfo) ? '/upload' : '/');
 	await expect(page.getByRole('main')).not.toBeEmpty();
 	const zip = [{ name: 'pattern.zip', body: 'PK not really a zip' }];
-
-	if (!isPhone(testInfo)) {
-		await test.step('two files at once', async () => {
-			await dropFiles(page, [...zip, { name: 'second.zip', body: 'PK' }]);
-			await expectFailure(page, { code: 'one_zip_at_a_time', text: 'One ZIP at a time' });
-		});
-	}
 
 	for (const refused of REFUSED_UPLOADS) {
 		await test.step(refused.code, async () => {
@@ -409,7 +388,7 @@ test('a connection lost during processing keeps the panel and polling resumes', 
 
 	const chooser = page.waitForEvent('filechooser');
 	if (isPhone(testInfo)) {
-		await page.getByRole('button', { name: 'Choose ZIP file' }).click();
+		await page.getByRole('button', { name: 'Choose ZIP files' }).click();
 	} else {
 		await page.getByTestId('top-bar').getByRole('button', { name: 'Upload' }).click();
 	}

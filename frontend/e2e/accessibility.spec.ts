@@ -1,12 +1,11 @@
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { startAiService, SUGGESTED_TITLE } from './ai-service';
-import { expectNoAxeViolations, smallTargets } from './a11y';
+import { checkScreen } from './a11y';
 import { expect, REQUEST_HEADERS, test } from './fixtures';
 
 test.describe.configure({ timeout: 240_000 });
 
 const isPhone = (testInfo: TestInfo) => testInfo.project.name === 'phone';
-const isTouch = (testInfo: TestInfo) => testInfo.project.name !== 'laptop';
 
 const MAX_TAB_STOPS = 120;
 
@@ -39,24 +38,6 @@ async function open(page: Page, path: string) {
 	await page.goto(path);
 	await expect(page.getByRole('main')).not.toBeEmpty();
 	await page.waitForLoadState('networkidle');
-}
-
-async function expectTouchTargets(
-	page: Page,
-	testInfo: TestInfo,
-	screen: string,
-	overlay?: Locator
-) {
-	if (!isTouch(testInfo)) return;
-	expect
-		.soft(await smallTargets(page, overlay), `${screen} has touch targets of 44 px`)
-		.toEqual([]);
-}
-
-/** Scans the page; with an open overlay only the overlay is measured for touch targets. */
-async function checkScreen(page: Page, testInfo: TestInfo, screen: string, overlay?: Locator) {
-	await expectNoAxeViolations(page, screen);
-	await expectTouchTargets(page, testInfo, screen, overlay);
 }
 
 test('every screen meets WCAG AA and has touch-sized targets', async ({
@@ -168,7 +149,7 @@ test('the upload states meet WCAG AA', async ({ page, sampleZip }, testInfo) => 
 	await open(page, isPhone(testInfo) ? '/upload' : '/');
 	const chooser = page.waitForEvent('filechooser');
 	await page
-		.getByRole('button', { name: isPhone(testInfo) ? 'Choose ZIP file' : 'Upload' })
+		.getByRole('button', { name: isPhone(testInfo) ? 'Choose ZIP files' : 'Upload' })
 		.first()
 		.click();
 	await (await chooser).setFiles(await sampleZip('autumn_leaves'));
@@ -241,7 +222,7 @@ test('upload, review, save, search, download and delete work by keyboard alone',
 		if (isPhone(testInfo)) {
 			await pressOn(page, page.getByRole('link', { name: 'Upload your first pattern' }), 'upload');
 			await expect(page).toHaveURL(/\/upload$/);
-			await pressOn(page, page.getByRole('button', { name: 'Choose ZIP file' }), 'choose ZIP');
+			await pressOn(page, page.getByRole('button', { name: 'Choose ZIP files' }), 'choose ZIP');
 		} else {
 			await pressOn(
 				page,
@@ -439,7 +420,7 @@ test('the cover of a finished upload carries the name of its pattern', async ({
 	await open(page, isPhone(testInfo) ? '/upload' : '/');
 	const chooser = page.waitForEvent('filechooser');
 	await page
-		.getByRole('button', { name: isPhone(testInfo) ? 'Choose ZIP file' : 'Upload' })
+		.getByRole('button', { name: isPhone(testInfo) ? 'Choose ZIP files' : 'Upload' })
 		.first()
 		.click();
 	await (await chooser).setFiles(await sampleZip('autumn_leaves'));

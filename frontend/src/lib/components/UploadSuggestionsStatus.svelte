@@ -7,7 +7,8 @@
 	import type { UploadStepRow } from './upload-steps.js';
 
 	type Props = {
-		steps: UploadStepRow[];
+		/** Leave out to show that suggestions are on their way without the steps before. */
+		steps?: UploadStepRow[];
 		stepsShown?: boolean;
 		toggleSize?: 44 | 36;
 	};
@@ -18,32 +19,36 @@
 </script>
 
 <div class="suggestions-status">
-	<div class="line">
+	<div class="line" class:alone={!steps}>
 		<span class="dot" aria-hidden="true"><span class="pulse"></span></span>
 		<span class="label">{t('upload.ready.gettingSuggestions')}</span>
-		<IconButton
-			icon={stepsShown ? Minus : Plus}
-			label={stepsShown ? t('upload.progress.hideSteps') : t('upload.progress.showSteps')}
-			variant="plain"
-			tone="muted"
-			size={toggleSize}
-			aria-expanded={stepsShown}
-			aria-controls="{id}-steps"
-			onclick={() => (stepsShown = !stepsShown)}
-		/>
-	</div>
-	<ol id="{id}-steps" hidden={!stepsShown}>
-		{#if stepsShown}
-			{#each steps as step, index (step.key)}
-				<ProgressStep
-					state={step.state}
-					label={step.label}
-					detail={step.detail}
-					last={index === steps.length - 1}
-				/>
-			{/each}
+		{#if steps}
+			<IconButton
+				icon={stepsShown ? Minus : Plus}
+				label={stepsShown ? t('upload.progress.hideSteps') : t('upload.progress.showSteps')}
+				variant="plain"
+				tone="muted"
+				size={toggleSize}
+				aria-expanded={stepsShown}
+				aria-controls="{id}-steps"
+				onclick={() => (stepsShown = !stepsShown)}
+			/>
 		{/if}
-	</ol>
+	</div>
+	{#if steps}
+		<ol id="{id}-steps" hidden={!stepsShown}>
+			{#if stepsShown}
+				{#each steps as step, index (step.key)}
+					<ProgressStep
+						state={step.state}
+						label={step.label}
+						detail={step.detail}
+						last={index === steps.length - 1}
+					/>
+				{/each}
+			{/if}
+		</ol>
+	{/if}
 </div>
 
 <style>
@@ -60,6 +65,10 @@
 		gap: 10px;
 		padding-top: 8px;
 		border-top: 1px solid var(--border);
+	}
+
+	.line.alone {
+		padding-top: 14px;
 	}
 
 	.dot {

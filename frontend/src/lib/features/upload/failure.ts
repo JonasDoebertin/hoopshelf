@@ -4,7 +4,6 @@ import { t } from '#lib/i18n/index.svelte.js';
 
 const CODES_WITH_OWN_MESSAGE = new Set([
 	'not_a_zip',
-	'one_zip_at_a_time',
 	'empty_upload',
 	'encrypted_zip',
 	'damaged_zip',

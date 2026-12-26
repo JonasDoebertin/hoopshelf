@@ -13,6 +13,7 @@ Status: version 0.2.0.
 - The first page of PDF instructions as a preview; one click opens the whole PDF.
 - A preferred format, for example EXP, shown first for every design and downloadable for a whole set as one ZIP. All other formats stay available.
 - The original ZIP is kept unchanged and can be downloaded at any time, as can every single file.
+- Several ZIPs can be dropped at once. They are added one after another, and a duplicate or damaged ZIP does not stop the rest.
 - Uploading the same ZIP twice is detected by checksum.
 - Categories (a first set comes with the app, in your language), tags, notes, a comment per design, and search that includes the text of PDF and Word instructions.
 - Optional title, category and tag suggestions from any OpenAI-compatible API. They are off by default, and without them Hoopshelf sends nothing to an AI service. Its only other request is the [update check](docs/self-hosting.md#update-check), which you can switch off.

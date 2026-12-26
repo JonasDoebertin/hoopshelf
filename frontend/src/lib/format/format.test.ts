@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { setLocale } from '#lib/i18n/index.svelte.js';
 import {
 	formatBytes,
+	formatBytesWithin,
 	formatDate,
 	formatDimensions,
 	formatList,
@@ -16,6 +17,13 @@ test('formats the way the design shows', () => {
 	expect(formatNumber(12431)).toBe('12,431');
 	expect(formatDimensions(100, 96)).toBe('10.0 x 9.6 cm');
 	expect(formatDate('2026-12-18T10:00:00Z')).toBe('18 Dec 2026');
+});
+
+test('gives a part of a size in the unit of the whole', () => {
+	setLocale('en');
+	expect(formatBytesWithin(512 * 1024, 7130316)).toBe('0.5');
+	expect(formatBytesWithin(3250586, 7130316)).toBe('3.1');
+	expect(formatBytesWithin(0, 0)).toBe('0');
 });
 
 test('follows the number conventions of the active language', () => {

@@ -105,7 +105,7 @@ test.describe('with a preference for reduced motion and an empty library', () =>
 		await open(page, isPhone(testInfo) ? '/upload' : '/');
 		const chooser = page.waitForEvent('filechooser');
 		await page
-			.getByRole('button', { name: isPhone(testInfo) ? 'Choose ZIP file' : 'Upload' })
+			.getByRole('button', { name: isPhone(testInfo) ? 'Choose ZIP files' : 'Upload' })
 			.first()
 			.click();
 		await (await chooser).setFiles(await sampleZip('autumn_leaves'));

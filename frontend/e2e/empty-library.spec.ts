@@ -14,7 +14,7 @@ test('the empty library invites the first upload', async ({ page, baseURL }, tes
 			'Upload a pattern ZIP from a shop. Hoopshelf sorts the files and draws a preview of each design.'
 		)
 	).toBeVisible();
-	const dropHint = page.getByText('You can also drop a ZIP anywhere in this window.');
+	const dropHint = page.getByText('You can also drop ZIPs anywhere in this window.');
 	if (testInfo.project.name === 'laptop') {
 		await expect(dropHint).toBeVisible();
 	} else {
@@ -29,11 +29,11 @@ test('the first upload starts where the screen size expects it', async ({ page }
 	if (isPhone(testInfo.project.name)) {
 		await page.getByRole('link', { name: 'Upload your first pattern' }).click();
 		await expect(page).toHaveURL(/\/upload$/);
-		await expect(page.getByRole('heading', { name: 'Add a pattern' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Add patterns' })).toBeVisible();
 	} else {
 		const chooser = page.waitForEvent('filechooser');
 		await page.getByRole('button', { name: 'Upload your first pattern' }).click();
-		expect((await chooser).isMultiple()).toBe(false);
+		expect((await chooser).isMultiple()).toBe(true);
 		await expect(page).toHaveURL(/\/$/);
 	}
 });

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { components } from '#lib/api/schema.js';
 import { UploadFailure, type UploadAnswer } from '#lib/api/upload.js';
 import { toasts } from './toasts.svelte.js';
-import { estimateSecondsLeft, UploadStore, type UploadDependencies } from './upload.svelte.js';
+import { estimateSecondsLeft } from './upload-item.svelte.js';
+import { UploadStore, type UploadDependencies } from './upload.svelte.js';
 
 vi.mock('$app/navigation', () => ({
 	goto: vi.fn(() => Promise.resolve()),
@@ -108,25 +109,14 @@ describe('upload store', () => {
 		toasts.clear();
 	});
 
-	it('refuses more than one file without contacting the server', async () => {
-		const dependencies = fakeDependencies();
-		const store = new UploadStore(dependencies);
-
-		await store.start([zip('a.zip'), zip('b.zip')]);
-
-		expect(store.phase).toBe('failed');
-		expect(store.error?.code).toBe('one_zip_at_a_time');
-		expect(dependencies.uploadZip).not.toHaveBeenCalled();
-	});
-
 	it('refuses a file that is not a ZIP without contacting the server', async () => {
 		const dependencies = fakeDependencies();
 		const store = new UploadStore(dependencies);
 
 		await store.start([new File(['photo'], 'photo.jpg')]);
 
-		expect(store.phase).toBe('failed');
-		expect(store.error?.code).toBe('not_a_zip');
+		expect(store.single?.phase).toBe('failed');
+		expect(store.single?.error?.code).toBe('not_a_zip');
 		expect(dependencies.uploadZip).not.toHaveBeenCalled();
 	});
 
@@ -156,26 +146,26 @@ describe('upload store', () => {
 		const store = new UploadStore(dependencies);
 
 		const started = store.start([zip()]);
-		expect(store.phase).toBe('uploading');
-		expect(store.filename).toBe('Herbstblaetter_2026.zip');
-		expect(store.sentBytes).toBe(2 * MB);
-		expect(store.totalBytes).toBe(6 * MB);
+		expect(store.single?.phase).toBe('uploading');
+		expect(store.single?.filename).toBe('Herbstblaetter_2026.zip');
+		expect(store.single?.sentBytes).toBe(2 * MB);
+		expect(store.single?.totalBytes).toBe(6 * MB);
 
 		answer.resolve({ outcome: 'accepted', job: job() });
 		await started;
-		expect(store.phase).toBe('processing');
+		expect(store.single?.phase).toBe('processing');
 
 		await vi.advanceTimersByTimeAsync(499);
 		expect(dependencies.getJob).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1);
 		expect(dependencies.getJob).toHaveBeenCalledTimes(1);
 		expect(dependencies.getJob).toHaveBeenCalledWith('job-1');
-		expect(store.phase).toBe('processing');
+		expect(store.single?.phase).toBe('processing');
 
 		await vi.advanceTimersByTimeAsync(500);
 		expect(dependencies.getJob).toHaveBeenCalledTimes(2);
-		expect(store.phase).toBe('ready');
-		expect(store.job?.result?.design_count).toBe(6);
+		expect(store.single?.phase).toBe('ready');
+		expect(store.single?.job?.result?.design_count).toBe(6);
 		expect(dependencies.refreshLibrary).toHaveBeenCalledTimes(1);
 
 		await vi.advanceTimersByTimeAsync(5000);
@@ -213,14 +203,14 @@ describe('upload store', () => {
 
 		await store.start([zip()]);
 		await vi.advanceTimersByTimeAsync(500);
-		expect(store.phase).toBe('processing');
+		expect(store.single?.phase).toBe('processing');
 
 		await vi.advanceTimersByTimeAsync(500);
-		expect(store.phase).toBe('ready');
-		expect(store.job?.result).toEqual(result);
+		expect(store.single?.phase).toBe('ready');
+		expect(store.single?.job?.result).toEqual(result);
 		expect(dependencies.refreshLibrary).toHaveBeenCalledOnce();
 
-		expect(store.awaitsSuggestions).toBe(true);
+		expect(store.single?.awaitsSuggestions).toBe(true);
 		store.dismiss();
 	});
 
@@ -234,8 +224,8 @@ describe('upload store', () => {
 
 		await store.start([zip()]);
 
-		expect(store.phase).toBe('duplicate');
-		expect(store.existing).toEqual(existingPattern);
+		expect(store.single?.phase).toBe('duplicate');
+		expect(store.single?.existing).toEqual(existingPattern);
 		expect(dependencies.refreshLibrary).not.toHaveBeenCalled();
 	});
 
@@ -253,8 +243,8 @@ describe('upload store', () => {
 		await store.start([zip()]);
 		await vi.advanceTimersByTimeAsync(500);
 
-		expect(store.phase).toBe('failed');
-		expect(store.error).toEqual({ code: 'unsafe_path', params: { name: '../x' } });
+		expect(store.single?.phase).toBe('failed');
+		expect(store.single?.error).toEqual({ code: 'unsafe_path', params: { name: '../x' } });
 		expect(dependencies.refreshLibrary).toHaveBeenCalledTimes(1);
 	});
 
@@ -270,8 +260,7 @@ describe('upload store', () => {
 		await store.start([zip()]);
 		await vi.advanceTimersByTimeAsync(500);
 
-		expect(store.phase).toBe('idle');
-		expect(store.error).toBeNull();
+		expect(store.items).toEqual([]);
 		expect(toasts.items).toEqual([]);
 		expect(dependencies.refreshLibrary).toHaveBeenCalledTimes(1);
 	});
@@ -284,8 +273,8 @@ describe('upload store', () => {
 
 		await store.start([zip()]);
 
-		expect(store.phase).toBe('failed');
-		expect(store.error).toEqual({ code: 'upload_too_large', params: { max_mb: 1 } });
+		expect(store.single?.phase).toBe('failed');
+		expect(store.single?.error).toEqual({ code: 'upload_too_large', params: { max_mb: 1 } });
 	});
 
 	it('dismisses an upload turned away for a sign-in and asks for the password', async () => {
@@ -296,9 +285,7 @@ describe('upload store', () => {
 
 		await store.start([zip()]);
 
-		expect(store.phase).toBe('idle');
-		expect(store.error).toBeNull();
-		expect(store.filename).toBeNull();
+		expect(store.items).toEqual([]);
 		expect(toasts.items).toEqual([
 			expect.objectContaining({ text: 'Enter the password to continue.', tone: 'danger' })
 		]);
@@ -314,8 +301,7 @@ describe('upload store', () => {
 		await store.start([zip()]);
 		await vi.advanceTimersByTimeAsync(500);
 
-		expect(store.phase).toBe('idle');
-		expect(store.error).toBeNull();
+		expect(store.items).toEqual([]);
 	});
 
 	it('keeps polling after a request that did not reach the server', async () => {
@@ -330,27 +316,31 @@ describe('upload store', () => {
 
 		await store.start([zip()]);
 		await vi.advanceTimersByTimeAsync(500);
-		expect(store.phase).toBe('processing');
+		expect(store.single?.phase).toBe('processing');
 
 		await vi.advanceTimersByTimeAsync(500);
-		expect(store.phase).toBe('ready');
+		expect(store.single?.phase).toBe('ready');
 	});
 
-	it('adopts the newest running job when the app starts', async () => {
-		const running = job({ id: 'job-2', state: 'running', filename: 'Schulalphabet.zip' });
+	it('adopts the running uploads in their order when the app starts', async () => {
+		const running = job({ id: 'job-1', state: 'running', filename: 'Schulalphabet.zip' });
+		const queued = job({ id: 'job-2', filename: 'Teekanne.zip' });
+		const suggestions = job({ id: 'job-3', kind: 'ai_suggest' });
 		const dependencies = fakeDependencies({
-			listJobs: vi.fn(() => Promise.resolve([job({ id: 'job-1' }), running])),
+			listJobs: vi.fn(() => Promise.resolve([running, queued, suggestions])),
 			getJob: vi.fn(() => Promise.resolve(running))
 		});
 		const store = new UploadStore(dependencies);
 
 		await store.resume();
 
-		expect(store.phase).toBe('processing');
-		expect(store.job?.id).toBe('job-2');
-		expect(store.filename).toBe('Schulalphabet.zip');
+		expect(store.items.map(({ filename, phase }) => [filename, phase])).toEqual([
+			['Schulalphabet.zip', 'processing'],
+			['Teekanne.zip', 'processing']
+		]);
+		expect(store.sending).toBe(false);
 		await vi.advanceTimersByTimeAsync(500);
-		expect(dependencies.getJob).toHaveBeenCalledWith('job-2');
+		expect(dependencies.getJob).toHaveBeenCalledExactlyOnceWith('job-1');
 		store.dismiss();
 	});
 
@@ -363,8 +353,7 @@ describe('upload store', () => {
 
 		await store.resume();
 
-		expect(store.phase).toBe('idle');
-		expect(store.job).toBeNull();
+		expect(store.items).toEqual([]);
 		await vi.advanceTimersByTimeAsync(500);
 		expect(dependencies.getJob).not.toHaveBeenCalled();
 	});
@@ -385,8 +374,8 @@ describe('upload store', () => {
 			);
 			await store.start([zip()]);
 			await vi.advanceTimersByTimeAsync(500);
-			expect(store.phase).toBe('ready');
-			expect(store.awaitsSuggestions).toBe(true);
+			expect(store.single?.phase).toBe('ready');
+			expect(store.single?.awaitsSuggestions).toBe(true);
 			return { store, getJob };
 		}
 
@@ -397,11 +386,11 @@ describe('upload store', () => {
 			);
 
 			await vi.advanceTimersByTimeAsync(500);
-			expect(store.awaitsSuggestions).toBe(true);
+			expect(store.single?.awaitsSuggestions).toBe(true);
 			await vi.advanceTimersByTimeAsync(500);
 
-			expect(store.phase).toBe('ready');
-			expect(store.awaitsSuggestions).toBe(false);
+			expect(store.single?.phase).toBe('ready');
+			expect(store.single?.awaitsSuggestions).toBe(false);
 			await vi.advanceTimersByTimeAsync(2000);
 			expect(getJob).toHaveBeenCalledTimes(3);
 		});
@@ -411,13 +400,13 @@ describe('upload store', () => {
 				jobAwaitingSuggestions({ state: 'failed', error: { code: 'internal_error', params: {} } })
 			);
 			await vi.advanceTimersByTimeAsync(500);
-			expect(failed.store.phase).toBe('ready');
-			expect(failed.store.awaitsSuggestions).toBe(false);
+			expect(failed.store.single?.phase).toBe('ready');
+			expect(failed.store.single?.awaitsSuggestions).toBe(false);
 
 			const gone = await readyStore(new UploadFailure('job_not_found', {}));
 			await vi.advanceTimersByTimeAsync(500);
-			expect(gone.store.phase).toBe('ready');
-			expect(gone.store.awaitsSuggestions).toBe(false);
+			expect(gone.store.single?.phase).toBe('ready');
+			expect(gone.store.single?.awaitsSuggestions).toBe(false);
 		});
 
 		it('asks again after a lost connection', async () => {
@@ -427,10 +416,10 @@ describe('upload store', () => {
 			);
 
 			await vi.advanceTimersByTimeAsync(500);
-			expect(store.awaitsSuggestions).toBe(true);
+			expect(store.single?.awaitsSuggestions).toBe(true);
 			await vi.advanceTimersByTimeAsync(500);
 
-			expect(store.awaitsSuggestions).toBe(false);
+			expect(store.single?.awaitsSuggestions).toBe(false);
 		});
 
 		it('closes when the pattern was discarded', async () => {
@@ -440,7 +429,7 @@ describe('upload store', () => {
 
 			await vi.advanceTimersByTimeAsync(500);
 
-			expect(store.phase).toBe('idle');
+			expect(store.items).toEqual([]);
 		});
 
 		it('stops asking once dismissed', async () => {
@@ -449,7 +438,6 @@ describe('upload store', () => {
 			store.dismiss();
 			await vi.advanceTimersByTimeAsync(2000);
 
-			expect(store.awaitsSuggestions).toBe(false);
 			expect(getJob).toHaveBeenCalledTimes(1);
 		});
 	});
@@ -460,14 +448,13 @@ describe('upload store', () => {
 			fakeDependencies({ listJobs: vi.fn(() => Promise.resolve([ready])) })
 		);
 		await store.resume();
-		expect(store.phase).toBe('ready');
+		expect(store.single?.phase).toBe('ready');
 
 		store.forgetPattern(4);
-		expect(store.phase).toBe('ready');
+		expect(store.single?.phase).toBe('ready');
 
 		store.forgetPattern(3);
-		expect(store.phase).toBe('idle');
-		expect(store.job).toBeNull();
+		expect(store.items).toEqual([]);
 	});
 
 	it('keeps the last time estimate while too few recent samples exist', () => {
@@ -484,27 +471,11 @@ describe('upload store', () => {
 		void store.start([zip('Herbstblaetter_2026.zip', 10 * MB)]);
 		vi.advanceTimersByTime(1000);
 		report(2 * MB, 10 * MB);
-		expect(store.secondsLeft).toBe(4);
+		expect(store.single?.secondsLeft).toBe(4);
 
 		vi.advanceTimersByTime(5000);
 		report(3 * MB, 10 * MB);
-		expect(store.secondsLeft).toBe(4);
-		store.dismiss();
-	});
-
-	it('refuses a second upload while one is running and says why', async () => {
-		const dependencies = fakeDependencies();
-		const store = new UploadStore(dependencies);
-
-		void store.start([zip('first.zip')]);
-		await store.start([zip('second.zip')]);
-
-		expect(store.phase).toBe('uploading');
-		expect(store.filename).toBe('first.zip');
-		expect(dependencies.uploadZip).toHaveBeenCalledTimes(1);
-		expect(toasts.items.map((toast) => toast.text)).toEqual([
-			'Another ZIP is still uploading. Try again when it’s done.'
-		]);
+		expect(store.single?.secondsLeft).toBe(4);
 		store.dismiss();
 	});
 
@@ -519,8 +490,8 @@ describe('upload store', () => {
 		await store.start([zip()]);
 		await vi.advanceTimersByTimeAsync(500);
 
-		expect(store.phase).toBe('failed');
-		expect(store.error).toEqual({ code: 'internal_error', params: {} });
+		expect(store.single?.phase).toBe('failed');
+		expect(store.single?.error).toEqual({ code: 'internal_error', params: {} });
 	});
 
 	it('keeps polling after an answer without an error code', async () => {
@@ -535,10 +506,10 @@ describe('upload store', () => {
 
 		await store.start([zip()]);
 		await vi.advanceTimersByTimeAsync(500);
-		expect(store.phase).toBe('processing');
+		expect(store.single?.phase).toBe('processing');
 
 		await vi.advanceTimersByTimeAsync(500);
-		expect(store.phase).toBe('ready');
+		expect(store.single?.phase).toBe('ready');
 	});
 
 	it('stays idle when no job is running at app start', async () => {
@@ -546,7 +517,7 @@ describe('upload store', () => {
 
 		await store.resume();
 
-		expect(store.phase).toBe('idle');
+		expect(store.items).toEqual([]);
 	});
 
 	it('aborts the upload when dismissed', () => {
@@ -563,8 +534,7 @@ describe('upload store', () => {
 		store.dismiss();
 
 		expect(signal?.aborted).toBe(true);
-		expect(store.phase).toBe('idle');
-		expect(store.filename).toBeNull();
+		expect(store.items).toEqual([]);
 	});
 
 	it('stops polling once dismissed', async () => {
@@ -578,7 +548,188 @@ describe('upload store', () => {
 		await vi.advanceTimersByTimeAsync(2000);
 
 		expect(dependencies.getJob).not.toHaveBeenCalled();
-		expect(store.phase).toBe('idle');
+		expect(store.items).toEqual([]);
+	});
+
+	describe('with several ZIPs', () => {
+		function phases(store: UploadStore) {
+			return store.items.map((item) => item.phase);
+		}
+
+		/** Accepts every ZIP as a job named after it, and lets the test finish those jobs. */
+		function acceptingServer() {
+			const finished = new Map<string, Partial<JobOut>>();
+			const uploadZip = vi.fn<UploadDependencies['uploadZip']>((file) =>
+				Promise.resolve({
+					outcome: 'accepted',
+					job: job({ id: file.name, filename: file.name })
+				} as const)
+			);
+			const getJob = vi.fn<UploadDependencies['getJob']>((id) =>
+				Promise.resolve(job({ id, filename: id, state: 'running', ...finished.get(id) }))
+			);
+			const store = new UploadStore(fakeDependencies({ uploadZip, getJob }));
+			return { store, uploadZip, getJob, finished };
+		}
+
+		it('sends them one after another without waiting for the processing', async () => {
+			const answers = new Map([
+				['a.zip', deferred<UploadAnswer>()],
+				['b.zip', deferred<UploadAnswer>()]
+			]);
+			const dependencies = fakeDependencies({
+				uploadZip: vi.fn<UploadDependencies['uploadZip']>((file) => answers.get(file.name)!.promise)
+			});
+			const store = new UploadStore(dependencies);
+
+			void store.start([zip('a.zip'), zip('b.zip')]);
+			expect(phases(store)).toEqual(['uploading', 'waiting']);
+			expect(store.single).toBeNull();
+			expect(store.sending).toBe(true);
+			expect(dependencies.uploadZip).toHaveBeenCalledTimes(1);
+
+			answers.get('a.zip')!.resolve({ outcome: 'accepted', job: job({ id: 'a' }) });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(phases(store)).toEqual(['processing', 'uploading']);
+
+			answers.get('b.zip')!.resolve({ outcome: 'accepted', job: job({ id: 'b' }) });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(phases(store)).toEqual(['processing', 'processing']);
+			expect(store.sending).toBe(false);
+			expect(store.busy).toBe(true);
+			store.dismiss();
+		});
+
+		it('takes more ZIPs while others are on their way', async () => {
+			const answer = deferred<UploadAnswer>();
+			const dependencies = fakeDependencies({
+				uploadZip: vi
+					.fn<UploadDependencies['uploadZip']>(() => new Promise(() => {}))
+					.mockReturnValueOnce(answer.promise)
+			});
+			const store = new UploadStore(dependencies);
+
+			void store.start([zip('first.zip')]);
+			await store.start([zip('second.zip')]);
+			expect(phases(store)).toEqual(['uploading', 'waiting']);
+			expect(dependencies.uploadZip).toHaveBeenCalledTimes(1);
+
+			answer.resolve({ outcome: 'accepted', job: job() });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(phases(store)).toEqual(['processing', 'uploading']);
+			store.dismiss();
+		});
+
+		it('starts over with the next ZIPs once all are finished', async () => {
+			const store = new UploadStore(fakeDependencies());
+			await store.start([new File(['photo'], 'photo.jpg')]);
+
+			void store.start([zip('next.zip')]);
+
+			expect(store.items.map((item) => item.filename)).toEqual(['next.zip']);
+			store.dismiss();
+		});
+
+		it('goes on after a duplicate, a refused file and a failed transfer', async () => {
+			const { store, uploadZip, finished } = acceptingServer();
+			uploadZip
+				.mockResolvedValueOnce({ outcome: 'duplicate_zip', existing: existingPattern })
+				.mockRejectedValueOnce(new UploadFailure('connection_lost'));
+			finished.set('last.zip', { state: 'done', pattern_id: 9 });
+
+			await store.start([
+				zip('same.zip'),
+				new File(['photo'], 'photo.jpg'),
+				zip('lost.zip'),
+				zip('last.zip')
+			]);
+			await vi.advanceTimersByTimeAsync(500);
+
+			expect(phases(store)).toEqual(['duplicate', 'failed', 'failed', 'ready']);
+			expect(store.items.map((item) => item.error?.code)).toEqual([
+				undefined,
+				'not_a_zip',
+				'connection_lost',
+				undefined
+			]);
+			expect(store.newPatternCount).toBe(1);
+			expect(store.busy).toBe(false);
+		});
+
+		it('asks only about the ZIP the server works on', async () => {
+			const { store, getJob, finished } = acceptingServer();
+			await store.start([zip('a.zip'), zip('b.zip'), zip('c.zip')]);
+
+			await vi.advanceTimersByTimeAsync(500);
+			expect(getJob.mock.calls).toEqual([['a.zip']]);
+
+			finished.set('a.zip', { state: 'done', pattern_id: 1 });
+			finished.set('b.zip', { state: 'done', pattern_id: 2 });
+			getJob.mockClear();
+			await vi.advanceTimersByTimeAsync(500);
+			expect(getJob.mock.calls).toEqual([['a.zip'], ['b.zip'], ['c.zip']]);
+			expect(phases(store)).toEqual(['ready', 'ready', 'processing']);
+			store.dismiss();
+		});
+
+		it('waits for the AI suggestions of all of them', async () => {
+			const { store, getJob, finished } = acceptingServer();
+			const awaiting = (patternId: number) => {
+				const { state, result, steps } = jobAwaitingSuggestions();
+				return { state, result, steps, pattern_id: patternId };
+			};
+			finished.set('a.zip', awaiting(1)).set('b.zip', awaiting(2));
+			await store.start([zip('a.zip'), zip('b.zip')]);
+			await vi.advanceTimersByTimeAsync(500);
+			expect(phases(store)).toEqual(['ready', 'ready']);
+			expect(store.busy).toBe(false);
+
+			finished.set('a.zip', { ...awaiting(1), state: 'done' });
+			await vi.advanceTimersByTimeAsync(500);
+			expect(store.items.map((item) => item.awaitsSuggestions)).toEqual([false, true]);
+
+			finished.set('b.zip', { ...awaiting(2), state: 'done' });
+			await vi.advanceTimersByTimeAsync(500);
+			expect(store.items.map((item) => item.awaitsSuggestions)).toEqual([false, false]);
+			getJob.mockClear();
+			await vi.advanceTimersByTimeAsync(2000);
+			expect(getJob).not.toHaveBeenCalled();
+		});
+
+		it('counts one new pattern when the same ZIP was picked twice', async () => {
+			const { store, uploadZip, getJob } = acceptingServer();
+			uploadZip.mockResolvedValue({ outcome: 'accepted', job: job() });
+			getJob.mockResolvedValue(job({ state: 'done', pattern_id: 1 }));
+
+			await store.start([zip('a.zip'), zip('a copy.zip')]);
+			await vi.advanceTimersByTimeAsync(500);
+
+			expect(phases(store)).toEqual(['ready', 'ready']);
+			expect(store.newPatternCount).toBe(1);
+		});
+
+		it('drops only the ZIP whose pattern was deleted', async () => {
+			const { store, finished } = acceptingServer();
+			finished.set('a.zip', { state: 'done', pattern_id: 1 });
+			finished.set('b.zip', { state: 'done', pattern_id: 2 });
+			await store.start([zip('a.zip'), zip('b.zip')]);
+			await vi.advanceTimersByTimeAsync(500);
+
+			store.forgetPattern(1);
+
+			expect(store.items.map((item) => item.filename)).toEqual(['b.zip']);
+		});
+
+		it('sends nothing more once a sign-in is needed', async () => {
+			const { store, uploadZip } = acceptingServer();
+			uploadZip.mockRejectedValueOnce(new UploadFailure('sign_in_required', {}));
+
+			await store.start([zip('a.zip'), zip('b.zip')]);
+
+			expect(store.items).toEqual([]);
+			expect(uploadZip).toHaveBeenCalledTimes(1);
+			expect(toasts.items).toHaveLength(1);
+		});
 	});
 });
 

@@ -57,6 +57,7 @@
 		bind:this={fileInput}
 		type="file"
 		accept={ZIP_ACCEPT}
+		multiple
 		hidden
 		data-testid="upload-input"
 		onchange={(event) => onupload(takeChosenFiles(event.currentTarget))}

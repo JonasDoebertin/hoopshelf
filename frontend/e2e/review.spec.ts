@@ -11,7 +11,7 @@ async function chooseZip(page: Page, testInfo: TestInfo, file: string) {
 	const chooser = page.waitForEvent('filechooser');
 	if (isPhone(testInfo)) {
 		await page.getByTestId('phone-tab-bar').getByRole('link', { name: 'Upload' }).click();
-		await page.getByRole('button', { name: 'Choose ZIP file' }).click();
+		await page.getByRole('button', { name: 'Choose ZIP files' }).click();
 	} else {
 		await page.getByTestId('top-bar').getByRole('button', { name: 'Upload' }).click();
 	}

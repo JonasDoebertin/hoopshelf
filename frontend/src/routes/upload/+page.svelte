@@ -17,7 +17,10 @@
 	import DuplicateZipPanel from '#lib/features/upload/DuplicateZipPanel.svelte';
 	import { dismissAfterFollowing } from '#lib/features/upload/dismiss-after-following.js';
 	import { readyPattern } from '#lib/features/upload/ready-pattern.svelte.js';
+	import { finishedCount, itemsWithProblems } from '#lib/features/upload/queue.js';
 	import UploadFailedBanner from '#lib/features/upload/UploadFailedBanner.svelte';
+	import UploadQueueList from '#lib/features/upload/UploadQueueList.svelte';
+	import UploadQueueProgress from '#lib/features/upload/UploadQueueProgress.svelte';
 	import { formatBytes } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { upload } from '#lib/stores/upload.svelte.js';
@@ -27,9 +30,9 @@
 	let fileInput = $state<HTMLInputElement>();
 	let stepsShown = $state(false);
 
-	const readyPatternId = $derived(
-		upload.phase === 'ready' ? (upload.job?.pattern_id ?? null) : null
-	);
+	const single = $derived(upload.single);
+	const readyPatternId = $derived(single?.phase === 'ready' ? single.patternId : null);
+	const problems = $derived(itemsWithProblems(upload.items));
 	const ready = readyPattern(() => readyPatternId);
 
 	const PREVIEW_SLOTS = 4;
@@ -50,31 +53,42 @@
 	}
 </script>
 
+{#snippet zipPicker()}
+	<input
+		bind:this={fileInput}
+		type="file"
+		accept={ZIP_ACCEPT}
+		multiple
+		hidden
+		onchange={(event) => void upload.start(takeChosenFiles(event.currentTarget))}
+	/>
+{/snippet}
+
 {#if !tabletOrLaptop.current}
 	<div class="upload-screen">
-		{#if upload.busy}
+		{#if single?.unfinished}
 			<h1 class="screen-title">{t('upload.phone.adding')}</h1>
 			<UploadProgressPanel
-				filename={upload.filename ?? ''}
-				job={upload.job}
-				sentBytes={upload.sentBytes}
-				totalBytes={upload.totalBytes}
-				secondsLeft={upload.secondsLeft}
+				filename={single.filename}
+				job={single.job}
+				sentBytes={single.sentBytes}
+				totalBytes={single.totalBytes}
+				secondsLeft={single.secondsLeft}
 				note={t('upload.phone.note')}
 				collapsible={false}
 				--upload-panel-width="100%"
 			/>
-		{:else if upload.phase === 'duplicate' && upload.existing}
+		{:else if single?.phase === 'duplicate' && single.existing}
 			<h1 class="screen-title">{t('upload.phone.checking')}</h1>
 			<UploadProgressPanel
-				filename={upload.filename ?? ''}
+				filename={single.filename}
 				job={null}
-				sentBytes={upload.totalBytes}
-				totalBytes={upload.totalBytes}
+				sentBytes={single.totalBytes}
+				totalBytes={single.totalBytes}
 				secondsLeft={null}
-				steps={duplicateZipRows(upload.totalBytes)}
+				steps={duplicateZipRows(single.totalBytes)}
 				summary={t('upload.progress.checkedAgainstLibrary', {
-					size: formatBytes(upload.totalBytes)
+					size: formatBytes(single.totalBytes)
 				})}
 				note={t('upload.phone.note')}
 				collapsible={false}
@@ -82,18 +96,18 @@
 			/>
 			<DuplicateZipPanel
 				variant="phone"
-				filename={upload.filename ?? ''}
-				existing={upload.existing}
+				filename={single.filename}
+				existing={single.existing}
 				onopen={dismissAfterFollowing}
 				onclose={() => upload.dismiss()}
 			/>
-		{:else if readyPatternId !== null}
+		{:else if single && readyPatternId !== null}
 			<section class="ready" role="status" aria-labelledby="ready-title">
 				<span class="cover">
 					{#if ready.current?.cover}
 						<img
 							src={ready.current.cover.thumb_url}
-							alt={upload.job?.result?.title ?? upload.filename}
+							alt={single.job?.result?.title ?? single.filename}
 							width={THUMB_MAX_PX}
 							height={THUMB_MAX_PX}
 						/>
@@ -106,14 +120,14 @@
 					{t('upload.ready.label')}
 				</p>
 				<h1 class="ready-title" id="ready-title">
-					{upload.job?.result?.title ?? upload.filename}
+					{single.job?.result?.title ?? single.filename}
 				</h1>
 				<p class="ready-summary">
 					{t(
 						'upload.ready.summary',
 						designsInFormats(
-							upload.job?.result?.design_count ?? 0,
-							upload.job?.result?.format_count ?? 0
+							single.job?.result?.design_count ?? 0,
+							single.job?.result?.format_count ?? 0
 						)
 					)}
 				</p>
@@ -135,10 +149,10 @@
 						{/if}
 					</ul>
 				{/if}
-				{#if upload.awaitsSuggestions}
+				{#if single.awaitsSuggestions}
 					<div class="suggestions-status">
 						<UploadSuggestionsStatus
-							steps={uploadStepRows(upload.job, upload)}
+							steps={uploadStepRows(single.job, single)}
 							bind:stepsShown
 							toggleSize={44}
 							--suggestions-status-gap="16px"
@@ -149,8 +163,8 @@
 			</section>
 			<div
 				class="actions"
-				class:pinned={upload.awaitsSuggestions}
-				class:divided={upload.awaitsSuggestions && stepsShown}
+				class:pinned={single.awaitsSuggestions}
+				class:divided={single.awaitsSuggestions && stepsShown}
 			>
 				<Button
 					wide
@@ -162,9 +176,73 @@
 				<Button type="secondary" wide onclick={later}>{t('upload.ready.later')}</Button>
 				<p class="caption">{t('upload.phone.laterNote')}</p>
 			</div>
+		{:else if upload.busy}
+			<h1 class="screen-title">{t('upload.queue.adding', { count: upload.items.length })}</h1>
+			<div class="add-more">
+				<Button type="secondary" wide onclick={() => fileInput?.click()}>
+					{t('upload.phone.addMore')}
+				</Button>
+				{@render zipPicker()}
+			</div>
+			<section class="queue" aria-label={t('upload.queue.adding', { count: upload.items.length })}>
+				<p class="queue-summary" role="status">
+					{t('upload.queue.done', {
+						done: finishedCount(upload.items),
+						total: upload.items.length
+					})}
+				</p>
+				<UploadQueueProgress items={upload.items} />
+				<UploadQueueList items={upload.items} />
+				<p class="queue-note">
+					{upload.sending ? t('upload.phone.noteWhileSending') : t('upload.phone.note')}
+				</p>
+			</section>
+		{:else if upload.items.length > 1}
+			<section class="ready" aria-labelledby="result-title">
+				<div class="result-text" role="status">
+					{#if upload.newPatternCount > 0}
+						<p class="ready-status">
+							<CircleCheck size={18} aria-hidden="true" />
+							{t('upload.ready.label')}
+						</p>
+					{/if}
+					<h1 class="ready-title" id="result-title">
+						{upload.newPatternCount > 0
+							? t('upload.queue.newPatterns', { count: upload.newPatternCount })
+							: t('upload.queue.nothingNew')}
+					</h1>
+				</div>
+				{#if problems.length > 0}
+					<div class="queue problems">
+						<UploadQueueList items={problems} />
+					</div>
+				{/if}
+				{#if upload.items.some((item) => item.awaitsSuggestions)}
+					<div class="suggestions-status">
+						<UploadSuggestionsStatus --suggestions-status-font-size="14px" />
+					</div>
+				{/if}
+			</section>
+			<div class="actions">
+				{#if upload.newPatternCount > 0}
+					<Button wide href={resolve('/to-review')} onclick={dismissAfterFollowing}>
+						{t('upload.ready.review')}
+					</Button>
+					<Button type="secondary" wide onclick={later}>{t('upload.ready.later')}</Button>
+					<p class="caption">{t('upload.phone.laterNoteSeveral')}</p>
+				{:else}
+					<Button type="secondary" wide onclick={() => upload.dismiss()}>
+						{t('upload.close')}
+					</Button>
+				{/if}
+			</div>
 		{:else}
-			{#if upload.phase === 'failed'}
-				<UploadFailedBanner --upload-panel-width="100%" />
+			{#if single}
+				<UploadFailedBanner
+					item={single}
+					onclose={() => upload.dismiss()}
+					--upload-panel-width="100%"
+				/>
 			{/if}
 			<section class="choose" aria-labelledby="choose-title">
 				<span class="choose-icon" aria-hidden="true">
@@ -173,14 +251,8 @@
 				<h1 class="choose-title" id="choose-title">{t('upload.phone.title')}</h1>
 				<p class="choose-text">{t('upload.phone.text')}</p>
 				<Button wide onclick={() => fileInput?.click()}>{t('upload.dropzone.choose')}</Button>
-				<input
-					bind:this={fileInput}
-					type="file"
-					accept={ZIP_ACCEPT}
-					hidden
-					onchange={(event) => void upload.start(takeChosenFiles(event.currentTarget))}
-				/>
-				<p class="caption">{t('upload.dropzone.hint')}</p>
+				{@render zipPicker()}
+				<p class="caption">{t('upload.phone.hint')}</p>
 			</section>
 		{/if}
 	</div>
@@ -203,6 +275,50 @@
 		margin: 0;
 		color: var(--text);
 		font: 700 24px/1.3 var(--font-heading);
+	}
+
+	.add-more {
+		position: sticky;
+		top: 60px;
+		z-index: 5;
+		margin: -8px -16px;
+		padding: 8px 16px;
+		background: var(--bg);
+	}
+
+	.queue {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		padding: 20px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+	}
+
+	.queue.problems {
+		align-self: stretch;
+		padding: 12px 20px;
+	}
+
+	.queue-summary {
+		margin: 0;
+		color: var(--text);
+		font: 600 14px/1.4 var(--font-body);
+	}
+
+	.queue-note {
+		margin: 0;
+		color: var(--text-muted);
+		font: 400 13px/1.4 var(--font-body);
+	}
+
+	.result-text {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+		padding-top: 8px;
 	}
 
 	.choose {

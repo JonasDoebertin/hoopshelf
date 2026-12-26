@@ -8,45 +8,55 @@
 	import { dismissAfterFollowing } from './dismiss-after-following.js';
 	import { readyPattern } from './ready-pattern.svelte.js';
 	import UploadFailedBanner from './UploadFailedBanner.svelte';
+	import UploadQueuePanel from './UploadQueuePanel.svelte';
+	import UploadQueueResultPanel from './UploadQueueResultPanel.svelte';
 
-	const readyPatternId = $derived(
-		upload.phase === 'ready' ? (upload.job?.pattern_id ?? null) : null
-	);
+	const single = $derived(upload.single);
+	const readyPatternId = $derived(single?.phase === 'ready' ? single.patternId : null);
 	const ready = readyPattern(() => readyPatternId);
 </script>
 
 <div class="upload-corner" data-testid="upload-corner">
-	{#if upload.busy}
+	{#if single?.unfinished}
 		<UploadProgressPanel
-			filename={upload.filename ?? ''}
-			job={upload.job}
-			sentBytes={upload.sentBytes}
-			totalBytes={upload.totalBytes}
-			secondsLeft={upload.secondsLeft}
+			filename={single.filename}
+			job={single.job}
+			sentBytes={single.sentBytes}
+			totalBytes={single.totalBytes}
+			secondsLeft={single.secondsLeft}
 		/>
-	{:else if readyPatternId !== null}
+	{:else if single && readyPatternId !== null}
 		<UploadReadyPanel
-			title={upload.job?.result?.title ?? upload.filename ?? ''}
-			designCount={upload.job?.result?.design_count ?? 0}
-			formatCount={upload.job?.result?.format_count ?? 0}
+			title={single.job?.result?.title ?? single.filename}
+			designCount={single.job?.result?.design_count ?? 0}
+			formatCount={single.job?.result?.format_count ?? 0}
 			thumbUrl={ready.current?.cover?.thumb_url}
 			thumbKind={ready.current?.cover?.kind}
-			stepsAwaitingSuggestions={upload.awaitsSuggestions
-				? uploadStepRows(upload.job, upload)
+			stepsAwaitingSuggestions={single.awaitsSuggestions
+				? uploadStepRows(single.job, single)
 				: null}
 			reviewHref={patternReviewPath(readyPatternId)}
 			onlater={() => upload.dismiss()}
 			onreview={dismissAfterFollowing}
 		/>
-	{:else if upload.phase === 'duplicate' && upload.existing}
+	{:else if single?.phase === 'duplicate' && single.existing}
 		<DuplicateZipPanel
-			filename={upload.filename ?? ''}
-			existing={upload.existing}
+			filename={single.filename}
+			existing={single.existing}
 			onopen={dismissAfterFollowing}
 			onclose={() => upload.dismiss()}
 		/>
-	{:else if upload.phase === 'failed'}
-		<UploadFailedBanner />
+	{:else if single?.phase === 'failed'}
+		<UploadFailedBanner item={single} onclose={() => upload.dismiss()} />
+	{:else if upload.busy}
+		<UploadQueuePanel items={upload.items} sending={upload.sending} />
+	{:else if upload.items.length > 0}
+		<UploadQueueResultPanel
+			items={upload.items}
+			newPatternCount={upload.newPatternCount}
+			onreview={dismissAfterFollowing}
+			onclose={() => upload.dismiss()}
+		/>
 	{/if}
 </div>
 
