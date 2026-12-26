@@ -5,6 +5,8 @@ from hoopshelf.db.taxonomy import delete_unused_tags, set_pattern_tags
 from hoopshelf.search.index import reindex_pattern
 from tests.builders.rows import add_pattern
 
+pytestmark = pytest.mark.usefixtures("no_default_categories")
+
 
 def make_pattern_in_category(conn, category_id):
     with transaction(conn):

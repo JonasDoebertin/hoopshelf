@@ -22,6 +22,7 @@ from hoopshelf.api.security import clear_session_cookie, set_session_cookie
 from hoopshelf.config import Config
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.sessions import create_session, delete_other_sessions
+from hoopshelf.db.taxonomy import translate_default_categories
 from hoopshelf.settings.formats import PREFERRED_FORMAT_CHOICES
 from hoopshelf.settings.password import hash_password, store_password_fingerprint
 from hoopshelf.settings.store import Settings, load_settings, save_settings
@@ -104,6 +105,8 @@ def update_settings(
         if body.ai is not None:
             changes |= _ai_changes(load_settings(conn), body.ai)
         settings = save_settings(conn, changes)
+        if "language" in changes:
+            translate_default_categories(conn, settings.language)
     return _settings_out(settings, request.app.state.config)
 
 

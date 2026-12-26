@@ -1,10 +1,14 @@
 <script lang="ts">
 	import { ApiFailure } from '#lib/api/failure.js';
 	import { errorMessage } from '#lib/api/errors.js';
+	import { refreshLibrary } from '#lib/api/refresh-library.js';
 	import { currentLocale, FALLBACK_LOCALE, locales, t } from '#lib/i18n/index.svelte.js';
 	import { session } from '#lib/stores/session.svelte.js';
 	import { toasts } from '#lib/stores/toasts.svelte.js';
 	import SettingsCard from './SettingsCard.svelte';
+
+	/** `onsaved` runs once the server names the default categories in the new language. */
+	let { onsaved }: { onsaved: () => void } = $props();
 
 	const id = $props.id();
 
@@ -18,6 +22,8 @@
 		if (code === currentLocale()) return;
 		try {
 			await session.chooseLanguage(code);
+			onsaved();
+			void refreshLibrary();
 		} catch (failure) {
 			toasts.show(errorMessage(failure instanceof ApiFailure ? failure.body : undefined), {
 				tone: 'danger'

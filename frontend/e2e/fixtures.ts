@@ -282,7 +282,7 @@ export const test = base.extend<TestOptions & Fixtures>({
 					headers: REQUEST_HEADERS,
 					data: { name: category }
 				});
-				expect(created.status(), await created.text()).toBe(201);
+				expect(created.ok(), await created.text()).toBe(true);
 				categoryIds.set(category, ((await created.json()) as { id: number }).id);
 			}
 			for (const { scenario, category, tags, saved } of SEEDED_PATTERNS) {

@@ -8,6 +8,7 @@ from hoopshelf.ai.client import Suggestion
 from hoopshelf.api.schemas import CategoryName, PatternTitle, TagName
 from hoopshelf.db.patterns import get_pattern, touch_pattern, update_pattern
 from hoopshelf.db.taxonomy import (
+    current_category_name,
     delete_category_if_unused,
     get_category,
     get_or_create_category,
@@ -66,6 +67,8 @@ def store_suggestion(conn: sqlite3.Connection, pattern_id: int, suggestion: Sugg
     )
     title = _valid_or_none(_TITLE, suggestion.title)
     category_name = _valid_or_none(_CATEGORY, suggestion.category)
+    if category_name:
+        category_name = current_category_name(conn, category_name)
     known_tags = {_folded(name) for name in list_pattern_tag_names(conn, pattern_id)}
     tags: dict[str, str] = {}
     for tag in suggestion.tags:

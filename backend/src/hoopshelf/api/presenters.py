@@ -28,6 +28,7 @@ from hoopshelf.api.schemas import (
 from hoopshelf.db.connection import read_snapshot
 from hoopshelf.db.jobs import Job
 from hoopshelf.db.patterns import get_pattern, list_designs, list_files, list_images
+from hoopshelf.db.taxonomy import current_category_name
 from hoopshelf.ingest.duplicates import find_matching_files
 from hoopshelf.ingest.needs_look import Assessment, assess_designs
 from hoopshelf.naturalsort import natural_sort_key
@@ -254,12 +255,18 @@ def _present_pattern_detail(
         duplicate_matches=_present_duplicate_matches(conn, pattern_id, designs, settings),
         hoop_sizes=[label for label in HOOP_LABELS if label in hoops],
         downloads=_present_downloads(files, settings),
-        ai=_present_ai(pattern["ai_state"]),
+        ai=_present_ai(conn, pattern["ai_state"]),
     )
 
 
-def _present_ai(ai_state: str | None) -> AiSuggestions | None:
-    return AiSuggestions.model_validate(json.loads(ai_state)) if ai_state is not None else None
+def _present_ai(conn: sqlite3.Connection, ai_state: str | None) -> AiSuggestions | None:
+    """The stored suggestions; a suggested default category goes by its current name."""
+    if ai_state is None:
+        return None
+    suggestions = AiSuggestions.model_validate(json.loads(ai_state))
+    if suggestions.category:
+        suggestions.category.value = current_category_name(conn, suggestions.category.value)
+    return suggestions
 
 
 def _present_file(file: sqlite3.Row, settings: Settings) -> FileOut:

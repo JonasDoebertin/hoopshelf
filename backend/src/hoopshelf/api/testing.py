@@ -15,9 +15,11 @@ from hoopshelf.api.errors import ApiError
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import list_active_jobs
 from hoopshelf.db.patterns import insert_pattern
+from hoopshelf.db.taxonomy import add_default_categories_once
 from hoopshelf.paths import INTERNAL_DIR_NAME, Paths
 from hoopshelf.search.index import reindex_pattern
 from hoopshelf.settings.password import store_password_fingerprint
+from hoopshelf.settings.store import load_settings
 
 router = APIRouter(prefix="/api/testing")
 
@@ -44,6 +46,7 @@ def reset_library(
         for table in LIBRARY_TABLES:
             conn.execute(f"DELETE FROM {table}")
         conn.execute("DELETE FROM sqlite_sequence")
+        add_default_categories_once(conn, load_settings(conn).language)
         store_password_fingerprint(conn, request.app.state.config)
         _empty_directory(paths.previews_dir)
         _empty_directory(paths.incoming_dir)

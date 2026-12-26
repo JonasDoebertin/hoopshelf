@@ -64,6 +64,13 @@ def conn_for_client(client, config):
 
 
 @pytest.fixture
+def no_default_categories(conn_for_client):
+    """A library whose default categories someone deleted."""
+    with transaction(conn_for_client):
+        conn_for_client.execute("DELETE FROM categories WHERE default_key IS NOT NULL")
+
+
+@pytest.fixture
 def conn(tmp_path):
     connection = connect(tmp_path / "test.db")
     migrate(connection)

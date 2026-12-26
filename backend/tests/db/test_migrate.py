@@ -23,7 +23,7 @@ EXPECTED_TABLES = {
 }
 
 
-NEWEST_VERSION = 8
+NEWEST_VERSION = 9
 
 
 def test_migrate_applies_every_migration_and_is_idempotent(tmp_path):
