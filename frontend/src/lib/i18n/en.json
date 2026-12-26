@@ -101,6 +101,8 @@
 	"editor.designs.titleInUpload": "Designs in this upload",
 	"editor.details.category": "Category",
 	"editor.details.categoryHint": "Pick one or type to create a new one",
+	"editor.details.cleanedFromFolder": "Cleaned up from the folder “{folder}”",
+	"editor.details.cleanedFromFolderShort": "Cleaned up from the folder name",
 	"editor.details.cleanedFromZip": "Cleaned up from “{zip}”",
 	"editor.details.cleanedFromZipShort": "Cleaned up from the ZIP name",
 	"editor.details.createCategory": "Create category “{name}”",

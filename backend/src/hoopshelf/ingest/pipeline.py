@@ -223,6 +223,7 @@ class _IngestRun:
         }
         title = suggest_title_from_files(
             self._uploaded_name,
+            [design.group for design in designs],
             list(documents),
             lambda path: documents[path].heading if documents[path] else None,
         )

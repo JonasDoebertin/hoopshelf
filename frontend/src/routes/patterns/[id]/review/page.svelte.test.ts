@@ -208,6 +208,24 @@ describe('review page', () => {
 		await expect.element(page.getByText('Cleaned up from “Herbstblaetter_2026.zip”')).toBeVisible();
 	});
 
+	it.each([
+		['folder_name', 'Autumn_Leaves', 'Cleaned up from the folder “Autumn_Leaves”'],
+		['pdf_heading', 'Autumn Leaves', 'Suggested from the PDF heading “Autumn Leaves”']
+	] as const)('names the title source %s', async (source, detail, hint) => {
+		const title_suggestion = { value: 'Autumn Leaves', source, detail };
+		await render(Page, pageData({ ...autumnLeaves, title_suggestion }));
+
+		await expect.element(page.getByText(hint)).toBeVisible();
+	});
+
+	it('names the title source in short on the phone', async () => {
+		await page.viewport(390, 844);
+		const title_suggestion = { value: 'Leaves', source: 'folder_name', detail: 'Leaves' } as const;
+		await render(Page, pageData({ ...autumnLeaves, title_suggestion }));
+
+		await expect.element(page.getByText('Cleaned up from the folder name')).toBeVisible();
+	});
+
 	it('keeps her edits when the layout data loads again', async () => {
 		const screen = await render(Page, pageData(autumnLeaves));
 		const title = page.getByRole('textbox', { name: 'Title' });

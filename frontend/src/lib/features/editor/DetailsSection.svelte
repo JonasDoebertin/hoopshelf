@@ -119,15 +119,20 @@
 	const tagsId = $props.id();
 	const suggestion = $derived(editor.pattern.title_suggestion);
 	const titleHint = $derived.by(() => {
-		const fromHeading = suggestion.source === 'pdf_heading';
-		if (phone.current) {
-			return fromHeading
+		const { source, detail } = suggestion;
+		if (source === 'pdf_heading') {
+			return phone.current
 				? t('editor.details.fromHeadingShort')
-				: t('editor.details.cleanedFromZipShort');
+				: t('editor.details.suggestedFromHeading', { heading: detail });
 		}
-		return fromHeading
-			? t('editor.details.suggestedFromHeading', { heading: suggestion.detail })
-			: t('editor.details.cleanedFromZip', { zip: suggestion.detail });
+		if (source === 'folder_name') {
+			return phone.current
+				? t('editor.details.cleanedFromFolderShort')
+				: t('editor.details.cleanedFromFolder', { folder: detail });
+		}
+		return phone.current
+			? t('editor.details.cleanedFromZipShort')
+			: t('editor.details.cleanedFromZip', { zip: detail });
 	});
 
 	async function createCategory(name: string) {

@@ -5,6 +5,7 @@ import pytest
 from hoopshelf.ingest.titles import (
     TitleSuggestion,
     clean_zip_name,
+    folder_of_all,
     pdfs_in_title_order,
     suggest_title,
 )
@@ -43,6 +44,62 @@ def test_pdf_heading_wins():
     assert suggestion == TitleSuggestion(
         "Herbstblätter – Autumn Leaves Set", "pdf_heading", "Herbstblätter – Autumn Leaves Set"
     )
+
+
+@pytest.mark.parametrize(
+    ("heading", "names"),
+    [
+        ("Autumn Leaves", {"folder_name": "Leaves"}),
+        ("Herbstblätter", {"folder_name": "Herbstblaetter"}),
+        ("Herbstblätter im Rahmen", {"folder_name": "Herbst"}),
+        ("Fox in the Woods", {"design_names": ["fox_10x10"]}),
+        ("Fox in the Woods", {"design_names": ["FX 0423"]}),
+    ],
+)
+def test_a_heading_about_the_pattern_wins(heading, names):
+    assert suggest_title("0423.zip", [heading], **names).title == heading
+
+
+@pytest.mark.parametrize("heading", ["Production Worksheet", "STITCH SHOP!", "Embroidery Files"])
+def test_a_heading_that_shares_no_word_with_the_names_is_passed_over(heading):
+    suggestion = suggest_title("Embroidery_Files_Fox.zip", [heading, "The Fox"])
+
+    assert (suggestion.title, suggestion.source) == ("The Fox", "pdf_heading")
+
+
+def test_one_design_of_several_does_not_name_the_pattern():
+    suggestion = suggest_title(
+        "download.zip", ["Clubs"], folder_name="Playing-Cards", design_names=["Clubs", "Hearts"]
+    )
+
+    assert suggestion == TitleSuggestion("Playing Cards", "folder_name", "Playing-Cards")
+
+
+def test_the_folder_comes_before_the_zip_name():
+    assert suggest_title("Shop_Download_08.zip", [], folder_name="sewing_machine") == (
+        TitleSuggestion("Sewing Machine", "folder_name", "sewing_machine")
+    )
+
+
+@pytest.mark.parametrize(
+    "folder_name", [None, "PES", "Download", "Stickdateien", "13x18", "Alle Formate"]
+)
+def test_a_folder_that_names_nothing_is_passed_over(folder_name):
+    assert suggest_title("fox.zip", [], folder_name=folder_name).source == "zip_name"
+
+
+@pytest.mark.parametrize(
+    ("paths", "expected"),
+    [
+        (["Fox/PES/fox.pes", "Fox/fox.dst"], "Fox"),
+        (["PES/fox.pes", "DST/fox.dst"], None),
+        (["Fox/fox.pes", "fox.dst"], None),
+        (["fox.pes"], None),
+        ([], None),
+    ],
+)
+def test_folder_of_all(paths, expected):
+    assert folder_of_all([PurePosixPath(path) for path in paths]) == expected
 
 
 def test_zip_name_is_the_fallback():

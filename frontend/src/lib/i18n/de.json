@@ -101,6 +101,8 @@
 	"editor.designs.titleInUpload": "Designs in diesem Upload",
 	"editor.details.category": "Kategorie",
 	"editor.details.categoryHint": "Wähl eine aus oder tippe, um eine neue anzulegen",
+	"editor.details.cleanedFromFolder": "Bereinigt aus dem Ordner „{folder}“",
+	"editor.details.cleanedFromFolderShort": "Aus dem Ordnernamen bereinigt",
 	"editor.details.cleanedFromZip": "Bereinigt aus „{zip}“",
 	"editor.details.cleanedFromZipShort": "Aus dem ZIP-Namen bereinigt",
 	"editor.details.createCategory": "Kategorie „{name}“ anlegen",
