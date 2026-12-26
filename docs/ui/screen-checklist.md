@@ -17,6 +17,12 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [x] `yTSB5` Upload 3: Ready to review · `/`, laptop, an upload finished (corner panel)
 - [x] `sbtQ7` Upload 3b: Ready, AI still working · `/`, laptop, an upload finished while its AI suggestions are on their way
 - [x] `OmiOu` Upload 3c: Ready, AI still working, steps shown · the same, "Show steps" chosen
+- [x] `np4UC` Upload 4: Several ZIPs, running · `/`, laptop, several ZIPs uploading, list closed
+- [x] `l2npBd` Upload 4b: Several ZIPs, list shown · the same, "Show all ZIPs" chosen
+- [x] `R2yK5` Upload 4c: Several ZIPs, finished · `/`, laptop, one of them a duplicate, one damaged
+- [x] `h0Avj` Upload 4d: Several ZIPs, finished, AI still working · `/`, laptop, all new, AI suggestions on their way
+- [x] `dRHAD` Upload 4e: Several ZIPs, nothing new · `/`, laptop, only duplicates and failures
+- [x] `k73JQW` Upload 4f: Several ZIPs, tablet · `/`, tablet, list shown
 
 ## 3 · Review a new pattern `PhNaW`
 
@@ -45,6 +51,9 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [x] `Tgx3a` Phone 4: Ready: review now or later · `/upload`, phone, an upload finished
 - [x] `cMPd4` Phone 4b: Ready, AI still working · `/upload`, phone, an upload finished while its AI suggestions are on their way
 - [x] `BmKer` Phone 4c: Ready, AI still working, steps shown · the same, "Show steps" chosen
+- [x] `qq9hN` Phone 5: Several ZIPs, running · `/upload`, phone, several ZIPs uploading
+- [x] `U0kst` Phone 5b: Several ZIPs, finished · `/upload`, phone, one of them a duplicate, one damaged
+- [x] `HzEp9` Phone 5c: Several ZIPs, nothing new · `/upload`, phone, only duplicates and failures
 
 ## 6 · Browse and find `HhDtl`
 
