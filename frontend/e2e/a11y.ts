@@ -17,12 +17,23 @@ export async function expectNoAxeViolations(page: Page, screen: string) {
 	expect.soft(findings, `${screen} has no WCAG A or AA violations`).toEqual([]);
 }
 
+/** A sheet that is still sliding in has its lowest buttons outside the screen. */
+async function animationsFinished(page: Page) {
+	await page.evaluate(async () => {
+		const ending = document
+			.getAnimations()
+			.filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime));
+		await Promise.allSettled(ending.map((animation) => animation.finished));
+	});
+}
+
 /**
  * Every visible button, link and form control whose hit area is smaller than 44 by 44 px,
  * measured by hit testing around its center so that enlarged hit areas count. Links inside
  * running text are exempt. While a modal is open only the modal is measured.
  */
 export async function smallTargets(page: Page, overlay?: Locator) {
+	await animationsFinished(page);
 	const root = overlay ?? page.locator('body');
 	return root.evaluate((container, minimum) => {
 		const CONTROLS = [
