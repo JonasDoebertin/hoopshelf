@@ -14,11 +14,11 @@ async function chooseZip(page: Page, testInfo: TestInfo, file: string) {
 	if (isPhone(testInfo)) {
 		await page.getByTestId('phone-tab-bar').getByRole('link', { name: 'Upload' }).click();
 		await expect(page).toHaveURL(/\/upload$/);
-		await expect(page.getByRole('heading', { name: 'Add a pattern' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Add patterns' })).toBeVisible();
 		await expect(
-			page.getByText('Pick the ZIP you just downloaded. It’s usually in Files → Downloads.')
+			page.getByText('Pick the ZIPs you just downloaded. They’re usually in Files → Downloads.')
 		).toBeVisible();
-		await page.getByRole('button', { name: 'Choose ZIP file' }).click();
+		await page.getByRole('button', { name: 'Choose ZIP files' }).click();
 	} else {
 		await page.getByTestId('top-bar').getByRole('button', { name: 'Upload' }).click();
 	}

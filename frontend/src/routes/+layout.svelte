@@ -17,6 +17,7 @@
 		announceFinishedUploads,
 		closeOnItsPattern
 	} from '#lib/features/upload/ready-toast.svelte.js';
+	import { itemsWithProblems } from '#lib/features/upload/queue.js';
 	import UploadCorner from '#lib/features/upload/UploadCorner.svelte';
 	import WindowDropTarget from '#lib/features/upload/WindowDropTarget.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
@@ -28,6 +29,9 @@
 
 	const tabletOrLaptop = new MediaQuery('min-width: 640px');
 	const startUpload = (files: File[]) => void upload.start(files);
+	const warnBeforeLosingUploads = (event: BeforeUnloadEvent) => {
+		if (upload.sending) event.preventDefault();
+	};
 	const onPatternPage = $derived(!page.error && (page.route.id?.startsWith('/patterns/') ?? false));
 	const onSettingsSection = $derived(
 		!page.error &&
@@ -63,8 +67,13 @@
 		(patternId) =>
 			tabletOrLaptop.current ||
 			page.url.pathname === resolve('/upload') ||
-			showsPattern(page.url.pathname, patternId),
+			(patternId !== null && showsPattern(page.url.pathname, patternId)),
 		(patternId) => {
+			if (patternId === null) {
+				if (itemsWithProblems(upload.items).length === 0) upload.dismiss();
+				void goto(resolve('/to-review'));
+				return;
+			}
 			upload.dismiss();
 			void goto(resolve('/patterns/[id]/review', { id: String(patternId) }));
 		}
@@ -76,6 +85,8 @@
 		if (!onSignInPage) untrack(() => void upload.resume());
 	});
 </script>
+
+<svelte:window onbeforeunload={warnBeforeLosingUploads} />
 
 <svelte:head>
 	<link rel="icon" href={favicon} />

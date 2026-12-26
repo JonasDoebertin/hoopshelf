@@ -52,11 +52,11 @@ test('upload, review, save, search and download speak German', async ({
 			await expect(page.getByRole('heading', { name: 'Muster hinzufügen' })).toBeVisible();
 			await expect(
 				page.getByText(
-					'Wähle die ZIP, die du gerade heruntergeladen hast. Meist liegt sie unter Dateien → Downloads.'
+					'Wähle die ZIPs, die du gerade heruntergeladen hast. Meist liegen sie unter Dateien → Downloads.'
 				)
 			).toBeVisible();
 			await expectNoSidewaysScrolling(page, testInfo, 'upload');
-			await page.getByRole('button', { name: 'ZIP-Datei auswählen' }).click();
+			await page.getByRole('button', { name: 'ZIP-Dateien auswählen' }).click();
 		} else {
 			await page.getByRole('button', { name: 'Erstes Muster hochladen' }).click();
 		}

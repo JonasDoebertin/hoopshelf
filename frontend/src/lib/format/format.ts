@@ -23,14 +23,24 @@ export function formatNumber(value: number, fractionDigits?: number): string {
 	).format(value);
 }
 
-export function formatBytes(bytes: number): string {
-	let value = bytes;
-	let unit = 0;
-	while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
-		value /= 1024;
-		unit += 1;
+function byteUnitOf(bytes: number): { size: number; name: string } {
+	let size = 1;
+	let index = 0;
+	while (bytes / size >= 1024 && index < BYTE_UNITS.length - 1) {
+		size *= 1024;
+		index += 1;
 	}
-	return `${formatNumber(value)} ${BYTE_UNITS[unit]}`;
+	return { size, name: BYTE_UNITS[index] };
+}
+
+export function formatBytes(bytes: number): string {
+	const unit = byteUnitOf(bytes);
+	return `${formatNumber(bytes / unit.size)} ${unit.name}`;
+}
+
+/** A part of a size as a plain number in the unit `formatBytes` gives the whole: “3.1”. */
+export function formatBytesWithin(part: number, whole: number): string {
+	return formatNumber(part / byteUnitOf(whole).size);
 }
 
 export function formatDimensions(widthMm: number, heightMm: number): string {

@@ -1,20 +1,25 @@
 <script lang="ts">
 	import Banner from '#lib/components/Banner.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
-	import { upload } from '#lib/stores/upload.svelte.js';
+	import type { UploadItem } from '#lib/stores/upload-item.svelte.js';
 	import { uploadFailureMessage } from './failure.js';
 
-	const patternId = $derived(upload.job?.pattern_id ?? null);
+	type Props = {
+		item: UploadItem;
+		onclose: () => void;
+	};
+
+	let { item, onclose }: Props = $props();
 </script>
 
-{#if upload.error}
+{#if item.error}
 	<div class="failed">
 		<Banner
-			tone={patternId === null ? 'danger' : 'warning'}
+			tone={item.patternId === null ? 'danger' : 'warning'}
 			actionLabel={t('upload.close')}
-			onaction={() => upload.dismiss()}
+			onaction={onclose}
 		>
-			{uploadFailureMessage(upload.error, patternId)}
+			{uploadFailureMessage(item.error, item.patternId)}
 		</Banner>
 	</div>
 {/if}

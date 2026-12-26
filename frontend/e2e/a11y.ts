@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { expect } from './fixtures';
 
 const WCAG_AA = ['wcag2a', 'wcag2aa'];
@@ -106,4 +106,27 @@ export async function smallTargets(page: Page, overlay?: Locator) {
 		}
 		return [...new Set(findings)];
 	}, MIN_TARGET_PX);
+}
+
+async function expectTouchTargets(
+	page: Page,
+	testInfo: TestInfo,
+	screen: string,
+	overlay?: Locator
+) {
+	if (testInfo.project.name === 'laptop') return;
+	expect
+		.soft(await smallTargets(page, overlay), `${screen} has touch targets of 44 px`)
+		.toEqual([]);
+}
+
+/** Scans the page; with an open overlay only the overlay is measured for touch targets. */
+export async function checkScreen(
+	page: Page,
+	testInfo: TestInfo,
+	screen: string,
+	overlay?: Locator
+) {
+	await expectNoAxeViolations(page, screen);
+	await expectTouchTargets(page, testInfo, screen, overlay);
 }

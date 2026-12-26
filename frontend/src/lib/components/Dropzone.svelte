@@ -45,6 +45,7 @@
 				bind:this={input}
 				type="file"
 				accept={ZIP_ACCEPT}
+				multiple
 				hidden
 				onchange={(event) => onfiles(takeChosenFiles(event.currentTarget))}
 			/>

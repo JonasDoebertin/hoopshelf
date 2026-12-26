@@ -4,41 +4,48 @@ import { showsPattern } from '#lib/navigation.js';
 import { toasts } from '#lib/stores/toasts.svelte.js';
 import type { UploadStore } from '#lib/stores/upload.svelte.js';
 
-type WatchedUpload = Pick<UploadStore, 'phase' | 'job'>;
+type WatchedUploads = Pick<UploadStore, 'busy' | 'single' | 'newPatternCount'>;
+
+/** The one pattern the uploads brought, or null when there are several to choose from. */
+function readyPatternId({ single }: Pick<UploadStore, 'single'>): number | null {
+	return single?.phase === 'ready' ? single.patternId : null;
+}
 
 /**
- * Shows a toast with a link to the review when an upload finishes while nobody watches its
+ * Shows a toast with a link to the review when the uploads finish while nobody watches their
  * progress. Must be called during component initialisation.
  */
 export function announceFinishedUploads(
-	upload: WatchedUpload,
-	isWatched: (patternId: number) => boolean,
-	openReview: (patternId: number) => void
+	uploads: WatchedUploads,
+	isWatched: (patternId: number | null) => boolean,
+	openReview: (patternId: number | null) => void
 ): void {
-	let previousPhase = upload.phase;
+	let wasBusy = uploads.busy;
 	$effect(() => {
-		const phase = upload.phase;
-		const patternId = upload.job?.pattern_id ?? null;
-		const finishedNow = previousPhase === 'processing' && phase === 'ready';
-		previousPhase = phase;
-		if (!finishedNow || patternId === null || untrack(() => isWatched(patternId))) return;
-		untrack(() =>
+		const { busy } = uploads;
+		const finishedNow = wasBusy && !busy;
+		wasBusy = busy;
+		if (!finishedNow) return;
+		untrack(() => {
+			const patternId = readyPatternId(uploads);
+			const hasNews = patternId !== null || (!uploads.single && uploads.newPatternCount > 0);
+			if (!hasNews || isWatched(patternId)) return;
 			toasts.show(t('upload.ready.label'), {
 				action: { label: t('upload.ready.review'), run: () => openReview(patternId) }
-			})
-		);
+			});
+		});
 	});
 }
 
-/** Once she has the pattern of a ready upload open, the upload has nothing left to offer. */
+/** Once the pattern of a single ready upload is open, the upload has nothing left to offer. */
 export function closeOnItsPattern(
-	upload: Pick<UploadStore, 'phase' | 'job' | 'dismiss'>,
+	uploads: Pick<UploadStore, 'single' | 'dismiss'>,
 	currentPath: () => string
 ): void {
 	$effect(() => {
-		const patternId = upload.phase === 'ready' ? (upload.job?.pattern_id ?? null) : null;
+		const patternId = readyPatternId(uploads);
 		if (patternId !== null && showsPattern(currentPath(), patternId)) {
-			untrack(() => upload.dismiss());
+			untrack(() => uploads.dismiss());
 		}
 	});
 }
