@@ -2,7 +2,7 @@
 
 A self-hosted library for machine embroidery patterns. Upload the ZIP you downloaded from a shop, and Hoopshelf unpacks it, sorts the stitch files, images and instructions, draws a preview of every design and suggests a title. You check the result, add a category and tags, and the pattern joins a library you can browse by picture, filter and search. Download the original ZIP or the file for your machine whenever you need it. Hoopshelf runs as one Docker container on your NAS or server and works fully offline.
 
-Status: version 0.1.0, the first release.
+Status: version 0.2.0.
 
 ![The library with five patterns, shown as tiles with their previews](docs/images/library.png)
 

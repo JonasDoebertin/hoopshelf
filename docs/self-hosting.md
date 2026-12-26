@@ -190,13 +190,13 @@ Give Hoopshelf a host name of its own, such as `hoopshelf.example.com`. It does 
 | Tag | What it is | Published |
 | --- | --- | --- |
 | `latest` | the newest release | with every release, from 0.1.0 on |
-| `<version>`, for example `0.1.0` | exactly that release | with that release |
-| `<major>.<minor>`, for example `0.1` | the newest release of that line | with every release of that line |
+| `<version>`, for example `0.2.0` | exactly that release | with that release |
+| `<major>.<minor>`, for example `0.2` | the newest release of that line | with every release of that line |
 | `<major>`, for example `1` | the newest release of that major version | from 1.0.0 on |
 | `edge` | the current state of the main branch, not a release | with every change to the main branch |
 | `sha-<short>`, for example `sha-1a2b3c4` | one commit of the main branch | with every change to the main branch |
 
-`latest` suits most installations. Pin a version such as `0.1.0` if you want to decide when to update.
+`latest` suits most installations. Pin a version such as `0.2.0` if you want to decide when to update.
 
 Hoopshelf updates its database on the first start of a new version. It cannot go back: an older image refuses to start on a database that a newer one has updated, and says so in the log. Take a [backup](#folders-and-backups) before you update, so you can return to the old version together with its data.
 
@@ -211,7 +211,7 @@ docker compose up -d
 
 ## Update check
 
-The settings page can tell you when a newer release exists. For that, Hoopshelf sends one GET request to GitHub for the latest release of the project. The request carries only the running version in its `User-Agent` header (`Hoopshelf/0.1.0`); nothing about your library is sent.
+The settings page can tell you when a newer release exists. For that, Hoopshelf sends one GET request to GitHub for the latest release of the project. The request carries only the running version in its `User-Agent` header (`Hoopshelf/0.2.0`); nothing about your library is sent.
 
 Hoopshelf checks about once a day, and only while someone looks at the settings. After a failed check it tries again an hour later. **Try again** in the About section works once a minute. A restart starts fresh, so the first view after it checks again. Hoopshelf does not check in the background.
 
