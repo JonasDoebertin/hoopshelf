@@ -115,6 +115,7 @@ class CategoryOut(CategoryRef):
 
 class CategoryList(BaseModel):
     categories: list[CategoryOut]
+    missing_defaults: list[str]
 
 
 class TagOut(BaseModel):

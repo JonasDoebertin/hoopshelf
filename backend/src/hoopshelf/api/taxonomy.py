@@ -7,18 +7,21 @@ from pydantic import BaseModel
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
 from hoopshelf.api.schemas import CategoryList, CategoryName, CategoryOut, TagList, TagOut
-from hoopshelf.db.connection import transaction
+from hoopshelf.db.connection import read_snapshot, transaction
 from hoopshelf.db.taxonomy import (
     TAG_NAME_MAX_LENGTH,
     CategoryNameTaken,
     CategoryNotFound,
+    add_missing_default_categories,
     delete_category,
     get_category,
     get_or_create_category,
     list_categories,
+    list_missing_default_names,
     rename_category,
     suggest_tags,
 )
+from hoopshelf.settings.store import load_settings
 
 router = APIRouter(prefix="/api")
 
@@ -31,9 +34,28 @@ def present_category(row: sqlite3.Row) -> CategoryOut:
     return CategoryOut(id=row["id"], name=row["name"], pattern_count=row["pattern_count"])
 
 
+def present_categories(conn: sqlite3.Connection) -> CategoryList:
+    with read_snapshot(conn):
+        return CategoryList(
+            categories=[present_category(row) for row in list_categories(conn)],
+            missing_defaults=list_missing_default_names(conn, load_settings(conn).language),
+        )
+
+
 @router.get("/categories", operation_id="list_categories", response_model=CategoryList)
 def get_categories(conn: Annotated[sqlite3.Connection, Depends(get_db)]) -> CategoryList:
-    return CategoryList(categories=[present_category(row) for row in list_categories(conn)])
+    return present_categories(conn)
+
+
+@router.post(
+    "/categories/defaults", operation_id="add_missing_defaults", response_model=CategoryList
+)
+def add_missing_defaults(
+    conn: Annotated[sqlite3.Connection, Depends(get_db)],
+) -> CategoryList:
+    with transaction(conn):
+        add_missing_default_categories(conn, load_settings(conn).language)
+    return present_categories(conn)
 
 
 @router.post(

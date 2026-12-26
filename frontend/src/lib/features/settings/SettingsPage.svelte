@@ -4,7 +4,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { About } from '#lib/api/about.js';
-	import { type CategoryOut, listCategories } from '#lib/api/editing.js';
+	import { type CategoryList, loadCategoryList } from '#lib/api/editing.js';
 	import { getSettings, type Settings } from '#lib/api/settings.js';
 	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
@@ -20,13 +20,13 @@
 
 	type Props = {
 		settings: Settings;
-		categories: CategoryOut[];
+		categoryList: CategoryList;
 		about: About;
 		/** The section in the URL; without one the phone shows the menu. */
 		section: SettingsSection | null;
 	};
 
-	let { settings, categories: loadedCategories, about, section }: Props = $props();
+	let { settings, categoryList, about, section }: Props = $props();
 
 	const phone = new MediaQuery('max-width: 639px');
 
@@ -37,7 +37,8 @@
 	let preferredFormat = $state(untrack(() => settings.preferred_format));
 	let password = $state(untrack(() => settings.password));
 	let updateCheckEnabled = $state(untrack(() => settings.update_check_enabled));
-	let categories = $state(untrack(() => loadedCategories));
+	let categories = $state(untrack(() => categoryList.categories));
+	let missingDefaults = $state(untrack(() => categoryList.missing_defaults));
 	const aiForm = new AiForm(untrack(() => settings.ai));
 
 	const titles: Record<SettingsSection, string> = $derived({
@@ -51,7 +52,7 @@
 
 	const currentSection = $derived(section ?? SETTINGS_SECTIONS[0]);
 	const phoneSubtitle = $derived(
-		section === 'categories'
+		section === 'categories' && categories.length > 0
 			? t('settings.categories.subtitle', { count: categories.length })
 			: t('settings.subtitle')
 	);
@@ -72,9 +73,9 @@
 	async function refreshFromServer() {
 		const refresh = ++latestRefresh;
 		let next: Settings;
-		let nextCategories: CategoryOut[];
+		let nextCategoryList: CategoryList;
 		try {
-			[next, nextCategories] = await Promise.all([getSettings(fetch), listCategories(fetch)]);
+			[next, nextCategoryList] = await Promise.all([getSettings(fetch), loadCategoryList(fetch)]);
 		} catch {
 			return;
 		}
@@ -82,7 +83,8 @@
 		preferredFormat = next.preferred_format;
 		password = next.password;
 		updateCheckEnabled = next.update_check_enabled;
-		categories = nextCategories;
+		categories = nextCategoryList.categories;
+		missingDefaults = nextCategoryList.missing_defaults;
 		void aiForm.refresh(next.ai);
 	}
 
@@ -136,7 +138,7 @@
 				<PreferredFormatCard bind:preferredFormat choices={settings.preferred_format_choices} />
 			{/if}
 			{#if shows('categories')}
-				<CategoriesCard bind:categories />
+				<CategoriesCard bind:categories bind:missingDefaults onchanged={refreshFromServer} />
 			{/if}
 			{#if shows('password')}
 				<PasswordCard bind:password />

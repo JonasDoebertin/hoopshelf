@@ -155,6 +155,24 @@ test('deleting a category keeps its patterns in the library without one', async 
 	await expect(pattern).not.toContainText('Christmas');
 });
 
+test('deleted default categories come back with one click', async ({ page }, testInfo) => {
+	await openSection(page, testInfo, 'Categories');
+	await expect(page.getByText('Default categories')).toBeHidden();
+
+	await page.getByRole('button', { name: 'Delete Line art' }).click();
+	await page
+		.getByRole('dialog', { name: 'Delete category “Line art”?' })
+		.getByRole('button', { name: 'Delete category' })
+		.click();
+	await expect(page.getByText('Not in your library: Line art.')).toBeVisible();
+
+	await page.getByRole('button', { name: 'Add 1 category' }).click();
+
+	await expect(page.getByRole('button', { name: 'Delete Line art' })).toBeVisible();
+	await expect(page.getByText('Default categories')).toBeHidden();
+	await expect(page.getByText('1 category added')).toBeVisible();
+});
+
 test('a category is renamed in place, or through a sheet on the phone', async ({
 	page,
 	seedPattern,

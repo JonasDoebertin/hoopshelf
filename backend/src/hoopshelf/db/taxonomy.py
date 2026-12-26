@@ -2,7 +2,7 @@ import sqlite3
 import unicodedata
 from collections.abc import Sequence
 
-from hoopshelf.db.default_categories import DEFAULT_CATEGORIES
+from hoopshelf.db.default_categories import DEFAULT_CATEGORIES, DefaultCategory
 from hoopshelf.search.folding import fold_text
 from hoopshelf.search.index import reindex_pattern
 
@@ -81,10 +81,32 @@ def add_default_categories_once(conn: sqlite3.Connection, language: str) -> None
     ).rowcount
     if not first_time or conn.execute("SELECT 1 FROM categories").fetchone():
         return
+    add_missing_default_categories(conn, language)
+
+
+def add_missing_default_categories(conn: sqlite3.Connection, language: str) -> None:
     conn.executemany(
         "INSERT INTO categories (name, default_key) VALUES (?, ?)",
-        [(default.name_in(language), key) for key, default in DEFAULT_CATEGORIES.items()],
+        [(default.name_in(language), default.key) for default in _missing_default_categories(conn)],
     )
+
+
+def list_missing_default_names(conn: sqlite3.Connection, language: str) -> list[str]:
+    names = (default.name_in(language) for default in _missing_default_categories(conn))
+    return sorted(names, key=_sort_key)
+
+
+def _missing_default_categories(conn: sqlite3.Connection) -> list[DefaultCategory]:
+    """The defaults without a category; one that someone created under the same name counts."""
+    existing = conn.execute("SELECT name, default_key FROM categories").fetchall()
+    keys = {row["default_key"] for row in existing}
+    taken_names = {row["name"].casefold() for row in existing}
+    return [
+        default
+        for default in DEFAULT_CATEGORIES.values()
+        if default.key not in keys
+        and taken_names.isdisjoint(name.casefold() for name in default.names.values())
+    ]
 
 
 def translate_default_categories(conn: sqlite3.Connection, language: str) -> None:

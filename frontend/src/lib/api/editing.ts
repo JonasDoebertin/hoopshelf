@@ -4,6 +4,7 @@ import type { PatternDetail } from './patterns.js';
 import type { components } from './schema.js';
 
 export type CategoryOut = components['schemas']['CategoryOut'];
+export type CategoryList = components['schemas']['CategoryList'];
 export type CategoryRef = components['schemas']['CategoryRef'];
 export type PatternUpdate = components['schemas']['PatternUpdate'];
 export type DesignUpdate = components['schemas']['DesignUpdate'];
@@ -67,8 +68,16 @@ export function deleteCategory(categoryId: number): Promise<void> {
 }
 
 export async function listCategories(fetch: typeof globalThis.fetch): Promise<CategoryOut[]> {
-	const { categories } = await dataOrFailure(api.GET('/api/categories', { fetch }));
-	return categories;
+	return (await loadCategoryList(fetch)).categories;
+}
+
+/** The categories, and the names of the default ones the library does not have. */
+export function loadCategoryList(fetch: typeof globalThis.fetch): Promise<CategoryList> {
+	return dataOrFailure(api.GET('/api/categories', { fetch }));
+}
+
+export function addMissingDefaultCategories(): Promise<CategoryList> {
+	return dataOrFailure(api.POST('/api/categories/defaults'));
 }
 
 export const TAG_QUERY_MAX_LENGTH = 50;

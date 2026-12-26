@@ -5,7 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { modal } from '#lib/a11y/modal.js';
 	import type { About, LicenseDetail, Licenses } from '#lib/api/about.js';
-	import type { CategoryOut } from '#lib/api/editing.js';
+	import type { CategoryList } from '#lib/api/editing.js';
 	import type { Settings } from '#lib/api/settings.js';
 	import Badge from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -18,14 +18,14 @@
 
 	type Props = {
 		settings: Settings;
-		categories: CategoryOut[];
+		categoryList: CategoryList;
 		about: About;
 		content:
 			| { kind: 'list'; groups: Licenses['groups'] }
 			| { kind: 'text'; license: LicenseDetail | null };
 	};
 
-	let { settings, categories, about, content }: Props = $props();
+	let { settings, categoryList, about, content }: Props = $props();
 
 	const id = $props.id();
 	const phone = new MediaQuery('max-width: 639px');
@@ -61,7 +61,7 @@
 		{@render body(2)}
 	</div>
 {:else}
-	<SettingsPage {settings} {categories} {about} section="about" />
+	<SettingsPage {settings} {categoryList} {about} section="about" />
 	<dialog class="dialog" aria-labelledby="{id}-title" {@attach modal(closeDialog)}>
 		<div class="panel">
 			{#if content.kind === 'text'}

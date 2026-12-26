@@ -1,11 +1,18 @@
 <script lang="ts">
 	import { MediaQuery } from 'svelte/reactivity';
 	import Check from '@lucide/svelte/icons/check';
-	import { type CategoryOut, deleteCategory, renameCategory } from '#lib/api/editing.js';
+	import Plus from '@lucide/svelte/icons/plus';
+	import {
+		addMissingDefaultCategories,
+		type CategoryOut,
+		deleteCategory,
+		renameCategory
+	} from '#lib/api/editing.js';
 	import { ApiFailure } from '#lib/api/failure.js';
 	import { errorMessage } from '#lib/api/errors.js';
 	import { refreshLibrary } from '#lib/api/refresh-library.js';
 	import BottomSheet from '#lib/components/BottomSheet.svelte';
+	import Button from '#lib/components/Button.svelte';
 	import CategoryRow from '#lib/components/CategoryRow.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ConfirmPrompt from '#lib/features/ConfirmPrompt.svelte';
@@ -13,9 +20,15 @@
 	import { toasts } from '#lib/stores/toasts.svelte.js';
 	import SettingsCard from './SettingsCard.svelte';
 
-	type Props = { categories: CategoryOut[] };
+	type Props = {
+		categories: CategoryOut[];
+		/** The names of the default categories this library does not have. */
+		missingDefaults: string[];
+		/** A renamed or deleted category may leave a default missing, which only the server knows. */
+		onchanged: () => void;
+	};
 
-	let { categories = $bindable() }: Props = $props();
+	let { categories = $bindable(), missingDefaults = $bindable(), onchanged }: Props = $props();
 
 	const NOT_FOUND = 404;
 
@@ -33,6 +46,8 @@
 	let deleting = $state<CategoryOut | null>(null);
 	let deletePromptOpen = $state(false);
 	let deleteBusy = $state(false);
+
+	let addingDefaults = $state(false);
 
 	function failureText(failure: unknown): string {
 		return errorMessage(failure instanceof ApiFailure ? failure.body : undefined);
@@ -71,6 +86,7 @@
 			saving = false;
 			stopRename();
 			void refreshLibrary();
+			onchanged();
 		} catch (failure) {
 			failedRename = { draft, message: failureText(failure) };
 			saving = false;
@@ -95,6 +111,7 @@
 			await deleteCategory(category.id);
 			forget(category);
 			void refreshLibrary();
+			onchanged();
 		} catch (failure) {
 			if (failure instanceof ApiFailure && failure.status === NOT_FOUND) forget(category);
 			toasts.show(failureText(failure), { tone: 'danger' });
@@ -102,6 +119,24 @@
 			deleteBusy = false;
 			deletePromptOpen = false;
 			deleting = null;
+		}
+	}
+
+	async function addDefaults() {
+		if (addingDefaults) return;
+		addingDefaults = true;
+		const knownIds = new Set(categories.map((category) => category.id));
+		try {
+			const list = await addMissingDefaultCategories();
+			const added = list.categories.filter((category) => !knownIds.has(category.id));
+			categories = list.categories;
+			missingDefaults = list.missing_defaults;
+			toasts.show(t('settings.categories.defaultsAdded', { count: added.length }));
+			void refreshLibrary();
+		} catch (failure) {
+			toasts.show(failureText(failure), { tone: 'danger' });
+		} finally {
+			addingDefaults = false;
 		}
 	}
 
@@ -139,7 +174,26 @@
 		</ul>
 		<p class="note">{t('settings.categories.note')}</p>
 	{:else}
-		<p class="note">{t('settings.categories.empty')}</p>
+		<p class="empty">{t('settings.categories.empty')}</p>
+	{/if}
+	{#if missingDefaults.length > 0}
+		<div class="defaults">
+			<div>
+				<h3 class="defaults-title">{t('settings.categories.defaults')}</h3>
+				<p class="note">
+					{t('settings.categories.defaultsMissing', { names: missingDefaults.join(', ') })}
+				</p>
+			</div>
+			<Button
+				type="secondary"
+				icon={Plus}
+				wide={!inPlace.current}
+				loading={addingDefaults}
+				onclick={addDefaults}
+			>
+				{t('settings.categories.addDefaults', { count: missingDefaults.length })}
+			</Button>
+		</div>
 	{/if}
 </SettingsCard>
 
@@ -203,9 +257,37 @@
 		font: 400 13px/1.45 var(--font-body);
 	}
 
+	.empty {
+		margin: 0;
+		color: var(--text-muted);
+		font: 400 15px/1.45 var(--font-body);
+	}
+
+	.defaults {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 24px;
+		padding-top: 18px;
+		border-top: 1px solid var(--border);
+	}
+
+	.defaults-title {
+		margin: 0 0 4px;
+		color: var(--text);
+		font: 600 14px/1.3 var(--font-body);
+	}
+
 	@media (max-width: 639px) {
 		.list {
 			border-radius: 14px;
+		}
+
+		.defaults {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 12px;
+			padding-top: 16px;
 		}
 	}
 </style>
