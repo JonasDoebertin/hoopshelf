@@ -177,6 +177,64 @@ def test_a_library_that_had_categories_before_the_update_is_left_alone(config):
         assert category_names(client) == []
 
 
+def missing_defaults(client):
+    return client.get("/api/categories").json()["missing_defaults"]
+
+
+def test_a_new_library_misses_no_default(client):
+    assert missing_defaults(client) == []
+
+
+def test_deleted_defaults_can_be_brought_back(client):
+    for name in ("Line art", "Fonts"):
+        client.delete(f"/api/categories/{id_of(client, name)}")
+
+    assert missing_defaults(client) == ["Fonts", "Line art"]
+
+    response = client.post("/api/categories/defaults")
+
+    assert response.status_code == 200
+    assert [category["name"] for category in response.json()["categories"]] == ENGLISH_NAMES
+    assert response.json()["missing_defaults"] == []
+
+    switch_language(client, "de")
+
+    assert category_names(client) == GERMAN_NAMES
+
+
+def test_missing_defaults_are_named_and_added_in_the_app_language(client):
+    client.delete(f"/api/categories/{id_of(client, 'Fonts')}")
+    switch_language(client, "de")
+
+    assert missing_defaults(client) == ["Schriften"]
+
+    client.post("/api/categories/defaults")
+
+    assert category_names(client) == GERMAN_NAMES
+
+
+@pytest.mark.usefixtures("no_default_categories")
+def test_a_category_of_the_same_name_in_any_language_stands_in_for_a_default(client):
+    client.post("/api/categories", json={"name": "schriften"})
+
+    assert missing_defaults(client) == [name for name in ENGLISH_NAMES if name != "Fonts"]
+
+    client.post("/api/categories/defaults")
+
+    assert "Fonts" not in category_names(client)
+    assert len(category_names(client)) == len(ENGLISH_NAMES)
+
+
+def test_adding_defaults_twice_changes_nothing(client):
+    client.delete(f"/api/categories/{id_of(client, 'Fonts')}")
+
+    client.post("/api/categories/defaults")
+    response = client.post("/api/categories/defaults")
+
+    assert response.status_code == 200
+    assert category_names(client) == ENGLISH_NAMES
+
+
 def test_a_library_in_german_starts_with_german_names(config):
     with closing(connect(config.data_dir / "hoopshelf.db")) as conn:
         migrate(conn)

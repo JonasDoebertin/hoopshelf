@@ -7,7 +7,7 @@
 
 <SettingsPage
 	settings={data.settings}
-	categories={data.categories}
+	categoryList={data.categoryList}
 	about={data.about}
 	section={params.section ?? null}
 />

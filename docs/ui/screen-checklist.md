@@ -71,7 +71,11 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [x] `zHB8b` Settings: Phone: About · `/settings/about`, phone
 - [x] `xaM1J` Settings: Tablet · `/settings`, tablet
 - [x] `k5ISlq` Settings: Laptop (delete category) · `/settings`, laptop, "Delete" of a category chosen
-- [x] `aif9x` Settings: Phone: Categories · `/settings/categories`, phone
+- [x] `aif9x` Settings: Phone: Categories · `/settings/categories`, phone, some default categories missing
+- [x] `Tzy2Z` Settings: Phone: Categories (all defaults present) · `/settings/categories`, phone, a new library
+- [x] `KTGqo` Settings: Phone: Categories (empty) · `/settings/categories`, phone, every category deleted
+- [x] `DpfXU` Settings: Laptop (adding default categories) · `/settings`, laptop, while the default categories are added
+- [x] `sZ4fM` Settings: Laptop (default categories added) · `/settings`, laptop, right after they were added
 - [x] `zrObt` Settings: Laptop: Open-source libraries · `/settings/licenses`, laptop
 - [x] `PTFaK` Settings: Laptop: License text · `/settings/licenses/{id}`, laptop
 - [x] `dh0x5` Settings: Tablet: Open-source libraries · `/settings/licenses`, tablet

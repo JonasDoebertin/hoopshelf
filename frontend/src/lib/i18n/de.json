@@ -337,6 +337,16 @@
 	"settings.ai.toggle": "KI-Dienst für Vorschläge nutzen",
 	"settings.ai.toggleShort": "KI-Dienst nutzen",
 	"settings.ai.unencrypted": "Diese Adresse überträgt deinen API-Schlüssel und die Angaben zu deinen Mustern unverschlüsselt. Nutze https://, außer der Dienst läuft in deinem Heimnetz.",
+	"settings.categories.addDefaults": {
+		"one": "{count} Kategorie hinzufügen",
+		"other": "{count} Kategorien hinzufügen"
+	},
+	"settings.categories.defaults": "Standardkategorien",
+	"settings.categories.defaultsAdded": {
+		"one": "{count} Kategorie hinzugefügt",
+		"other": "{count} Kategorien hinzugefügt"
+	},
+	"settings.categories.defaultsMissing": "Fehlen in deiner Bibliothek: {names}.",
 	"settings.categories.delete": "{name} löschen",
 	"settings.categories.deleteConfirm": "Kategorie löschen",
 	"settings.categories.deleteText": {

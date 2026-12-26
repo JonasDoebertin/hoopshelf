@@ -122,7 +122,7 @@ def test_deleting_a_category_keeps_its_patterns_uncategorized(client, conn_for_c
     assert response.status_code == 204
     assert category_of(conn_for_client, pattern_id) is None
     assert search_hits(conn_for_client, "Kids") == []
-    assert client.get("/api/categories").json() == {"categories": []}
+    assert client.get("/api/categories").json()["categories"] == []
 
 
 @pytest.mark.parametrize("method", ["patch", "delete"])
