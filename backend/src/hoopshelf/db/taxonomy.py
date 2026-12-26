@@ -33,7 +33,7 @@ def _same_name(left: str, right: str) -> bool:
 
 def list_categories(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     rows = conn.execute(
-        "SELECT categories.id, categories.name,"
+        "SELECT categories.id, categories.name, categories.default_key,"
         " (SELECT COUNT(*) FROM patterns WHERE patterns.category_id = categories.id)"
         " AS pattern_count FROM categories"
     ).fetchall()
