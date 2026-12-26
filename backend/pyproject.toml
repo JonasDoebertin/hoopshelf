@@ -1,6 +1,6 @@
 [project]
 name = "hoopshelf"
-version = "0.1.0"
+version = "0.2.0"
 description = "Self-hosted embroidery pattern library"
 license = "MIT"
 authors = [
