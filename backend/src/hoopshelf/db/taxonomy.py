@@ -2,11 +2,13 @@ import sqlite3
 import unicodedata
 from collections.abc import Sequence
 
+from hoopshelf.db.default_categories import DEFAULT_CATEGORIES
 from hoopshelf.search.folding import fold_text
 from hoopshelf.search.index import reindex_pattern
 
 DEFAULT_TAG_SUGGESTION_LIMIT = 20
 TAG_NAME_MAX_LENGTH = 50
+_DEFAULTS_ADDED_KEY = "default_categories_added"
 
 
 class CategoryNotFound(Exception):
@@ -42,18 +44,69 @@ def get_category(conn: sqlite3.Connection, category_id: int) -> sqlite3.Row | No
     return next((row for row in list_categories(conn) if row["id"] == category_id), None)
 
 
-def _find_category_id(conn: sqlite3.Connection, name: str, *, excluding: int | None = None):
-    for row in conn.execute("SELECT id, name FROM categories"):
-        if row["id"] != excluding and _same_name(row["name"], name):
-            return row["id"]
+def _find_category(
+    conn: sqlite3.Connection, name: str, *, excluding: int | None = None
+) -> sqlite3.Row | None:
+    """The category with this name; a default is found by its name in any language.
+
+    So nobody can create a category that a language switch would turn into a second one of
+    the same name.
+    """
+    for row in conn.execute("SELECT id, name, default_key FROM categories"):
+        if row["id"] != excluding and any(_same_name(known, name) for known in _known_names(row)):
+            return row
     return None
+
+
+def _known_names(category: sqlite3.Row) -> list[str]:
+    default = DEFAULT_CATEGORIES.get(category["default_key"])
+    return [category["name"], *(default.names.values() if default else ())]
+
+
+def current_category_name(conn: sqlite3.Connection, name: str) -> str:
+    """The name the category goes by now, or the given one if there is no such category."""
+    category = _find_category(conn, normalize_name(name))
+    return category["name"] if category else name
+
+
+def add_default_categories_once(conn: sqlite3.Connection, language: str) -> None:
+    """Give a library without categories the default ones.
+
+    It happens once per library, so defaults someone deletes stay deleted, and a library that
+    came with categories of its own never gets them unasked.
+    """
+    first_time = conn.execute(
+        "INSERT INTO settings (key, value) VALUES (?, 'true') ON CONFLICT DO NOTHING",
+        (_DEFAULTS_ADDED_KEY,),
+    ).rowcount
+    if not first_time or conn.execute("SELECT 1 FROM categories").fetchone():
+        return
+    conn.executemany(
+        "INSERT INTO categories (name, default_key) VALUES (?, ?)",
+        [(default.name_in(language), key) for key, default in DEFAULT_CATEGORIES.items()],
+    )
+
+
+def translate_default_categories(conn: sqlite3.Connection, language: str) -> None:
+    """Name the default categories in this language; one whose name is taken keeps its old name."""
+    rows = conn.execute(
+        "SELECT id, name, default_key FROM categories WHERE default_key IS NOT NULL"
+    ).fetchall()
+    for row in rows:
+        default = DEFAULT_CATEGORIES.get(row["default_key"])
+        if default is None:
+            continue
+        name = default.name_in(language)
+        if name != row["name"] and _find_category(conn, name, excluding=row["id"]) is None:
+            conn.execute("UPDATE categories SET name = ? WHERE id = ?", (name, row["id"]))
+            _reindex_category(conn, row["id"])
 
 
 def get_or_create_category(conn: sqlite3.Connection, name: str) -> tuple[int, bool]:
     name = normalize_name(name)
-    existing_id = _find_category_id(conn, name)
-    if existing_id is not None:
-        return existing_id, False
+    existing = _find_category(conn, name)
+    if existing is not None:
+        return existing["id"], False
     return conn.execute("INSERT INTO categories (name) VALUES (?)", (name,)).lastrowid, True
 
 
@@ -64,15 +117,25 @@ def _pattern_ids_in_category(conn: sqlite3.Connection, category_id: int) -> list
     ]
 
 
-def rename_category(conn: sqlite3.Connection, category_id: int, name: str) -> None:
-    name = normalize_name(name)
-    if conn.execute("SELECT 1 FROM categories WHERE id = ?", (category_id,)).fetchone() is None:
-        raise CategoryNotFound(category_id)
-    if _find_category_id(conn, name, excluding=category_id) is not None:
-        raise CategoryNameTaken(name)
-    conn.execute("UPDATE categories SET name = ? WHERE id = ?", (name, category_id))
+def _reindex_category(conn: sqlite3.Connection, category_id: int) -> None:
     for pattern_id in _pattern_ids_in_category(conn, category_id):
         reindex_pattern(conn, pattern_id)
+
+
+def rename_category(conn: sqlite3.Connection, category_id: int, name: str) -> None:
+    """Rename a category; a default that gets a new name keeps it in every language."""
+    name = normalize_name(name)
+    category = conn.execute("SELECT name FROM categories WHERE id = ?", (category_id,)).fetchone()
+    if category is None:
+        raise CategoryNotFound(category_id)
+    if name == category["name"]:
+        return
+    if _find_category(conn, name, excluding=category_id) is not None:
+        raise CategoryNameTaken(name)
+    conn.execute(
+        "UPDATE categories SET name = ?, default_key = NULL WHERE id = ?", (name, category_id)
+    )
+    _reindex_category(conn, category_id)
 
 
 def delete_category(conn: sqlite3.Connection, category_id: int) -> None:
@@ -86,7 +149,7 @@ def delete_category(conn: sqlite3.Connection, category_id: int) -> None:
 
 def delete_category_if_unused(conn: sqlite3.Connection, category_id: int) -> None:
     conn.execute(
-        "DELETE FROM categories WHERE id = ?"
+        "DELETE FROM categories WHERE id = ? AND default_key IS NULL"
         " AND NOT EXISTS (SELECT 1 FROM patterns WHERE category_id = categories.id)",
         (category_id,),
     )

@@ -16,6 +16,9 @@ function trackDocumentRequests(page: Page): string[] {
 	return documents;
 }
 
+/** A new library brings eight default categories. */
+const DEFAULT_CATEGORY_COUNT = 8;
+
 const mainNavigation = (page: Page, name = 'Main') => page.getByRole('navigation', { name });
 
 async function openSection(page: Page, testInfo: TestInfo, label: string) {
@@ -86,6 +89,42 @@ test('switching the language changes the interface at once and stays after a rel
 	await expect(page.getByRole('radio', { name: 'Deutsch' })).toBeChecked();
 });
 
+test('default categories follow the language, renamed ones keep their name', async ({
+	page,
+	seedPattern
+}, testInfo) => {
+	const response = await page.request.get('/api/categories');
+	const { categories } = (await response.json()) as { categories: { id: number; name: string }[] };
+	const idOf = (name: string) => categories.find((category) => category.name === name)?.id;
+	await seedPattern('fox', { changes: { status: 'saved', category_id: idOf('Appliqué') } });
+	await page.request.patch(`/api/categories/${idOf('Fonts')}`, {
+		headers: REQUEST_HEADERS,
+		data: { name: 'Letters' }
+	});
+	await openSection(page, testInfo, 'Categories');
+	await expect(page.getByText('Filled designs', { exact: true })).toBeVisible();
+	const documents = trackDocumentRequests(page);
+
+	if (isPhone(testInfo)) {
+		await page.getByTestId('phone-page-header').getByRole('link', { name: 'Back' }).click();
+		await page.getByRole('link', { name: /^Language/ }).click();
+	}
+	await page.getByRole('radio', { name: 'Deutsch' }).check();
+	await expect(page.getByRole('heading', { name: 'Sprache' }).first()).toBeAttached();
+	if (isPhone(testInfo)) {
+		await page.getByTestId('phone-page-header').getByRole('link', { name: 'Zurück' }).click();
+		await page.getByRole('link', { name: /^Kategorien/ }).click();
+	}
+
+	await expect(page.getByText('Vollstick', { exact: true })).toBeVisible();
+	await expect(page.getByText('Letters', { exact: true })).toBeVisible();
+	await expect(page.getByText('Filled designs', { exact: true })).toBeHidden();
+
+	await mainNavigation(page, 'Hauptmenü').getByRole('link', { name: 'Bibliothek' }).click();
+	await expect(page.getByTestId('pattern-grid').getByRole('link')).toContainText('Applikation');
+	expect(documents).toEqual([]);
+});
+
 test('deleting a category keeps its patterns in the library without one', async ({
 	page,
 	seedPattern
@@ -96,7 +135,9 @@ test('deleting a category keeps its patterns in the library without one', async 
 	});
 	await openSection(page, testInfo, 'Categories');
 	if (isPhone(testInfo)) {
-		await expect(page.getByTestId('phone-page-header')).toContainText('Settings · 1 category');
+		await expect(page.getByTestId('phone-page-header')).toContainText(
+			`Settings · ${DEFAULT_CATEGORY_COUNT + 1} categories`
+		);
 	}
 
 	await page.getByRole('button', { name: 'Delete Christmas' }).click();
@@ -171,7 +212,9 @@ test('the phone lists the sections in groups and opens one per page', async ({
 		await expect(page.getByRole('heading', { name: group, exact: true })).toBeVisible();
 	}
 	await expect(page.getByRole('link', { name: /^Preferred format/ })).toContainText('PES');
-	await expect(page.getByRole('link', { name: /^Categories/ })).toContainText('0');
+	await expect(page.getByRole('link', { name: /^Categories/ })).toContainText(
+		String(DEFAULT_CATEGORY_COUNT)
+	);
 	await expect(page.getByRole('link', { name: /^Language/ })).toContainText('English');
 	await expect(page.getByRole('link', { name: /^Password/ })).toContainText('Off');
 	await expect(page.getByRole('switch', { name: 'Use an AI service' })).not.toBeChecked();

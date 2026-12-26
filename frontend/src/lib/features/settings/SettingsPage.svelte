@@ -63,12 +63,13 @@
 	/** Only the answer to the latest refresh counts; an older one may arrive after it. */
 	let latestRefresh = 0;
 
-	/**
-	 * Another tab may have changed the settings while this one was hidden. What she is typing,
-	 * such as a password or a new category name, stays as it is.
-	 */
-	async function refreshWhenShown() {
-		if (document.visibilityState !== 'visible') return;
+	/** Another tab may have changed the settings while this one was hidden. */
+	function refreshWhenShown() {
+		if (document.visibilityState === 'visible') void refreshFromServer();
+	}
+
+	/** What she is typing, such as a password or a new category name, stays as it is. */
+	async function refreshFromServer() {
 		const refresh = ++latestRefresh;
 		let next: Settings;
 		let nextCategories: CategoryOut[];
@@ -144,7 +145,7 @@
 				<AiCard form={aiForm} />
 			{/if}
 			{#if shows('language')}
-				<LanguageCard />
+				<LanguageCard onsaved={refreshFromServer} />
 			{/if}
 			{#if shows('about')}
 				<AboutCard {about} bind:updateCheckEnabled />

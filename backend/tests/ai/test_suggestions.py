@@ -20,6 +20,8 @@ from hoopshelf.db.jobs import STEP_KEYS, create_job
 from hoopshelf.db.taxonomy import get_or_create_category, set_pattern_tags
 from hoopshelf.ingest.library import FolderNameTaken, pattern_folder_name
 
+pytestmark = pytest.mark.usefixtures("no_default_categories")
+
 
 @pytest.fixture
 def conn(conn_for_client):

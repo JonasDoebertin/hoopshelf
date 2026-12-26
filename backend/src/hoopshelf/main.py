@@ -43,6 +43,7 @@ from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.jobs import delete_finished_before, requeue_interrupted
 from hoopshelf.db.migrate import migrate
 from hoopshelf.db.sessions import delete_expired_sessions
+from hoopshelf.db.taxonomy import add_default_categories_once, translate_default_categories
 from hoopshelf.ingest.corrections import remove_preview_temporaries, start_repair_in_background
 from hoopshelf.ingest.export import remove_leftover_archives
 from hoopshelf.ingest.library import reconcile_folders, staged_job_ids
@@ -56,6 +57,7 @@ from hoopshelf.settings.password import (
     end_sessions_if_password_changed,
     forget_stored_password_if_env_set,
 )
+from hoopshelf.settings.store import load_settings
 
 ALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 API_ROOT_PATH = "/api"
@@ -116,6 +118,10 @@ def prepare_storage(paths: Paths) -> None:
         migrate(conn)
         with transaction(conn):
             rebuild_outdated_search_index(conn)
+        with transaction(conn):
+            language = load_settings(conn).language
+            add_default_categories_once(conn, language)
+            translate_default_categories(conn, language)
         with transaction(conn):
             reconcile_folders(paths, conn)
         with transaction(conn):

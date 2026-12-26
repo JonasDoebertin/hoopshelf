@@ -134,6 +134,7 @@ class TestAiConfigFrom:
 
 
 class TestCollectRequest:
+    @pytest.mark.usefixtures("no_default_categories")
     def test_carries_the_pattern_and_the_library(self, client, conn_for_client, paths, autumn):
         client.post("/api/categories", json={"name": "Flowers"})
         client.patch(f"/api/patterns/{autumn}", json={"tags": ["leaf"]})
@@ -151,6 +152,7 @@ class TestCollectRequest:
         assert request.tags == ("leaf",)
         assert request.language == "de"
 
+    @pytest.mark.usefixtures("no_default_categories")
     def test_the_most_used_tags_and_categories_come_first(
         self, client, conn_for_client, paths, autumn, uploaded
     ):

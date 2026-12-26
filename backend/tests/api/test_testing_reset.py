@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 import hoopshelf
 from hoopshelf.about.updates import UpdateChecker
 from hoopshelf.db.connection import transaction
+from hoopshelf.db.default_categories import DEFAULT_CATEGORIES
 from hoopshelf.main import create_app
 from hoopshelf.settings.store import Settings, load_settings, save_settings
 from tests.ai.fake_service import mock_transport
@@ -54,6 +55,7 @@ def test_reset_empties_the_library(e2e_client, tmp_path, conn_for_client, paths)
     assert e2e_client.get("/api/patterns").json() == {"items": [], "total": 0}
     assert conn_for_client.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 0
     assert load_settings(conn_for_client) == Settings()
+    assert len(e2e_client.get("/api/categories").json()["categories"]) == len(DEFAULT_CATEGORIES)
     assert [entry.name for entry in paths.library_dir.iterdir()] == [".hoopshelf"]
     assert list(paths.incoming_dir.iterdir()) == []
     assert list(paths.previews_dir.iterdir()) == []
