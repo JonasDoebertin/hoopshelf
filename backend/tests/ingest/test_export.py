@@ -4,9 +4,10 @@ import zipfile
 import pytest
 
 from hoopshelf.ingest.export import (
+    design_file_name,
     download_file_name,
     remove_leftover_archives,
-    unique_archive_names,
+    unique_file_names,
     write_format_archive,
 )
 from hoopshelf.main import prepare_storage
@@ -26,8 +27,34 @@ def test_download_file_name(title, expected):
     assert download_file_name(title, "EXP") == expected
 
 
+@pytest.mark.parametrize(
+    ("design_name", "own_name", "expected"),
+    [
+        ("Autumn leaf", "A1234_v2.pes", "Autumn leaf.pes"),
+        ("Autumn leaf", "A1234_v2.PES", "Autumn leaf.PES"),
+        ("Oak 1.5", "oak.v3.exp", "Oak 1.5.exp"),
+        ("Oak (10x10 / 13x18)", "oak.exp", "Oak (10x10 _ 13x18).exp"),
+        ("Oak\\leaf: big?", "oak.exp", "Oak_leaf_ big_.exp"),
+        ("Oak...", "oak.exp", "Oak.exp"),
+        (".oak", "x.exp", "oak.exp"),
+        ("con", "x.exp", "_con.exp"),
+        ("...", "x.exp", "x.exp"),
+        ("Oak", ".pes", ".pes"),
+    ],
+)
+def test_a_design_file_is_named_after_its_design(design_name, own_name, expected):
+    assert design_file_name(design_name, own_name) == expected
+
+
+def test_a_very_long_design_name_keeps_the_extension():
+    name = design_file_name("ä" * 150, "x.pes")
+
+    assert name.endswith("ä.pes")
+    assert len(name.encode()) <= 200
+
+
 def test_equal_names_get_a_counter_before_the_extension():
-    assert unique_archive_names(["A.exp", "B.exp", "A.exp", "A.exp"]) == [
+    assert unique_file_names(["A.exp", "B.exp", "A.exp", "A.exp"]) == [
         "A.exp",
         "B.exp",
         "A (2).exp",
@@ -36,11 +63,11 @@ def test_equal_names_get_a_counter_before_the_extension():
 
 
 def test_names_are_compared_without_regard_to_case():
-    assert unique_archive_names(["A.exp", "a.EXP"]) == ["A.exp", "a (2).EXP"]
+    assert unique_file_names(["A.exp", "a.EXP"]) == ["A.exp", "a (2).EXP"]
 
 
 def test_counter_skips_names_that_are_taken():
-    assert unique_archive_names(["A.exp", "A (2).exp", "A.exp"]) == [
+    assert unique_file_names(["A.exp", "A (2).exp", "A.exp"]) == [
         "A.exp",
         "A (2).exp",
         "A (3).exp",

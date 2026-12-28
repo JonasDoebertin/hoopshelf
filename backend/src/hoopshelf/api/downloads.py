@@ -9,8 +9,8 @@ from starlette.background import BackgroundTask
 
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
-from hoopshelf.db.patterns import get_pattern, list_designs, path_order_key
-from hoopshelf.ingest.export import download_file_name, unique_archive_names, write_format_archive
+from hoopshelf.db.patterns import get_pattern, list_files
+from hoopshelf.ingest.export import design_file_names, download_file_name, write_format_archive
 from hoopshelf.ingest.library import has_pattern_folder, is_plain_component
 
 router = APIRouter(prefix="/api/patterns")
@@ -39,11 +39,9 @@ def download_format(
     paths = request.app.state.paths
     code = format.upper()
     files_dir = paths.pattern_files_dir(pattern["folder_name"]).resolve()
-    sources = _format_sources(conn, pattern_id, code, files_dir)
-    if not sources:
+    entries = _format_entries(conn, pattern_id, code, files_dir)
+    if not entries:
         raise ApiError(404, "format_not_in_pattern")
-    names = unique_archive_names(name for name, _ in sources)
-    entries = list(zip(names, (path for _, path in sources), strict=True))
 
     paths.outgoing_dir.mkdir(parents=True, exist_ok=True)
     archive = paths.outgoing_dir / f"{uuid.uuid4().hex}.zip"
@@ -72,19 +70,15 @@ def _finalized_pattern(request: Request, conn: sqlite3.Connection, pattern_id: i
     return pattern
 
 
-def _format_sources(
+def _format_entries(
     conn: sqlite3.Connection, pattern_id: int, code: str, files_dir: Path
 ) -> list[tuple[str, Path]]:
-    sources = []
-    for design in list_designs(conn, pattern_id):
-        rows = conn.execute(
-            "SELECT * FROM files WHERE design_id = ? AND kind = 'embroidery' AND format = ?",
-            (design["id"], code),
-        ).fetchall()
-        for row in sorted(rows, key=lambda row: (path_order_key(row["stored_path"]), row["id"])):
-            path = _contained_file(files_dir, row["stored_path"])
-            sources.append((row["original_path"].rsplit("/", 1)[-1], path))
-    return sources
+    files = {file["id"]: file for file in list_files(conn, pattern_id)}
+    return [
+        (name, _contained_file(files_dir, files[file_id]["stored_path"]))
+        for file_id, name in design_file_names(conn, pattern_id).items()
+        if files[file_id]["kind"] == "embroidery" and files[file_id]["format"] == code
+    ]
 
 
 def _contained_file(resolved_dir: Path, relative_path: str) -> Path:
