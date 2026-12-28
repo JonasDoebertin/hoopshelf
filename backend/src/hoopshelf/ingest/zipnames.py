@@ -6,6 +6,7 @@ from pathlib import PurePosixPath
 _UTF8_FLAG = 0x800
 _MAX_COMPONENT_BYTES = 200
 _DRIVE_PREFIX = re.compile(r"^[A-Za-z]:")
+_PATH_SEPARATORS = re.compile(r"[/\\]")
 _FORBIDDEN_CHARACTERS = re.compile(r'[<>:"|?*\x00-\x1f\x7f]')
 _DEVICE_NAMES = frozenset(
     {"con", "prn", "aux", "nul"}
@@ -72,6 +73,10 @@ def safe_relative_path(name: str) -> PurePosixPath:
     if not components:
         raise UnsafePath("File name is empty")
     return PurePosixPath(*components)
+
+
+def replace_path_separators(name: str) -> str:
+    return _PATH_SEPARATORS.sub("_", name)
 
 
 def sanitize_component(name: str) -> str:

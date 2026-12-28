@@ -2,6 +2,7 @@ import hashlib
 import io
 import os
 import zipfile
+from email.message import Message
 
 import pytest
 
@@ -77,10 +78,27 @@ def test_entries_follow_the_natural_order_of_the_designs(client, pattern_id):
     ).namelist()
 
     designs = client.get(f"/api/patterns/{pattern_id}").json()["designs"]
-    expected = [
-        file["name"] for design in designs for file in design["files"] if file["format"] == "EXP"
-    ]
-    assert names == expected
+    assert names == [f"{design['name']}.exp" for design in designs]
+
+
+def test_entries_carry_the_new_name_of_a_renamed_design(client, pattern_id):
+    design = client.get(f"/api/patterns/{pattern_id}").json()["designs"][0]
+    client.patch(f"/api/designs/{design['id']}", json={"name": "Autumn leaf"})
+
+    names = archive_of(
+        client.get(f"/api/patterns/{pattern_id}/download", params={"format": "EXP"})
+    ).namelist()
+
+    assert "Autumn leaf.exp" in names
+    assert f"{design['name']}.exp" not in names
+
+
+def test_original_zip_keeps_its_file_names_after_a_design_is_renamed(client, pattern_id):
+    before = client.get(f"/api/patterns/{pattern_id}/original").content
+    design = client.get(f"/api/patterns/{pattern_id}").json()["designs"][0]
+    client.patch(f"/api/designs/{design['id']}", json={"name": "Autumn leaf"})
+
+    assert client.get(f"/api/patterns/{pattern_id}/original").content == before
 
 
 def test_format_is_matched_without_regard_to_case(client, pattern_id):
@@ -117,23 +135,17 @@ def test_file_moved_to_other_files_is_not_in_the_archive(client, pattern_id):
     assert moved["name"] not in names
 
 
-def test_equal_names_from_different_folders_get_a_counter(
-    client, pattern_id, paths, conn_for_client
-):
-    with transaction(conn_for_client):
-        conn_for_client.execute(
-            "UPDATE files SET original_path = 'one/A.exp' WHERE original_path LIKE '%HB_eiche_130.exp'"
-        )
-        conn_for_client.execute(
-            "UPDATE files SET original_path = 'two/a.EXP' WHERE original_path LIKE '%HB_eichel_130.exp'"
-        )
+def test_design_names_that_differ_only_in_forbidden_characters_get_a_counter(client, pattern_id):
+    designs = client.get(f"/api/patterns/{pattern_id}").json()["designs"]
+    for design, name in zip(designs, ("Oak: big", "Oak? big"), strict=False):
+        client.patch(f"/api/designs/{design['id']}", json={"name": name})
 
     names = archive_of(
         client.get(f"/api/patterns/{pattern_id}/download", params={"format": "EXP"})
     ).namelist()
 
-    assert "A.exp" in names
-    assert "a (2).EXP" in names
+    assert "Oak_ big.exp" in names
+    assert "Oak_ big (2).exp" in names
 
 
 def test_missing_stored_file_fails_without_leaving_an_archive(
@@ -174,11 +186,6 @@ def test_design_holding_the_format_twice_contributes_both_files(
     moved = next(file for file in designs[1]["files"] if file["format"] == "EXP")
     response = client.patch(f"/api/files/{moved['id']}", json={"design_id": designs[0]["id"]})
     assert response.status_code == 200
-    with transaction(conn_for_client):
-        for file_id, folder in ((kept["id"], "one"), (moved["id"], "two")):
-            conn_for_client.execute(
-                "UPDATE files SET original_path = ? WHERE id = ?", (f"{folder}/Leaf.exp", file_id)
-            )
     stored = {
         row["id"]: paths.pattern_files_dir(pattern_row(conn_for_client, pattern_id)["folder_name"])
         / row["stored_path"]
@@ -192,10 +199,16 @@ def test_design_holding_the_format_twice_contributes_both_files(
     )
 
     assert len(archive.namelist()) == 6
-    assert {archive.read("Leaf.exp"), archive.read("Leaf (2).exp")} == {
+    name = designs[0]["name"]
+    assert {archive.read(f"{name}.exp"), archive.read(f"{name} (2).exp")} == {
         stored[kept["id"]].read_bytes(),
         stored[moved["id"]].read_bytes(),
     }
+    for file_id in (kept["id"], moved["id"]):
+        single = client.get(f"/api/files/{file_id}/download")
+        single_name = Message()
+        single_name["content-disposition"] = single.headers["content-disposition"]
+        assert archive.read(single_name.get_filename()) == single.content
 
 
 @pytest.mark.parametrize("route", ["original", "download?format=EXP"])

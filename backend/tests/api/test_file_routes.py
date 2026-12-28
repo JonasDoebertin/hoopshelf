@@ -17,16 +17,30 @@ def stored_bytes(paths, conn, file_id):
     return (paths.pattern_files_dir(row["folder_name"]) / row["stored_path"]).read_bytes()
 
 
-def test_download_is_an_attachment_under_the_file_name(client, pattern, paths, conn_for_client):
-    file = pattern["designs"][0]["files"][1]
+def test_download_is_an_attachment_named_after_the_design(client, pattern, paths, conn_for_client):
+    design = pattern["designs"][0]
+    file = design["files"][1]
+    client.patch(f"/api/designs/{design['id']}", json={"name": "Autumn leaf"})
+    extension = file["name"].rpartition(".")[2]
 
     response = client.get(file["download_url"])
 
     assert response.status_code == 200
     assert response.content == stored_bytes(paths, conn_for_client, file["id"])
     assert response.headers["content-type"] == "application/octet-stream"
-    assert response.headers["content-disposition"] == f'attachment; filename="{file["name"]}"'
+    assert response.headers["content-disposition"] == (
+        f"attachment; filename*=utf-8''Autumn%20leaf.{extension}"
+    )
     assert response.headers["x-content-type-options"] == "nosniff"
+
+
+def test_a_file_without_a_design_downloads_under_its_own_name(client, pattern):
+    file = pattern["designs"][0]["files"][1]
+    client.patch(f"/api/files/{file['id']}", json={"design_id": None})
+
+    response = client.get(file["download_url"])
+
+    assert response.headers["content-disposition"] == f'attachment; filename="{file["name"]}"'
 
 
 def test_download_names_non_ascii_files_with_an_encoded_name(client, pattern, conn_for_client):

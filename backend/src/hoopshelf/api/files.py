@@ -12,6 +12,7 @@ from hoopshelf.api.images import IMMUTABLE_PRIVATE
 from hoopshelf.api.presenters import present_pattern_detail
 from hoopshelf.api.schemas import FileUpdate, PatternDetail
 from hoopshelf.ingest.corrections import delete_file, move_file
+from hoopshelf.ingest.export import design_file_names, own_file_name
 from hoopshelf.settings.store import load_settings
 
 router = APIRouter(prefix="/api/files")
@@ -44,7 +45,8 @@ def download_file(
 ) -> FileResponse:
     row = find_file(conn, file_id)
     path = resolve_inside_files_folder(request, row)
-    return FileResponse(path, media_type="application/octet-stream", filename=_own_name(row))
+    name = design_file_names(conn, row["pattern_id"]).get(file_id) or own_file_name(row)
+    return FileResponse(path, media_type="application/octet-stream", filename=name)
 
 
 @router.get("/{file_id}/view", operation_id="view_file", response_class=FileResponse)
@@ -58,7 +60,7 @@ def view_file(
     return FileResponse(
         path,
         media_type="application/pdf",
-        filename=_own_name(row),
+        filename=own_file_name(row),
         content_disposition_type="inline",
     )
 
@@ -95,7 +97,3 @@ def remove_file(
     with rejections_as_api_errors():
         pattern_id = delete_file(conn, request.app.state.paths, settings, file_id)
     return present_pattern_detail(conn, pattern_id, settings)
-
-
-def _own_name(row: sqlite3.Row) -> str:
-    return row["original_path"].rsplit("/", 1)[-1]

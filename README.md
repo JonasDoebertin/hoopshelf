@@ -12,6 +12,7 @@ Status: version 0.2.0.
 - Stitch previews drawn from the embroidery files themselves, next to the images from the ZIP. Any image can be the cover.
 - The first page of PDF instructions as a preview; one click opens the whole PDF.
 - A preferred format, for example EXP, shown first for every design and downloadable for a whole set as one ZIP. All other formats stay available.
+- Stitch files download under the name of their design, for example `Autumn leaf.pes` instead of `A1234_v2.pes`. Rename the design, and the download follows. The files in the library folder keep their original names.
 - The original ZIP is kept unchanged and can be downloaded at any time, as can every single file.
 - Several ZIPs can be dropped at once. They are added one after another, and a duplicate or damaged ZIP does not stop the rest.
 - Uploading the same ZIP twice is detected by checksum.

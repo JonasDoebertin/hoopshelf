@@ -1,6 +1,5 @@
 import argparse
 import json
-import re
 import sys
 import tempfile
 from collections.abc import Iterable, Sequence
@@ -20,10 +19,12 @@ from hoopshelf.ingest.reading import (
     suggest_title_from_files,
 )
 from hoopshelf.ingest.unpack import unpack_zip
-from hoopshelf.ingest.zipnames import numbered_component, sanitize_component
+from hoopshelf.ingest.zipnames import (
+    numbered_component,
+    replace_path_separators,
+    sanitize_component,
+)
 from hoopshelf.previews.embroidery import render_stitch_preview
-
-_PATH_SEPARATORS = re.compile(r"[/\\]")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -151,7 +152,7 @@ def _preview_names(design_names: Iterable[str]) -> list[str]:
     taken: set[str] = set()
     names = []
     for design_name in design_names:
-        base = f"{sanitize_component(_PATH_SEPARATORS.sub('_', design_name))}.png"
+        base = f"{sanitize_component(replace_path_separators(design_name))}.png"
         name, number = base, 2
         while name.casefold() in taken:
             name = numbered_component(base, number)
