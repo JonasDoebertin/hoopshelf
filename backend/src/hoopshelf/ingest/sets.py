@@ -49,7 +49,6 @@ from hoopshelf.db.taxonomy import list_pattern_tag_names, set_pattern_tags
 from hoopshelf.ingest.corrections import (
     DERIVATIVE_SIZES,
     CorrectionRejected,
-    DesignNotInPattern,
     PatternBusy,
     ensure_pattern_idle,
     finish_correction,
@@ -78,7 +77,7 @@ logger = logging.getLogger(__name__)
 
 
 class InvalidSplit(CorrectionRejected):
-    """The groups name a design twice, or hold every design in a single group."""
+    """The groups name a design twice or one the set does not have, or move the whole set."""
 
     code = "invalid_split"
 
@@ -279,7 +278,7 @@ def _check_groups(source: _Source, groups: Sequence[Sequence[int]]) -> None:
     named = [design_id for group in groups for design_id in group]
     foreign = set(named) - known
     if foreign:
-        raise DesignNotInPattern(sorted(foreign))
+        raise InvalidSplit(source.pattern["id"])
     if len(named) != len(set(named)) or (len(groups) == 1 and len(named) == len(known)):
         raise InvalidSplit(source.pattern["id"])
 

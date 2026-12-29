@@ -12,7 +12,7 @@ from hoopshelf.search.folding import fold_text
 _ZIP_EXTENSION = re.compile(r"\.zip$", re.IGNORECASE)
 _BROWSER_COPY_COUNTER = re.compile(r"\s*\(\d{1,2}\)$")
 _WORD_SEPARATORS = re.compile(r"[_\-+.\s]+")
-_UNDERSCORES = re.compile(r"_+")
+_UNDERSCORES_AND_SPACES = re.compile(r"[_\s]+")
 _EDGE_DOTS_AND_SPACES = re.compile(r"^[\s.]+|[\s.]+$")
 _FALLBACK_TITLE = "Pattern"
 _NOT_LETTERS = re.compile(r"[\W\d_]+")
@@ -42,7 +42,7 @@ def clean_zip_name(zip_name: str) -> str:
 
 def clean_design_name(design_name: str) -> str:
     """The name as a title; one with spaces was written for people, so its signs stay."""
-    separators = _UNDERSCORES if " " in design_name.strip() else _WORD_SEPARATORS
+    separators = _UNDERSCORES_AND_SPACES if " " in design_name.strip() else _WORD_SEPARATORS
     return _as_title(separators.sub(" ", design_name).strip(), design_name)
 
 

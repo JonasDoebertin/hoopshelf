@@ -224,7 +224,7 @@ def test_designs_of_several_motifs_name_their_new_pattern_together(client, autum
     [
         (lambda ids: [ids], "invalid_split"),
         (lambda ids: [ids[:2], ids[1:]], "invalid_split"),
-        (lambda ids: [[ids[0], 999]], "design_not_in_pattern"),
+        (lambda ids: [[ids[0], 999]], "invalid_split"),
         (lambda ids: [[]], "invalid_request"),
         (lambda ids: [], "invalid_request"),
     ],
