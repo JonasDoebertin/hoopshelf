@@ -36,6 +36,7 @@ function design(id: number, name: string, files: FileOut[], flags: Partial<Desig
 		id,
 		name,
 		comment: '',
+		pattern_title: '',
 		width_mm: 60,
 		height_mm: 60,
 		stitch_count: 300,
@@ -81,7 +82,17 @@ const schoolAlphabet: PatternDetail = {
 	has_preferred_format: true,
 	hoop_sizes: [],
 	match: null,
-	zip_name: 'Schulalphabet_Applikation.zip',
+	zips: [
+		{
+			id: 1,
+			name: 'Schulalphabet_Applikation.zip',
+			size_bytes: 5 * 1024 * 1024,
+			other_pattern_count: 0,
+			download_url: '/api/patterns/1/originals/1'
+		}
+	],
+	motifs: [],
+	asks_to_split: false,
 	title_suggestion: {
 		value: 'Schulalphabet Applikation',
 		source: 'zip_name',

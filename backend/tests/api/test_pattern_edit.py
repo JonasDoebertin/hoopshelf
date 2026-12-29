@@ -10,6 +10,7 @@ from hoopshelf.ingest import pipeline
 from hoopshelf.ingest.library import pattern_folder_name
 from hoopshelf.main import prepare_storage
 from tests.builders.scenarios import SCENARIOS
+from tests.conftest import original_zip_of
 
 
 @pytest.fixture
@@ -28,11 +29,6 @@ def row_of(conn, pattern_id):
 
 def sha256_of(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def original_zip(paths, conn, pattern_id):
-    pattern = row_of(conn, pattern_id)
-    return paths.pattern_original_dir(pattern["folder_name"]) / pattern["zip_name"]
 
 
 def to_review_count(client):
@@ -69,7 +65,7 @@ def test_new_title_renames_the_folder_and_keeps_the_original_zip(
     client, conn_for_client, paths, fox
 ):
     old_folder = row_of(conn_for_client, fox)["folder_name"]
-    digest = sha256_of(original_zip(paths, conn_for_client, fox))
+    digest = sha256_of(original_zip_of(paths, conn_for_client, fox))
 
     response = client.patch(f"/api/patterns/{fox}", json={"title": "  Fox in the forest  "})
 
@@ -79,7 +75,7 @@ def test_new_title_renames_the_folder_and_keeps_the_original_zip(
     assert new_folder == f"Fox in the forest ({fox})"
     assert paths.pattern_dir(new_folder).is_dir()
     assert not paths.pattern_dir(old_folder).exists()
-    assert sha256_of(original_zip(paths, conn_for_client, fox)) == digest
+    assert sha256_of(original_zip_of(paths, conn_for_client, fox)) == digest
     assert search_hits(conn_for_client, '"forest"') == [fox]
 
 
@@ -480,7 +476,7 @@ def test_startup_clears_the_folder_a_failed_removal_left_behind(
     def fail(*args):
         raise PermissionError("read-only")
 
-    monkeypatch.setattr("hoopshelf.api.patterns.delete_pattern_folder", fail)
+    monkeypatch.setattr("hoopshelf.ingest.deletion.delete_pattern_folder", fail)
 
     assert client.delete(f"/api/patterns/{fox}").status_code == 204
     assert tombstones(conn_for_client) == [folder_name]
@@ -498,7 +494,7 @@ def test_deleting_answers_no_content_when_the_tombstone_cannot_be_cleared(
     def locked(*args):
         raise sqlite3.OperationalError("database is locked")
 
-    monkeypatch.setattr("hoopshelf.api.patterns.remove_folder_tombstone", locked)
+    monkeypatch.setattr("hoopshelf.ingest.deletion.remove_folder_tombstone", locked)
 
     assert client.delete(f"/api/patterns/{fox}").status_code == 204
     assert client.get(f"/api/patterns/{fox}").status_code == 404

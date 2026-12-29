@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PatternSummary } from '#lib/api/patterns.js';
 	import PatternCard from '#lib/components/PatternCard.svelte';
+	import type { PatternSelection } from '#lib/stores/pattern-selection.svelte.js';
 	import SkeletonCard from '#lib/components/SkeletonCard.svelte';
 
 	type Props = {
@@ -9,9 +10,11 @@
 		busy?: boolean;
 		/** The next page is on its way. */
 		loadingMore?: boolean;
+		/** Set while patterns are picked instead of opened. */
+		selection?: PatternSelection;
 	};
 
-	let { patterns, busy = false, loadingMore = false }: Props = $props();
+	let { patterns, busy = false, loadingMore = false, selection }: Props = $props();
 
 	const SKELETON_COUNT = 8;
 	const MORE_SKELETON_COUNT = 4;
@@ -24,7 +27,13 @@
 		{/each}
 	{:else}
 		{#each patterns as pattern (pattern.id)}
-			<li><PatternCard {pattern} /></li>
+			<li>
+				<PatternCard
+					{pattern}
+					selected={selection?.has(pattern.id)}
+					onselect={selection && (() => selection.toggle(pattern))}
+				/>
+			</li>
 		{/each}
 		{#if loadingMore}
 			{#each { length: MORE_SKELETON_COUNT }, index (index)}

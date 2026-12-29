@@ -18,7 +18,9 @@ def test_autumn_leaves_is_described_in_full(client, uploaded):
     body = client.get(f"/api/patterns/{pattern_id}").json()
 
     assert body["title"] == "Herbstblätter – Autumn Leaves Set"
-    assert body["zip_name"] == "autumn_leaves.zip"
+    [original] = body["zips"]
+    assert original["name"] == "autumn_leaves.zip"
+    assert original["other_pattern_count"] == 0
     assert len(body["designs"]) == 6
     assert [design["name"] for design in body["designs"]] == [
         "HB_ahorn_100",

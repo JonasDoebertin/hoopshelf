@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { components } from '#lib/api/schema.js';
 	import type { ActionMenuItem } from '#lib/components/action-menu.js';
+	import Button from '#lib/components/Button.svelte';
 	import DesignItem from '#lib/components/DesignItem.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
@@ -24,6 +25,8 @@
 		onfileactions?: (file: FileOut, design: DesignOut) => void;
 		/** Marks designs whose files are already in another pattern, while she decides about an upload. */
 		showDuplicates?: boolean;
+		/** Offers to split the pattern; the phone offers it among its other actions. */
+		onsplit?: () => void;
 	};
 
 	let {
@@ -33,7 +36,8 @@
 		sectionHeadingId,
 		fileActions,
 		onfileactions,
-		showDuplicates = true
+		showDuplicates = true,
+		onsplit
 	}: Props = $props();
 
 	const designs = $derived(editor.pattern.designs);
@@ -61,7 +65,16 @@
 	);
 </script>
 
-<EditorSection {title} {summary} headingId={sectionHeadingId}>
+{#snippet splitAction()}
+	<Button type="secondary" size="sm" onclick={onsplit}>{t('split.open')}</Button>
+{/snippet}
+
+<EditorSection
+	{title}
+	{summary}
+	headingId={sectionHeadingId}
+	actions={onsplit ? splitAction : undefined}
+>
 	{#if !largeSet && editor.pattern.needs_look_count > 0}
 		<NeedsLookBanner {designs} needsLookCount={editor.pattern.needs_look_count} {nameOf} />
 	{/if}

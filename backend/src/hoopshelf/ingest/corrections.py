@@ -154,7 +154,7 @@ def rename_design(conn: sqlite3.Connection, design_id: int, name: str) -> int:
     ):
         raise DesignNameTaken(name)
     update_design(conn, design_id, {"name": name})
-    return _finish(conn, pattern_id)
+    return finish_correction(conn, pattern_id)
 
 
 def set_design_comment(conn: sqlite3.Connection, design_id: int, comment: str) -> int:
@@ -163,7 +163,7 @@ def set_design_comment(conn: sqlite3.Connection, design_id: int, comment: str) -
     if len(comment) > DESIGN_COMMENT_MAX_LENGTH:
         raise ValueError(f"Comments have up to {DESIGN_COMMENT_MAX_LENGTH} characters")
     update_design(conn, design_id, {"comment": comment})
-    return _finish(conn, pattern_id)
+    return finish_correction(conn, pattern_id)
 
 
 def move_file(
@@ -184,13 +184,13 @@ def move_file(
             raise DesignNotInPattern(design_id)
         if design_id == file["design_id"]:
             return pattern_id
-        images_before = _image_ids(conn, pattern_id)
+        images_before = image_ids_of(conn, pattern_id)
         set_file_design(conn, file_id, design_id, _format_in_design(file, design_id))
         remaining = _settle_designs(conn, (file["design_id"], design_id))
-        _keep_a_cover(conn, pattern_id)
-        _finish(conn, pattern_id)
-        removed_images = images_before - _image_ids(conn, pattern_id)
-    _remove_derivatives(paths, pattern_id, removed_images)
+        keep_a_cover(conn, pattern_id)
+        finish_correction(conn, pattern_id)
+        removed_images = images_before - image_ids_of(conn, pattern_id)
+    remove_derivatives(paths, pattern_id, removed_images)
     for remaining_design_id in remaining:
         refresh_design(conn, paths, settings, remaining_design_id)
     return pattern_id
@@ -203,14 +203,14 @@ def delete_file(conn: sqlite3.Connection, paths: Paths, settings: Settings, file
         pattern_id = file["pattern_id"]
         ensure_pattern_idle(conn, paths, pattern_id)
         folder_name = get_pattern(conn, pattern_id)["folder_name"]
-        images_before = _image_ids(conn, pattern_id)
+        images_before = image_ids_of(conn, pattern_id)
         delete_file_row(conn, file_id)
         remaining = _settle_designs(conn, (file["design_id"],))
-        _keep_a_cover(conn, pattern_id)
-        _finish(conn, pattern_id)
-        removed_images = images_before - _image_ids(conn, pattern_id)
-    _remove_stored_file(paths, folder_name, file["stored_path"])
-    _remove_derivatives(paths, pattern_id, removed_images)
+        keep_a_cover(conn, pattern_id)
+        finish_correction(conn, pattern_id)
+        removed_images = images_before - image_ids_of(conn, pattern_id)
+    remove_stored_file(paths, folder_name, file["stored_path"])
+    remove_derivatives(paths, pattern_id, removed_images)
     _remove_page_preview(paths, pattern_id, file_id)
     for remaining_design_id in remaining:
         refresh_design(conn, paths, settings, remaining_design_id)
@@ -236,7 +236,7 @@ def refresh_design(
         finally:
             drawing.discard()
         if removed_images is not None:
-            _remove_derivatives(paths, snapshot.pattern_id, removed_images)
+            remove_derivatives(paths, snapshot.pattern_id, removed_images)
             return
     logger.info("Design %d changed while its preview was drawn; it keeps its preview", design_id)
 
@@ -442,8 +442,8 @@ def _apply(
             delete_image(conn, image["id"])
             removed_images.add(image["id"])
         set_refresh_pending(conn, snapshot.design_id, False)
-        _keep_a_cover(conn, snapshot.pattern_id)
-        _finish(conn, snapshot.pattern_id)
+        keep_a_cover(conn, snapshot.pattern_id)
+        finish_correction(conn, snapshot.pattern_id)
     return removed_images
 
 
@@ -496,24 +496,24 @@ def _format_in_design(file: sqlite3.Row, design_id: int | None) -> str | None:
     return PurePosixPath(file["name"]).suffix.removeprefix(".").upper() or None
 
 
-def _keep_a_cover(conn: sqlite3.Connection, pattern_id: int) -> None:
+def keep_a_cover(conn: sqlite3.Connection, pattern_id: int) -> None:
     """Pick the default cover when the current one is gone or there was none yet."""
     cover_image_id = get_pattern(conn, pattern_id)["cover_image_id"]
     if cover_image_id is None or not image_belongs_to(conn, cover_image_id, pattern_id):
         set_cover(conn, pattern_id, choose_default_cover(conn, pattern_id))
 
 
-def _finish(conn: sqlite3.Connection, pattern_id: int) -> int:
+def finish_correction(conn: sqlite3.Connection, pattern_id: int) -> int:
     reindex_pattern(conn, pattern_id)
     touch_pattern(conn, pattern_id)
     return pattern_id
 
 
-def _image_ids(conn: sqlite3.Connection, pattern_id: int) -> set[int]:
+def image_ids_of(conn: sqlite3.Connection, pattern_id: int) -> set[int]:
     return {image["id"] for image in list_images(conn, pattern_id)}
 
 
-def _remove_stored_file(paths: Paths, folder_name: str, stored_path: str) -> None:
+def remove_stored_file(paths: Paths, folder_name: str, stored_path: str) -> None:
     files_dir = paths.pattern_files_dir(folder_name).resolve()
     path = (files_dir / stored_path).resolve()
     if not path.is_relative_to(files_dir):
@@ -535,7 +535,7 @@ def _remove_empty_folders(folder: Path, files_dir: Path) -> None:
         folder = folder.parent
 
 
-def _remove_derivatives(paths: Paths, pattern_id: int, image_ids: set[int]) -> None:
+def remove_derivatives(paths: Paths, pattern_id: int, image_ids: set[int]) -> None:
     for image_id in image_ids:
         for size in DERIVATIVE_SIZES:
             try:

@@ -20,24 +20,21 @@ def insert_pattern(
     *,
     title: str,
     folder_name: str,
-    zip_name: str,
-    zip_size_bytes: int,
-    zip_sha256: str,
     title_suggestion: str,
     title_suggestion_source: str,
     title_suggestion_detail: str,
+    pattern_id: int | None = None,
 ) -> int:
+    """Insert a pattern to review; `pattern_id` is one that `reserve_pattern_ids` gave out."""
     now = _now()
     cursor = conn.execute(
-        "INSERT INTO patterns (title, status, folder_name, zip_name, zip_size_bytes, zip_sha256,"
+        "INSERT INTO patterns (id, title, status, folder_name,"
         " title_suggestion, title_suggestion_source, title_suggestion_detail,"
-        " created_at, updated_at) VALUES (?, 'to_review', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " created_at, updated_at) VALUES (?, ?, 'to_review', ?, ?, ?, ?, ?, ?)",
         (
+            pattern_id,
             title,
             folder_name,
-            zip_name,
-            zip_size_bytes,
-            zip_sha256,
             title_suggestion,
             title_suggestion_source,
             title_suggestion_detail,
@@ -46,6 +43,59 @@ def insert_pattern(
         ),
     )
     return cursor.lastrowid
+
+
+def reserve_pattern_ids(conn: sqlite3.Connection, count: int) -> list[int]:
+    """Ids no other pattern gets, for patterns whose folders are written before their rows."""
+    conn.execute("UPDATE sqlite_sequence SET seq = seq + ? WHERE name = 'patterns'", (count,))
+    last = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'patterns'").fetchone()["seq"]
+    return list(range(last - count + 1, last + 1))
+
+
+def insert_zip(
+    conn: sqlite3.Connection,
+    *,
+    pattern_id: int,
+    name: str,
+    size_bytes: int,
+    sha256: str,
+    uploaded_at: str | None = None,
+) -> int:
+    cursor = conn.execute(
+        "INSERT INTO pattern_zips (pattern_id, name, size_bytes, sha256, uploaded_at)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (pattern_id, name, size_bytes, sha256, uploaded_at or _now()),
+    )
+    return cursor.lastrowid
+
+
+def list_zips(conn: sqlite3.Connection, pattern_id: int) -> list[sqlite3.Row]:
+    """The ZIPs the files of the pattern came in, the main one first."""
+    return conn.execute(
+        "SELECT * FROM pattern_zips WHERE pattern_id = ? ORDER BY id", (pattern_id,)
+    ).fetchall()
+
+
+def count_other_patterns_with_zip(
+    conn: sqlite3.Connection, zip_sha256: str, pattern_id: int
+) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) FROM pattern_zips WHERE sha256 = ? AND pattern_id <> ?",
+        (zip_sha256, pattern_id),
+    ).fetchone()[0]
+
+
+def copy_row(
+    conn: sqlite3.Connection, table: str, row: sqlite3.Row, changes: Mapping[str, object]
+) -> int:
+    """Insert a copy of the row with some values changed; returns the id of the copy."""
+    values = {**dict(row), **changes}
+    del values["id"]
+    columns = ", ".join(values)
+    marks = ", ".join("?" for _ in values)
+    return conn.execute(
+        f"INSERT INTO {table} ({columns}) VALUES ({marks})", tuple(values.values())
+    ).lastrowid
 
 
 def set_folder_name(conn: sqlite3.Connection, pattern_id: int, folder_name: str) -> None:
@@ -121,11 +171,12 @@ def insert_file(
     extracted_text: str | None = None,
     heading: str | None = None,
     page_count: int | None = None,
+    zip_sha256: str | None = None,
 ) -> int:
     cursor = conn.execute(
         "INSERT INTO files (pattern_id, design_id, kind, format, name, original_path, stored_path,"
-        " size_bytes, sha256, extracted_text, heading, page_count)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " size_bytes, sha256, extracted_text, heading, page_count, zip_sha256)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             pattern_id,
             design_id,
@@ -139,6 +190,7 @@ def insert_file(
             extracted_text,
             heading,
             page_count,
+            zip_sha256,
         ),
     )
     return cursor.lastrowid
@@ -299,7 +351,7 @@ def touch_pattern(conn: sqlite3.Connection, pattern_id: int) -> None:
 
 
 EDITABLE_COLUMNS = frozenset(
-    {"title", "folder_name", "category_id", "notes", "cover_image_id", "status"}
+    {"title", "folder_name", "category_id", "notes", "cover_image_id", "status", "kept_as_set"}
 )
 
 

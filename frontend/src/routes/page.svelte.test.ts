@@ -6,7 +6,12 @@ import Page from './+page.svelte';
 
 const invalidate = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 
-vi.mock('$app/navigation', () => ({ invalidate, goto: vi.fn(), snapshot: vi.fn() }));
+vi.mock('$app/navigation', () => ({
+	invalidate,
+	goto: vi.fn(),
+	onNavigate: vi.fn(),
+	snapshot: vi.fn()
+}));
 vi.mock('#lib/api/editing.js', () => ({
 	listCategories: vi.fn().mockResolvedValue([]),
 	suggestTags: vi.fn().mockResolvedValue([])

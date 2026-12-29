@@ -10,6 +10,7 @@ import { errorMessage } from '#lib/api/errors.js';
 import { ApiFailure, isSignInRequired } from '#lib/api/failure.js';
 import { getPatternDetail, type PatternDetail } from '#lib/api/patterns.js';
 import { refreshLibrary } from '#lib/api/refresh-library.js';
+import { splitPattern, type SplitResult } from '#lib/api/sets.js';
 import * as suggestions from '#lib/api/suggestions.js';
 import {
 	type JobOut,
@@ -27,6 +28,7 @@ export type EditorClient = {
 	moveFile: (fileId: number, designId: number | null) => Promise<PatternDetail>;
 	deleteFile: (fileId: number) => Promise<PatternDetail>;
 	deletePattern: (patternId: number) => Promise<void>;
+	splitPattern: (patternId: number, groups: number[][]) => Promise<SplitResult>;
 	createCategory: (name: string) => Promise<CategoryOut>;
 	refreshLibrary: () => Promise<unknown>;
 	forgetUploadOf: (patternId: number) => void;
@@ -46,6 +48,9 @@ export type EditorClient = {
 	getJob: (jobId: string) => Promise<JobOut>;
 	listActiveJobs: () => Promise<JobOut[]>;
 };
+
+/** What a split made, or why it did not happen. */
+export type SplitOutcome = SplitResult | { error: string };
 
 export const TEXT_PAUSE_MS = 600;
 /** How often a page waiting for AI suggestions asks whether they have arrived. */
@@ -130,6 +135,7 @@ const defaultClient: EditorClient = {
 	moveFile: editing.moveFile,
 	deleteFile: editing.deleteFile,
 	deletePattern: editing.deletePattern,
+	splitPattern,
 	createCategory: editing.createCategory,
 	refreshLibrary,
 	forgetUploadOf: (patternId) => upload.forgetPattern(patternId),
@@ -185,6 +191,8 @@ export class Editor {
 	#sendingFields = new SvelteSet<Field>();
 	#queue: Promise<void> = Promise.resolve();
 	#failures = 0;
+	#lastFailure = '';
+	#splitting = false;
 	#flushing = 0;
 	#suggestionJob = $state<string | null>(null);
 	#suggestionTimer: ReturnType<typeof setTimeout> | undefined;
@@ -435,6 +443,35 @@ export class Editor {
 		this.#client.forgetUploadOf(this.pattern.id);
 		void this.#client.refreshLibrary().catch(() => undefined);
 		return true;
+	}
+
+	/** She answered that the motifs of the ZIP belong together. */
+	keepAsSet(): Promise<boolean> {
+		return this.#trackFailures(() =>
+			this.#enqueue(async () =>
+				this.#accept(await this.#client.updatePattern(this.pattern.id, { kept_as_set: true }))
+			)
+		);
+	}
+
+	/**
+	 * Gives each group of designs a pattern of its own, after storing what is not stored yet: the
+	 * new patterns take over her notes and names. The dialog she splits in shows a failure itself.
+	 */
+	async split(groups: number[][]): Promise<SplitOutcome> {
+		this.#splitting = true;
+		try {
+			if (!(await this.flush())) return { error: this.#lastFailure };
+			const result = await this.#client.splitPattern(this.pattern.id, groups);
+			if (result.remaining) this.#accept(result.remaining);
+			else this.#client.forgetUploadOf(this.pattern.id);
+			void this.#client.refreshLibrary().catch(() => undefined);
+			return result;
+		} catch (error) {
+			return { error: failureText(error) };
+		} finally {
+			this.#splitting = false;
+		}
 	}
 
 	/**
@@ -725,6 +762,8 @@ export class Editor {
 	#report(error: unknown): void {
 		this.#failures += 1;
 		const text = failureText(error);
+		this.#lastFailure = text;
+		if (this.#splitting) return;
 		// A change turned away for a sign-in waits for the editor she opens after signing in.
 		const notStored = this.#flushing > 0 && !isSignInRequired(error);
 		toasts.show(notStored ? t('editor.notStored', { error: text }) : text, { tone: 'danger' });

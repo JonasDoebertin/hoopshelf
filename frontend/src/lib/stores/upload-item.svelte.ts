@@ -3,7 +3,7 @@ import { AI_STEP } from '#lib/api/suggestions.js';
 import type { UploadErrorBody } from '#lib/api/upload.js';
 
 type JobOut = components['schemas']['JobOut'];
-type PatternSummary = components['schemas']['PatternSummary'];
+type UploadDuplicate = components['schemas']['UploadDuplicate'];
 
 export type UploadPhase = 'waiting' | 'uploading' | 'processing' | 'ready' | 'duplicate' | 'failed';
 
@@ -59,7 +59,8 @@ export class UploadItem {
 	totalBytes = $state(0);
 	secondsLeft = $state<number | null>(null);
 	job = $state<JobOut | null>(null);
-	existing = $state<PatternSummary | null>(null);
+	/** The patterns that already came from this ZIP, and when it was uploaded first. */
+	duplicate = $state<Pick<UploadDuplicate, 'existing' | 'uploaded_at'> | null>(null);
 	error = $state<UploadErrorBody | null>(null);
 	/** The pattern is ready while the AI service still thinks about its suggestions. */
 	awaitsSuggestions = $state(false);
@@ -86,9 +87,9 @@ export class UploadItem {
 		return UNFINISHED_PHASES.has(this.phase);
 	}
 
-	/** The pattern this ZIP became or, for a duplicate, the one it already was. */
+	/** The pattern this ZIP became or, for a duplicate, the first one it already was. */
 	get patternId(): number | null {
-		return this.existing?.id ?? this.job?.pattern_id ?? null;
+		return this.duplicate?.existing[0]?.id ?? this.job?.pattern_id ?? null;
 	}
 
 	/** Processing that stopped early still leaves a pattern to review. */

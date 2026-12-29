@@ -110,6 +110,8 @@ sudo cp -a data library /path/to/backup/
 docker compose start
 ```
 
+Patterns that were split from one set share their common files, such as the original ZIP, as hard links, so they take up space only once. `cp -a` keeps the links. With `rsync`, add `-H`. A copy without them works too, it is only larger. Editing such a file in place in the library folder changes it in every pattern that shares it, so work on a downloaded copy instead.
+
 On Unraid, stop the container on the Docker page, copy both shares (for example with a backup plugin), then start it again.
 
 **Back up while it runs.** Copy `hoopshelf.db` together with `hoopshelf.db-wal` from the data folder, at a time when no upload or edit is running. The database works in WAL mode, and recent changes can sit in the `-wal` file until SQLite moves them into the main file. A copy of `hoopshelf.db` alone can miss them. Copy the rest of both folders as usual, with `sudo cp -a` so the copy keeps the owners.

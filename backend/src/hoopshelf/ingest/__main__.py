@@ -9,6 +9,7 @@ from pathlib import Path
 from hoopshelf.ingest.documents import read_document
 from hoopshelf.ingest.errors import IngestError
 from hoopshelf.ingest.grouping import EmbroideryFile, group_designs
+from hoopshelf.ingest.motifs import SizedDesign, find_motifs
 from hoopshelf.ingest.needs_look import assess_designs
 from hoopshelf.ingest.reading import (
     ClassifiedFile,
@@ -83,12 +84,14 @@ def _analyze(
         instruction_paths(classified),
         lambda path: _pdf_heading(files_root / path),
     )
+    designs = _design_entries(
+        embroidery_files(classified), files_root, previews_dir, preferred_format
+    )
     return {
         "files": [_file_entry(file) for file in classified],
         "skipped_system_files": result.skipped_system_files,
-        "designs": _design_entries(
-            embroidery_files(classified), files_root, previews_dir, preferred_format
-        ),
+        "designs": designs,
+        "motifs": _motif_entries(designs),
         "title": asdict(title),
     }
 
@@ -146,6 +149,19 @@ def _design_entries(
             }
         )
     return entries
+
+
+def _motif_entries(designs: list[dict]) -> list[dict]:
+    motifs = find_motifs(
+        [
+            SizedDesign(index, design["name"], design["width_mm"], design["height_mm"])
+            for index, design in enumerate(designs)
+        ]
+    )
+    return [
+        {"title": motif.title, "designs": [designs[index]["name"] for index in motif.design_ids]}
+        for motif in motifs
+    ]
 
 
 def _preview_names(design_names: Iterable[str]) -> list[str]:

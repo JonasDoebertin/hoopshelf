@@ -33,7 +33,7 @@ from tests.builders.scenarios import (
     school_alphabet_zip,
 )
 from tests.builders.zips import ZipBuilder
-from tests.conftest import stage_upload
+from tests.conftest import original_zip_of, stage_upload
 
 MEASUREMENTS = ("width_mm", "height_mm", "stitch_count", "color_count")
 
@@ -76,11 +76,6 @@ def fox(paths, conn, tmp_path):
 
 def sha256_of(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def original_zip(paths, conn, pattern_id):
-    pattern = get_pattern(conn, pattern_id)
-    return paths.pattern_original_dir(pattern["folder_name"]) / pattern["zip_name"]
 
 
 def stored_file(paths, conn, file):
@@ -127,7 +122,7 @@ def search_hits(conn, query):
 
 
 def test_moving_the_misnamed_file_clears_both_flags(paths, conn, settings, school):
-    digest = sha256_of(original_zip(paths, conn, school))
+    digest = sha256_of(original_zip_of(paths, conn, school))
     misnamed = design_named(conn, school, "ABC_O")
     misnamed_image = stitch_image_of(conn, misnamed["id"])
     target = design_named(conn, school, "Schul_ABC_O")
@@ -147,7 +142,7 @@ def test_moving_the_misnamed_file_clears_both_flags(paths, conn, settings, schoo
     assert moved["stored_path"] == file["stored_path"]
     assert stored_file(paths, conn, moved).is_file()
     assert design_by_id(conn, target["id"])["preview_source_file_id"] == file["id"]
-    assert sha256_of(original_zip(paths, conn, school)) == digest
+    assert sha256_of(original_zip_of(paths, conn, school)) == digest
 
 
 def test_move_to_other_files_and_back(paths, conn, settings, fox):
@@ -298,7 +293,7 @@ def test_a_design_without_preview_gets_the_cover_once_it_has_one(paths, conn, se
 
 
 def test_delete_file(paths, conn, settings, fox):
-    digest = sha256_of(original_zip(paths, conn, fox))
+    digest = sha256_of(original_zip_of(paths, conn, fox))
     exp = file_named(conn, fox, "FX_0423_4x4.exp")
     on_disk = stored_file(paths, conn, exp)
 
@@ -307,7 +302,7 @@ def test_delete_file(paths, conn, settings, fox):
     assert file_by_id(conn, exp["id"]) is None
     assert not on_disk.exists()
     assert exp["id"] not in [file["id"] for file in list_files(conn, fox)]
-    assert sha256_of(original_zip(paths, conn, fox)) == digest
+    assert sha256_of(original_zip_of(paths, conn, fox)) == digest
 
 
 def test_deleting_the_last_file_removes_the_design(paths, conn, settings, fox):

@@ -29,7 +29,7 @@ from hoopshelf.db.jobs import (
     get_job,
     list_active_jobs,
 )
-from hoopshelf.ingest.duplicates import find_pattern_by_zip_sha256
+from hoopshelf.ingest.duplicates import find_known_zip
 from hoopshelf.ingest.library import is_plain_component
 from hoopshelf.ingest.pipeline import FALLBACK_ZIP_NAME
 from hoopshelf.ingest.zipnames import sanitize_component
@@ -194,10 +194,12 @@ def _ingest_step_keys(conn: sqlite3.Connection) -> tuple[str, ...]:
 
 
 def _earlier_upload(conn: sqlite3.Connection, zip_sha256: str) -> UploadOutcome | None:
-    pattern_id = find_pattern_by_zip_sha256(conn, zip_sha256)
-    if pattern_id is not None:
-        [existing] = present_pattern_summaries(conn, [pattern_id], load_settings(conn))
-        return UploadDuplicate(outcome="duplicate_zip", existing=existing)
+    known = find_known_zip(conn, zip_sha256)
+    if known is not None:
+        existing = present_pattern_summaries(conn, known.pattern_ids, load_settings(conn))
+        return UploadDuplicate(
+            outcome="duplicate_zip", uploaded_at=known.uploaded_at, existing=existing
+        )
     active_job = find_active_job_by_zip(conn, zip_sha256)
     if active_job is not None:
         return UploadAccepted(outcome="accepted", job=present_job(active_job))

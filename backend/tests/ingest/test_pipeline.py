@@ -21,6 +21,7 @@ from hoopshelf.db.patterns import (
     list_files,
     list_images,
     list_pdfs_with_outdated_page_preview,
+    list_zips,
 )
 from hoopshelf.ingest import library, pipeline
 from hoopshelf.ingest.duplicates import find_matching_files
@@ -40,7 +41,7 @@ from tests.builders.scenarios import (
     herbst_basics_zip,
 )
 from tests.builders.zips import ZipBuilder
-from tests.conftest import stage_upload
+from tests.conftest import original_zip_of, stage_upload
 
 AUTUMN_TITLE = "Herbstblätter – Autumn Leaves Set"
 MEASUREMENTS = ("width_mm", "height_mm", "stitch_count", "color_count")
@@ -343,9 +344,8 @@ def test_restart_after_the_pattern_exists(paths, conn, tmp_path, monkeypatch, mo
     assert len(files) == 27
     assert all((files_dir / file["stored_path"]).is_file() for file in files)
     assert len(list_images(conn, job.pattern_id)) == 7
-    pattern = get_pattern(conn, job.pattern_id)
-    original = paths.pattern_original_dir(pattern["folder_name"]) / pattern["zip_name"]
-    assert sha256_of(original) == sha256_of(archive)
+    assert sha256_of(original_zip_of(paths, conn, job.pattern_id)) == sha256_of(archive)
+    assert {file["zip_sha256"] for file in files} == {sha256_of(archive)}
     assert list(paths.incoming_dir.iterdir()) == []
 
 
@@ -429,7 +429,7 @@ def test_unusable_upload_name_stores_the_zip_under_a_plain_name(paths, conn, tmp
     job = ingest(paths, conn, fox_zip(tmp_path / ".fox.zip"))
 
     pattern = get_pattern(conn, job.pattern_id)
-    assert pattern["zip_name"] == "pattern.zip"
+    assert [row["name"] for row in list_zips(conn, job.pattern_id)] == ["pattern.zip"]
     assert (paths.pattern_original_dir(pattern["folder_name"]) / "pattern.zip").is_file()
     assert (pattern["title"], pattern["title_suggestion_detail"]) == ("Fox", ".fox.zip")
 
@@ -460,8 +460,7 @@ def test_staging_left_by_a_failed_move_is_completed_at_startup(paths, conn, tmp_
     library.reconcile_folders(paths, conn)
 
     pattern = get_pattern(conn, job.pattern_id)
-    original = paths.pattern_original_dir(pattern["folder_name"]) / pattern["zip_name"]
-    assert sha256_of(original) == sha256_of(archive)
+    assert sha256_of(original_zip_of(paths, conn, job.pattern_id)) == sha256_of(archive)
     files_dir = paths.pattern_files_dir(pattern["folder_name"])
     files = list_files(conn, job.pattern_id)
     assert all((files_dir / file["stored_path"]).is_file() for file in files)

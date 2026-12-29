@@ -4,6 +4,7 @@ import pytest
 
 from hoopshelf.ingest.titles import (
     TitleSuggestion,
+    clean_design_name,
     clean_zip_name,
     folder_of_all,
     pdfs_in_title_order,
@@ -123,3 +124,19 @@ def test_pdfs_are_tried_by_folder_depth_then_natural_name():
         PurePosixPath("Anleitung/b.pdf"),
         PurePosixPath("A/B/a.pdf"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("design_name", "title"),
+    [
+        ("fox  cute", "Fox Cute"),
+        ("a__ b", "A B"),
+        ("bunny _small", "Bunny Small"),
+        ("_ fox _", "Fox"),
+        ("Fox  Cute", "Fox Cute"),
+        ("fox\u00a0 cute", "Fox Cute"),
+        (" _ ", "_"),
+    ],
+)
+def test_design_names_with_separators_in_a_row_become_a_title(design_name, title):
+    assert clean_design_name(design_name) == title

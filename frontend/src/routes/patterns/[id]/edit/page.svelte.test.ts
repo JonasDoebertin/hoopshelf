@@ -24,7 +24,17 @@ const autumnLeaves: PatternDetail = {
 	has_preferred_format: false,
 	hoop_sizes: [],
 	match: null,
-	zip_name: 'Herbstblaetter_2026.zip',
+	zips: [
+		{
+			id: 1,
+			name: 'Herbstblaetter_2026.zip',
+			size_bytes: 5 * 1024 * 1024,
+			other_pattern_count: 0,
+			download_url: '/api/patterns/1/originals/1'
+		}
+	],
+	motifs: [],
+	asks_to_split: false,
 	title_suggestion: {
 		value: 'Autumn Leaves Set',
 		source: 'zip_name',
@@ -212,7 +222,7 @@ describe('edit page', () => {
 		await expect.element(page.getByRole('button', { name: 'Done' })).toBeEnabled();
 	});
 
-	it('offers only "Done" at the bottom of the phone', async () => {
+	it('offers only "Done" on the phone for a pattern that can’t be split', async () => {
 		await page.viewport(390, 844);
 		await render(Page, pageData(autumnLeaves));
 

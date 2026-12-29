@@ -5,15 +5,19 @@
 	import type { components } from '#lib/api/schema.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import Badge from './Badge.svelte';
+	import Checkbox from './Checkbox.svelte';
 	import { THUMB_MAX_PX } from './image-size.js';
 
 	type Props = {
 		pattern: components['schemas']['PatternSummary'];
+		/** Picks the pattern instead of opening it, while patterns are being selected. */
+		onselect?: () => void;
+		selected?: boolean;
 	};
 
 	const SEPARATOR = ' · ';
 
-	let { pattern }: Props = $props();
+	let { pattern, onselect, selected = false }: Props = $props();
 
 	const match = $derived(
 		pattern.match ? t(`match.${pattern.match.field}`, { text: pattern.match.text }) : null
@@ -26,7 +30,10 @@
 	);
 </script>
 
-<a class="pattern-row" {href}>
+{#snippet content()}
+	{#if onselect}
+		<span class="mark"><Checkbox checked={selected} /></span>
+	{/if}
 	<span class="layout">
 		<span class="thumb" class:stitch={pattern.cover?.kind === 'stitch'}>
 			{#if pattern.cover}
@@ -65,11 +72,28 @@
 				<Badge>{t('patternCard.noPreferred', { format: pattern.preferred_format })}</Badge>
 			{/if}
 		</span>
-		<span class="chevron">
-			<ChevronRight size={20} aria-hidden="true" />
-		</span>
+		{#if !onselect}
+			<span class="chevron">
+				<ChevronRight size={20} aria-hidden="true" />
+			</span>
+		{/if}
 	</span>
-</a>
+{/snippet}
+
+{#if onselect}
+	<button
+		type="button"
+		class="pattern-row selectable"
+		class:selected
+		role="checkbox"
+		aria-checked={selected}
+		onclick={onselect}
+	>
+		{@render content()}
+	</button>
+{:else}
+	<a class="pattern-row" {href}>{@render content()}</a>
+{/if}
 
 <style>
 	.pattern-row {
@@ -88,6 +112,25 @@
 	.pattern-row:hover {
 		border-color: var(--border-strong);
 		box-shadow: var(--shadow-sm);
+	}
+
+	.selectable {
+		gap: 12px;
+		width: 100%;
+		padding-left: 15px;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.selected,
+	.selected:hover {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 1px var(--accent);
+	}
+
+	.mark {
+		display: flex;
 	}
 
 	.pattern-row:focus-visible {

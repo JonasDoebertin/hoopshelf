@@ -31,4 +31,7 @@ export type FilterMenu = {
 	onclose?: () => void;
 };
 
+/** The switch between opening and picking patterns. */
+export type SelectMode = { active: boolean; ontoggle: () => void };
+
 export type ViewMode = 'grid' | 'list';

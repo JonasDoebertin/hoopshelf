@@ -144,7 +144,7 @@ export class UploadStore {
 			if (run !== this.#run) return;
 			this.#abort = null;
 			if (answer.outcome === 'duplicate_zip') {
-				item.existing = answer.existing;
+				item.duplicate = answer;
 				item.phase = 'duplicate';
 			} else {
 				this.#follow(item, answer.job);

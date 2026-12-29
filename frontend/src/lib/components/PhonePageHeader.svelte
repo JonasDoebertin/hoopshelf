@@ -7,7 +7,8 @@
 	type Props = {
 		title?: string;
 		subtitle?: string;
-		backHref: string;
+		/** Without it the back arrow is a button that only runs `onback`. */
+		backHref?: string;
 		/** Names the page the back link leads to, next to its arrow. */
 		backLabel?: string;
 		/** Runs before the back link is followed, and may go back in history instead. */
@@ -19,13 +20,13 @@
 </script>
 
 <header class="phone-page-header" data-testid="phone-page-header">
-	{#if backLabel}
+	{#if backLabel && backHref}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- callers pass resolved paths -->
 		<a class="back-link" href={backHref} onclick={onback}>
 			<ChevronLeft size={20} aria-hidden="true" />
 			{backLabel}
 		</a>
-	{:else}
+	{:else if backHref}
 		<IconButton
 			icon={ChevronLeft}
 			label={t('nav.back')}
@@ -33,6 +34,8 @@
 			href={backHref}
 			onclick={onback}
 		/>
+	{:else}
+		<IconButton icon={ChevronLeft} label={t('nav.back')} variant="plain" onclick={onback} />
 	{/if}
 	<span class="text">
 		{#if title}

@@ -12,16 +12,18 @@
 
 	type Props = {
 		filename: string;
-		existing: components['schemas']['PatternSummary'];
+		/** The patterns made from this ZIP, at least one. */
+		existing: components['schemas']['PatternSummary'][];
+		uploadedAt: string;
 		onopen: (event: MouseEvent) => void;
 		onclose: () => void;
 		variant?: 'corner' | 'phone';
 	};
 
-	let { filename, existing, onopen, onclose, variant = 'corner' }: Props = $props();
+	let { filename, existing, uploadedAt, onopen, onclose, variant = 'corner' }: Props = $props();
 
 	const id = $props.id();
-	const path = $derived(patternPath(existing));
+	const several = $derived(existing.length > 1);
 </script>
 
 <section
@@ -37,19 +39,32 @@
 			</span>
 		{/if}
 		<span class="text">
-			<span class="title" id="{id}-title">{t('upload.duplicate.title')}</span>
+			<span class="title" id="{id}-title">
+				{several ? t('upload.duplicate.titleSeveral') : t('upload.duplicate.title')}
+			</span>
 			<span class="body" id="{id}-text">
-				{t('upload.duplicate.text', { name: filename, date: formatDate(existing.created_at) })}
+				{t('upload.duplicate.text', { name: filename, date: formatDate(uploadedAt) })}
 			</span>
 		</span>
 		{#if variant === 'corner'}
 			<IconButton icon={X} label={t('upload.close')} variant="plain" size={36} onclick={onclose} />
 		{/if}
 	</div>
-	<PatternLink pattern={existing} href={path} onclick={onopen} />
-	<Button wide href={path} icon={variant === 'phone' ? ArrowRight : undefined} onclick={onopen}>
-		{t('upload.duplicate.open')}
-	</Button>
+	<ul class="patterns">
+		{#each existing as pattern (pattern.id)}
+			<li><PatternLink {pattern} href={patternPath(pattern)} onclick={onopen} /></li>
+		{/each}
+	</ul>
+	{#if !several}
+		<Button
+			wide
+			href={patternPath(existing[0])}
+			icon={variant === 'phone' ? ArrowRight : undefined}
+			onclick={onopen}
+		>
+			{t('upload.duplicate.open')}
+		</Button>
+	{/if}
 	{#if variant === 'phone'}
 		<Button type="secondary" wide onclick={onclose}>{t('upload.close')}</Button>
 	{/if}
@@ -81,6 +96,18 @@
 	.phone .body {
 		font-size: 15px;
 		line-height: 1.45;
+	}
+
+	/* Three patterns fit; the rest scrolls. */
+	.patterns {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		max-height: 232px;
+		margin: 0;
+		padding: 0;
+		overflow-y: auto;
+		list-style: none;
 	}
 
 	.head {

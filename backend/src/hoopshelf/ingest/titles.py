@@ -12,6 +12,7 @@ from hoopshelf.search.folding import fold_text
 _ZIP_EXTENSION = re.compile(r"\.zip$", re.IGNORECASE)
 _BROWSER_COPY_COUNTER = re.compile(r"\s*\(\d{1,2}\)$")
 _WORD_SEPARATORS = re.compile(r"[_\-+.\s]+")
+_UNDERSCORES_AND_SPACES = re.compile(r"[_\s]+")
 _EDGE_DOTS_AND_SPACES = re.compile(r"^[\s.]+|[\s.]+$")
 _FALLBACK_TITLE = "Pattern"
 _NOT_LETTERS = re.compile(r"[\W\d_]+")
@@ -31,7 +32,7 @@ _WORDS_THAT_NAME_NO_PATTERN = EMBROIDERY_EXTENSIONS | {
 @dataclass(frozen=True)
 class TitleSuggestion:
     title: str
-    source: Literal["pdf_heading", "folder_name", "zip_name"]
+    source: Literal["pdf_heading", "folder_name", "zip_name", "design_name"]
     detail: str
 
 
@@ -39,9 +40,18 @@ def clean_zip_name(zip_name: str) -> str:
     return _clean_name(_ZIP_EXTENSION.sub("", zip_name))
 
 
+def clean_design_name(design_name: str) -> str:
+    """The name as a title; one with spaces was written for people, so its signs stay."""
+    separators = _UNDERSCORES_AND_SPACES if " " in design_name.strip() else _WORD_SEPARATORS
+    return _as_title(separators.sub(" ", design_name).strip(), design_name)
+
+
 def _clean_name(raw_name: str) -> str:
     without_counter = _BROWSER_COPY_COUNTER.sub("", raw_name)
-    words = _WORD_SEPARATORS.sub(" ", without_counter).strip()
+    return _as_title(_WORD_SEPARATORS.sub(" ", without_counter).strip(), raw_name)
+
+
+def _as_title(words: str, raw_name: str) -> str:
     if not words:
         return _EDGE_DOTS_AND_SPACES.sub("", raw_name) or _FALLBACK_TITLE
     if words == words.lower():

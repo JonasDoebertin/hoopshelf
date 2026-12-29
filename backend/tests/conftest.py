@@ -10,6 +10,7 @@ from hoopshelf.config import Config
 from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.jobs import STEP_KEYS, Job, create_job
 from hoopshelf.db.migrate import migrate
+from hoopshelf.db.patterns import get_pattern, list_zips
 from hoopshelf.main import create_app
 from hoopshelf.paths import Paths
 from hoopshelf.settings.store import save_settings
@@ -82,6 +83,13 @@ def conn(tmp_path):
 def exp_preferred(conn):
     with transaction(conn):
         save_settings(conn, {"preferred_format": "EXP"})
+
+
+def original_zip_of(paths: Paths, conn, pattern_id: int) -> Path:
+    """The stored original of a pattern that has a single ZIP."""
+    [row] = list_zips(conn, pattern_id)
+    folder_name = get_pattern(conn, pattern_id)["folder_name"]
+    return paths.pattern_original_dir(folder_name) / row["name"]
 
 
 def stage_upload(paths: Paths, conn, zip_path: Path, filename: str | None = None) -> Job:

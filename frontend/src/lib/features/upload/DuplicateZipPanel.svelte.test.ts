@@ -19,12 +19,13 @@ const existing: components['schemas']['PatternSummary'] = {
 	tags: []
 };
 
-async function renderPanel(variant: 'corner' | 'phone' = 'corner') {
+async function renderPanel(variant: 'corner' | 'phone' = 'corner', patterns = [existing]) {
 	const onopen = vi.fn<(event: MouseEvent) => void>((event) => event.preventDefault());
 	const onclose = vi.fn<() => void>();
 	await render(DuplicateZipPanel, {
 		filename: 'Herbstblaetter_2026.zip',
-		existing,
+		existing: patterns,
+		uploadedAt: '2026-12-18T10:00:00Z',
 		onopen,
 		onclose,
 		variant
@@ -56,6 +57,22 @@ describe('DuplicateZipPanel', () => {
 		await open.click();
 
 		expect(onopen).toHaveBeenCalledOnce();
+	});
+
+	it('leads to every pattern the ZIP was split into', async () => {
+		const acorn = { ...existing, id: 2, title: 'Acorn', status: 'saved' } as const;
+		await renderPanel('corner', [existing, acorn]);
+
+		await expect.element(page.getByText('You already have these patterns')).toBeVisible();
+		await expect
+			.element(page.getByRole('link', { name: 'Autumn Leaves Set Seasons · 6 designs' }))
+			.toHaveAttribute('href', '/patterns/1/review');
+		await expect
+			.element(page.getByRole('link', { name: 'Acorn Seasons · 6 designs' }))
+			.toHaveAttribute('href', '/patterns/2');
+		await expect
+			.element(page.getByRole('link', { name: 'Open existing pattern' }))
+			.not.toBeInTheDocument();
 	});
 
 	it('closes with its close button', async () => {

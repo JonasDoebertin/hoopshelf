@@ -41,6 +41,7 @@ const oakLeaf: DesignOut = {
 	id: 1,
 	name: 'Oak leaf 10x10',
 	comment: '',
+	pattern_title: '',
 	width_mm: 94,
 	height_mm: 98,
 	stitch_count: 11204,
@@ -71,7 +72,17 @@ const autumnLeaves: PatternDetail = {
 	has_preferred_format: true,
 	hoop_sizes: ['10x10'],
 	match: null,
-	zip_name: 'Herbstblaetter_2026.zip',
+	zips: [
+		{
+			id: 1,
+			name: 'Herbstblaetter_2026.zip',
+			size_bytes: 5 * 1024 * 1024,
+			other_pattern_count: 0,
+			download_url: '/api/patterns/1/originals/1'
+		}
+	],
+	motifs: [],
+	asks_to_split: false,
 	title_suggestion: {
 		value: 'Autumn Leaves Set',
 		source: 'zip_name',
@@ -179,17 +190,38 @@ describe('PhoneDetailView', () => {
 		await expect.element(designs).toHaveAttribute('aria-selected', 'true');
 	});
 
+	it('names every original ZIP of a merged set', async () => {
+		const [zip] = autumnLeaves.zips;
+		const second = {
+			...zip,
+			id: 2,
+			name: 'Kleine_Eichel.zip',
+			download_url: '/api/patterns/1/originals/2'
+		};
+		await render(PhoneDetailView, { pattern: { ...autumnLeaves, zips: [zip, second] } });
+
+		await page.getByRole('button', { name: 'More actions' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Autumn Leaves Set' });
+		await expect.element(sheet.getByText('Original ZIPs')).toBeVisible();
+		await expect
+			.element(sheet.getByRole('link', { name: 'Herbstblaetter_2026.zip 5 MB' }))
+			.toHaveAttribute('href', '/api/patterns/1/originals/1');
+		await expect
+			.element(sheet.getByRole('link', { name: 'Kleine_Eichel.zip 5 MB' }))
+			.toHaveAttribute('href', '/api/patterns/1/originals/2');
+	});
+
 	it('offers the other formats, the original ZIP and delete in a sheet', async () => {
 		await render(PhoneDetailView, { pattern: autumnLeaves });
 
 		await page.getByRole('button', { name: 'More actions' }).click();
 		const sheet = page.getByRole('dialog', { name: 'Autumn Leaves Set' });
 		await expect
-			.element(sheet.getByRole('link', { name: 'PES · 6 files · 260 KB' }))
+			.element(sheet.getByRole('link', { name: 'PES 6 files · 260 KB' }))
 			.toHaveAttribute('href', '/api/patterns/1/download?format=PES');
 		await expect
 			.element(sheet.getByRole('link', { name: 'Original ZIP' }))
-			.toHaveAttribute('href', '/api/patterns/1/original');
+			.toHaveAttribute('href', '/api/patterns/1/originals/1');
 
 		await sheet.getByRole('button', { name: 'Delete' }).click();
 		const prompt = page.getByRole('dialog', { name: 'Delete “Autumn Leaves Set”?' });

@@ -39,10 +39,11 @@
 			onlater={() => upload.dismiss()}
 			onreview={dismissAfterFollowing}
 		/>
-	{:else if single?.phase === 'duplicate' && single.existing}
+	{:else if single?.phase === 'duplicate' && single.duplicate}
 		<DuplicateZipPanel
 			filename={single.filename}
-			existing={single.existing}
+			existing={single.duplicate.existing}
+			uploadedAt={single.duplicate.uploaded_at}
 			onopen={dismissAfterFollowing}
 			onclose={() => upload.dismiss()}
 		/>
@@ -64,7 +65,7 @@
 	.upload-corner {
 		position: fixed;
 		right: 24px;
-		bottom: 24px;
+		bottom: calc(24px + var(--bottom-bar-height, 0px));
 		z-index: 40;
 		display: flex;
 		flex-direction: column;

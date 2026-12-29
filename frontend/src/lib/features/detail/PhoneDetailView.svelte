@@ -5,7 +5,7 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { resolve } from '$app/paths';
-	import { formatDownloadHref, originalZipHref } from '#lib/api/downloads.js';
+	import { formatDownloadHref } from '#lib/api/downloads.js';
 	import type { PatternDetail } from '#lib/api/patterns.js';
 	import type { ActionMenuItem } from '#lib/components/action-menu.js';
 	import Badge from '#lib/components/Badge.svelte';
@@ -59,10 +59,28 @@
 		{ id: 'instructions', label: t('detail.tabs.instructions') }
 	]);
 
+	const originalZips = $derived<ActionMenuItem[]>(
+		pattern.zips.length === 1
+			? [
+					{
+						label: t('detail.originalZip'),
+						icon: FileArchive,
+						href: pattern.zips[0].download_url
+					}
+				]
+			: pattern.zips.map((zip, index) => ({
+					label: zip.name,
+					detail: formatBytes(zip.size_bytes),
+					icon: Download,
+					href: zip.download_url,
+					groupHeading: index === 0 ? t('detail.originalZips') : undefined
+				}))
+	);
+
 	const moreActions = $derived<ActionMenuItem[]>([
 		...others.map((entry) => ({
-			label: t('detail.otherFormatItem', {
-				format: entry.format,
+			label: entry.format,
+			detail: t('detail.downloadDetail', {
 				files: downloadFileCount(entry),
 				size: formatBytes(entry.total_bytes)
 			}),
@@ -70,11 +88,12 @@
 			href: formatDownloadHref(pattern.id, entry.format),
 			onselect: () => announceDownload(pattern.title, entry)
 		})),
-		{ label: t('detail.originalZip'), icon: FileArchive, href: originalZipHref(pattern.id) },
+		...originalZips,
 		{
 			label: t('detail.delete'),
 			icon: Trash2,
 			tone: 'danger',
+			separated: originalZips.length > 1,
 			onselect: () => (confirmingDelete = true)
 		}
 	]);
@@ -248,6 +267,7 @@
 	title={pattern.title}
 	designCount={pattern.design_count}
 	fileCount={pattern.file_count}
+	zips={pattern.zips}
 	ondelete={() => deletePatternAndLeave(pattern.id)}
 />
 

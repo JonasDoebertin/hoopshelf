@@ -22,6 +22,7 @@
 	import WindowDropTarget from '#lib/features/upload/WindowDropTarget.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { showsPattern } from '#lib/navigation.js';
+	import { patternSelection } from '#lib/stores/pattern-selection.svelte.js';
 	import { upload } from '#lib/stores/upload.svelte.js';
 	import type { LayoutProps } from './$types';
 
@@ -42,7 +43,8 @@
 	);
 	const onSignInPage = $derived(page.route.id === '/sign-in');
 	const withPhoneHeader = $derived(!onPatternPage && !onSettingsSection);
-	const withTabBar = $derived(!onPatternPage);
+	/** While patterns are picked, the selection bar takes the place of the tab bar. */
+	const withTabBar = $derived(!onPatternPage && !patternSelection.active);
 	const libraryIsEmpty = $derived(data.summary?.pattern_count === 0);
 
 	/** A pattern page waits for its data; a skeleton shows once the wait becomes noticeable. */

@@ -5,7 +5,7 @@ import stat
 import pytest
 
 from hoopshelf.db.connection import transaction
-from hoopshelf.db.patterns import add_folder_tombstone
+from hoopshelf.db.patterns import add_folder_tombstone, insert_zip
 from hoopshelf.ingest.library import (
     delete_pattern_folder,
     finalize_pattern_folder,
@@ -223,18 +223,19 @@ def test_finalize_after_both_moves_only_fixes_the_mode(paths):
 
 def insert_pattern(conn, folder_name):
     cursor = conn.execute(
-        "INSERT INTO patterns (title, status, folder_name, zip_name, zip_size_bytes, zip_sha256,"
+        "INSERT INTO patterns (title, status, folder_name,"
         " title_suggestion, title_suggestion_source, title_suggestion_detail, created_at, updated_at)"
-        " VALUES ('t', 'saved', ?, 'a.zip', 1, ?, 't', 'zip_name', 'a.zip', 'now', 'now')",
-        (folder_name, folder_name),
+        " VALUES ('t', 'saved', ?, 't', 'zip_name', 'a.zip', 'now', 'now')",
+        (folder_name,),
     )
+    insert_zip(conn, pattern_id=cursor.lastrowid, name="a.zip", size_bytes=1, sha256="abc")
     return cursor.lastrowid
 
 
 def insert_job(conn, job_id, state, pattern_id=None):
     conn.execute(
-        "INSERT INTO jobs (id, kind, state, steps, pattern_id, created_at)"
-        " VALUES (?, 'ingest', ?, '[]', ?, 'now')",
+        "INSERT INTO jobs (id, kind, state, steps, pattern_id, zip_sha256, created_at)"
+        " VALUES (?, 'ingest', ?, '[]', ?, 'abc', 'now')",
         (job_id, state, pattern_id),
     )
 

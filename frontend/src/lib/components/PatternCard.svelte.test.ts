@@ -1,5 +1,5 @@
 import { page } from 'vitest/browser';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { components } from '#lib/api/schema.js';
 import PatternCard from './PatternCard.svelte';
@@ -81,5 +81,17 @@ describe('PatternCard', () => {
 		const withoutCover = await renderCard(christmasGnome);
 		expect(withoutCover.querySelector('img')).toBeNull();
 		expect(withoutCover.querySelector('[data-placeholder]')).not.toBeNull();
+	});
+
+	it('picks the pattern instead of opening it while patterns are selected', async () => {
+		const onselect = vi.fn();
+		await render(PatternCard, { pattern: autumnLeaves, onselect, selected: true });
+
+		const card = page.getByRole('checkbox', { name: /Autumn Leaves Set/ });
+		await expect.element(card).toBeChecked();
+		await expect.element(page.getByRole('link')).not.toBeInTheDocument();
+		await card.click();
+
+		expect(onselect).toHaveBeenCalledOnce();
 	});
 });

@@ -35,7 +35,7 @@
 <style>
 	.toast-region {
 		position: fixed;
-		bottom: calc(24px + env(safe-area-inset-bottom));
+		bottom: calc(24px + max(var(--bottom-bar-height, 0px), env(safe-area-inset-bottom)));
 		left: 50%;
 		z-index: 50;
 		display: flex;
@@ -50,7 +50,10 @@
 
 	@media (max-width: 639px) {
 		.toast-region {
-			bottom: calc(96px + env(safe-area-inset-bottom));
+			bottom: max(
+				calc(96px + env(safe-area-inset-bottom)),
+				calc(12px + var(--bottom-bar-height, 0px))
+			);
 		}
 	}
 

@@ -101,6 +101,24 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [x] `XIrII` Sign in: Tablet · `/sign-in`, tablet
 - [x] `f4JImg` Sign in: Phone (wrong password) · `/sign-in`, phone, after a wrong password
 
+## 11 · Split and merge `J4oxi`
+
+- [x] `dgd12` Split 1: The question on the review · `/patterns/{id}/review`, laptop, a new ZIP with several motifs
+- [x] `jjOeL` Split 2 · the same, "Split…" chosen, one pattern per motif
+- [x] `HVIcS` Split 3 · the same, "Take out some designs" chosen
+- [x] `a0zIMU` Split 4: 27 designs · `/patterns/3/edit`, laptop, "Split…" chosen in a set without sizes
+- [x] `q54cO` Split 5 · `/to-review`, laptop, right after a split
+- [x] `JfbZs` Split 6 · `/patterns/{id}`, laptop, "Delete" of a pattern whose ZIP others use
+- [x] `nUYF8` Split 7 · `/`, laptop, a ZIP uploaded again after its set was split
+- [x] `ZCXSv`, `u7o7O` Split 8: Tablet · question and dialog, tablet
+- [x] `q8b193`, `kWwAD`, `pahVV`, `G2MGd` Split 9 to 12: Phone · question, dialog, taking out designs, ⋯ sheet
+- [x] `M94804`, `BOxYY` Merge: Selecting · `/` and `/?view=list`, laptop, "Select" chosen
+- [x] `yTVjM` Merge: Dialog · the same, "Merge…" chosen
+- [x] `yrOvr` Merge: Original ZIPs · `/patterns/{id}` of a merged set, laptop, "Original ZIPs" open
+- [x] `ry8SO` Merge: Tablet · `/`, tablet, "Select" chosen
+- [x] `NBWt0`, `gVacA`, `lyAfd` Merge: Phone · selecting, dialog, ⋯ sheet of a merged set
+- [x] `FFnd5` Component states and texts
+
 ## Kept differences
 
 Differences the app keeps on purpose, so a walk does not report them again:
@@ -120,3 +138,7 @@ Differences the app keeps on purpose, so a walk does not report them again:
 - Success text uses `accent-ink` instead of the frames' green, for AA contrast.
 - The switch off-track uses `text-muted` instead of the frames' lighter grey, for contrast.
 - Images whose control already carries the pattern's name have `alt=""`, so a screen reader does not read the name twice.
+- A split or merge that fails says why in a banner inside its dialog, because a toast would sit behind it.
+- The delete prompt has its own wording for a pattern with several original ZIPs and for ZIPs that other patterns use.
+- The edit page on the phone has a ⋯ button once a pattern has two or more designs.
+- "Select" has no check mark on the tablet (`ry8SO`), where the row also holds the Tags chip and the longer sort label. At narrow widths it sits in a second row at the right.

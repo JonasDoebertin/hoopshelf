@@ -62,7 +62,7 @@ export function queueRow(item: UploadItem): QueueRow {
 				state: 'duplicate',
 				name,
 				detail: t('upload.queue.alreadyInLibrary'),
-				href: item.existing && patternPath(item.existing)
+				href: item.duplicate && patternPath(item.duplicate.existing[0])
 			};
 		case 'failed':
 			return {

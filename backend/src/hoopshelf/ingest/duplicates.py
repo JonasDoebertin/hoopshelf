@@ -9,9 +9,24 @@ class MatchingFile:
     other_pattern_id: int
 
 
-def find_pattern_by_zip_sha256(conn: sqlite3.Connection, zip_sha256: str) -> int | None:
-    row = conn.execute("SELECT id FROM patterns WHERE zip_sha256 = ?", (zip_sha256,)).fetchone()
-    return None if row is None else row["id"]
+@dataclass(frozen=True)
+class KnownZip:
+    uploaded_at: str
+    pattern_ids: tuple[int, ...]
+
+
+def find_known_zip(conn: sqlite3.Connection, zip_sha256: str) -> KnownZip | None:
+    """The patterns that hold designs of this ZIP; a split leaves several of them."""
+    rows = conn.execute(
+        "SELECT pattern_id, uploaded_at FROM pattern_zips WHERE sha256 = ? ORDER BY pattern_id DESC",
+        (zip_sha256,),
+    ).fetchall()
+    if not rows:
+        return None
+    return KnownZip(
+        uploaded_at=min(row["uploaded_at"] for row in rows),
+        pattern_ids=tuple(row["pattern_id"] for row in rows),
+    )
 
 
 def find_matching_files(conn: sqlite3.Connection, pattern_id: int) -> list[MatchingFile]:

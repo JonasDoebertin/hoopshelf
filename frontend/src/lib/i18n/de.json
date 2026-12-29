@@ -7,7 +7,23 @@
 	"common.confirm": "Bestätigen",
 	"deletePattern.confirm": "Muster löschen",
 	"deletePattern.phoneText": "{designs}, {files} und die Original-ZIP werden gelöscht. Das lässt sich nicht rückgängig machen.",
+	"deletePattern.phoneTextSeveralZips": "{designs}, {files} und {zips} werden gelöscht. Das lässt sich nicht rückgängig machen.",
+	"deletePattern.phoneTextZipStays": {
+		"one": "{designs} und {files} werden gelöscht. Die Original-ZIP bleibt, weil {count} anderes Muster sie verwendet. Das lässt sich nicht rückgängig machen.",
+		"other": "{designs} und {files} werden gelöscht. Die Original-ZIP bleibt, weil {count} andere Muster sie verwenden. Das lässt sich nicht rückgängig machen."
+	},
+	"deletePattern.phoneTextUsedZipsStay": "{designs} und {files} werden gelöscht. Original-ZIPs, die andere Muster verwenden, bleiben. Das lässt sich nicht rückgängig machen.",
+	"deletePattern.zips": {
+		"one": "{count} Original-ZIP",
+		"other": "{count} Original-ZIPs"
+	},
 	"deletePattern.text": "Das Muster, seine {designs}, {files} und die Original-ZIP werden gelöscht. Das lässt sich nicht rückgängig machen.",
+	"deletePattern.textSeveralZips": "Das Muster, seine {designs}, {files} und {zips} werden gelöscht. Das lässt sich nicht rückgängig machen.",
+	"deletePattern.textZipStays": {
+		"one": "Das Muster, seine {designs} und {files} werden gelöscht. Die Original-ZIP bleibt, weil {count} anderes Muster sie verwendet. Das lässt sich nicht rückgängig machen.",
+		"other": "Das Muster, seine {designs} und {files} werden gelöscht. Die Original-ZIP bleibt, weil {count} andere Muster sie verwenden. Das lässt sich nicht rückgängig machen."
+	},
+	"deletePattern.textUsedZipsStay": "Das Muster, seine {designs} und {files} werden gelöscht. Original-ZIPs, die andere Muster verwenden, bleiben. Das lässt sich nicht rückgängig machen.",
 	"deletePattern.title": "„{title}“ löschen?",
 	"designComment.done": "Fertig",
 	"designComment.title": "Kommentar zu {design}",
@@ -69,6 +85,7 @@
 	"detail.noNotes": "Noch keine Notizen. Du kannst sie unter Bearbeiten ergänzen.",
 	"detail.notes": "Meine Notizen",
 	"detail.originalZip": "Original-ZIP",
+	"detail.originalZips": "Original-ZIPs",
 	"detail.otherFormat": "Anderes Format",
 	"detail.otherFormatItem": "{format} · {files} · {size}",
 	"detail.stitchesShort": "{stitches} St.",
@@ -105,6 +122,7 @@
 	"editor.details.cleanedFromFolderShort": "Aus dem Ordnernamen bereinigt",
 	"editor.details.cleanedFromZip": "Bereinigt aus „{zip}“",
 	"editor.details.cleanedFromZipShort": "Aus dem ZIP-Namen bereinigt",
+	"editor.details.fromDesignName": "Aus dem Designnamen",
 	"editor.details.createCategory": "Kategorie „{name}“ anlegen",
 	"editor.details.fromHeadingShort": "Aus der PDF-Überschrift",
 	"editor.details.noCategory": "Keine Kategorie",
@@ -153,6 +171,10 @@
 	"editor.save": "In Bibliothek speichern",
 	"editor.saveAnyway": "Trotzdem speichern",
 	"editor.source": "Aus {zip} · {files}",
+	"editor.zipCount": {
+		"one": "{count} ZIP",
+		"other": "{count} ZIPs"
+	},
 	"error.ai_endpoint_required": "Gib eine Endpunkt-URL ein, um einen KI-Dienst zu nutzen.",
 	"error.ai_not_configured": "Richte zuerst in den Einstellungen einen KI-Dienst ein.",
 	"error.category_exists": "Diese Kategorie gibt es schon.",
@@ -165,6 +187,7 @@
 	"error.file_not_found": "Wir konnten diese Datei nicht finden.",
 	"error.file_not_movable": "Nur Stickdateien und andere Dateien können zu einem anderen Design wechseln.",
 	"error.folder_exists": "In deiner Bibliothek gibt es schon einen Ordner mit diesem Namen. Wähl einen anderen Titel.",
+	"error.invalid_split": "So lassen sich diese Designs nicht aufteilen. Schließ das Fenster und versuch es noch einmal.",
 	"error.format_not_in_pattern": "Dieses Format gibt es in diesem Muster nicht.",
 	"error.image_not_found": "Wir konnten dieses Bild nicht finden.",
 	"error.internal_error": "Bei uns ist etwas schiefgelaufen. Versuch es bitte noch einmal.",
@@ -212,6 +235,7 @@
 	"filter.label": "Filter",
 	"filter.loadFailed": "Diese Liste konnte nicht geladen werden.",
 	"filter.noTagMatch": "Kein Tag passt.",
+	"filter.select": "Auswählen",
 	"filter.sort": "Sortieren",
 	"filter.tags": "Tags",
 	"filter.toReview": "Zu prüfen · {count}",
@@ -248,6 +272,53 @@
 	"library.results": "Ergebnisse für „{query}“",
 	"library.summary": "{patterns} · {designs}",
 	"library.title": "Bibliothek",
+	"selection.pick": "Wähle die Muster zum Zusammenlegen",
+	"selection.count": "{count} ausgewählt",
+	"selection.merge": "Zusammenlegen…",
+	"merge.title": {
+		"one": "{count} Muster zu einem Set zusammenlegen",
+		"other": "{count} Muster zu einem Set zusammenlegen"
+	},
+	"merge.titleLabel": "Titel",
+	"merge.main": "Titel, Kategorie und Titelbild übernehmen von",
+	"merge.note": "Das Set bekommt alle Designs, Tags, Notizen, Fotos und Anleitungen. Jede Original-ZIP bleibt verfügbar. Die einzelnen Muster werden ersetzt.",
+	"merge.confirm": "Muster zusammenlegen",
+	"merge.working": "Wird zusammengelegt…",
+	"merge.done": {
+		"one": "{count} Muster zusammengelegt",
+		"other": "{count} Muster zusammengelegt"
+	},
+	"split.question.title": {
+		"one": "Diese ZIP enthält {count} Motiv",
+		"other": "Diese ZIP enthält {count} Motive"
+	},
+	"split.question.text": "Behalte sie zusammen als ein Set oder gib jedem Motiv ein eigenes Muster.",
+	"split.question.keep": "Als ein Set behalten",
+	"split.open": "Aufteilen…",
+	"split.openPattern": "Muster aufteilen…",
+	"split.title": "„{title}“ aufteilen",
+	"split.by": "Art der Aufteilung",
+	"split.motif": "Ein Muster pro Motiv",
+	"split.motifDetail": "{patterns}, Größen bleiben zusammen",
+	"split.design": "Ein Muster pro Design",
+	"split.takeOut": "Einzelne Designs herausnehmen",
+	"split.takeOutDetail": "Sie werden ein neues Muster",
+	"split.newPatterns": "Neue Muster",
+	"split.designsToTakeOut": "Designs zum Herausnehmen",
+	"split.note": "Jedes neue Muster übernimmt Kategorie, Tags, Notizen, Fotos und Anleitungen des Sets und wird als Zu prüfen markiert. Das Set selbst wird ersetzt.",
+	"split.takeOutNote": "Das neue Muster übernimmt Kategorie, Tags, Notizen, Fotos und Anleitungen des Sets und wird als Zu prüfen markiert. Das Set behält die übrigen Designs.",
+	"split.create": {
+		"one": "{count} Muster anlegen",
+		"other": "{count} Muster anlegen"
+	},
+	"split.createOne": "Muster anlegen",
+	"split.working": "Wird angelegt…",
+	"split.done": {
+		"one": "{count} Muster angelegt",
+		"other": "{count} Muster angelegt"
+	},
+	"split.takenOut": "„{title}“ ist jetzt ein eigenes Muster",
+	"split.openNew": "Öffnen",
 	"loadFailed.retry": "Noch einmal versuchen",
 	"loadFailed.text": "Das konnte nicht geladen werden. Prüf die Verbindung zu deinem Server.",
 	"match.category": "gefunden in der Kategorie „{text}“",
@@ -451,6 +522,7 @@
 	"upload.duplicate.open": "Vorhandenes Muster öffnen",
 	"upload.duplicate.text": "{name} ist identisch mit einer ZIP, die du am {date} hochgeladen hast. Es wurde nichts Neues hinzugefügt.",
 	"upload.duplicate.title": "Dieses Muster hast du schon",
+	"upload.duplicate.titleSeveral": "Diese Muster hast du schon",
 	"upload.failure.connection_lost": "Der Upload wurde unterbrochen. Versuch es noch einmal.",
 	"upload.failure.damaged_zip": "Diese ZIP ist beschädigt und lässt sich nicht entpacken.",
 	"upload.failure.empty_upload": "Diese Datei ist leer.",

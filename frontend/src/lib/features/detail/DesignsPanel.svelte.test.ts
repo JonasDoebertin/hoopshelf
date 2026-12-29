@@ -30,6 +30,7 @@ function design(name: string, extra: Partial<DesignOut> = {}): DesignOut {
 		id: nextId++,
 		name,
 		comment: '',
+		pattern_title: '',
 		width_mm: 94,
 		height_mm: 98,
 		stitch_count: 11204,
