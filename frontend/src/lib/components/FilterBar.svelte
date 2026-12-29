@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { tick } from 'svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
@@ -51,14 +50,6 @@
 	function pick(menu: FilterMenu, option: FilterOption) {
 		if (menu.selection !== 'multiple') closeSheet();
 		option.onselect();
-	}
-
-	/** The check mark widens the button, which would push its end out of the phone's scrolling row. */
-	async function toggleSelecting(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
-		const button = event.currentTarget;
-		select.ontoggle();
-		await tick();
-		button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 	}
 </script>
 
@@ -116,7 +107,7 @@
 		class:active={select.active}
 		aria-pressed={select.active}
 		data-select-toggle
-		onclick={toggleSelecting}
+		onclick={select.ontoggle}
 	>
 		{#if select.active}<Check size={16} aria-hidden="true" />{/if}
 		{t('filter.select')}
@@ -124,31 +115,33 @@
 {/snippet}
 
 <div class="filter-bar" role="group" aria-label={t('filter.label')}>
-	{#each statuses as status (status.label)}
-		<FilterChip active={status.active} onclick={status.onselect}>
-			{phone.current ? (status.phoneLabel ?? status.label) : status.label}
-		</FilterChip>
-	{/each}
-	{#each menus as menu (menu.title)}
-		{@render menuChip(menu)}
-	{/each}
-	<span class="spacer"></span>
-	{#if !phone.current}{@render selectButton()}{/if}
-	{@render menuChip({ ...sort, align: 'end' })}
-	<div class="view-switch" role="group" aria-label={t('filter.view')}>
-		{#each views as option (option.mode)}
-			<button
-				type="button"
-				class="view touch-target"
-				class:current={view === option.mode}
-				aria-label={option.label}
-				title={option.label}
-				aria-pressed={view === option.mode}
-				onclick={() => onview(option.mode)}
-			>
-				<option.icon size={18} aria-hidden="true" />
-			</button>
+	<div class="chips">
+		{#each statuses as status (status.label)}
+			<FilterChip active={status.active} onclick={status.onselect}>
+				{phone.current ? (status.phoneLabel ?? status.label) : status.label}
+			</FilterChip>
 		{/each}
+		{#each menus as menu (menu.title)}
+			{@render menuChip(menu)}
+		{/each}
+		<span class="spacer"></span>
+		{#if !phone.current}{@render selectButton()}{/if}
+		{@render menuChip({ ...sort, align: 'end' })}
+		<div class="view-switch" role="group" aria-label={t('filter.view')}>
+			{#each views as option (option.mode)}
+				<button
+					type="button"
+					class="view touch-target"
+					class:current={view === option.mode}
+					aria-label={option.label}
+					title={option.label}
+					aria-pressed={view === option.mode}
+					onclick={() => onview(option.mode)}
+				>
+					<option.icon size={18} aria-hidden="true" />
+				</button>
+			{/each}
+		</div>
 	</div>
 	{#if phone.current}{@render selectButton()}{/if}
 </div>
@@ -195,6 +188,10 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 10px;
+	}
+
+	.chips {
+		display: contents;
 	}
 
 	.spacer {
@@ -342,19 +339,38 @@
 	}
 
 	@media (max-width: 639px) {
-		.select {
-			scroll-margin-inline: 16px;
-			height: 44px;
-			border-radius: var(--radius-pill);
-		}
-
 		.filter-bar {
 			flex-wrap: nowrap;
 			gap: 8px;
-			margin: 0 -16px;
-			padding: 0 16px;
+			margin-left: -16px;
+		}
+
+		/* The chips fade out before Select. The space after the last one keeps it out of the fade. */
+		.chips {
+			--fade: 32px;
+			display: flex;
+			flex: 1;
+			gap: 8px;
+			min-width: 0;
+			margin-block: -4px;
+			padding: 4px var(--fade) 4px 16px;
 			overflow-x: auto;
+			scroll-padding-inline: 16px var(--fade);
 			scrollbar-width: none;
+			mask-image: linear-gradient(to left, transparent, black var(--fade));
+		}
+
+		.select {
+			gap: var(--check-gap);
+			height: 44px;
+			border-radius: var(--radius-pill);
+			--check-gap: 6px;
+			--check-size: 16px;
+		}
+
+		/* As wide as with the check mark, so the row does not jump. */
+		.select:not(.active) {
+			padding-inline: calc(14px + (var(--check-size) + var(--check-gap)) / 2);
 		}
 
 		.spacer {
