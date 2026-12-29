@@ -41,7 +41,7 @@ Backend commands run in `backend/` (uv, Python 3.14), frontend commands in `fron
 
 **Jobs** (`db/jobs.py`, `jobs/worker.py`): a job table in SQLite and one worker thread started in the app's lifespan (`main.py`).
 - An upload lands in `incoming/` and becomes an `ingest` job: unpack with limits, classify files, group designs, read them with pyembroidery, draw previews, write the pattern folder, index it (`ingest/pipeline.py`).
-- A pattern has one or more original ZIPs (table `pattern_zips`), and patterns split from one set share theirs. A checksum in that table is what refuses a second upload.
+- A pattern has one or more original ZIPs (table `pattern_zips`), and patterns split from one set share theirs. A checksum in that table is what refuses a second upload. A merge stores the title each ZIP had as a pattern there, so a split by ZIP can bring it back.
 - Designs that show the same picture in several sizes are one motif (`ingest/motifs.py`). Splitting and merging (`ingest/sets.py`) write new pattern folders with hard links to the old files, swap the database rows in one transaction and only then delete the old folders (`ingest/deletion.py`).
 - After a change to the stitch drawing (`previews/embroidery.py`), raise `STITCH_DRAWING_VERSION`: the next start redraws every older preview in the background (`ingest/redrawing.py`). `PAGE_DRAWING_VERSION` (`previews/pdf_page.py`) does the same for the first pages of PDFs.
 - PDF pages are drawn by PDFium in a process of its own with a time and memory limit (`previews/pdf_renderer.py`). Never load PDFium in the app: it is not thread-safe, and a broken file could take the app down.

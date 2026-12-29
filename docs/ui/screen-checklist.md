@@ -117,6 +117,9 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [x] `yrOvr` Merge: Original ZIPs · `/patterns/{id}` of a merged set, laptop, "Original ZIPs" open
 - [x] `ry8SO` Merge: Tablet · `/`, tablet, "Select" chosen
 - [x] `NBWt0`, `gVacA`, `lyAfd` Merge: Phone · selecting, dialog, ⋯ sheet of a merged set
+- [x] `pNn2A`, `gbJ1X` Split: Per original ZIP · `/patterns/{id}/edit` of a merged set, "Split…" chosen, laptop and phone
+- [x] `TGWvx`, `zMlFA` Merge: Search, picks not shown · `/?q=…` with patterns picked before the search, laptop and phone
+- [x] `FFnd5` Texts and states: the hints above the buttons while no design or every design is ticked
 - [x] `FFnd5` Component states and texts
 
 ## Kept differences
@@ -141,4 +144,5 @@ Differences the app keeps on purpose, so a walk does not report them again:
 - A split or merge that fails says why in a banner inside its dialog, because a toast would sit behind it.
 - The delete prompt has its own wording for a pattern with several original ZIPs and for ZIPs that other patterns use.
 - The edit page on the phone has a ⋯ button once a pattern has two or more designs.
+- The note where a title comes from is left out on the review page once the pattern has another title, as after a split by original ZIP, which brings back the title from before the merge.
 - "Select" has no check mark on the tablet (`ry8SO`), where the row also holds the Tags chip and the longer sort label. At narrow widths it sits in a second row at the right.
