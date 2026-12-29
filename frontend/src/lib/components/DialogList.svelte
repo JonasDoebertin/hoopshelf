@@ -3,12 +3,14 @@
 
 	type Props = {
 		heading: string;
+		/** How many rows are ticked, next to the heading. */
+		count?: string;
 		/** What the rows are: entries to read, checkboxes or the choices of one radio group. */
 		role?: 'list' | 'group' | 'radiogroup';
 		children: Snippet;
 	};
 
-	let { heading, role = 'list', children }: Props = $props();
+	let { heading, count, role = 'list', children }: Props = $props();
 
 	const id = $props.id();
 	let rowsHeight = $state(0);
@@ -17,7 +19,10 @@
 </script>
 
 <div class="dialog-list">
-	<h3 class="heading" id="{id}-heading">{heading}</h3>
+	<h3 class="heading">
+		<span id="{id}-heading">{heading}</span>
+		{#if count}<span class="count">{count}</span>{/if}
+	</h3>
 	<div
 		class="area"
 		class:scrolls
@@ -44,6 +49,11 @@
 		margin: 0;
 		color: var(--text);
 		font: 700 15px/1.3 var(--font-body);
+	}
+
+	.count {
+		color: var(--text-muted);
+		font-weight: 400;
 	}
 
 	.area {

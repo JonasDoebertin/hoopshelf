@@ -101,6 +101,7 @@ describe('MergeDialog', () => {
 	it('is a page with a way back on the phone', async () => {
 		await page.viewport(390, 844);
 		const { onclose } = await renderDialog();
+		await expect.element(page.getByText('2 patterns become one set')).toBeVisible();
 
 		await page.getByRole('button', { name: 'Back' }).click();
 

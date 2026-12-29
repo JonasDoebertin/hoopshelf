@@ -10,7 +10,7 @@ import { errorMessage } from '#lib/api/errors.js';
 import { ApiFailure, isSignInRequired } from '#lib/api/failure.js';
 import { getPatternDetail, type PatternDetail } from '#lib/api/patterns.js';
 import { refreshLibrary } from '#lib/api/refresh-library.js';
-import { splitPattern, type SplitResult } from '#lib/api/sets.js';
+import { type NamedAfter, splitPattern, type SplitResult } from '#lib/api/sets.js';
 import * as suggestions from '#lib/api/suggestions.js';
 import {
 	type JobOut,
@@ -28,7 +28,11 @@ export type EditorClient = {
 	moveFile: (fileId: number, designId: number | null) => Promise<PatternDetail>;
 	deleteFile: (fileId: number) => Promise<PatternDetail>;
 	deletePattern: (patternId: number) => Promise<void>;
-	splitPattern: (patternId: number, groups: number[][]) => Promise<SplitResult>;
+	splitPattern: (
+		patternId: number,
+		groups: number[][],
+		namedAfter: NamedAfter
+	) => Promise<SplitResult>;
 	createCategory: (name: string) => Promise<CategoryOut>;
 	refreshLibrary: () => Promise<unknown>;
 	forgetUploadOf: (patternId: number) => void;
@@ -458,11 +462,11 @@ export class Editor {
 	 * Gives each group of designs a pattern of its own, after storing what is not stored yet: the
 	 * new patterns take over her notes and names. The dialog she splits in shows a failure itself.
 	 */
-	async split(groups: number[][]): Promise<SplitOutcome> {
+	async split(groups: number[][], namedAfter: NamedAfter): Promise<SplitOutcome> {
 		this.#splitting = true;
 		try {
 			if (!(await this.flush())) return { error: this.#lastFailure };
-			const result = await this.#client.splitPattern(this.pattern.id, groups);
+			const result = await this.#client.splitPattern(this.pattern.id, groups, namedAfter);
 			if (result.remaining) this.#accept(result.remaining);
 			else this.#client.forgetUploadOf(this.pattern.id);
 			void this.#client.refreshLibrary().catch(() => undefined);

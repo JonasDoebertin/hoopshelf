@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { MediaQuery, SvelteSet } from 'svelte/reactivity';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
@@ -118,6 +118,8 @@
 	const phone = new MediaQuery('max-width: 639px');
 	const tagsId = $props.id();
 	const suggestion = $derived(editor.pattern.title_suggestion);
+	/** A split by ZIP brings back a title someone gave, which no name in the ZIP explains. */
+	const isSuggestedTitle = untrack(() => editor.pattern.title === suggestion.value);
 	const titleHint = $derived.by(() => {
 		const { source, detail } = suggestion;
 		if (source === 'pdf_heading') {
@@ -193,7 +195,7 @@
 				bind:element={titleInput}
 				label={t('editor.details.titleLabel')}
 				value={editor.title}
-				hint={showTitleOrigin ? titleHint : undefined}
+				hint={showTitleOrigin && isSuggestedTitle ? titleHint : undefined}
 				maxlength={200}
 				oninput={typeTitle}
 				onfocus={() => editor.focusField('title')}

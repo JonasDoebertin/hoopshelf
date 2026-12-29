@@ -5,12 +5,14 @@
 
 	type Props = {
 		count: number;
+		/** Picked patterns that the list does not show, as after a search. */
+		hiddenCount: number;
 		canMerge: boolean;
 		oncancel: () => void;
 		onmerge: () => void;
 	};
 
-	let { count, canMerge, oncancel, onmerge }: Props = $props();
+	let { count, hiddenCount, canMerge, oncancel, onmerge }: Props = $props();
 
 	/** What floats at the bottom of the window, such as a toast, moves up above the bar. */
 	const reserveSpace: Attachment<HTMLElement> = (bar) => {
@@ -29,6 +31,9 @@
 <section class="selection-bar" aria-label={t('selection.pick')} {@attach reserveSpace}>
 	<p class="text" class:empty={count === 0} role="status">
 		{count === 0 ? t('selection.pick') : t('selection.count', { count })}
+		{#if hiddenCount > 0}
+			<span class="hidden-count">{t('selection.notShown', { count: hiddenCount })}</span>
+		{/if}
 	</p>
 	<div class="actions">
 		<Button type="secondary" onclick={oncancel}>{t('common.cancel')}</Button>
@@ -60,6 +65,11 @@
 
 	.text.empty {
 		font-weight: 500;
+	}
+
+	.hidden-count {
+		color: var(--text-muted);
+		font-weight: 400;
 	}
 
 	.actions {

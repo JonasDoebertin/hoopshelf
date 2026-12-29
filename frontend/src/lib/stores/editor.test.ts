@@ -82,6 +82,7 @@ const autumnLeaves: PatternDetail = {
 		}
 	],
 	motifs: [],
+	designs_by_zip: [],
 	asks_to_split: false,
 	title_suggestion: {
 		value: 'Autumn Leaves Set',
@@ -211,12 +212,12 @@ describe('editor store', () => {
 		const editor = createEditor(autumnLeaves, client);
 
 		editor.setNotes('Use tear-away stabiliser.');
-		const outcome = await editor.split([[2]]);
+		const outcome = await editor.split([[2]], 'designs');
 
 		expect(client.updatePattern).toHaveBeenCalledExactlyOnceWith(1, {
 			notes: 'Use tear-away stabiliser.'
 		});
-		expect(client.splitPattern).toHaveBeenCalledExactlyOnceWith(1, [[2]]);
+		expect(client.splitPattern).toHaveBeenCalledExactlyOnceWith(1, [[2]], 'designs');
 		expect(outcome).toEqual({ patterns: [], remaining: rest });
 		expect(editor.pattern).toEqual(rest);
 		expect(client.refreshLibrary).toHaveBeenCalledOnce();
@@ -227,7 +228,7 @@ describe('editor store', () => {
 		const client = fakeClient();
 		const editor = createEditor(autumnLeaves, client);
 
-		await editor.split([[1], [2]]);
+		await editor.split([[1], [2]], 'zips');
 
 		expect(client.forgetUploadOf).toHaveBeenCalledExactlyOnceWith(1);
 	});
@@ -236,7 +237,7 @@ describe('editor store', () => {
 		const client = fakeClient({ splitPattern: vi.fn(() => Promise.reject(busy)) });
 		const editor = createEditor(autumnLeaves, client);
 
-		expect(await editor.split([[1], [2]])).toEqual({
+		expect(await editor.split([[1], [2]], 'zips')).toEqual({
 			error: 'Wait until this pattern has finished processing.'
 		});
 		expect(toasts.items).toEqual([]);
@@ -248,7 +249,7 @@ describe('editor store', () => {
 
 		editor.setTitle('Autumn');
 
-		expect(await editor.split([[1], [2]])).toHaveProperty('error');
+		expect(await editor.split([[1], [2]], 'zips')).toHaveProperty('error');
 		expect(client.splitPattern).not.toHaveBeenCalled();
 	});
 

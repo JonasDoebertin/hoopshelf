@@ -98,8 +98,23 @@ test('single designs leave a set and the rest stays', async ({
 	const dialog = await openSplitDialog(page, testInfo);
 	await dialog.getByText('Take out some designs').click();
 	const create = dialog.getByRole('button', { name: 'Create pattern' });
+	const hint = dialog.getByRole('status');
 	await expect(create).toBeDisabled();
+	await expect(hint).toHaveText('Tick at least one design.');
+	await checkDialog(page, testInfo, 'take out designs, nothing ticked');
+	const boxes = dialog.getByRole('checkbox');
+	for (const box of await boxes.all()) await box.check({ force: true });
+	await expect(dialog.getByText('· 6 of 6')).toBeVisible();
+	await expect(create).toBeDisabled();
+	await expect(hint).toHaveText(
+		'Leave at least one design in the set, or choose another way to split above.'
+	);
+	await expect(hint).toBeInViewport({ ratio: 1 });
+	await checkDialog(page, testInfo, 'take out designs, everything ticked');
+	for (const box of await boxes.all()) await box.uncheck({ force: true });
 	await dialog.getByText('HB_ahorn_100').click();
+	await expect(dialog.getByText('· 1 of 6')).toBeVisible();
+	await expect(hint).toBeEmpty();
 	await checkDialog(page, testInfo, 'take out designs');
 	await create.click();
 
@@ -195,6 +210,76 @@ test('patterns merge into one set that keeps every original ZIP', async ({
 	const download = page.waitForEvent('download');
 	await zips.getByText('christmas_gnome.zip').click();
 	expect((await download).suggestedFilename()).toBe('christmas_gnome.zip');
+});
+
+test('a merged set splits back into the patterns of its ZIPs', async ({
+	page,
+	request,
+	seedPattern
+}, testInfo) => {
+	const ids = [
+		await seedPattern('autumn_leaves', { changes: { status: 'saved', title: 'Leaves' } }),
+		await seedPattern('fox', { changes: { status: 'saved', title: 'Fox in the Woods' } })
+	];
+	const merged = await request.post('/api/patterns/merge', {
+		headers: REQUEST_HEADERS,
+		data: { pattern_ids: ids, main_pattern_id: ids[0], title: 'Forest' }
+	});
+	expect(merged.ok(), await merged.text()).toBe(true);
+	const { id } = (await merged.json()) as { id: number };
+	await page.goto(`/patterns/${id}/edit`);
+
+	const dialog = await openSplitDialog(page, testInfo);
+	await expect(dialog.getByRole('radio', { name: /One pattern per original ZIP/ })).toBeChecked();
+	await expect(dialog.getByRole('listitem')).toHaveCount(2);
+	await checkDialog(page, testInfo, 'split by ZIP');
+	await dialog.getByRole('button', { name: 'Create 2 patterns' }).click();
+
+	await expect(page.getByText('2 patterns created')).toBeVisible();
+	const patterns = await titlesInLibrary(request);
+	expect(patterns.map(({ title, design_count }) => [title, design_count])).toEqual([
+		['Leaves', 6],
+		['Fox in the Woods', 1]
+	]);
+});
+
+test('picks stay when a search hides them', async ({ page, seedPattern }, testInfo) => {
+	await seedPattern('fox', { changes: { status: 'saved', title: 'Fox' } });
+	await seedPattern('christmas_gnome', { changes: { status: 'saved', title: 'Gnome' } });
+	await page.goto('/');
+
+	const bar = await openSelection(page);
+	const grid = page.getByTestId('pattern-grid');
+	await grid.getByRole('checkbox', { name: /Fox/ }).click();
+	await grid.getByRole('checkbox', { name: /Gnome/ }).click();
+	await expect(bar.getByRole('status')).toHaveText('2 selected');
+	await page.getByRole('searchbox').filter({ visible: true }).first().fill('Fox');
+
+	await expect(page.getByTestId('pattern-list').getByRole('checkbox')).toHaveCount(1);
+	await expect(bar.getByRole('status')).toHaveText('2 selected · 1 not shown');
+	await checkDialog(page, testInfo, 'selection with hidden picks');
+	await expect(bar.getByRole('button', { name: 'Merge…' })).toBeEnabled();
+});
+
+test('Select stays in sight and keeps its width on the phone', async ({
+	page,
+	seedPattern
+}, testInfo) => {
+	test.skip(!isPhone(testInfo), 'Only the phone has a scrolling row');
+	await seedPattern('fox', { changes: { status: 'saved' } });
+	await page.goto('/');
+
+	const select = page.getByRole('button', { name: 'Select', exact: true });
+	await expect(select).toBeInViewport({ ratio: 1 });
+	const before = await select.boundingBox();
+	await select.click();
+	await expect(select).toHaveAttribute('aria-pressed', 'true');
+	expect(await select.boundingBox()).toEqual(before);
+
+	const sort = page.getByRole('button', { name: 'Sort', exact: true });
+	await sort.focus();
+	const sortBox = await sort.boundingBox();
+	expect(sortBox!.x + sortBox!.width).toBeLessThanOrEqual(before!.x);
 });
 
 test('selecting in the list ends with Cancel', async ({ page, seedPattern }, testInfo) => {

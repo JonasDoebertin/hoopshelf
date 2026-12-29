@@ -145,6 +145,12 @@
 		if (!to || libraryPathOf(to.url.pathname) === null) patternSelection.stop();
 	});
 
+	const hiddenPickCount = $derived.by(() => {
+		if (pages.items === null) return 0;
+		const shown = new Set(pages.items.map(({ id }) => id));
+		return patternSelection.patterns.filter(({ id }) => !shown.has(id)).length;
+	});
+
 	const selection = $derived(patternSelection.active ? patternSelection : undefined);
 
 	function toggleSelecting() {
@@ -378,6 +384,7 @@
 			<div class="bar-space" aria-hidden="true"></div>
 			<SelectionBar
 				count={patternSelection.patterns.length}
+				hiddenCount={hiddenPickCount}
 				canMerge={patternSelection.canMerge}
 				oncancel={cancelSelecting}
 				onmerge={() => (merging = true)}
