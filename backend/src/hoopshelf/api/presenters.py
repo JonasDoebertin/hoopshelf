@@ -19,18 +19,28 @@ from hoopshelf.api.schemas import (
     JobOut,
     JobResult,
     JobStepOut,
+    MotifOut,
     PagePreviewOut,
     PatternDetail,
     PatternMatch,
     PatternSummary,
     TitleSuggestion,
+    ZipOut,
 )
 from hoopshelf.db.connection import read_snapshot
 from hoopshelf.db.jobs import Job
-from hoopshelf.db.patterns import get_pattern, list_designs, list_files, list_images
+from hoopshelf.db.patterns import (
+    count_other_patterns_with_zip,
+    get_pattern,
+    list_designs,
+    list_files,
+    list_images,
+    list_zips,
+)
 from hoopshelf.db.taxonomy import current_category_name
 from hoopshelf.ingest.duplicates import find_matching_files
 from hoopshelf.ingest.needs_look import Assessment, assess_designs
+from hoopshelf.ingest.sets import motifs_of, title_of_design
 from hoopshelf.naturalsort import natural_sort_key
 from hoopshelf.previews.hoops import HOOP_LABELS, hoop_for
 from hoopshelf.search.query import SearchMatch
@@ -220,9 +230,11 @@ def _present_pattern_detail(
     stitch_image_of_design = {
         image["design_id"]: image for image in image_rows if image["kind"] == "stitch"
     }
+    motifs = motifs_of(designs)
     design_outs = [
         _present_design(
             design,
+            title_of_design(pattern["title"], design, motifs),
             files_of_design[design["id"]],
             assessments[design["id"]],
             stitch_image_of_design.get(design["id"]),
@@ -240,7 +252,7 @@ def _present_pattern_detail(
     return PatternDetail(
         **summary.model_dump(),
         notes=pattern["notes"],
-        zip_name=pattern["zip_name"],
+        zips=[_present_zip(conn, row) for row in list_zips(conn, pattern_id)],
         file_count=len(files),
         title_suggestion=TitleSuggestion(
             value=pattern["title_suggestion"],
@@ -249,6 +261,13 @@ def _present_pattern_detail(
         ),
         images=[_present_image(image, pattern["cover_image_id"]) for image in image_rows],
         designs=design_outs,
+        motifs=[
+            MotifOut(title=motif.title or pattern["title"], design_ids=list(motif.design_ids))
+            for motif in motifs
+        ],
+        asks_to_split=(
+            pattern["status"] == "to_review" and not pattern["kept_as_set"] and len(motifs) > 1
+        ),
         instructions=[_present_instruction(file, settings) for file in instruction_files],
         other_files=[_present_file(file, settings) for file in other_files],
         needs_look_count=sum(design.needs_look for design in design_outs),
@@ -317,8 +336,19 @@ def _present_image(image: sqlite3.Row, cover_image_id: int | None) -> ImageOut:
     )
 
 
+def _present_zip(conn: sqlite3.Connection, row: sqlite3.Row) -> ZipOut:
+    return ZipOut(
+        id=row["id"],
+        name=row["name"],
+        size_bytes=row["size_bytes"],
+        other_pattern_count=count_other_patterns_with_zip(conn, row["sha256"], row["pattern_id"]),
+        download_url=f"/api/patterns/{row['pattern_id']}/originals/{row['id']}",
+    )
+
+
 def _present_design(
     design: sqlite3.Row,
+    pattern_title: str,
     files: list[sqlite3.Row],
     assessment: Assessment,
     stitch_image: sqlite3.Row | None,
@@ -344,6 +374,7 @@ def _present_design(
     return DesignOut(
         id=design["id"],
         name=design["name"],
+        pattern_title=pattern_title,
         comment=design["comment"],
         width_mm=design["width_mm"],
         height_mm=design["height_mm"],

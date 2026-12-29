@@ -299,6 +299,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/patterns/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge */
+        post: operations["merge_patterns"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/patterns/{pattern_id}": {
         parameters: {
             query?: never;
@@ -335,7 +352,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/patterns/{pattern_id}/original": {
+    "/api/patterns/{pattern_id}/originals/{zip_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -346,6 +363,23 @@ export interface paths {
         get: operations["download_original"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patterns/{pattern_id}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Split */
+        post: operations["split_pattern"];
         delete?: never;
         options?: never;
         head?: never;
@@ -698,7 +732,10 @@ export interface components {
             /** Thumb Url */
             thumb_url: string;
         };
-        /** DesignOut */
+        /**
+         * DesignOut
+         * @description `pattern_title` is the title a pattern with this design alone would get.
+         */
         DesignOut: {
             /** Color Count */
             color_count: number | null;
@@ -724,6 +761,8 @@ export interface components {
             name: string;
             /** Needs Look */
             needs_look: boolean;
+            /** Pattern Title */
+            pattern_title: string;
             /** Stitch Count */
             stitch_count: number | null;
             /** Thumb Url */
@@ -976,6 +1015,28 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * MergeRequest
+         * @description The set gets its category and cover from the main pattern.
+         */
+        MergeRequest: {
+            /** Main Pattern Id */
+            main_pattern_id: number;
+            /** Pattern Ids */
+            pattern_ids: number[];
+            /** Title */
+            title: string;
+        };
+        /**
+         * MotifOut
+         * @description The designs that show one picture in several sizes.
+         */
+        MotifOut: {
+            /** Design Ids */
+            design_ids: number[];
+            /** Title */
+            title: string;
+        };
         /** NewPassword */
         NewPassword: {
             /** Password */
@@ -1000,6 +1061,8 @@ export interface components {
         /** PatternDetail */
         PatternDetail: {
             ai: components["schemas"]["AiSuggestions"] | null;
+            /** Asks To Split */
+            asks_to_split: boolean;
             category: components["schemas"]["CategoryRef"] | null;
             cover: components["schemas"]["CoverOut"] | null;
             /** Created At */
@@ -1027,6 +1090,8 @@ export interface components {
             /** Instructions */
             instructions: components["schemas"]["InstructionOut"][];
             match: components["schemas"]["PatternMatch"] | null;
+            /** Motifs */
+            motifs: components["schemas"]["MotifOut"][];
             /** Needs Look Count */
             needs_look_count: number;
             /** Notes */
@@ -1045,8 +1110,8 @@ export interface components {
             /** Title */
             title: string;
             title_suggestion: components["schemas"]["TitleSuggestion"];
-            /** Zip Name */
-            zip_name: string;
+            /** Zips */
+            zips: components["schemas"]["ZipOut"][];
         };
         /** PatternList */
         PatternList: {
@@ -1098,6 +1163,11 @@ export interface components {
             category_id?: number | null;
             /** Cover Image Id */
             cover_image_id?: number;
+            /**
+             * Kept As Set
+             * @constant
+             */
+            kept_as_set?: true;
             /** Notes */
             notes?: string;
             /**
@@ -1165,6 +1235,23 @@ export interface components {
             password: string;
         };
         /**
+         * SplitRequest
+         * @description Each group of design ids becomes a pattern; designs in no group stay in the set.
+         */
+        SplitRequest: {
+            /** Groups */
+            groups: number[][];
+        };
+        /**
+         * SplitResult
+         * @description The new patterns in the order of the groups, and the set if it kept some designs.
+         */
+        SplitResult: {
+            /** Patterns */
+            patterns: components["schemas"]["PatternSummary"][];
+            remaining: components["schemas"]["PatternDetail"] | null;
+        };
+        /**
          * SuggestionUpdate
          * @description `accepted` applies the suggestion, `pending` after `accepted` undoes it.
          */
@@ -1219,7 +1306,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "pdf_heading" | "folder_name" | "zip_name";
+            source: "pdf_heading" | "folder_name" | "zip_name" | "design_name";
             /** Value */
             value: string;
         };
@@ -1248,17 +1335,36 @@ export interface components {
         };
         /** UploadDuplicate */
         UploadDuplicate: {
-            existing: components["schemas"]["PatternSummary"];
+            /** Existing */
+            existing: components["schemas"]["PatternSummary"][];
             /**
              * Outcome
              * @constant
              */
             outcome: "duplicate_zip";
+            /** Uploaded At */
+            uploaded_at: string;
         };
         /** UploadList */
         UploadList: {
             /** Jobs */
             jobs: components["schemas"]["JobOut"][];
+        };
+        /**
+         * ZipOut
+         * @description `other_pattern_count` is the number of other patterns that hold designs of this ZIP.
+         */
+        ZipOut: {
+            /** Download Url */
+            download_url: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Other Pattern Count */
+            other_pattern_count: number;
+            /** Size Bytes */
+            size_bytes: number;
         };
     };
     responses: never;
@@ -2254,6 +2360,57 @@ export interface operations {
             };
         };
     };
+    merge_patterns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternSummary"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     get_pattern: {
         parameters: {
             query?: never;
@@ -2458,6 +2615,7 @@ export interface operations {
             header?: never;
             path: {
                 pattern_id: number;
+                zip_id: number;
             };
             cookie?: never;
         };
@@ -2469,6 +2627,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    split_pattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pattern_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitResult"];
+                };
             };
             /** @description Unprocessable Content */
             422: {

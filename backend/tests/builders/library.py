@@ -8,6 +8,7 @@ from hoopshelf.db.patterns import (
     insert_file,
     insert_image,
     insert_pattern,
+    insert_zip,
     set_cover,
 )
 from hoopshelf.db.taxonomy import get_or_create_category, set_pattern_tags
@@ -51,12 +52,16 @@ def seed_pattern(
         conn,
         title=title,
         folder_name=f"{title} ({number})",
-        zip_name=f"{motif.lower()}_{number}.zip",
-        zip_size_bytes=4_000_000,
-        zip_sha256=_digest("zip", number),
         title_suggestion=title,
         title_suggestion_source="zip_name",
         title_suggestion_detail=f"{motif.lower()}_{number}.zip",
+    )
+    insert_zip(
+        conn,
+        pattern_id=pattern_id,
+        name=f"{motif.lower()}_{number}.zip",
+        size_bytes=4_000_000,
+        sha256=_digest("zip", number),
     )
     for design_number in range(design_count):
         design_name = f"{motif}_{design_number + 1}_{100 + 30 * (design_number % 3)}"

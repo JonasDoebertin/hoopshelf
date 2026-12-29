@@ -34,6 +34,7 @@ from hoopshelf.db.patterns import (
     insert_file,
     insert_image,
     insert_pattern,
+    insert_zip,
     list_designs,
     list_files,
     path_order_key,
@@ -241,12 +242,16 @@ class _IngestRun:
             conn,
             title=title.title,
             folder_name=f".job-{self._job.id}",
-            zip_name=self._zip_name,
-            zip_size_bytes=self._job.size_bytes,
-            zip_sha256=self._job.zip_sha256,
             title_suggestion=title.title,
             title_suggestion_source=title.source,
             title_suggestion_detail=title.detail,
+        )
+        insert_zip(
+            conn,
+            pattern_id=pattern_id,
+            name=self._zip_name,
+            size_bytes=self._job.size_bytes,
+            sha256=self._job.zip_sha256,
         )
         folder_name = pattern_folder_name(title.title, pattern_id)
         set_folder_name(conn, pattern_id, folder_name)
@@ -275,6 +280,7 @@ class _IngestRun:
                 stored_path=path.as_posix(),
                 size_bytes=file.unpacked.size_bytes,
                 sha256=file.unpacked.sha256,
+                zip_sha256=self._job.zip_sha256,
                 **_document_fields(content.documents.get(path)),
             )
             if path in design_of_preview_source:
@@ -293,10 +299,8 @@ class _IngestRun:
         return pattern_id, folder_name
 
     def _resume(self, pattern_id: int) -> None:
-        pattern = get_pattern(self._conn, pattern_id)
-        finalize_pattern_folder(
-            self._paths, self._job.id, pattern["folder_name"], pattern["zip_name"]
-        )
+        folder_name = get_pattern(self._conn, pattern_id)["folder_name"]
+        finalize_pattern_folder(self._paths, self._job.id, folder_name, self._zip_name)
         with self._writing() as conn:
             delete_images(conn, pattern_id)
             forget_page_previews(conn, pattern_id)

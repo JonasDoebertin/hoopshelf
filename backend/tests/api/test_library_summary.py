@@ -11,10 +11,10 @@ def test_empty_library_has_three_zeros(client):
 
 def insert_pattern(conn, folder_name, status):
     cursor = conn.execute(
-        "INSERT INTO patterns (title, status, folder_name, zip_name, zip_size_bytes, zip_sha256,"
+        "INSERT INTO patterns (title, status, folder_name,"
         " title_suggestion, title_suggestion_source, title_suggestion_detail, created_at, updated_at)"
-        " VALUES (?, ?, ?, 'a.zip', 1, ?, 't', 'zip_name', 'a.zip', 'now', 'now')",
-        (folder_name, status, folder_name, folder_name),
+        " VALUES (?, ?, ?, 't', 'zip_name', 'a.zip', 'now', 'now')",
+        (folder_name, status, folder_name),
     )
     return cursor.lastrowid
 

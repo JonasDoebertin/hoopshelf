@@ -14,7 +14,7 @@ from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import list_active_jobs
-from hoopshelf.db.patterns import insert_pattern
+from hoopshelf.db.patterns import insert_pattern, insert_zip
 from hoopshelf.db.taxonomy import add_default_categories_once
 from hoopshelf.paths import INTERNAL_DIR_NAME, Paths
 from hoopshelf.search.index import reindex_pattern
@@ -73,12 +73,12 @@ def add_bare_patterns(
                 conn,
                 title=title,
                 folder_name=f"{title} {uuid4().hex}",
-                zip_name=f"{title}.zip",
-                zip_size_bytes=0,
-                zip_sha256=uuid4().hex,
                 title_suggestion=title,
                 title_suggestion_source="zip_name",
                 title_suggestion_detail=f"{title}.zip",
+            )
+            insert_zip(
+                conn, pattern_id=pattern_id, name=f"{title}.zip", size_bytes=0, sha256=uuid4().hex
             )
             conn.execute("UPDATE patterns SET status = 'saved' WHERE id = ?", (pattern_id,))
             reindex_pattern(conn, pattern_id)

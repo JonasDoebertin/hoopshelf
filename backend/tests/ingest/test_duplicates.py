@@ -1,18 +1,26 @@
 from hoopshelf.db.connection import transaction
 from hoopshelf.ingest.duplicates import (
+    KnownZip,
     MatchingFile,
+    find_known_zip,
     find_matching_files,
-    find_pattern_by_zip_sha256,
 )
 from tests.builders.rows import add_design, add_file, add_pattern
 
 
-def test_pattern_is_found_by_the_checksum_of_its_zip(conn):
+def test_patterns_are_found_by_the_checksum_of_their_zip(conn):
     with transaction(conn):
-        pattern_id = add_pattern(conn, zip_sha256="abc")
+        first = add_pattern(conn, zip_sha256="abc")
+        second = add_pattern(conn, zip_sha256="abc")
+        add_pattern(conn, zip_sha256="other")
+        for pattern_id, uploaded_at in ((first, "2026-12-02"), (second, "2026-12-01")):
+            conn.execute(
+                "UPDATE pattern_zips SET uploaded_at = ? WHERE pattern_id = ?",
+                (uploaded_at, pattern_id),
+            )
 
-    assert find_pattern_by_zip_sha256(conn, "abc") == pattern_id
-    assert find_pattern_by_zip_sha256(conn, "def") is None
+    assert find_known_zip(conn, "abc") == KnownZip("2026-12-01", (second, first))
+    assert find_known_zip(conn, "def") is None
 
 
 def test_embroidery_files_equal_to_files_of_other_patterns_match(conn):

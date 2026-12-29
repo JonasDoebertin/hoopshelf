@@ -145,6 +145,7 @@ def test_reports_designs_and_title(tmp_path, capsys):
     assert designs["Schul_ABC_A"]["preview_source"] is not None
     assert designs["Schul_ABC_A"]["stitch_count"] > 0
     assert len(list((out / "previews").glob("*.png"))) == 27
+    assert len(output["motifs"]) == 27
     assert output["title"] == {"title": "Abc", "source": "zip_name", "detail": "abc.zip"}
 
 

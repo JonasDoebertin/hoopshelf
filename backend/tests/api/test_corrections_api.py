@@ -9,6 +9,7 @@ from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import STEP_KEYS, create_job
 from hoopshelf.db.patterns import delete_pattern_rows, get_pattern
 from hoopshelf.ingest import corrections
+from tests.conftest import original_zip_of
 
 
 @pytest.fixture
@@ -55,9 +56,7 @@ def search_hits(conn, query):
 
 
 def original_zip_digest(paths, conn, pattern_id):
-    pattern = conn.execute("SELECT * FROM patterns WHERE id = ?", (pattern_id,)).fetchone()
-    original = paths.pattern_original_dir(pattern["folder_name"]) / pattern["zip_name"]
-    return hashlib.sha256(original.read_bytes()).hexdigest()
+    return hashlib.sha256(original_zip_of(paths, conn, pattern_id).read_bytes()).hexdigest()
 
 
 def start_job_for(conn, pattern_id):

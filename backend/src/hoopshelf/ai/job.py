@@ -19,7 +19,14 @@ from hoopshelf.ai.suggestions import store_failure, store_suggestion
 from hoopshelf.db.connection import read_snapshot, transaction
 from hoopshelf.db.default_categories import DEFAULT_CATEGORIES
 from hoopshelf.db.jobs import AI_STEP, Job, set_step, will_ask_for_suggestions
-from hoopshelf.db.patterns import get_pattern, list_designs, list_files, list_images, path_order_key
+from hoopshelf.db.patterns import (
+    get_pattern,
+    list_designs,
+    list_files,
+    list_images,
+    list_zips,
+    path_order_key,
+)
 from hoopshelf.db.taxonomy import list_categories, suggest_tags
 from hoopshelf.jobs.worker import JobHandler
 from hoopshelf.paths import Paths
@@ -64,7 +71,7 @@ def collect_request(
         list_files(conn, pattern_id), key=lambda file: path_order_key(file["stored_path"])
     )
     return SuggestionRequest(
-        zip_name=pattern["zip_name"],
+        zip_name=", ".join(row["name"] for row in list_zips(conn, pattern_id)),
         chosen_title=(
             pattern["title"] if pattern["title"] != pattern["title_suggestion"] else None
         ),

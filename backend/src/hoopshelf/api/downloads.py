@@ -9,23 +9,31 @@ from starlette.background import BackgroundTask
 
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
-from hoopshelf.db.patterns import get_pattern, list_files
+from hoopshelf.db.patterns import get_pattern, list_files, list_zips
 from hoopshelf.ingest.export import design_file_names, download_file_name, write_format_archive
 from hoopshelf.ingest.library import has_pattern_folder, is_plain_component
 
 router = APIRouter(prefix="/api/patterns")
 
 
-@router.get("/{pattern_id}/original", operation_id="download_original", response_class=FileResponse)
+@router.get(
+    "/{pattern_id}/originals/{zip_id}",
+    operation_id="download_original",
+    response_class=FileResponse,
+)
 def download_original(
-    pattern_id: int, request: Request, conn: Annotated[sqlite3.Connection, Depends(get_db)]
+    pattern_id: int,
+    zip_id: int,
+    request: Request,
+    conn: Annotated[sqlite3.Connection, Depends(get_db)],
 ) -> FileResponse:
     pattern = _finalized_pattern(request, conn, pattern_id)
-    if not is_plain_component(pattern["zip_name"]):
+    name = next((row["name"] for row in list_zips(conn, pattern_id) if row["id"] == zip_id), "")
+    if not is_plain_component(name):
         raise ApiError(404, "file_not_found")
     original_dir = request.app.state.paths.pattern_original_dir(pattern["folder_name"]).resolve()
-    original = _contained_file(original_dir, pattern["zip_name"])
-    return FileResponse(original, media_type="application/zip", filename=pattern["zip_name"])
+    original = _contained_file(original_dir, name)
+    return FileResponse(original, media_type="application/zip", filename=name)
 
 
 @router.get("/{pattern_id}/download", operation_id="download_format", response_class=FileResponse)

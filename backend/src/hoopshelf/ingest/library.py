@@ -179,8 +179,10 @@ def _finish_staging_of_patterns(paths: Paths, conn: sqlite3.Connection) -> set[s
     Returns the jobs whose staging could not be moved; it must not be deleted.
     """
     rows = conn.execute(
-        "SELECT jobs.id, patterns.folder_name, patterns.zip_name"
-        " FROM jobs JOIN patterns ON patterns.id = jobs.pattern_id"
+        "SELECT jobs.id, patterns.folder_name, pattern_zips.name FROM jobs"
+        " JOIN patterns ON patterns.id = jobs.pattern_id"
+        " JOIN pattern_zips ON pattern_zips.pattern_id = patterns.id"
+        " AND pattern_zips.sha256 = jobs.zip_sha256"
     ).fetchall()
     unfinished = set()
     for job_id, folder_name, zip_name in rows:

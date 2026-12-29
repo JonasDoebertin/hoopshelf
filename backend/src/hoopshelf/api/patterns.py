@@ -1,34 +1,38 @@
-import logging
-import shutil
 import sqlite3
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
+from hoopshelf.api.corrections import folder_exists, rejections_as_api_errors
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
 from hoopshelf.api.presenters import present_pattern_detail, present_pattern_summaries
-from hoopshelf.api.schemas import PatternDetail, PatternList, PatternUpdate
+from hoopshelf.api.schemas import (
+    MergeRequest,
+    PatternDetail,
+    PatternList,
+    PatternSummary,
+    PatternUpdate,
+    SplitRequest,
+    SplitResult,
+)
 from hoopshelf.db.connection import transaction
-from hoopshelf.db.jobs import fail_job, is_pattern_busy, list_active_jobs_of_pattern
+from hoopshelf.db.jobs import is_pattern_busy
 from hoopshelf.db.patterns import (
-    add_folder_tombstone,
-    delete_pattern_rows,
     get_pattern,
     image_belongs_to,
     list_pattern_ids,
-    remove_folder_tombstone,
     update_pattern,
 )
 from hoopshelf.db.taxonomy import find_tag_id, get_category, set_pattern_tags
+from hoopshelf.ingest.deletion import delete_from_disk, delete_rows
 from hoopshelf.ingest.library import (
     FolderNameTaken,
-    delete_pattern_folder,
-    is_plain_component,
     move_folder_for_title,
     pattern_folder_state,
     rename_pattern_folder,
 )
+from hoopshelf.ingest.sets import merge_patterns, split_pattern
 from hoopshelf.paths import Paths
 from hoopshelf.search.index import reindex_pattern
 from hoopshelf.search.query import build_search_query, find_matches
@@ -39,7 +43,6 @@ TAG_FILTER_MAX_COUNT = 20
 INDEXED_COLUMNS = {"title", "category_id", "notes"}
 
 router = APIRouter(prefix="/api/patterns")
-logger = logging.getLogger(__name__)
 
 
 @router.get("", operation_id="list_patterns", response_model=PatternList)
@@ -120,29 +123,47 @@ def delete_pattern(
     pattern_id: int, request: Request, conn: Annotated[sqlite3.Connection, Depends(get_db)]
 ) -> Response:
     with transaction(conn):
-        pattern = existing_pattern(conn, pattern_id)
-        folder_name = pattern["folder_name"]
-        active_jobs = list_active_jobs_of_pattern(conn, pattern_id)
-        for job in active_jobs:
-            fail_job(conn, job.id, "discarded")
-        delete_pattern_rows(conn, pattern_id)
-        if is_plain_component(folder_name):
-            add_folder_tombstone(conn, folder_name)
-    removed = _remove_from_disk(request.app.state.paths, folder_name, pattern_id)
-    if removed and not active_jobs and is_plain_component(folder_name):
-        _forget_tombstone(conn, folder_name)
+        deleted = delete_rows(conn, existing_pattern(conn, pattern_id))
+    delete_from_disk(conn, request.app.state.paths, deleted)
     return Response(status_code=204)
 
 
-def _forget_tombstone(conn: sqlite3.Connection, folder_name: str) -> None:
-    """The pattern is gone either way; a tombstone left behind is cleared at the next start."""
-    try:
-        with transaction(conn):
-            remove_folder_tombstone(conn, folder_name)
-    except sqlite3.Error:
-        logger.warning(
-            "The tombstone of folder %r stays until the next start", folder_name, exc_info=True
+@router.post("/{pattern_id}/split", operation_id="split_pattern", response_model=SplitResult)
+def split(
+    pattern_id: int,
+    body: SplitRequest,
+    request: Request,
+    conn: Annotated[sqlite3.Connection, Depends(get_db)],
+) -> SplitResult:
+    with rejections_as_api_errors():
+        new_ids = split_pattern(conn, request.app.state.paths, pattern_id, body.groups)
+    settings = load_settings(conn)
+    return SplitResult(
+        patterns=present_pattern_summaries(conn, new_ids, settings),
+        remaining=(
+            present_pattern_detail(conn, pattern_id, settings)
+            if get_pattern(conn, pattern_id) is not None
+            else None
+        ),
+    )
+
+
+@router.post(
+    "/merge", operation_id="merge_patterns", status_code=201, response_model=PatternSummary
+)
+def merge(
+    body: MergeRequest, request: Request, conn: Annotated[sqlite3.Connection, Depends(get_db)]
+) -> PatternSummary:
+    with rejections_as_api_errors():
+        merged_id = merge_patterns(
+            conn,
+            request.app.state.paths,
+            body.pattern_ids,
+            main_pattern_id=body.main_pattern_id,
+            title=body.title,
         )
+    [merged] = present_pattern_summaries(conn, [merged_id], load_settings(conn))
+    return merged
 
 
 def existing_pattern(conn: sqlite3.Connection, pattern_id: int) -> sqlite3.Row:
@@ -184,7 +205,7 @@ def _move_folder(paths: Paths, pattern: sqlite3.Row, title: str) -> str:
     try:
         return move_folder_for_title(paths, pattern["id"], pattern["folder_name"], title)
     except FolderNameTaken as taken:
-        raise ApiError(409, "folder_exists", {"folder_name": taken.folder_name}) from None
+        raise folder_exists(taken) from None
 
 
 def _set_tags(conn: sqlite3.Connection, pattern_id: int, tags: list[str]) -> None:
@@ -194,20 +215,3 @@ def _set_tags(conn: sqlite3.Connection, pattern_id: int, tags: list[str]) -> Non
         raise ApiError(
             422, "invalid_request", {"fields": [{"location": ["body", "tags"], "type": "too_long"}]}
         ) from None
-
-
-def _remove_from_disk(paths: Paths, folder_name: str, pattern_id: int) -> bool:
-    """Remove the folder and previews of a deleted pattern; returns whether that worked."""
-    try:
-        if is_plain_component(folder_name):
-            delete_pattern_folder(paths, folder_name, pattern_id)
-        else:
-            shutil.rmtree(paths.pattern_previews_dir(pattern_id), ignore_errors=True)
-    except OSError:
-        logger.warning(
-            "Files of deleted pattern %d stay on disk until the next start",
-            pattern_id,
-            exc_info=True,
-        )
-        return False
-    return True

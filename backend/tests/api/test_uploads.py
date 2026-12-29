@@ -123,8 +123,8 @@ def test_same_zip_again(client, scenario_zip, conn_for_client, paths):
     assert response.status_code == 200
     body = response.json()
     assert body["outcome"] == "duplicate_zip"
-    assert body["existing"]["id"] == pattern["id"]
-    assert body["existing"]["created_at"] == pattern["created_at"]
+    assert [existing["id"] for existing in body["existing"]] == [pattern["id"]]
+    assert body["uploaded_at"][:10] == pattern["created_at"][:10]
     assert job_count(conn_for_client) == 1
     assert_nothing_staged(paths)
     library_folders = [entry for entry in paths.library_dir.iterdir() if entry.name != ".hoopshelf"]
@@ -449,7 +449,11 @@ def make_finished_job(conn, *, finished_days_ago, pattern_id=None):
         job = create_job(conn, job_id=uuid4().hex, kind="ingest", step_keys=INGEST_STEP_KEYS)
         claim_next_job(conn)
         if pattern_id is not None:
-            conn.execute("UPDATE jobs SET pattern_id = ? WHERE id = ?", (pattern_id, job.id))
+            conn.execute(
+                "UPDATE jobs SET pattern_id = pattern_zips.pattern_id, zip_sha256 = sha256"
+                " FROM pattern_zips WHERE pattern_zips.pattern_id = ? AND jobs.id = ?",
+                (pattern_id, job.id),
+            )
         finish_job(conn, job.id, {})
         finished_at = datetime.now(UTC) - timedelta(days=finished_days_ago)
         conn.execute(

@@ -13,6 +13,7 @@ EXPECTED_TABLES = {
     "categories",
     "tags",
     "patterns",
+    "pattern_zips",
     "pattern_tags",
     "designs",
     "files",
@@ -23,7 +24,7 @@ EXPECTED_TABLES = {
 }
 
 
-NEWEST_VERSION = 10
+NEWEST_VERSION = 11
 
 
 def test_migrate_applies_every_migration_and_is_idempotent(tmp_path):
@@ -291,6 +292,30 @@ def test_new_designs_are_not_waiting_for_a_refresh(conn):
 
     row = conn.execute("SELECT refresh_pending FROM designs WHERE id = ?", (design_id,))
     assert row.fetchone()[0] == 0
+
+
+def test_upgraded_patterns_hand_their_zip_to_the_zip_table(tmp_path, monkeypatch):
+    conn = migrated_to_version_1(tmp_path, monkeypatch)
+    fill_version_1(conn)
+    with transaction(conn):
+        conn.execute("UPDATE sqlite_sequence SET seq = 7 WHERE name = 'patterns'")
+
+    migrate(conn)
+
+    [row] = conn.execute("SELECT * FROM pattern_zips").fetchall()
+    assert (
+        row["pattern_id"],
+        row["name"],
+        row["size_bytes"],
+        row["sha256"],
+        row["uploaded_at"],
+    ) == (*(1, "fox.zip", 10, "abc", "now"),)
+    assert conn.execute("SELECT DISTINCT zip_sha256 FROM files").fetchall()[0][0] == "abc"
+    assert conn.execute("SELECT COUNT(*) FROM designs").fetchone()[0] == 1
+    pattern = conn.execute("SELECT * FROM patterns").fetchone()
+    assert (pattern["title"], pattern["cover_image_id"], pattern["kept_as_set"]) == ("Fox", 2, 0)
+    with transaction(conn):
+        assert add_pattern(conn) == 8
 
 
 def test_upgraded_patterns_keep_their_title_source_and_accept_a_folder(tmp_path, monkeypatch):

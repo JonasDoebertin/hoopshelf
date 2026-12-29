@@ -1,20 +1,25 @@
 from uuid import uuid4
 
-from hoopshelf.db.patterns import insert_design, insert_file, insert_pattern
+from hoopshelf.db.patterns import insert_design, insert_file, insert_pattern, insert_zip
 
 
 def add_pattern(conn, *, title: str = "Fox", zip_sha256: str | None = None) -> int:
-    return insert_pattern(
+    pattern_id = insert_pattern(
         conn,
         title=title,
         folder_name=f"{title} {uuid4().hex}",
-        zip_name="fox.zip",
-        zip_size_bytes=100,
-        zip_sha256=zip_sha256 or uuid4().hex,
         title_suggestion=title,
         title_suggestion_source="zip_name",
         title_suggestion_detail="fox.zip",
     )
+    insert_zip(
+        conn,
+        pattern_id=pattern_id,
+        name="fox.zip",
+        size_bytes=100,
+        sha256=zip_sha256 or uuid4().hex,
+    )
+    return pattern_id
 
 
 def add_design(conn, pattern_id: int, name: str = "Fox", *, comment: str = "") -> int:

@@ -13,6 +13,8 @@ from hoopshelf.ingest.corrections import (
     PatternFolderMissing,
     PatternNotFound,
 )
+from hoopshelf.ingest.library import FolderNameTaken
+from hoopshelf.ingest.sets import InvalidSplit
 
 _STATUS_OF_REJECTION: dict[type[CorrectionRejected], int] = {
     PatternNotFound: 404,
@@ -23,6 +25,7 @@ _STATUS_OF_REJECTION: dict[type[CorrectionRejected], int] = {
     DesignNameTaken: 409,
     FileNotMovable: 422,
     DesignNotInPattern: 422,
+    InvalidSplit: 422,
 }
 
 
@@ -32,3 +35,9 @@ def rejections_as_api_errors() -> Iterator[None]:
         yield
     except CorrectionRejected as rejection:
         raise ApiError(_STATUS_OF_REJECTION[type(rejection)], rejection.code) from None
+    except FolderNameTaken as taken:
+        raise folder_exists(taken) from None
+
+
+def folder_exists(taken: FolderNameTaken) -> ApiError:
+    return ApiError(409, "folder_exists", {"folder_name": taken.folder_name})

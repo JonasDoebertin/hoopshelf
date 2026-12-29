@@ -1,7 +1,14 @@
 import unicodedata
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from hoopshelf.ai.client import ErrorCode
 from hoopshelf.db.patterns import DESIGN_COMMENT_MAX_LENGTH, DESIGN_NAME_MAX_LENGTH
@@ -193,8 +200,11 @@ class ImageOut(BaseModel):
 
 
 class DesignOut(BaseModel):
+    """`pattern_title` is the title a pattern with this design alone would get."""
+
     id: int
     name: str
+    pattern_title: str
     comment: str
     width_mm: float | None
     height_mm: float | None
@@ -212,8 +222,25 @@ class DesignOut(BaseModel):
 
 class TitleSuggestion(BaseModel):
     value: str
-    source: Literal["pdf_heading", "folder_name", "zip_name"]
+    source: Literal["pdf_heading", "folder_name", "zip_name", "design_name"]
     detail: str
+
+
+class MotifOut(BaseModel):
+    """The designs that show one picture in several sizes."""
+
+    title: str
+    design_ids: list[int]
+
+
+class ZipOut(BaseModel):
+    """`other_pattern_count` is the number of other patterns that hold designs of this ZIP."""
+
+    id: int
+    name: str
+    size_bytes: int
+    other_pattern_count: int
+    download_url: str
 
 
 class DownloadOut(BaseModel):
@@ -253,11 +280,13 @@ class AiSuggestions(BaseModel):
 
 class PatternDetail(PatternSummary):
     notes: str
-    zip_name: str
+    zips: list[ZipOut]
     file_count: int
     title_suggestion: TitleSuggestion
     images: list[ImageOut]
     designs: list[DesignOut]
+    motifs: list[MotifOut]
+    asks_to_split: bool
     instructions: list[InstructionOut]
     other_files: list[FileOut]
     needs_look_count: int
@@ -309,6 +338,47 @@ class PatternUpdate(BaseModel):
     notes: PatternNotes = None
     cover_image_id: int = None
     status: Literal["saved"] = None
+    kept_as_set: Literal[True] = None
+
+
+SPLIT_MAX_PATTERNS = 1000
+MERGE_MAX_PATTERNS = 200
+
+
+class SplitRequest(BaseModel):
+    """Each group of design ids becomes a pattern; designs in no group stay in the set."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    groups: Annotated[
+        list[Annotated[list[int], Field(min_length=1)]],
+        Field(min_length=1, max_length=SPLIT_MAX_PATTERNS),
+    ]
+
+
+class SplitResult(BaseModel):
+    """The new patterns in the order of the groups, and the set if it kept some designs."""
+
+    patterns: list[PatternSummary]
+    remaining: PatternDetail | None
+
+
+class MergeRequest(BaseModel):
+    """The set gets its category and cover from the main pattern."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    pattern_ids: Annotated[list[int], Field(min_length=2, max_length=MERGE_MAX_PATTERNS)]
+    main_pattern_id: int
+    title: PatternTitle
+
+    @model_validator(mode="after")
+    def _main_is_one_of_different_patterns(self) -> Self:
+        if len(set(self.pattern_ids)) != len(self.pattern_ids):
+            raise ValueError("A pattern is named twice")
+        if self.main_pattern_id not in self.pattern_ids:
+            raise ValueError("The main pattern is not one of the merged patterns")
+        return self
 
 
 DesignName = Annotated[
@@ -412,7 +482,8 @@ class UploadAccepted(BaseModel):
 
 class UploadDuplicate(BaseModel):
     outcome: Literal["duplicate_zip"]
-    existing: PatternSummary
+    uploaded_at: str
+    existing: list[PatternSummary]
 
 
 class UploadList(BaseModel):
