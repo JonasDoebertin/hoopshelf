@@ -34,6 +34,7 @@ const autumnLeaves: PatternDetail = {
 		}
 	],
 	motifs: [],
+	designs_by_zip: [],
 	asks_to_split: false,
 	title_suggestion: {
 		value: 'Autumn Leaves Set',

@@ -25,6 +25,7 @@ from hoopshelf.api.schemas import (
     PatternMatch,
     PatternSummary,
     TitleSuggestion,
+    ZipDesignsOut,
     ZipOut,
 )
 from hoopshelf.db.connection import read_snapshot
@@ -40,7 +41,7 @@ from hoopshelf.db.patterns import (
 from hoopshelf.db.taxonomy import current_category_name
 from hoopshelf.ingest.duplicates import find_matching_files
 from hoopshelf.ingest.needs_look import Assessment, assess_designs
-from hoopshelf.ingest.sets import motifs_of, title_of_design
+from hoopshelf.ingest.sets import designs_by_zip, motifs_of, title_of_design
 from hoopshelf.naturalsort import natural_sort_key
 from hoopshelf.previews.hoops import HOOP_LABELS, hoop_for
 from hoopshelf.search.query import SearchMatch
@@ -231,6 +232,7 @@ def _present_pattern_detail(
         image["design_id"]: image for image in image_rows if image["kind"] == "stitch"
     }
     motifs = motifs_of(designs)
+    zips = list_zips(conn, pattern_id)
     design_outs = [
         _present_design(
             design,
@@ -252,7 +254,7 @@ def _present_pattern_detail(
     return PatternDetail(
         **summary.model_dump(),
         notes=pattern["notes"],
-        zips=[_present_zip(conn, row) for row in list_zips(conn, pattern_id)],
+        zips=[_present_zip(conn, row) for row in zips],
         file_count=len(files),
         title_suggestion=TitleSuggestion(
             value=pattern["title_suggestion"],
@@ -264,6 +266,10 @@ def _present_pattern_detail(
         motifs=[
             MotifOut(title=motif.title or pattern["title"], design_ids=list(motif.design_ids))
             for motif in motifs
+        ],
+        designs_by_zip=[
+            ZipDesignsOut(title=entry.title, design_ids=list(entry.design_ids))
+            for entry in designs_by_zip(designs, files, zips)
         ],
         asks_to_split=(
             pattern["status"] == "to_review" and not pattern["kept_as_set"] and len(motifs) > 1

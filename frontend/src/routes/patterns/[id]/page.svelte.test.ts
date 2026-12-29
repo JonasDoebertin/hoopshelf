@@ -77,6 +77,7 @@ const alphabet: PatternDetail = {
 		}
 	],
 	motifs: [],
+	designs_by_zip: [],
 	asks_to_split: false,
 	title_suggestion: { value: 'School Alphabet', source: 'zip_name', detail: 'Schul_ABC.zip' },
 	images: [],

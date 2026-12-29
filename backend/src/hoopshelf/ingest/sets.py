@@ -20,6 +20,7 @@ import logging
 import os
 import shutil
 import sqlite3
+from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -67,7 +68,7 @@ from hoopshelf.ingest.export import unique_file_names
 from hoopshelf.ingest.foldernames import FolderNames
 from hoopshelf.ingest.library import FolderNameTaken, delete_pattern_folder, pattern_folder_name
 from hoopshelf.ingest.motifs import Motif, SizedDesign, find_motifs
-from hoopshelf.ingest.titles import clean_design_name
+from hoopshelf.ingest.titles import clean_design_name, clean_zip_name
 from hoopshelf.paths import Paths
 
 TITLE_MAX_LENGTH = 200
@@ -95,13 +96,55 @@ def title_of_design(set_title: str, design: sqlite3.Row, motifs: Sequence[Motif]
     return title if motif.title else f"{set_title} {title}"[:TITLE_MAX_LENGTH]
 
 
+@dataclass(frozen=True)
+class DesignsOfZip:
+    zip: sqlite3.Row
+    title: str
+    """The title of the pattern the ZIP belonged to before a merge, else the name of the ZIP."""
+    design_ids: tuple[int, ...]
+
+
+def designs_by_zip(
+    designs: Sequence[sqlite3.Row], files: Sequence[sqlite3.Row], zips: Sequence[sqlite3.Row]
+) -> list[DesignsOfZip]:
+    """Every design with the ZIP most of its files came in; empty when one came in none of them.
+
+    A file can move to a design of another ZIP, so a design may hold files of several.
+    """
+    origins: dict[int, Counter[str]] = defaultdict(Counter)
+    for file in files:
+        if file["design_id"] is not None and file["zip_sha256"] is not None:
+            origins[file["design_id"]][file["zip_sha256"]] += 1
+    members: dict[str, list[int]] = {row["sha256"]: [] for row in zips}
+    for design in designs:
+        [(checksum, _)] = origins[design["id"]].most_common(1) or [(None, 0)]
+        if checksum not in members:
+            return []
+        members[checksum].append(design["id"])
+    return [
+        DesignsOfZip(
+            zip=row,
+            title=row["title"] or clean_zip_name(row["name"])[:TITLE_MAX_LENGTH].rstrip(),
+            design_ids=tuple(members[row["sha256"]]),
+        )
+        for row in zips
+        if members[row["sha256"]]
+    ]
+
+
 def split_pattern(
-    conn: sqlite3.Connection, paths: Paths, pattern_id: int, groups: Sequence[Sequence[int]]
+    conn: sqlite3.Connection,
+    paths: Paths,
+    pattern_id: int,
+    groups: Sequence[Sequence[int]],
+    *,
+    named_after_zips: bool = False,
 ) -> list[int]:
     """Turn each group of designs into a pattern of its own, in the order of the groups.
 
     When the groups hold every design, the new patterns replace the set. Otherwise the set
-    keeps the designs no group names.
+    keeps the designs no group names. A new pattern is named after its designs, or after its
+    original ZIP; then each group has to hold the designs of one ZIP.
     """
 
     def plan(sources: list[_Source]) -> list[_NewPattern]:
@@ -110,9 +153,10 @@ def split_pattern(
         # The library lists the highest id of the same moment first.
         ids = reversed(reserve_pattern_ids(conn, len(groups)))
         created_at = _now()
+        titles = _titles_after_zips if named_after_zips else _titles_after_designs
         return [
-            _part_of_set(source, set(group), new_id, created_at)
-            for group, new_id in zip(groups, ids, strict=True)
+            _part_of_set(source, set(group), title, new_id, created_at)
+            for group, title, new_id in zip(groups, titles(source, groups), ids, strict=True)
         ]
 
     taken = {design_id for group in groups for design_id in group}
@@ -160,9 +204,25 @@ class _PlacedFile:
 
 
 @dataclass(frozen=True)
+class _PlacedZip(_PlacedFile):
+    title: str | None
+
+
+@dataclass(frozen=True)
+class _PartTitle:
+    """The title of a new pattern and what the app would have suggested for it."""
+
+    title: str
+    suggestion: str
+    source: str
+    detail: str
+
+
+@dataclass(frozen=True)
 class _NewPattern:
     id: int
     title: str
+    title_suggestion: str
     title_suggestion_source: str
     title_suggestion_detail: str
     status: str
@@ -174,7 +234,7 @@ class _NewPattern:
     designs: tuple[tuple[sqlite3.Row, str], ...]
     """The rows to copy, each with its name in the new pattern."""
     files: tuple[_PlacedFile, ...]
-    zips: tuple[_PlacedFile, ...]
+    zips: tuple[_PlacedZip, ...]
     images: tuple[sqlite3.Row, ...]
     cover_image_id: int | None
     """The image of a source pattern whose copy becomes the cover."""
@@ -283,8 +343,32 @@ def _check_groups(source: _Source, groups: Sequence[Sequence[int]]) -> None:
         raise InvalidSplit(source.pattern["id"])
 
 
+def _titles_after_designs(source: _Source, groups: Sequence[Sequence[int]]) -> list[_PartTitle]:
+    titles = []
+    for group in groups:
+        designs = [design for design in source.designs if design["id"] in set(group)]
+        title = _title_of_part(source, designs)
+        titles.append(_PartTitle(title, title, "design_name", designs[0]["name"]))
+    return titles
+
+
+def _titles_after_zips(source: _Source, groups: Sequence[Sequence[int]]) -> list[_PartTitle]:
+    by_designs = {
+        frozenset(entry.design_ids): entry
+        for entry in designs_by_zip(source.designs, source.files, source.zips)
+    }
+    titles = []
+    for group in groups:
+        entry = by_designs.get(frozenset(group))
+        if entry is None:
+            raise InvalidSplit(source.pattern["id"])
+        zip_name = entry.zip["name"]
+        titles.append(_PartTitle(entry.title, clean_zip_name(zip_name), "zip_name", zip_name))
+    return titles
+
+
 def _part_of_set(
-    source: _Source, design_ids: set[int], new_id: int, created_at: str
+    source: _Source, design_ids: set[int], title: _PartTitle, new_id: int, created_at: str
 ) -> _NewPattern:
     pattern = source.pattern
     designs = [design for design in source.designs if design["id"] in design_ids]
@@ -300,13 +384,13 @@ def _part_of_set(
         )
     ]
     images = _images_with(source, design_ids, files)
-    title = _title_of_part(source, designs)
     folder = pattern["folder_name"]
     return _NewPattern(
         id=new_id,
-        title=title,
-        title_suggestion_source="design_name",
-        title_suggestion_detail=designs[0]["name"],
+        title=title.title,
+        title_suggestion=title.suggestion,
+        title_suggestion_source=title.source,
+        title_suggestion_detail=title.detail,
         status="to_review",
         category_id=pattern["category_id"],
         notes=pattern["notes"],
@@ -315,7 +399,7 @@ def _part_of_set(
         created_at=created_at,
         designs=tuple((design, design["name"]) for design in designs),
         files=tuple(_PlacedFile(file, folder, file["stored_path"]) for file in files),
-        zips=tuple(_PlacedFile(row, folder, row["name"]) for row in zips),
+        zips=tuple(_PlacedZip(row, folder, row["name"], row["title"]) for row in zips),
         images=images,
         cover_image_id=_first_stitch_image(designs, images),
     )
@@ -387,6 +471,7 @@ def _merged_set(sources: Sequence[_Source], new_id: int, title: str) -> _NewPatt
     return _NewPattern(
         id=new_id,
         title=title,
+        title_suggestion=title,
         title_suggestion_source=main["title_suggestion_source"],
         title_suggestion_detail=main["title_suggestion_detail"],
         status="saved",
@@ -450,16 +535,30 @@ def _origin(file: sqlite3.Row) -> tuple:
     return file["zip_sha256"], file["original_path"], file["sha256"]
 
 
-def _merged_zips(sources: Sequence[_Source]) -> list[_PlacedFile]:
+def _merged_zips(sources: Sequence[_Source]) -> list[_PlacedZip]:
     zips: dict[str, tuple[sqlite3.Row, str]] = {}
     for source in sources:
         for row in source.zips:
             zips.setdefault(row["sha256"], (row, source.pattern["folder_name"]))
     names = unique_file_names(row["name"] for row, _ in zips.values())
+    titles = _titles_of_merged_zips(sources)
     return [
-        _PlacedFile(row, folder, name)
-        for (row, folder), name in zip(zips.values(), names, strict=True)
+        _PlacedZip(row, folder, name, titles.get(checksum))
+        for (checksum, (row, folder)), name in zip(zips.items(), names, strict=True)
     ]
+
+
+def _titles_of_merged_zips(sources: Sequence[_Source]) -> dict[str, str | None]:
+    """The title of the pattern each ZIP belongs to, unless several patterns share the ZIP."""
+    titles: dict[str, list[str | None]] = defaultdict(list)
+    for source in sources:
+        own = designs_by_zip(source.designs, source.files, source.zips)
+        for entry in own:
+            is_whole_pattern = len(own) == 1
+            titles[entry.zip["sha256"]].append(
+                source.pattern["title"] if is_whole_pattern else entry.zip["title"]
+            )
+    return {checksum: found[0] for checksum, found in titles.items() if len(found) == 1}
 
 
 def _write_folder(paths: Paths, new: _NewPattern) -> None:
@@ -503,13 +602,13 @@ def _insert(conn: sqlite3.Connection, paths: Paths, new: _NewPattern) -> None:
         pattern_id=new.id,
         title=new.title,
         folder_name=new.folder_name,
-        title_suggestion=new.title,
+        title_suggestion=new.title_suggestion,
         title_suggestion_source=new.title_suggestion_source,
         title_suggestion_detail=new.title_suggestion_detail,
     )
     own = {"pattern_id": new.id}
     for row in new.zips:
-        copy_row(conn, "pattern_zips", row.row, own | {"name": row.name})
+        copy_row(conn, "pattern_zips", row.row, own | {"name": row.name, "title": row.title})
     design_ids = {
         row["id"]: copy_row(
             conn, "designs", row, own | {"name": name, "preview_source_file_id": None}

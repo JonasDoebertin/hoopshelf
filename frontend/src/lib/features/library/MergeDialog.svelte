@@ -56,6 +56,8 @@
 
 <TaskDialog
 	title={t('merge.title', { count: patterns.length })}
+	phoneTitle={t('merge.phoneTitle')}
+	phoneSubtitle={t('merge.phoneSubtitle', { count: patterns.length })}
 	confirmLabel={t('merge.confirm')}
 	workingLabel={t('merge.working')}
 	{working}
@@ -83,7 +85,7 @@
 			/>
 		{/each}
 	</DialogList>
-	<p class="note">{t('merge.note')}</p>
+	<p class="note">{t('merge.note', { count: patterns.length })}</p>
 </TaskDialog>
 
 <style>

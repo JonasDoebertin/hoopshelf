@@ -207,7 +207,11 @@
 				{/each}
 			</div>
 			<div class="column fields">
-				<DialogList heading="Designs to take out" role="group">
+				<DialogList
+					heading="Designs to take out"
+					count="· {pickedMotifs.length} of {motifs.length}"
+					role="group"
+				>
 					{#each motifs as motif (motif)}
 						<DialogListRow
 							control="checkbox"

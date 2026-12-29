@@ -9,7 +9,7 @@ Status: version 0.2.0.
 ## Features
 
 - One entry per ZIP. A set such as a 26-letter alphabet becomes one entry with 26 designs, and each design keeps all the formats that came with it.
-- Sets can be split and merged. Hoopshelf notices when a ZIP holds several motifs and offers one entry per motif, with the sizes of a motif kept together. You can also take single designs out of a set, or merge several entries into one.
+- Sets can be split and merged. Hoopshelf notices when a ZIP holds several motifs and offers one entry per motif, with the sizes of a motif kept together. You can also take single designs out of a set, or merge several entries into one. A merged set can be split back into the entries it was made from.
 - Stitch previews drawn from the embroidery files themselves, next to the images from the ZIP. Any image can be the cover.
 - The first page of PDF instructions as a preview; one click opens the whole PDF.
 - A preferred format, for example EXP, shown first for every design and downloadable for a whole set as one ZIP. All other formats stay available.

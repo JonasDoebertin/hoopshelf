@@ -6006,6 +6006,37 @@
                         },
                         {
                           "type": "frame",
+                          "id": "sN3GK",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Dialog Hint",
+                          "context": "Says why the confirm button is inactive. Outside the scrolling part. An error banner uses the same place; the two never show together.",
+                          "enabled": false,
+                          "width": "fill_container(0)",
+                          "padding": [
+                            8,
+                            0,
+                            0,
+                            0
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "iBSSA",
+                              "name": "Dialog Hint Text",
+                              "width": "fill_container",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 13,
+                              "fontWeight": "normal",
+                              "lineHeight": 1.4,
+                              "content": "Tick at least one design.",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
                           "id": "B5swk",
                           "name": "Dialog Actions",
                           "width": "fill_container",
@@ -7595,6 +7626,477 @@
                           ]
                         }
                       ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "J9O25",
+                      "name": "Phone Chips Row",
+                      "width": "fill_container",
+                      "gap": 24,
+                      "children": [
+                        {
+                          "type": "variants",
+                          "id": "CpSrx",
+                          "name": "Phone Chip Row",
+                          "context": "Filters of the phone library. The chips scroll, Select stays at the right end.",
+                          "stroke": "$border",
+                          "strokeWidth": 1,
+                          "fill": "$bg",
+                          "cornerRadius": 12,
+                          "gap": 24,
+                          "padding": 16,
+                          "reusable": {
+                            "selecting": [
+                              "no",
+                              "yes"
+                            ]
+                          },
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "F5bapS",
+                              "name": "Phone Chip Row",
+                              "width": 358,
+                              "reusable": {
+                                "selecting": "no"
+                              },
+                              "gap": 8,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "h9uAuu",
+                                  "name": "Chip Scroller",
+                                  "width": "fill_container",
+                                  "height": 44,
+                                  "gap": 8,
+                                  "clip": true,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "UhFZE",
+                                      "name": "Chip All",
+                                      "height": 44,
+                                      "stroke": "#00000000",
+                                      "strokeWidth": 1,
+                                      "fill": "$text",
+                                      "cornerRadius": 999,
+                                      "padding": [
+                                        0,
+                                        14
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "r0Yau",
+                                          "name": "Chip Label",
+                                          "fill": "$text-inverse",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 14,
+                                          "fontWeight": "600",
+                                          "content": "All"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "bHHW5",
+                                      "name": "Chip To review · 3",
+                                      "height": 44,
+                                      "stroke": "$border-strong",
+                                      "strokeWidth": 1,
+                                      "fill": "$surface",
+                                      "cornerRadius": 999,
+                                      "padding": [
+                                        0,
+                                        14
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "h1642",
+                                          "name": "Chip Label",
+                                          "fill": "$text",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 14,
+                                          "fontWeight": "600",
+                                          "content": "To review · 3"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "S1CuA",
+                                      "name": "Chip Category",
+                                      "height": 44,
+                                      "stroke": "$border-strong",
+                                      "strokeWidth": 1,
+                                      "fill": "$surface",
+                                      "cornerRadius": 999,
+                                      "padding": [
+                                        0,
+                                        14
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "iz6es",
+                                          "name": "Chip Label",
+                                          "fill": "$text",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 14,
+                                          "fontWeight": "600",
+                                          "content": "Category"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "xbUEH",
+                                      "name": "Chip Tags",
+                                      "height": 44,
+                                      "stroke": "$border-strong",
+                                      "strokeWidth": 1,
+                                      "fill": "$surface",
+                                      "cornerRadius": 999,
+                                      "padding": [
+                                        0,
+                                        14
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "l1CYot",
+                                          "name": "Chip Label",
+                                          "fill": "$text",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 14,
+                                          "fontWeight": "600",
+                                          "content": "Tags"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "W33YbF",
+                                      "name": "Chip Sort",
+                                      "height": 44,
+                                      "stroke": "$border-strong",
+                                      "strokeWidth": 1,
+                                      "fill": "$surface",
+                                      "cornerRadius": 999,
+                                      "padding": [
+                                        0,
+                                        14
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "q3mTR4",
+                                          "name": "Chip Label",
+                                          "fill": "$text",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 14,
+                                          "fontWeight": "600",
+                                          "content": "Sort"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "rectangle",
+                                      "id": "CcWRz",
+                                      "x": 228,
+                                      "y": 0,
+                                      "name": "Scroll Fade",
+                                      "context": "Soft fade at the right end of the scrolling part, as long as more chips follow.",
+                                      "layoutPosition": "absolute",
+                                      "width": 32,
+                                      "height": 44,
+                                      "fill": {
+                                        "type": "gradient",
+                                        "gradientType": "linear",
+                                        "enabled": true,
+                                        "rotation": 270,
+                                        "size": {
+                                          "height": 1
+                                        },
+                                        "colors": [
+                                          {
+                                            "color": "#F7F4F000",
+                                            "position": 0
+                                          },
+                                          {
+                                            "color": "$bg",
+                                            "position": 1
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Lv83J",
+                                  "name": "Chip Select",
+                                  "context": "Pinned, does not scroll. Starts and ends select mode. Always as wide as with the check mark, so the row does not jump. de: Auswählen",
+                                  "width": 90,
+                                  "height": 44,
+                                  "stroke": "$border-strong",
+                                  "strokeWidth": 1,
+                                  "fill": "$surface",
+                                  "cornerRadius": 999,
+                                  "gap": 6,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "L8XQ1Y",
+                                      "name": "Chip Label",
+                                      "fill": "$text",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "600",
+                                      "content": "Select"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Dzzy6",
+                              "name": "Phone Chip Row",
+                              "width": 358,
+                              "reusable": {
+                                "selecting": "yes"
+                              },
+                              "gap": 8,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "FBKBU",
+                                  "name": "Chip Scroller",
+                                  "width": "fill_container",
+                                  "height": 44,
+                                  "gap": 8,
+                                  "clip": true,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "CaNJ8",
+                                      "name": "Chip All",
+                                      "height": 44,
+                                      "stroke": "#00000000",
+                                      "strokeWidth": 1,
+                                      "fill": "$text",
+                                      "cornerRadius": 999,
+                                      "padding": [
+                                        0,
+                                        14
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "JtuWQ",
+                                          "name": "Chip Label",
+                                          "fill": "$text-inverse",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 14,
+                                          "fontWeight": "600",
+                                          "content": "All"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "mIuW2",
+                                      "name": "Chip To review · 3",
+                                      "height": 44,
+                                      "stroke": "$border-strong",
+                                      "strokeWidth": 1,
+                                      "fill": "$surface",
+                                      "cornerRadius": 999,
+                                      "padding": [
+                                        0,
+                                        14
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "EIbe6",
+                                          "name": "Chip Label",
+                                          "fill": "$text",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 14,
+                                          "fontWeight": "600",
+                                          "content": "To review · 3"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "RAPuw",
+                                      "name": "Chip Category",
+                                      "height": 44,
+                                      "stroke": "$border-strong",
+                                      "strokeWidth": 1,
+                                      "fill": "$surface",
+                                      "cornerRadius": 999,
+                                      "padding": [
+                                        0,
+                                        14
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "T03ykB",
+                                          "name": "Chip Label",
+                                          "fill": "$text",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 14,
+                                          "fontWeight": "600",
+                                          "content": "Category"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "iccYj",
+                                      "name": "Chip Tags",
+                                      "height": 44,
+                                      "stroke": "$border-strong",
+                                      "strokeWidth": 1,
+                                      "fill": "$surface",
+                                      "cornerRadius": 999,
+                                      "padding": [
+                                        0,
+                                        14
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "X7jnyA",
+                                          "name": "Chip Label",
+                                          "fill": "$text",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 14,
+                                          "fontWeight": "600",
+                                          "content": "Tags"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "TZuoH",
+                                      "name": "Chip Sort",
+                                      "height": 44,
+                                      "stroke": "$border-strong",
+                                      "strokeWidth": 1,
+                                      "fill": "$surface",
+                                      "cornerRadius": 999,
+                                      "padding": [
+                                        0,
+                                        14
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "E2A6vu",
+                                          "name": "Chip Label",
+                                          "fill": "$text",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 14,
+                                          "fontWeight": "600",
+                                          "content": "Sort"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "rectangle",
+                                      "id": "mXMZF",
+                                      "x": 228,
+                                      "y": 0,
+                                      "name": "Scroll Fade",
+                                      "context": "Soft fade at the right end of the scrolling part, as long as more chips follow.",
+                                      "layoutPosition": "absolute",
+                                      "width": 32,
+                                      "height": 44,
+                                      "fill": {
+                                        "type": "gradient",
+                                        "gradientType": "linear",
+                                        "enabled": true,
+                                        "rotation": 270,
+                                        "size": {
+                                          "height": 1
+                                        },
+                                        "colors": [
+                                          {
+                                            "color": "#F7F4F000",
+                                            "position": 0
+                                          },
+                                          {
+                                            "color": "$bg",
+                                            "position": 1
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "j7nla",
+                                  "name": "Chip Select",
+                                  "context": "Pinned, does not scroll. Starts and ends select mode. Always as wide as with the check mark, so the row does not jump. de: Auswählen",
+                                  "width": 90,
+                                  "height": 44,
+                                  "stroke": "$accent",
+                                  "strokeWidth": 1,
+                                  "fill": "$accent-soft",
+                                  "cornerRadius": 999,
+                                  "gap": 6,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "gtKjW",
+                                      "name": "Chip Check",
+                                      "width": 16,
+                                      "height": 16,
+                                      "library": "lucide",
+                                      "icon": "check",
+                                      "fill": "$accent-ink"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "yLgEG",
+                                      "name": "Chip Label",
+                                      "fill": "$accent-ink",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "600",
+                                      "content": "Select"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
                     }
                   ]
                 }
@@ -8717,59 +9219,85 @@
                       "id": "nHeDh",
                       "name": "Sticky Action Bar",
                       "width": 390,
-                      "height": 100,
                       "stroke": "$border",
                       "strokeWidth": {
                         "top": 1
                       },
                       "fill": "$surface",
                       "reusable": true,
+                      "layout": "vertical",
                       "gap": 10,
                       "padding": [
                         12,
                         16,
-                        32,
+                        44,
                         16
                       ],
                       "children": [
                         {
-                          "id": "aIGFQ",
-                          "type": "ref",
-                          "ref": "TOuPs",
-                          "variant": {
-                            "type": "secondary",
-                            "size": "md"
-                          },
-                          "name": "Bar Secondary",
-                          "width": "fill_container",
-                          "descendants": {
-                            "nyM6d": {
-                              "enabled": false
-                            },
-                            "Mel4k": {
-                              "content": "Finish later"
-                            }
-                          }
+                          "type": "text",
+                          "id": "sMHYK",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Bar Hint",
+                          "context": "Says why the primary button is inactive. An error banner uses the same place; the two never show together.",
+                          "enabled": false,
+                          "width": "fill_container(0)",
+                          "fill": "$text-muted",
+                          "fontFamily": "$font-body",
+                          "fontSize": 13,
+                          "fontWeight": "normal",
+                          "lineHeight": 1.4,
+                          "content": "Tick at least one design.",
+                          "textGrowth": "fixed-width"
                         },
                         {
-                          "id": "D0HrPS",
-                          "type": "ref",
-                          "ref": "TOuPs",
-                          "variant": {
-                            "type": "primary",
-                            "size": "md"
-                          },
-                          "name": "Bar Primary",
+                          "type": "frame",
+                          "id": "O0KgHO",
+                          "name": "Bar Buttons",
                           "width": "fill_container",
-                          "descendants": {
-                            "k39hPp": {
-                              "icon": "check",
-                              "enabled": false
+                          "gap": 10,
+                          "children": [
+                            {
+                              "id": "aIGFQ",
+                              "type": "ref",
+                              "ref": "TOuPs",
+                              "variant": {
+                                "type": "secondary",
+                                "size": "md"
+                              },
+                              "name": "Bar Secondary",
+                              "width": "fill_container",
+                              "descendants": {
+                                "nyM6d": {
+                                  "enabled": false
+                                },
+                                "Mel4k": {
+                                  "content": "Finish later"
+                                }
+                              }
                             },
-                            "HRnaO": {
-                              "content": "Save"
+                            {
+                              "id": "D0HrPS",
+                              "type": "ref",
+                              "ref": "TOuPs",
+                              "variant": {
+                                "type": "primary",
+                                "size": "md"
+                              },
+                              "name": "Bar Primary",
+                              "width": "fill_container",
+                              "descendants": {
+                                "k39hPp": {
+                                  "icon": "check",
+                                  "enabled": false
+                                },
+                                "HRnaO": {
+                                  "content": "Save"
+                                }
+                              }
                             }
-                          }
+                          ]
                         }
                       ]
                     },
@@ -10698,9 +11226,9 @@
                       "type": "variants",
                       "id": "d17ezT",
                       "name": "Split Body",
-                      "context": "Everything between title and buttons. Shared by the dialog and the phone page. single-size: every motif has one size, so “One pattern per motif” is left out. take-out-page: the full list for the phone.",
+                      "context": "Everything between title and buttons. Shared by the dialog and the phone page. single-size: every motif has one size, so “One pattern per motif” is left out. take-out-page: the full list for the phone. per-zip: a set with two or more original ZIPs gets one more choice, first and preselected.",
                       "width": 1472,
-                      "height": 1384,
+                      "height": 1800,
                       "stroke": "$border",
                       "strokeWidth": 1,
                       "cornerRadius": 12,
@@ -10710,7 +11238,8 @@
                           "motif",
                           "single-size",
                           "take-out",
-                          "take-out-page"
+                          "take-out-page",
+                          "per-zip"
                         ]
                       },
                       "children": [
@@ -10918,14 +11447,14 @@
                               "type": "text",
                               "id": "MyG13",
                               "name": "Dialog Note",
-                              "context": "de: Jedes neue Muster übernimmt Kategorie, Tags, Notizen, Fotos und Anleitungen des Sets und wird als Zu prüfen markiert. Das Set selbst wird ersetzt.",
+                              "context": "de: Jedes neue Muster übernimmt Kategorie, Tags, Notizen, Fotos und Anleitungen des Sets und wird als Zu prüfen markiert. Das Set selbst wird danach entfernt. Jede Original-ZIP bleibt verfügbar.",
                               "width": "fill_container",
                               "fill": "$text-muted",
                               "fontFamily": "$font-body",
                               "fontSize": 13,
                               "fontWeight": "normal",
                               "lineHeight": 1.4,
-                              "content": "Each new pattern gets the category, tags, notes, photos and instructions of the set and is marked To review. The set itself is replaced.",
+                              "content": "Each new pattern gets the category, tags, notes, photos and instructions of the set and is marked To review. The set itself is then removed. Every original ZIP stays available.",
                               "textGrowth": "fixed-width"
                             }
                           ]
@@ -11229,14 +11758,14 @@
                               "type": "text",
                               "id": "M1H5A",
                               "name": "Dialog Note",
-                              "context": "de: Jedes neue Muster übernimmt Kategorie, Tags, Notizen, Fotos und Anleitungen des Sets und wird als Zu prüfen markiert. Das Set selbst wird ersetzt.",
+                              "context": "de: Jedes neue Muster übernimmt Kategorie, Tags, Notizen, Fotos und Anleitungen des Sets und wird als Zu prüfen markiert. Das Set selbst wird danach entfernt. Jede Original-ZIP bleibt verfügbar.",
                               "width": "fill_container",
                               "fill": "$text-muted",
                               "fontFamily": "$font-body",
                               "fontSize": 13,
                               "fontWeight": "normal",
                               "lineHeight": 1.4,
-                              "content": "Each new pattern gets the category, tags, notes, photos and instructions of the set and is marked To review. The set itself is replaced.",
+                              "content": "Each new pattern gets the category, tags, notes, photos and instructions of the set and is marked To review. The set itself is then removed. Every original ZIP stays available.",
                               "textGrowth": "fixed-width"
                             }
                           ]
@@ -11333,17 +11862,35 @@
                               "gap": 8,
                               "children": [
                                 {
-                                  "type": "text",
-                                  "id": "dUx3P",
-                                  "name": "List Heading",
-                                  "context": "de: Designs zum Herausnehmen",
+                                  "type": "frame",
+                                  "id": "k6ps2",
+                                  "name": "List Head",
                                   "width": "fill_container",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 15,
-                                  "fontWeight": "700",
-                                  "content": "Designs to take out",
-                                  "textGrowth": "fixed-width"
+                                  "gap": 5,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "p37vw2",
+                                      "name": "List Heading",
+                                      "context": "de: Designs zum Herausnehmen",
+                                      "fill": "$text",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 15,
+                                      "fontWeight": "700",
+                                      "content": "Designs to take out"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "XUyrV",
+                                      "name": "List Count",
+                                      "context": "de: · 2 von 6",
+                                      "fill": "$text-muted",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 15,
+                                      "fontWeight": "normal",
+                                      "content": "· 2 of 6"
+                                    }
+                                  ]
                                 },
                                 {
                                   "type": "frame",
@@ -11662,17 +12209,35 @@
                               "gap": 8,
                               "children": [
                                 {
-                                  "type": "text",
-                                  "id": "cBOEP",
-                                  "name": "List Heading",
-                                  "context": "de: Designs zum Herausnehmen",
+                                  "type": "frame",
+                                  "id": "UZEJI",
+                                  "name": "List Head",
                                   "width": "fill_container",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 15,
-                                  "fontWeight": "700",
-                                  "content": "Designs to take out",
-                                  "textGrowth": "fixed-width"
+                                  "gap": 5,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "Vctdt",
+                                      "name": "List Heading",
+                                      "context": "de: Designs zum Herausnehmen",
+                                      "fill": "$text",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 15,
+                                      "fontWeight": "700",
+                                      "content": "Designs to take out"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "Fc3Lw",
+                                      "name": "List Count",
+                                      "context": "de: · 2 von 6",
+                                      "fill": "$text-muted",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 15,
+                                      "fontWeight": "normal",
+                                      "content": "· 2 of 6"
+                                    }
+                                  ]
                                 },
                                 {
                                   "type": "frame",
@@ -11860,6 +12425,243 @@
                               "textGrowth": "fixed-width"
                             }
                           ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "o85JDp",
+                          "x": 16,
+                          "y": 1200,
+                          "name": "Split Body",
+                          "width": 592,
+                          "reusable": {
+                            "content": "per-zip"
+                          },
+                          "layout": "vertical",
+                          "gap": 16,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "FdwsS",
+                              "name": "Choices",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 8,
+                              "children": [
+                                {
+                                  "id": "n4RVqC",
+                                  "type": "ref",
+                                  "ref": "eQJfV",
+                                  "name": "Choice One pattern per original ZIP",
+                                  "variant": {
+                                    "selected": "yes"
+                                  },
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "zL8O5": {
+                                      "content": "One pattern per original ZIP",
+                                      "context": "de: Ein Muster pro Original-ZIP"
+                                    },
+                                    "oGkbM": {
+                                      "content": "3 patterns, each with the designs of its ZIP",
+                                      "context": "de: 3 Muster, jedes mit den Designs seiner ZIP"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "et4hd",
+                                  "type": "ref",
+                                  "ref": "eQJfV",
+                                  "name": "Choice One pattern per motif",
+                                  "variant": {
+                                    "selected": "no"
+                                  },
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "cs8vb": {
+                                      "content": "One pattern per motif",
+                                      "context": "de: Ein Muster pro Motiv"
+                                    },
+                                    "oqnUr": {
+                                      "content": "4 patterns, sizes stay together",
+                                      "context": "de: 4 Muster, Größen bleiben zusammen"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "mKYD0",
+                                  "type": "ref",
+                                  "ref": "eQJfV",
+                                  "name": "Choice One pattern per design",
+                                  "variant": {
+                                    "selected": "no"
+                                  },
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "cs8vb": {
+                                      "content": "One pattern per design",
+                                      "context": "de: Ein Muster pro Design"
+                                    },
+                                    "oqnUr": {
+                                      "content": "9 patterns",
+                                      "context": "de: 9 Muster"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "o2qah",
+                                  "type": "ref",
+                                  "ref": "eQJfV",
+                                  "name": "Choice Take out some designs",
+                                  "variant": {
+                                    "selected": "no"
+                                  },
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "cs8vb": {
+                                      "content": "Take out some designs",
+                                      "context": "de: Einzelne Designs herausnehmen"
+                                    },
+                                    "oqnUr": {
+                                      "content": "They become one new pattern",
+                                      "context": "de: Sie werden ein neues Muster"
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "TvzJK",
+                              "name": "List Block",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 8,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "NC2AH",
+                                  "name": "List Heading",
+                                  "context": "de: Neue Muster",
+                                  "width": "fill_container",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 15,
+                                  "fontWeight": "700",
+                                  "content": "New patterns",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "de97k",
+                                  "name": "Dialog List",
+                                  "context": "One row per ZIP, with the title the pattern had before the merge.",
+                                  "width": "fill_container",
+                                  "stroke": "$border",
+                                  "strokeWidth": {
+                                    "top": 1
+                                  },
+                                  "layout": "vertical",
+                                  "children": [
+                                    {
+                                      "id": "LAgcJ",
+                                      "type": "ref",
+                                      "ref": "q9wBfC",
+                                      "name": "Row Spring Meadow Border",
+                                      "variant": {
+                                        "mark": "none"
+                                      },
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "OYuvo": {
+                                          "inputs": {
+                                            "motif": "flower",
+                                            "c1": "#E58FA6",
+                                            "c2": "#D89A1E",
+                                            "c3": "#9CC9A8"
+                                          }
+                                        },
+                                        "BzHD1": {
+                                          "content": "Spring Meadow Border"
+                                        },
+                                        "x56cX9": {
+                                          "content": "4 designs",
+                                          "context": "de: 4 Designs"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "KJ7T9",
+                                      "type": "ref",
+                                      "ref": "q9wBfC",
+                                      "name": "Row Little Acorn Appliqué",
+                                      "variant": {
+                                        "mark": "none"
+                                      },
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "OYuvo": {
+                                          "inputs": {
+                                            "motif": "acorn",
+                                            "c1": "#B7793A",
+                                            "c2": "#6B4423",
+                                            "c3": "#C9A36B"
+                                          }
+                                        },
+                                        "BzHD1": {
+                                          "content": "Little Acorn Appliqué"
+                                        },
+                                        "x56cX9": {
+                                          "content": "3 designs",
+                                          "context": "de: 3 Designs"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "N7ZSK8",
+                                      "type": "ref",
+                                      "ref": "q9wBfC",
+                                      "name": "Row Maple Napkin Corner",
+                                      "variant": {
+                                        "mark": "none"
+                                      },
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "OYuvo": {
+                                          "inputs": {
+                                            "motif": "maple",
+                                            "c1": "#C8502A",
+                                            "c2": "#7A2A12",
+                                            "c3": "#E9DCC6"
+                                          }
+                                        },
+                                        "BzHD1": {
+                                          "content": "Maple Napkin Corner"
+                                        },
+                                        "x56cX9": {
+                                          "content": "2 designs",
+                                          "context": "de: 2 Designs"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "iRmtM",
+                              "name": "Dialog Note",
+                              "context": "de: Jedes neue Muster übernimmt Kategorie, Tags, Notizen, Fotos und Anleitungen des Sets und wird als Zu prüfen markiert. Das Set selbst wird danach entfernt. Jede Original-ZIP bleibt verfügbar.",
+                              "width": "fill_container",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 13,
+                              "fontWeight": "normal",
+                              "lineHeight": 1.4,
+                              "content": "Each new pattern gets the category, tags, notes, photos and instructions of the set and is marked To review. The set itself is then removed. Every original ZIP stays available.",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
                         }
                       ]
                     }
@@ -12020,14 +12822,14 @@
                           "type": "text",
                           "id": "vd9Ty",
                           "name": "Dialog Note",
-                          "context": "de: Das Set bekommt alle Designs, Tags, Notizen, Fotos und Anleitungen. Jede Original-ZIP bleibt verfügbar. Die einzelnen Muster werden ersetzt.",
+                          "context": "With the real number of patterns. de: Das Set bekommt alle Designs, Tags, Notizen, Fotos und Anleitungen und wird in deiner Bibliothek gespeichert. Die 3 einzelnen Muster werden danach entfernt. Jede Original-ZIP bleibt verfügbar, und du kannst das Set später wieder aufteilen.",
                           "width": "fill_container",
                           "fill": "$text-muted",
                           "fontFamily": "$font-body",
                           "fontSize": 13,
                           "fontWeight": "normal",
                           "lineHeight": 1.4,
-                          "content": "The set gets all designs, tags, notes, photos and instructions. Every original ZIP stays available. The single patterns are replaced.",
+                          "content": "The set gets all designs, tags, notes, photos and instructions and is saved to your library. The 3 single patterns are then removed. Every original ZIP stays available, and you can split the set again later.",
                           "textGrowth": "fixed-width"
                         }
                       ]
@@ -12148,9 +12950,9 @@
                       "type": "variants",
                       "id": "vVvcw",
                       "name": "Split Dialog",
-                      "context": "“Create pattern” is disabled while no design or every design is checked. working: Button Loading, everything else disabled.",
+                      "context": "“Create pattern” is inactive while no design or every design is checked, and one line above the buttons says why (take-out-none, take-out-all). per-zip: a set with two or more original ZIPs. working: Button Loading, everything else disabled. Title, hint and buttons stay fixed, only the part between them scrolls.",
                       "width": 1328,
-                      "height": 1532,
+                      "height": 3262,
                       "stroke": "$border",
                       "strokeWidth": 1,
                       "cornerRadius": 12,
@@ -12160,7 +12962,10 @@
                           "motif",
                           "single-size",
                           "take-out",
-                          "working"
+                          "working",
+                          "per-zip",
+                          "take-out-none",
+                          "take-out-all"
                         ]
                       },
                       "children": [
@@ -12346,6 +13151,337 @@
                               }
                             }
                           }
+                        },
+                        {
+                          "id": "sMQtm",
+                          "type": "ref",
+                          "reusable": {
+                            "content": "per-zip"
+                          },
+                          "ref": "N4Tl27",
+                          "name": "Dialog",
+                          "width": 640,
+                          "x": 16,
+                          "y": 1540,
+                          "descendants": {
+                            "wjmiS": {
+                              "content": "Split “Spring Meadow Border”",
+                              "context": "de: „Spring Meadow Border“ aufteilen"
+                            },
+                            "M7bzM": {
+                              "id": "QoAgx",
+                              "type": "ref",
+                              "ref": "d17ezT",
+                              "variant": {
+                                "content": "per-zip"
+                              },
+                              "name": "Dialog Body",
+                              "width": "fill_container"
+                            },
+                            "kdQ4T/Mel4k": {
+                              "content": "Cancel",
+                              "context": "de: Abbrechen"
+                            },
+                            "G7pe5": {
+                              "variant": {
+                                "type": "primary",
+                                "size": "md"
+                              }
+                            },
+                            "G7pe5/k39hPp": {
+                              "enabled": false
+                            },
+                            "G7pe5/HRnaO": {
+                              "content": "Create 3 patterns",
+                              "context": "de: 3 Muster anlegen"
+                            }
+                          }
+                        },
+                        {
+                          "id": "m0S0a",
+                          "type": "ref",
+                          "reusable": {
+                            "content": "take-out-none"
+                          },
+                          "ref": "N4Tl27",
+                          "name": "Dialog",
+                          "width": 640,
+                          "x": 672,
+                          "y": 1540,
+                          "descendants": {
+                            "wjmiS": {
+                              "content": "Split “Autumn Leaves Set”",
+                              "context": "de: „Autumn Leaves Set“ aufteilen"
+                            },
+                            "M7bzM": {
+                              "id": "Ui9Rf",
+                              "type": "ref",
+                              "ref": "d17ezT",
+                              "variant": {
+                                "content": "take-out"
+                              },
+                              "name": "Dialog Body",
+                              "width": "fill_container",
+                              "descendants": {
+                                "XUyrV": {
+                                  "content": "· 0 of 6",
+                                  "context": "de: · 0 von 6"
+                                },
+                                "egg0F": {
+                                  "y": 0
+                                },
+                                "tDg67": {
+                                  "id": "eZkaN",
+                                  "type": "ref",
+                                  "ref": "q9wBfC",
+                                  "name": "Row Acorn 10x10",
+                                  "variant": {
+                                    "mark": "unchecked"
+                                  },
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "vlt7V": {
+                                      "inputs": {
+                                        "motif": "acorn",
+                                        "c1": "#B7793A",
+                                        "c2": "#6B4423",
+                                        "c3": "#C9A36B"
+                                      }
+                                    },
+                                    "TS50f": {
+                                      "content": "Acorn 10x10"
+                                    },
+                                    "R8GFrb": {
+                                      "content": "6.2 x 9.9 cm"
+                                    }
+                                  }
+                                },
+                                "D32r4j": {
+                                  "id": "U127W",
+                                  "type": "ref",
+                                  "ref": "q9wBfC",
+                                  "name": "Row Acorn 13x18",
+                                  "variant": {
+                                    "mark": "unchecked"
+                                  },
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "vlt7V": {
+                                      "inputs": {
+                                        "motif": "acorn",
+                                        "c1": "#B7793A",
+                                        "c2": "#6B4423",
+                                        "c3": "#C9A36B"
+                                      }
+                                    },
+                                    "TS50f": {
+                                      "content": "Acorn 13x18"
+                                    },
+                                    "R8GFrb": {
+                                      "content": "9.1 x 14.6 cm"
+                                    }
+                                  }
+                                },
+                                "mo4le": {
+                                  "y": 6
+                                }
+                              }
+                            },
+                            "sN3GK": {
+                              "enabled": true
+                            },
+                            "iBSSA": {
+                              "content": "Tick at least one design.",
+                              "context": "de: Wähle mindestens ein Design aus."
+                            },
+                            "B5swk": {
+                              "padding": 0
+                            },
+                            "kdQ4T/Mel4k": {
+                              "content": "Cancel",
+                              "context": "de: Abbrechen"
+                            },
+                            "G7pe5": {
+                              "variant": {
+                                "type": "primary",
+                                "size": "md"
+                              },
+                              "opacity": 0.5
+                            },
+                            "G7pe5/k39hPp": {
+                              "enabled": false
+                            },
+                            "G7pe5/HRnaO": {
+                              "content": "Create pattern",
+                              "context": "de: Muster anlegen"
+                            }
+                          }
+                        },
+                        {
+                          "id": "jIZkE",
+                          "type": "ref",
+                          "reusable": {
+                            "content": "take-out-all"
+                          },
+                          "ref": "N4Tl27",
+                          "name": "Dialog",
+                          "width": 640,
+                          "x": 16,
+                          "y": 2390,
+                          "descendants": {
+                            "wjmiS": {
+                              "content": "Split “Autumn Leaves Set”",
+                              "context": "de: „Autumn Leaves Set“ aufteilen"
+                            },
+                            "M7bzM": {
+                              "id": "eKm7z",
+                              "type": "ref",
+                              "ref": "d17ezT",
+                              "variant": {
+                                "content": "take-out"
+                              },
+                              "name": "Dialog Body",
+                              "width": "fill_container",
+                              "descendants": {
+                                "XUyrV": {
+                                  "content": "· 6 of 6",
+                                  "context": "de: · 6 von 6"
+                                },
+                                "NiSkb": {
+                                  "id": "qLSpE",
+                                  "type": "ref",
+                                  "ref": "q9wBfC",
+                                  "name": "Row Oak leaf 10x10",
+                                  "variant": {
+                                    "mark": "checked"
+                                  },
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "hHmcD": {
+                                      "inputs": {
+                                        "motif": "oak",
+                                        "c1": "#D9822B",
+                                        "c2": "#8A3B12",
+                                        "c3": "#E9DCC6"
+                                      }
+                                    },
+                                    "qaw3N": {
+                                      "content": "Oak leaf 10x10"
+                                    },
+                                    "nwPYC": {
+                                      "content": "9.4 x 9.8 cm"
+                                    }
+                                  }
+                                },
+                                "c9GUor": {
+                                  "id": "rCBQP",
+                                  "type": "ref",
+                                  "ref": "q9wBfC",
+                                  "name": "Row Oak leaf 13x18",
+                                  "variant": {
+                                    "mark": "checked"
+                                  },
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "hHmcD": {
+                                      "inputs": {
+                                        "motif": "oak",
+                                        "c1": "#D9822B",
+                                        "c2": "#8A3B12",
+                                        "c3": "#E9DCC6"
+                                      }
+                                    },
+                                    "qaw3N": {
+                                      "content": "Oak leaf 13x18"
+                                    },
+                                    "nwPYC": {
+                                      "content": "12.6 x 17.8 cm"
+                                    }
+                                  }
+                                },
+                                "xXi9r": {
+                                  "id": "G3jGFU",
+                                  "type": "ref",
+                                  "ref": "q9wBfC",
+                                  "name": "Row Maple leaf 10x10",
+                                  "variant": {
+                                    "mark": "checked"
+                                  },
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "hHmcD": {
+                                      "inputs": {
+                                        "motif": "maple",
+                                        "c1": "#C8502A",
+                                        "c2": "#7A2A12",
+                                        "c3": "#E9DCC6"
+                                      }
+                                    },
+                                    "qaw3N": {
+                                      "content": "Maple leaf 10x10"
+                                    },
+                                    "nwPYC": {
+                                      "content": "10.0 x 9.6 cm"
+                                    }
+                                  }
+                                },
+                                "rb5m2": {
+                                  "id": "Szt30",
+                                  "type": "ref",
+                                  "ref": "q9wBfC",
+                                  "name": "Row Maple leaf 13x18",
+                                  "variant": {
+                                    "mark": "checked"
+                                  },
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "hHmcD": {
+                                      "inputs": {
+                                        "motif": "maple",
+                                        "c1": "#C8502A",
+                                        "c2": "#7A2A12",
+                                        "c3": "#E9DCC6"
+                                      }
+                                    },
+                                    "qaw3N": {
+                                      "content": "Maple leaf 13x18"
+                                    },
+                                    "nwPYC": {
+                                      "content": "13.0 x 12.5 cm"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "sN3GK": {
+                              "enabled": true
+                            },
+                            "iBSSA": {
+                              "content": "Leave at least one design in the set, or choose another way to split above.",
+                              "context": "de: Lass mindestens ein Design im Set oder wähle oben eine andere Aufteilung."
+                            },
+                            "B5swk": {
+                              "padding": 0
+                            },
+                            "kdQ4T/Mel4k": {
+                              "content": "Cancel",
+                              "context": "de: Abbrechen"
+                            },
+                            "G7pe5": {
+                              "variant": {
+                                "type": "primary",
+                                "size": "md"
+                              },
+                              "opacity": 0.5
+                            },
+                            "G7pe5/k39hPp": {
+                              "enabled": false
+                            },
+                            "G7pe5/HRnaO": {
+                              "content": "Create pattern",
+                              "context": "de: Muster anlegen"
+                            }
+                          }
                         }
                       ]
                     }
@@ -12362,7 +13498,7 @@
                       "type": "variants",
                       "id": "ApiLr",
                       "name": "Selection Bar",
-                      "context": "Fixed at the bottom of the window in select mode. On the phone it replaces the tab bar. “Merge…” is disabled below two patterns. The selection survives search and filters.",
+                      "context": "Fixed at the bottom of the window in select mode. On the phone it replaces the tab bar. “Merge…” is disabled below two patterns. The selection survives search and filters. ready-hidden: some selected patterns are not on screen, because of a search, a filter or another view.",
                       "stroke": "$border",
                       "strokeWidth": 1,
                       "cornerRadius": 12,
@@ -12376,7 +13512,8 @@
                         ],
                         "state": [
                           "empty",
-                          "ready"
+                          "ready",
+                          "ready-hidden"
                         ]
                       },
                       "children": [
@@ -12707,6 +13844,211 @@
                                   "name": "Selection Merge",
                                   "context": "de: Zusammenlegen…",
                                   "width": "fill_container",
+                                  "descendants": {
+                                    "k39hPp": {
+                                      "enabled": false
+                                    },
+                                    "HRnaO": {
+                                      "content": "Merge…"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "RLfac",
+                          "name": "Selection Bar",
+                          "width": 1440,
+                          "stroke": "$border",
+                          "strokeWidth": {
+                            "top": 1
+                          },
+                          "fill": "$surface",
+                          "reusable": {
+                            "layout": "wide",
+                            "state": "ready-hidden"
+                          },
+                          "gap": 24,
+                          "padding": [
+                            14,
+                            64
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "R1z9e",
+                              "name": "Selection Text",
+                              "width": "fill_container",
+                              "gap": 5,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "bmguL",
+                                  "name": "Selection Count",
+                                  "context": "de: 3 ausgewählt",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 16,
+                                  "fontWeight": "700",
+                                  "content": "3 selected"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "X25Zv",
+                                  "name": "Selection Hidden",
+                                  "context": "de: · 2 nicht zu sehen",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 16,
+                                  "fontWeight": "normal",
+                                  "content": "· 2 not shown"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "gLdEH",
+                              "name": "Selection Actions",
+                              "gap": 10,
+                              "children": [
+                                {
+                                  "id": "Fr9RQ",
+                                  "type": "ref",
+                                  "ref": "TOuPs",
+                                  "name": "Selection Cancel",
+                                  "context": "de: Abbrechen",
+                                  "variant": {
+                                    "type": "secondary",
+                                    "size": "md"
+                                  },
+                                  "descendants": {
+                                    "nyM6d": {
+                                      "enabled": false
+                                    },
+                                    "Mel4k": {
+                                      "content": "Cancel"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "mlprA",
+                                  "type": "ref",
+                                  "ref": "TOuPs",
+                                  "name": "Selection Merge",
+                                  "context": "de: Zusammenlegen…",
+                                  "variant": {
+                                    "type": "primary",
+                                    "size": "md"
+                                  },
+                                  "descendants": {
+                                    "k39hPp": {
+                                      "enabled": false
+                                    },
+                                    "HRnaO": {
+                                      "content": "Merge…"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "YAdsP",
+                          "name": "Selection Bar",
+                          "width": 390,
+                          "stroke": "$border",
+                          "strokeWidth": {
+                            "top": 1
+                          },
+                          "fill": "$surface",
+                          "reusable": {
+                            "layout": "phone",
+                            "state": "ready-hidden"
+                          },
+                          "layout": "vertical",
+                          "gap": 10,
+                          "padding": [
+                            12,
+                            16,
+                            44,
+                            16
+                          ],
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "VSOwr",
+                              "name": "Selection Text",
+                              "width": "fill_container",
+                              "gap": 5,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Gv1Qp",
+                                  "name": "Selection Count",
+                                  "context": "de: 3 ausgewählt",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 16,
+                                  "fontWeight": "700",
+                                  "content": "3 selected"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "efmec",
+                                  "name": "Selection Hidden",
+                                  "context": "de: · 2 nicht zu sehen",
+                                  "fill": "$text-muted",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 16,
+                                  "fontWeight": "normal",
+                                  "content": "· 2 not shown"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "d1pSl3",
+                              "name": "Selection Actions",
+                              "width": "fill_container",
+                              "gap": 10,
+                              "children": [
+                                {
+                                  "id": "DohpT",
+                                  "type": "ref",
+                                  "ref": "TOuPs",
+                                  "name": "Selection Cancel",
+                                  "context": "de: Abbrechen",
+                                  "width": "fill_container",
+                                  "variant": {
+                                    "type": "secondary",
+                                    "size": "md"
+                                  },
+                                  "descendants": {
+                                    "nyM6d": {
+                                      "enabled": false
+                                    },
+                                    "Mel4k": {
+                                      "content": "Cancel"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "vB12q",
+                                  "type": "ref",
+                                  "ref": "TOuPs",
+                                  "name": "Selection Merge",
+                                  "context": "de: Zusammenlegen…",
+                                  "width": "fill_container",
+                                  "variant": {
+                                    "type": "primary",
+                                    "size": "md"
+                                  },
                                   "descendants": {
                                     "k39hPp": {
                                       "enabled": false
@@ -16792,177 +18134,14 @@
                           }
                         },
                         {
-                          "type": "frame",
                           "id": "GdCzQ",
-                          "name": "Chip Scroller",
-                          "width": "fill_container",
-                          "gap": 8,
-                          "clip": true,
-                          "children": [
-                            {
-                              "type": "frame",
-                              "id": "V9AvK0",
-                              "name": "Chip All",
-                              "height": 40,
-                              "stroke": "#00000000",
-                              "strokeWidth": 1,
-                              "fill": "$text",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "ExlAc",
-                                  "name": "Chip Label",
-                                  "fill": "$text-inverse",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "All"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "h0yzXG",
-                              "name": "Chip To review · 3",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "fsTvg",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "To review · 3"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "dSEGw",
-                              "name": "Chip Category",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "G4iHQ",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "Category"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "zqlJx",
-                              "name": "Chip Tags",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "BP1fF",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "Tags"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "tzk1D",
-                              "name": "Chip Sort",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "p4mzE",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "Sort"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "Yzmoy",
-                              "name": "Chip Select",
-                              "context": "Last chip of the row. Starts select mode. de: Auswählen",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "sn8EV",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "Select"
-                                }
-                              ]
-                            }
-                          ]
+                          "type": "ref",
+                          "ref": "CpSrx",
+                          "variant": {
+                            "selecting": "no"
+                          },
+                          "name": "Phone Chip Row",
+                          "width": "fill_container"
                         },
                         {
                           "type": "frame",
@@ -17362,177 +18541,14 @@
                           }
                         },
                         {
-                          "type": "frame",
                           "id": "nOj5B",
-                          "name": "Chip Scroller",
-                          "width": "fill_container",
-                          "gap": 8,
-                          "clip": true,
-                          "children": [
-                            {
-                              "type": "frame",
-                              "id": "FFFzI",
-                              "name": "Chip All",
-                              "height": 40,
-                              "stroke": "#00000000",
-                              "strokeWidth": 1,
-                              "fill": "$text",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "Psqqu",
-                                  "name": "Chip Label",
-                                  "fill": "$text-inverse",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "All"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "W8BZci",
-                              "name": "Chip To review · 3",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "MvD3m",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "To review · 3"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "iKuD2",
-                              "name": "Chip Category",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "El21A",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "Category"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "MlED4",
-                              "name": "Chip Tags",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "QPzRT",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "Tags"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "CMEgz",
-                              "name": "Chip Sort",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "Y1OIuP",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "Sort"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "XfeNW",
-                              "name": "Chip Select",
-                              "context": "Last chip of the row. Starts select mode. de: Auswählen",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "XLt65",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "Select"
-                                }
-                              ]
-                            }
-                          ]
+                          "type": "ref",
+                          "ref": "CpSrx",
+                          "variant": {
+                            "selecting": "no"
+                          },
+                          "name": "Phone Chip Row",
+                          "width": "fill_container"
                         },
                         {
                           "type": "frame",
@@ -35865,177 +36881,14 @@
                           }
                         },
                         {
-                          "type": "frame",
                           "id": "VnWt2",
-                          "name": "Chip Scroller",
-                          "width": "fill_container",
-                          "gap": 8,
-                          "clip": true,
-                          "children": [
-                            {
-                              "type": "frame",
-                              "id": "oo2bp",
-                              "name": "Chip All",
-                              "height": 40,
-                              "stroke": "#00000000",
-                              "strokeWidth": 1,
-                              "fill": "$text",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "NdZeD",
-                                  "name": "Chip Label",
-                                  "fill": "$text-inverse",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "All"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "xINoe",
-                              "name": "Chip To review · 3",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "kLfOd",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "To review · 3"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "n4ohF",
-                              "name": "Chip Category",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "Tu60H",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "Category"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "IkGRr",
-                              "name": "Chip Tags",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "rfv7F",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "Tags"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "GuVd1",
-                              "name": "Chip Sort",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "V1rB1",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "Sort"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "dknlp",
-                              "name": "Chip Select",
-                              "context": "Last chip of the row. Starts select mode. de: Auswählen",
-                              "height": 40,
-                              "stroke": "$border-strong",
-                              "strokeWidth": 1,
-                              "fill": "$surface",
-                              "cornerRadius": 999,
-                              "padding": [
-                                0,
-                                14
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "Ol05a",
-                                  "name": "Chip Label",
-                                  "fill": "$text",
-                                  "fontFamily": "$font-body",
-                                  "fontSize": 14,
-                                  "fontWeight": "600",
-                                  "content": "Select"
-                                }
-                              ]
-                            }
-                          ]
+                          "type": "ref",
+                          "ref": "CpSrx",
+                          "variant": {
+                            "selecting": "no"
+                          },
+                          "name": "Phone Chip Row",
+                          "width": "fill_container"
                         },
                         {
                           "type": "frame",
@@ -80305,6 +81158,1008 @@
                 },
                 {
                   "type": "frame",
+                  "id": "pNn2A",
+                  "name": "Split: Per original ZIP",
+                  "context": "Opened from the edit page of a merged set.",
+                  "width": 1440,
+                  "height": 1024,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "clip": true,
+                  "children": [
+                    {
+                      "id": "ZbBud",
+                      "type": "ref",
+                      "ref": "k09CO",
+                      "name": "Top Bar",
+                      "width": "fill_container",
+                      "descendants": {
+                        "CS34d": {
+                          "fill": "$accent-soft"
+                        },
+                        "tN9yu": {
+                          "fill": "$accent-ink"
+                        },
+                        "xC8fO": {
+                          "fill": "#00000000"
+                        },
+                        "NAiKu": {
+                          "fill": "$text-muted"
+                        },
+                        "lhqsM": {
+                          "content": "3"
+                        },
+                        "df04l/Ag3DQ": {
+                          "cornerRadius": 10
+                        },
+                        "baTaH/k39hPp": {
+                          "enabled": true
+                        }
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "yINIP",
+                      "name": "Review Header",
+                      "width": "fill_container",
+                      "stroke": "$border",
+                      "strokeWidth": {
+                        "bottom": 1
+                      },
+                      "fill": "$surface",
+                      "gap": 16,
+                      "padding": [
+                        20,
+                        48
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "faTve",
+                          "name": "Review Head Text",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 4,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "VQqJ8",
+                              "name": "Review Head Row",
+                              "gap": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "v0j0sQ",
+                                  "name": "Review Title",
+                                  "context": "de: Muster bearbeiten",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-heading",
+                                  "fontSize": 26,
+                                  "fontWeight": "700",
+                                  "content": "Edit pattern"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "KloaS",
+                              "name": "Review Sub",
+                              "context": "de: Aus 3 ZIPs · 41 Dateien",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "normal",
+                              "content": "From 3 ZIPs · 41 files"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "d1Z5q",
+                          "type": "ref",
+                          "ref": "TOuPs",
+                          "name": "Done",
+                          "variant": {
+                            "type": "primary",
+                            "size": "md"
+                          },
+                          "descendants": {
+                            "k39hPp": {
+                              "enabled": false,
+                              "icon": "check"
+                            },
+                            "HRnaO": {
+                              "content": "Done",
+                              "context": "de: Fertig"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Zxmcv",
+                      "name": "Columns",
+                      "width": "fill_container",
+                      "gap": 32,
+                      "padding": [
+                        32,
+                        48,
+                        64,
+                        48
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "oPmBO",
+                          "name": "Main Column",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 32,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "y2s8O6",
+                              "name": "Details Card",
+                              "width": "fill_container",
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 20,
+                              "layout": "vertical",
+                              "gap": 20,
+                              "padding": 24,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "NqJLF",
+                                  "name": "Details Head",
+                                  "width": "fill_container",
+                                  "gap": 10,
+                                  "alignItems": "end",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "Ghjh4",
+                                      "name": "Details Title",
+                                      "fill": "$text",
+                                      "fontFamily": "$font-heading",
+                                      "fontSize": 20,
+                                      "fontWeight": "700",
+                                      "content": "Details"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "lMz7f",
+                                  "name": "Details Row 1",
+                                  "width": "fill_container",
+                                  "gap": 20,
+                                  "children": [
+                                    {
+                                      "id": "zry7T",
+                                      "type": "ref",
+                                      "ref": "Un4Zg",
+                                      "name": "Title Field",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "q0GqZ": {
+                                          "content": "Spring Meadow Border"
+                                        },
+                                        "zNNu7": {
+                                          "enabled": false,
+                                          "content": "Suggested from the PDF heading “Herbstblätter – Autumn Leaves Set”"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "v3xc2",
+                                      "type": "ref",
+                                      "ref": "Un4Zg",
+                                      "name": "Category Field",
+                                      "width": 320,
+                                      "descendants": {
+                                        "PEsGI": {
+                                          "content": "Category"
+                                        },
+                                        "q0GqZ": {
+                                          "content": "Seasons"
+                                        },
+                                        "fTyN8": {
+                                          "enabled": true
+                                        },
+                                        "zNNu7": {
+                                          "enabled": true,
+                                          "content": "Pick one or type to create a new one"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "F7iC5V",
+                                  "type": "ref",
+                                  "ref": "ahV8b",
+                                  "name": "Tags Field",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "eTw32": {
+                                      "children": [
+                                        {
+                                          "id": "FkZpm",
+                                          "type": "ref",
+                                          "ref": "b83hz6",
+                                          "name": "Tag towel",
+                                          "descendants": {
+                                            "rDnmn": {
+                                              "content": "towel"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "id": "s2Frf3",
+                                          "type": "ref",
+                                          "ref": "b83hz6",
+                                          "name": "Tag kids",
+                                          "descendants": {
+                                            "rDnmn": {
+                                              "content": "kids"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "id": "JO4Ta",
+                                          "type": "ref",
+                                          "ref": "b83hz6",
+                                          "name": "Tag border",
+                                          "descendants": {
+                                            "rDnmn": {
+                                              "content": "border"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "DEoWG",
+                                          "name": "Typing",
+                                          "fill": "$text-muted",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 15,
+                                          "fontWeight": "normal",
+                                          "content": "Add a tag…"
+                                        }
+                                      ]
+                                    },
+                                    "pK4Su": {
+                                      "enabled": false
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "SKQrQ",
+                                  "type": "ref",
+                                  "ref": "eiPod",
+                                  "name": "Notes Field",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "K0K63": {
+                                      "content": "Notes (your own instructions)"
+                                    },
+                                    "nbLaP": {
+                                      "content": "Border along the long side, one maple leaf in each corner. Acorns only on the kids’ napkins."
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "kZfxI",
+                              "name": "Designs Card",
+                              "width": "fill_container",
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 20,
+                              "layout": "vertical",
+                              "gap": 20,
+                              "padding": 24,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "G8DVB",
+                                  "name": "Designs Head",
+                                  "width": "fill_container",
+                                  "gap": 10,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "VtkE6",
+                                      "name": "Designs Title Group",
+                                      "width": "fill_container",
+                                      "gap": 10,
+                                      "alignItems": "end",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "NSbk2",
+                                          "name": "Designs Title",
+                                          "fill": "$text",
+                                          "fontFamily": "$font-heading",
+                                          "fontSize": 20,
+                                          "fontWeight": "700",
+                                          "content": "Designs"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "hhgar",
+                                          "name": "Designs Sub",
+                                          "fill": "$text-muted",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 14,
+                                          "fontWeight": "normal",
+                                          "content": "9 designs · 22 files"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "id": "ziTZH",
+                                      "type": "ref",
+                                      "ref": "TOuPs",
+                                      "name": "Split",
+                                      "context": "Only with two or more designs. de: Aufteilen…",
+                                      "height": 36,
+                                      "variant": {
+                                        "type": "secondary",
+                                        "size": "sm"
+                                      },
+                                      "descendants": {
+                                        "SRxih": {
+                                          "enabled": false
+                                        },
+                                        "IEUem": {
+                                          "content": "Split…"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "VSnvA",
+                                  "name": "Design Grid Row",
+                                  "width": "fill_container",
+                                  "gap": 16,
+                                  "children": [
+                                    {
+                                      "id": "r1LRK",
+                                      "type": "ref",
+                                      "ref": "FIhdL",
+                                      "name": "Design Meadow border 10x10",
+                                      "width": "fill_container",
+                                      "padding": 14,
+                                      "descendants": {
+                                        "CQBvn": {
+                                          "width": 96,
+                                          "height": 96,
+                                          "padding": 8,
+                                          "justifyContent": "center",
+                                          "alignItems": "center"
+                                        },
+                                        "IozAY": {
+                                          "inputs": {
+                                            "motif": "flower",
+                                            "c1": "#E58FA6",
+                                            "c2": "#D89A1E",
+                                            "c3": "#9CC9A8"
+                                          }
+                                        },
+                                        "dDu7C": {
+                                          "content": "Meadow border 10x10"
+                                        },
+                                        "L6K6oH/XRjh1": {
+                                          "icon": "pencil"
+                                        },
+                                        "WeTZ5": {
+                                          "content": "9.8 x 4.2 cm · 5 colors\n9,310 stitches"
+                                        },
+                                        "mE50V": {
+                                          "enabled": false
+                                        },
+                                        "ehbYj": {
+                                          "type": "frame",
+                                          "id": "XOHoE",
+                                          "name": "Design Files",
+                                          "width": "fill_container",
+                                          "layout": "vertical",
+                                          "children": [
+                                            {
+                                              "id": "yHGCF",
+                                              "type": "ref",
+                                              "ref": "Cdfvn",
+                                              "name": "File EXP",
+                                              "width": "fill_container",
+                                              "height": 40,
+                                              "padding": 0,
+                                              "descendants": {
+                                                "pitYM": {
+                                                  "variant": {
+                                                    "preferred": "yes"
+                                                  }
+                                                },
+                                                "pitYM/k53qE": {
+                                                  "content": "EXP"
+                                                },
+                                                "Okhbv": {
+                                                  "content": "FW_bordure_100.exp"
+                                                },
+                                                "czdmt": {
+                                                  "content": "42 KB"
+                                                },
+                                                "cVEWb": {
+                                                  "enabled": false
+                                                },
+                                                "U6zJhq": {
+                                                  "enabled": true
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "id": "BwMn9",
+                                              "type": "ref",
+                                              "ref": "Cdfvn",
+                                              "name": "File PES",
+                                              "width": "fill_container",
+                                              "height": 40,
+                                              "padding": 0,
+                                              "descendants": {
+                                                "pitYM": {
+                                                  "variant": {
+                                                    "preferred": "no"
+                                                  }
+                                                },
+                                                "pitYM/uw3Z2": {
+                                                  "content": "PES"
+                                                },
+                                                "Okhbv": {
+                                                  "content": "FW_bordure_100.pes"
+                                                },
+                                                "czdmt": {
+                                                  "content": "51 KB"
+                                                },
+                                                "cVEWb": {
+                                                  "enabled": false
+                                                },
+                                                "U6zJhq": {
+                                                  "enabled": true
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "id": "bKC6I",
+                                              "type": "ref",
+                                              "ref": "Cdfvn",
+                                              "name": "File JEF",
+                                              "width": "fill_container",
+                                              "height": 40,
+                                              "padding": 0,
+                                              "descendants": {
+                                                "pitYM": {
+                                                  "variant": {
+                                                    "preferred": "no"
+                                                  }
+                                                },
+                                                "pitYM/uw3Z2": {
+                                                  "content": "JEF"
+                                                },
+                                                "Okhbv": {
+                                                  "content": "FW_bordure_100.jef"
+                                                },
+                                                "czdmt": {
+                                                  "content": "47 KB"
+                                                },
+                                                "cVEWb": {
+                                                  "enabled": false
+                                                },
+                                                "U6zJhq": {
+                                                  "enabled": true
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "id": "DiLvW",
+                                              "type": "ref",
+                                              "ref": "Cdfvn",
+                                              "name": "File DST",
+                                              "width": "fill_container",
+                                              "height": 40,
+                                              "padding": 0,
+                                              "descendants": {
+                                                "pitYM": {
+                                                  "variant": {
+                                                    "preferred": "no"
+                                                  }
+                                                },
+                                                "pitYM/uw3Z2": {
+                                                  "content": "DST"
+                                                },
+                                                "Okhbv": {
+                                                  "content": "FW_bordure_100.dst"
+                                                },
+                                                "czdmt": {
+                                                  "content": "39 KB"
+                                                },
+                                                "cVEWb": {
+                                                  "enabled": false
+                                                },
+                                                "U6zJhq": {
+                                                  "enabled": true
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "HzLOW",
+                                      "type": "ref",
+                                      "ref": "FIhdL",
+                                      "name": "Design Meadow border 13x18",
+                                      "width": "fill_container",
+                                      "padding": 14,
+                                      "descendants": {
+                                        "CQBvn": {
+                                          "width": 96,
+                                          "height": 96,
+                                          "padding": 8,
+                                          "justifyContent": "center",
+                                          "alignItems": "center"
+                                        },
+                                        "IozAY": {
+                                          "inputs": {
+                                            "motif": "flower",
+                                            "c1": "#E58FA6",
+                                            "c2": "#D89A1E",
+                                            "c3": "#9CC9A8"
+                                          }
+                                        },
+                                        "dDu7C": {
+                                          "content": "Meadow border 13x18"
+                                        },
+                                        "L6K6oH/XRjh1": {
+                                          "icon": "pencil"
+                                        },
+                                        "WeTZ5": {
+                                          "content": "17.6 x 7.5 cm · 5 colors\n18,240 stitches"
+                                        },
+                                        "mE50V": {
+                                          "enabled": false
+                                        },
+                                        "ehbYj": {
+                                          "type": "frame",
+                                          "id": "gDqVN",
+                                          "name": "Design Files",
+                                          "width": "fill_container",
+                                          "layout": "vertical",
+                                          "children": [
+                                            {
+                                              "id": "pwojI",
+                                              "type": "ref",
+                                              "ref": "Cdfvn",
+                                              "name": "File EXP",
+                                              "width": "fill_container",
+                                              "height": 40,
+                                              "padding": 0,
+                                              "descendants": {
+                                                "pitYM": {
+                                                  "variant": {
+                                                    "preferred": "yes"
+                                                  }
+                                                },
+                                                "pitYM/k53qE": {
+                                                  "content": "EXP"
+                                                },
+                                                "Okhbv": {
+                                                  "content": "FW_bordure_130.exp"
+                                                },
+                                                "czdmt": {
+                                                  "content": "42 KB"
+                                                },
+                                                "cVEWb": {
+                                                  "enabled": false
+                                                },
+                                                "U6zJhq": {
+                                                  "enabled": true
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "id": "X9LBhA",
+                                              "type": "ref",
+                                              "ref": "Cdfvn",
+                                              "name": "File PES",
+                                              "width": "fill_container",
+                                              "height": 40,
+                                              "padding": 0,
+                                              "descendants": {
+                                                "pitYM": {
+                                                  "variant": {
+                                                    "preferred": "no"
+                                                  }
+                                                },
+                                                "pitYM/uw3Z2": {
+                                                  "content": "PES"
+                                                },
+                                                "Okhbv": {
+                                                  "content": "FW_bordure_130.pes"
+                                                },
+                                                "czdmt": {
+                                                  "content": "51 KB"
+                                                },
+                                                "cVEWb": {
+                                                  "enabled": false
+                                                },
+                                                "U6zJhq": {
+                                                  "enabled": true
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "id": "kgw3u",
+                                              "type": "ref",
+                                              "ref": "Cdfvn",
+                                              "name": "File JEF",
+                                              "width": "fill_container",
+                                              "height": 40,
+                                              "padding": 0,
+                                              "descendants": {
+                                                "pitYM": {
+                                                  "variant": {
+                                                    "preferred": "no"
+                                                  }
+                                                },
+                                                "pitYM/uw3Z2": {
+                                                  "content": "JEF"
+                                                },
+                                                "Okhbv": {
+                                                  "content": "FW_bordure_130.jef"
+                                                },
+                                                "czdmt": {
+                                                  "content": "47 KB"
+                                                },
+                                                "cVEWb": {
+                                                  "enabled": false
+                                                },
+                                                "U6zJhq": {
+                                                  "enabled": true
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "id": "gR4qt",
+                                              "type": "ref",
+                                              "ref": "Cdfvn",
+                                              "name": "File DST",
+                                              "width": "fill_container",
+                                              "height": 40,
+                                              "padding": 0,
+                                              "descendants": {
+                                                "pitYM": {
+                                                  "variant": {
+                                                    "preferred": "no"
+                                                  }
+                                                },
+                                                "pitYM/uw3Z2": {
+                                                  "content": "DST"
+                                                },
+                                                "Okhbv": {
+                                                  "content": "FW_bordure_130.dst"
+                                                },
+                                                "czdmt": {
+                                                  "content": "39 KB"
+                                                },
+                                                "cVEWb": {
+                                                  "enabled": false
+                                                },
+                                                "U6zJhq": {
+                                                  "enabled": true
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "BhO7o",
+                          "name": "Side Column",
+                          "width": 420,
+                          "layout": "vertical",
+                          "gap": 20,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "GWyjr",
+                              "name": "Cover Card",
+                              "width": "fill_container",
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "fill": "$surface",
+                              "cornerRadius": 20,
+                              "layout": "vertical",
+                              "gap": 20,
+                              "padding": 24,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "ZxxuX",
+                                  "name": "Cover Head",
+                                  "width": "fill_container",
+                                  "gap": 10,
+                                  "alignItems": "end",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "h6bmW",
+                                      "name": "Cover Title",
+                                      "fill": "$text",
+                                      "fontFamily": "$font-heading",
+                                      "fontSize": 20,
+                                      "fontWeight": "700",
+                                      "content": "Cover"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "qUS7Y",
+                                  "type": "ref",
+                                  "ref": "r7TEv",
+                                  "name": "Cover Stitch Preview",
+                                  "width": "fill_container",
+                                  "height": 280,
+                                  "cornerRadius": 14,
+                                  "descendants": {
+                                    "DXr65": {
+                                      "inputs": {
+                                        "motif": "flower",
+                                        "c1": "#E58FA6",
+                                        "c2": "#D89A1E",
+                                        "c3": "#9CC9A8"
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "GmYeU",
+                                  "name": "Images Label",
+                                  "fill": "$text",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "600",
+                                  "content": "Images in this pattern"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "H3bXd",
+                                  "name": "Gallery Row 1",
+                                  "width": "fill_container",
+                                  "gap": 12,
+                                  "children": [
+                                    {
+                                      "id": "B8lPSz",
+                                      "type": "ref",
+                                      "ref": "r7W7n",
+                                      "name": "Thumb Cover",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "G7kXvf": {
+                                          "fill": "$surface",
+                                          "layout": "none",
+                                          "children": [
+                                            {
+                                              "type": "script",
+                                              "id": "r7lYe",
+                                              "x": 14,
+                                              "y": 8,
+                                              "name": "Thumb Stitches",
+                                              "width": 89,
+                                              "height": 89,
+                                              "scriptUri": "scripts/stitch.js",
+                                              "inputs": {
+                                                "motif": "flower",
+                                                "c1": "#E58FA6",
+                                                "c2": "#D89A1E",
+                                                "c3": "#9CC9A8"
+                                              }
+                                            },
+                                            {
+                                              "type": "frame",
+                                              "id": "fLOr8",
+                                              "x": 45,
+                                              "y": 6,
+                                              "name": "Cover Marker",
+                                              "fill": "$accent",
+                                              "cornerRadius": 999,
+                                              "gap": 4,
+                                              "padding": [
+                                                3,
+                                                8
+                                              ],
+                                              "alignItems": "center",
+                                              "children": [
+                                                {
+                                                  "type": "icon",
+                                                  "id": "LQrZa",
+                                                  "name": "Cover Icon",
+                                                  "width": 12,
+                                                  "height": 12,
+                                                  "library": "lucide",
+                                                  "icon": "check",
+                                                  "fill": "#FFFFFF"
+                                                },
+                                                {
+                                                  "type": "text",
+                                                  "id": "n2q9ow",
+                                                  "name": "Cover Text",
+                                                  "fill": "$text-inverse",
+                                                  "fontFamily": "$font-body",
+                                                  "fontSize": 12,
+                                                  "fontWeight": "700",
+                                                  "content": "Cover"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        "Q8t1o": {
+                                          "icon": "spline"
+                                        },
+                                        "qwed2": {
+                                          "content": "Stitch preview"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "PXWHO",
+                                      "type": "ref",
+                                      "ref": "HFsBB",
+                                      "name": "Thumb Meadow border 13x18",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "uywFD": {
+                                          "inputs": {
+                                            "motif": "flower",
+                                            "c1": "#E58FA6",
+                                            "c2": "#D89A1E",
+                                            "c3": "#9CC9A8"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "b6AhHF",
+                                      "type": "ref",
+                                      "ref": "HFsBB",
+                                      "name": "Thumb Corner flower 10x10",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "uywFD": {
+                                          "inputs": {
+                                            "motif": "flower",
+                                            "c1": "#E58FA6",
+                                            "c2": "#D89A1E",
+                                            "c3": "#9CC9A8"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "c56ddK",
+                                  "name": "Gallery Row 2",
+                                  "width": "fill_container",
+                                  "gap": 12,
+                                  "children": [
+                                    {
+                                      "id": "u3Jhb",
+                                      "type": "ref",
+                                      "ref": "HFsBB",
+                                      "name": "Thumb Corner flower 13x18",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "uywFD": {
+                                          "inputs": {
+                                            "motif": "flower",
+                                            "c1": "#E58FA6",
+                                            "c2": "#D89A1E",
+                                            "c3": "#9CC9A8"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "W3SAUY",
+                                      "type": "ref",
+                                      "ref": "HFsBB",
+                                      "name": "Thumb Acorn 10x10",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "uywFD": {
+                                          "inputs": {
+                                            "motif": "acorn",
+                                            "c1": "#B7793A",
+                                            "c2": "#6B4423",
+                                            "c3": "#C9A36B"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "uzXsd",
+                                      "type": "ref",
+                                      "ref": "HFsBB",
+                                      "name": "Thumb Acorn 13x18",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "uywFD": {
+                                          "inputs": {
+                                            "motif": "acorn",
+                                            "c1": "#B7793A",
+                                            "c2": "#6B4423",
+                                            "c3": "#C9A36B"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "i6h6C",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Scrim",
+                      "layoutPosition": "absolute",
+                      "width": 1440,
+                      "height": 1024,
+                      "fill": "#221E1A73"
+                    },
+                    {
+                      "id": "zaHkx",
+                      "type": "ref",
+                      "ref": "vVvcw",
+                      "name": "Split Dialog",
+                      "x": 400,
+                      "y": 164,
+                      "layoutPosition": "absolute",
+                      "variant": {
+                        "content": "per-zip"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
                   "id": "q54cO",
                   "name": "Split 5: Done",
                   "width": 1440,
@@ -86201,11 +88056,13 @@
                       "width": "fill_container",
                       "descendants": {
                         "izM2e": {
-                          "content": "Split “Autumn Leaves Set”",
-                          "context": "de: „Autumn Leaves Set“ aufteilen"
+                          "content": "Split pattern",
+                          "context": "de: Muster aufteilen"
                         },
                         "wWy4u": {
-                          "enabled": false
+                          "enabled": true,
+                          "content": "Autumn Leaves Set",
+                          "context": "The pattern title, on one line, cut with an ellipsis when it is too long."
                         },
                         "xtTgg": {
                           "enabled": false
@@ -86274,11 +88131,13 @@
                       "width": "fill_container",
                       "descendants": {
                         "izM2e": {
-                          "content": "Split “Autumn Leaves Set”",
-                          "context": "de: „Autumn Leaves Set“ aufteilen"
+                          "content": "Split pattern",
+                          "context": "de: Muster aufteilen"
                         },
                         "wWy4u": {
-                          "enabled": false
+                          "enabled": true,
+                          "content": "Autumn Leaves Set",
+                          "context": "The pattern title, on one line, cut with an ellipsis when it is too long."
                         },
                         "xtTgg": {
                           "enabled": false
@@ -86324,6 +88183,81 @@
                         "D0HrPS/HRnaO": {
                           "content": "Create pattern",
                           "context": "de: Muster anlegen"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "gbJ1X",
+                  "name": "Split: Phone, per original ZIP",
+                  "width": 390,
+                  "height": 844,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "clip": true,
+                  "children": [
+                    {
+                      "id": "R0fHU",
+                      "type": "ref",
+                      "ref": "R9ZNO",
+                      "name": "Page Header",
+                      "width": "fill_container",
+                      "descendants": {
+                        "izM2e": {
+                          "context": "de: Muster aufteilen",
+                          "content": "Split pattern"
+                        },
+                        "wWy4u": {
+                          "context": "The pattern title, on one line, cut with an ellipsis when it is too long.",
+                          "enabled": true,
+                          "content": "Spring Meadow Border"
+                        },
+                        "xtTgg": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "x2wJy",
+                      "name": "Content",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "padding": 16,
+                      "children": [
+                        {
+                          "id": "pFh11",
+                          "type": "ref",
+                          "ref": "d17ezT",
+                          "name": "Dialog Body",
+                          "width": "fill_container",
+                          "variant": {
+                            "content": "per-zip"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "yx8YW",
+                      "type": "ref",
+                      "ref": "nHeDh",
+                      "name": "Sticky Actions",
+                      "x": 0,
+                      "y": 744,
+                      "layoutPosition": "absolute",
+                      "descendants": {
+                        "aIGFQ": {
+                          "width": "fit_content"
+                        },
+                        "aIGFQ/Mel4k": {
+                          "context": "de: Abbrechen",
+                          "content": "Cancel"
+                        },
+                        "D0HrPS/HRnaO": {
+                          "context": "de: 3 Muster anlegen",
+                          "content": "Create 3 patterns"
                         }
                       }
                     }
@@ -87693,6 +89627,173 @@
                       "x": 0,
                       "y": 952,
                       "width": 1440
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "TGWvx",
+                  "name": "Merge: Search, picks not shown",
+                  "width": 1440,
+                  "height": 1024,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "clip": true,
+                  "children": [
+                    {
+                      "id": "uW5GH",
+                      "type": "ref",
+                      "ref": "k09CO",
+                      "name": "Top Bar",
+                      "width": "fill_container",
+                      "descendants": {
+                        "df04l/Ag3DQ": {
+                          "cornerRadius": 10,
+                          "stroke": "$accent",
+                          "strokeWidth": 2,
+                          "fill": "$surface"
+                        },
+                        "df04l/q0GqZ": {
+                          "content": "fox",
+                          "fill": "$text"
+                        },
+                        "df04l/fTyN8": {
+                          "enabled": true,
+                          "icon": "x"
+                        },
+                        "baTaH/k39hPp": {
+                          "enabled": true
+                        }
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "NkCeS",
+                      "name": "Content",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 24,
+                      "padding": [
+                        36,
+                        64
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "kemFF",
+                          "name": "Page Head",
+                          "width": "fill_container",
+                          "gap": 16,
+                          "alignItems": "end",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "DVrdo",
+                              "name": "Page Title",
+                              "fill": "$text",
+                              "fontFamily": "$font-heading",
+                              "fontSize": 36,
+                              "fontWeight": "700",
+                              "content": "Results for “fox”"
+                            },
+                            {
+                              "type": "text",
+                              "id": "fLUYP",
+                              "name": "Page Sub",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 15,
+                              "fontWeight": "normal",
+                              "content": "1 pattern"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "ighGV",
+                          "type": "ref",
+                          "ref": "KsDNu",
+                          "name": "Filter Bar",
+                          "width": "fill_container",
+                          "descendants": {
+                            "G7rmD": {
+                              "context": "Pressed while select mode is on",
+                              "fill": "$accent-soft",
+                              "stroke": "$accent"
+                            },
+                            "G7rmD/SRxih": {
+                              "enabled": true,
+                              "fill": "$accent-ink",
+                              "icon": "check"
+                            },
+                            "G7rmD/IEUem": {
+                              "fill": "$accent-ink"
+                            },
+                            "DZk2i": {
+                              "fill": "#00000000"
+                            },
+                            "BbVr6": {
+                              "fill": "$surface"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "C9jAy",
+                          "name": "List",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "id": "zAzfn",
+                              "type": "ref",
+                              "ref": "h54UjQ",
+                              "variant": {
+                                "selected": "yes"
+                              },
+                              "name": "Row Fox in the Woods",
+                              "width": "fill_container",
+                              "height": 88,
+                              "descendants": {
+                                "fg4cN": {
+                                  "inputs": {
+                                    "motif": "fox",
+                                    "c1": "#D9722B",
+                                    "c2": "#5A2A12",
+                                    "c3": "#F4E8D8"
+                                  }
+                                },
+                                "UK4QX": {
+                                  "content": "Fox in the Woods"
+                                },
+                                "nyZin": {
+                                  "content": "Animals · 1 design"
+                                },
+                                "jsNro/R1IXf": {
+                                  "content": "gift"
+                                },
+                                "X5BWd": {
+                                  "enabled": false
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "sjaiQ",
+                      "type": "ref",
+                      "ref": "ApiLr",
+                      "name": "Selection Bar",
+                      "width": 1440,
+                      "x": 0,
+                      "y": 952,
+                      "layoutPosition": "absolute",
+                      "variant": {
+                        "layout": "wide",
+                        "state": "ready-hidden"
+                      }
                     }
                   ]
                 },
@@ -89903,7 +92004,7 @@
                   "id": "NBWt0",
                   "name": "Merge 6: Phone, select",
                   "width": 390,
-                  "height": 1294,
+                  "height": 1298,
                   "fill": "$bg",
                   "layout": "vertical",
                   "clip": true,
@@ -89948,201 +92049,14 @@
                           }
                         },
                         {
-                          "type": "frame",
                           "id": "Izda2",
-                          "name": "Chip Scroller",
-                          "width": "fill_container",
-                          "height": 40,
-                          "gap": 8,
-                          "clip": true,
-                          "children": [
-                            {
-                              "type": "frame",
-                              "id": "wG8Z7",
-                              "x": -124,
-                              "y": 0,
-                              "name": "Chip Track",
-                              "context": "Scrolled to the end, so the pressed Select chip is visible.",
-                              "layoutPosition": "absolute",
-                              "gap": 8,
-                              "children": [
-                                {
-                                  "type": "frame",
-                                  "id": "eNQ78",
-                                  "name": "Chip All",
-                                  "height": 40,
-                                  "stroke": "#00000000",
-                                  "strokeWidth": 1,
-                                  "fill": "$text",
-                                  "cornerRadius": 999,
-                                  "padding": [
-                                    0,
-                                    14
-                                  ],
-                                  "alignItems": "center",
-                                  "children": [
-                                    {
-                                      "type": "text",
-                                      "id": "tSfGd",
-                                      "name": "Chip Label",
-                                      "fill": "$text-inverse",
-                                      "fontFamily": "$font-body",
-                                      "fontSize": 14,
-                                      "fontWeight": "600",
-                                      "content": "All"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "type": "frame",
-                                  "id": "P5H9kv",
-                                  "name": "Chip To review · 3",
-                                  "height": 40,
-                                  "stroke": "$border-strong",
-                                  "strokeWidth": 1,
-                                  "fill": "$surface",
-                                  "cornerRadius": 999,
-                                  "padding": [
-                                    0,
-                                    14
-                                  ],
-                                  "alignItems": "center",
-                                  "children": [
-                                    {
-                                      "type": "text",
-                                      "id": "uWGAn",
-                                      "name": "Chip Label",
-                                      "fill": "$text",
-                                      "fontFamily": "$font-body",
-                                      "fontSize": 14,
-                                      "fontWeight": "600",
-                                      "content": "To review · 3"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "type": "frame",
-                                  "id": "Jzkkl",
-                                  "name": "Chip Category",
-                                  "height": 40,
-                                  "stroke": "$border-strong",
-                                  "strokeWidth": 1,
-                                  "fill": "$surface",
-                                  "cornerRadius": 999,
-                                  "padding": [
-                                    0,
-                                    14
-                                  ],
-                                  "alignItems": "center",
-                                  "children": [
-                                    {
-                                      "type": "text",
-                                      "id": "mQSJl",
-                                      "name": "Chip Label",
-                                      "fill": "$text",
-                                      "fontFamily": "$font-body",
-                                      "fontSize": 14,
-                                      "fontWeight": "600",
-                                      "content": "Category"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "type": "frame",
-                                  "id": "j8YT1Y",
-                                  "name": "Chip Tags",
-                                  "height": 40,
-                                  "stroke": "$border-strong",
-                                  "strokeWidth": 1,
-                                  "fill": "$surface",
-                                  "cornerRadius": 999,
-                                  "padding": [
-                                    0,
-                                    14
-                                  ],
-                                  "alignItems": "center",
-                                  "children": [
-                                    {
-                                      "type": "text",
-                                      "id": "XMsuc",
-                                      "name": "Chip Label",
-                                      "fill": "$text",
-                                      "fontFamily": "$font-body",
-                                      "fontSize": 14,
-                                      "fontWeight": "600",
-                                      "content": "Tags"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "type": "frame",
-                                  "id": "JpZgI",
-                                  "name": "Chip Sort",
-                                  "height": 40,
-                                  "stroke": "$border-strong",
-                                  "strokeWidth": 1,
-                                  "fill": "$surface",
-                                  "cornerRadius": 999,
-                                  "padding": [
-                                    0,
-                                    14
-                                  ],
-                                  "alignItems": "center",
-                                  "children": [
-                                    {
-                                      "type": "text",
-                                      "id": "M2BPo",
-                                      "name": "Chip Label",
-                                      "fill": "$text",
-                                      "fontFamily": "$font-body",
-                                      "fontSize": 14,
-                                      "fontWeight": "600",
-                                      "content": "Sort"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "type": "frame",
-                                  "id": "fKQIZ",
-                                  "name": "Chip Select",
-                                  "context": "Last chip of the row. Starts select mode. de: Auswählen",
-                                  "height": 40,
-                                  "stroke": "$accent",
-                                  "strokeWidth": 1,
-                                  "fill": "$accent-soft",
-                                  "cornerRadius": 999,
-                                  "gap": 6,
-                                  "padding": [
-                                    0,
-                                    14
-                                  ],
-                                  "alignItems": "center",
-                                  "children": [
-                                    {
-                                      "type": "icon",
-                                      "id": "hEVd1",
-                                      "name": "Chip Check",
-                                      "width": 16,
-                                      "height": 16,
-                                      "library": "lucide",
-                                      "icon": "check",
-                                      "fill": "$accent-ink"
-                                    },
-                                    {
-                                      "type": "text",
-                                      "id": "HFKO3",
-                                      "name": "Chip Label",
-                                      "fill": "$accent-ink",
-                                      "fontFamily": "$font-body",
-                                      "fontSize": 14,
-                                      "fontWeight": "600",
-                                      "content": "Select"
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
+                          "type": "ref",
+                          "ref": "CpSrx",
+                          "variant": {
+                            "selecting": "yes"
+                          },
+                          "name": "Phone Chip Row",
+                          "width": "fill_container"
                         },
                         {
                           "type": "frame",
@@ -90641,7 +92555,149 @@
                       "name": "Selection Bar",
                       "layoutPosition": "absolute",
                       "x": 0,
-                      "y": 1163,
+                      "y": 1167,
+                      "width": 390
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "zMlFA",
+                  "name": "Merge: Phone, search, picks not shown",
+                  "width": 390,
+                  "height": 844,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "clip": true,
+                  "children": [
+                    {
+                      "id": "Hwpnh",
+                      "type": "ref",
+                      "ref": "HH1qy",
+                      "name": "Phone Header",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "BiqCp",
+                      "name": "Content",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 14,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "id": "rDvHF",
+                          "type": "ref",
+                          "ref": "Un4Zg",
+                          "name": "Search",
+                          "width": "fill_container",
+                          "descendants": {
+                            "PEsGI": {
+                              "enabled": false
+                            },
+                            "Ag3DQ": {
+                              "fill": "$surface",
+                              "cornerRadius": 10
+                            },
+                            "lsZ4e": {
+                              "enabled": true
+                            },
+                            "q0GqZ": {
+                              "fill": "$text",
+                              "content": "fox"
+                            },
+                            "fTyN8": {
+                              "enabled": true,
+                              "icon": "x"
+                            }
+                          }
+                        },
+                        {
+                          "id": "LtRra",
+                          "type": "ref",
+                          "ref": "CpSrx",
+                          "name": "Phone Chip Row",
+                          "width": "fill_container",
+                          "variant": {
+                            "selecting": "yes"
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "qZDCZ",
+                          "name": "Page Head",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "alignItems": "end",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "d47wFA",
+                              "name": "Page Title",
+                              "fill": "$text",
+                              "fontFamily": "$font-heading",
+                              "fontSize": 20,
+                              "fontWeight": "700",
+                              "content": "Results for “fox”"
+                            },
+                            {
+                              "type": "text",
+                              "id": "GGEUp",
+                              "name": "Page Sub",
+                              "fill": "$text-muted",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "normal",
+                              "content": "1 pattern"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "XV2ZP",
+                          "name": "List",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "id": "Hpjle",
+                              "type": "ref",
+                              "ref": "VH0Lm",
+                              "variant": {
+                                "selected": "yes"
+                              },
+                              "name": "Row Fox in the Woods",
+                              "width": "fill_container",
+                              "descendants": {
+                                "qtBfy": {
+                                  "content": "Fox in the Woods"
+                                },
+                                "rWd9r": {
+                                  "content": "Animals"
+                                },
+                                "x73b4N": {
+                                  "enabled": false
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "XYLjs",
+                      "type": "ref",
+                      "ref": "ApiLr",
+                      "variant": {
+                        "layout": "phone",
+                        "state": "ready-hidden"
+                      },
+                      "name": "Selection Bar",
+                      "layoutPosition": "absolute",
+                      "x": 0,
+                      "y": 713,
                       "width": 390
                     }
                   ]
@@ -90664,11 +92720,13 @@
                       "width": "fill_container",
                       "descendants": {
                         "izM2e": {
-                          "content": "Merge 3 patterns into one set",
-                          "context": "de: 3 Muster zu einem Set zusammenlegen"
+                          "content": "Merge patterns",
+                          "context": "de: Muster zusammenlegen"
                         },
                         "wWy4u": {
-                          "enabled": false
+                          "enabled": true,
+                          "content": "3 patterns become one set",
+                          "context": "With the real number of patterns. de: 3 Muster werden ein Set"
                         },
                         "xtTgg": {
                           "enabled": false
@@ -92027,42 +94085,95 @@
                     },
                     {
                       "type": "frame",
-                      "id": "p986v",
-                      "name": "Row Take out: no design or every design checked",
+                      "id": "RIw5Q",
+                      "name": "Row Take out: nothing ticked",
                       "gap": 24,
                       "children": [
                         {
                           "type": "text",
-                          "id": "OH9QQ",
+                          "id": "mSYDX",
                           "name": "Source",
                           "width": 200,
                           "fill": "$text",
                           "fontFamily": "$font-body",
                           "fontSize": 14,
                           "fontWeight": "600",
-                          "content": "Take out: no design or every design checked",
+                          "content": "Take out: nothing ticked",
                           "textGrowth": "fixed-width"
                         },
                         {
-                          "id": "zPrX2",
+                          "id": "tp20R",
                           "type": "ref",
                           "ref": "nHeDh",
                           "name": "Sticky Actions",
                           "width": 390,
                           "descendants": {
+                            "sMHYK": {
+                              "enabled": true,
+                              "content": "Tick at least one design.",
+                              "context": "de: Wähle mindestens ein Design aus."
+                            },
                             "aIGFQ": {
                               "width": "fit_content"
                             },
                             "aIGFQ/Mel4k": {
-                              "content": "Cancel",
-                              "context": "de: Abbrechen"
+                              "context": "de: Abbrechen",
+                              "content": "Cancel"
                             },
                             "D0HrPS": {
                               "opacity": 0.5
                             },
                             "D0HrPS/HRnaO": {
-                              "content": "Create pattern",
-                              "context": "de: Muster anlegen"
+                              "context": "de: Muster anlegen",
+                              "content": "Create pattern"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "AzAj7",
+                      "name": "Row Take out: every design ticked",
+                      "gap": 24,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "CkaxH",
+                          "name": "Source",
+                          "width": 200,
+                          "fill": "$text",
+                          "fontFamily": "$font-body",
+                          "fontSize": 14,
+                          "fontWeight": "600",
+                          "content": "Take out: every design ticked",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "id": "M8BJY2",
+                          "type": "ref",
+                          "ref": "nHeDh",
+                          "name": "Sticky Actions",
+                          "width": 390,
+                          "descendants": {
+                            "sMHYK": {
+                              "enabled": true,
+                              "content": "Leave at least one design in the set, or choose another way to split above.",
+                              "context": "de: Lass mindestens ein Design im Set oder wähle oben eine andere Aufteilung."
+                            },
+                            "aIGFQ": {
+                              "width": "fit_content"
+                            },
+                            "aIGFQ/Mel4k": {
+                              "context": "de: Abbrechen",
+                              "content": "Cancel"
+                            },
+                            "D0HrPS": {
+                              "opacity": 0.5
+                            },
+                            "D0HrPS/HRnaO": {
+                              "context": "de: Muster anlegen",
+                              "content": "Create pattern"
                             }
                           }
                         }

@@ -33,6 +33,7 @@ const autumnLeaves: PatternDetail = {
 		}
 	],
 	motifs: [],
+	designs_by_zip: [],
 	asks_to_split: false,
 	title_suggestion: {
 		value: 'Autumn Leaves Set',
@@ -224,15 +225,28 @@ describe('review page', () => {
 		['pdf_heading', 'Autumn Leaves', 'Suggested from the PDF heading “Autumn Leaves”']
 	] as const)('names the title source %s', async (source, detail, hint) => {
 		const title_suggestion = { value: 'Autumn Leaves', source, detail };
-		await render(Page, pageData({ ...autumnLeaves, title_suggestion }));
+		await render(
+			Page,
+			pageData({ ...autumnLeaves, title: title_suggestion.value, title_suggestion })
+		);
 
 		await expect.element(page.getByText(hint)).toBeVisible();
+	});
+
+	it('says nothing about the source of a title someone gave the pattern', async () => {
+		await render(Page, pageData({ ...autumnLeaves, title: 'Grandma’s leaves' }));
+
+		await expect.element(page.getByRole('textbox', { name: 'Title' })).toBeVisible();
+		await expect.element(page.getByText(/^Cleaned up from/)).not.toBeInTheDocument();
 	});
 
 	it('names the title source in short on the phone', async () => {
 		await page.viewport(390, 844);
 		const title_suggestion = { value: 'Leaves', source: 'folder_name', detail: 'Leaves' } as const;
-		await render(Page, pageData({ ...autumnLeaves, title_suggestion }));
+		await render(
+			Page,
+			pageData({ ...autumnLeaves, title: title_suggestion.value, title_suggestion })
+		);
 
 		await expect.element(page.getByText('Cleaned up from the folder name')).toBeVisible();
 	});

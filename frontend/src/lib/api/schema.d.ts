@@ -1071,6 +1071,8 @@ export interface components {
             design_count: number;
             /** Designs */
             designs: components["schemas"]["DesignOut"][];
+            /** Designs By Zip */
+            designs_by_zip: components["schemas"]["ZipDesignsOut"][];
             /** Downloads */
             downloads: components["schemas"]["DownloadOut"][];
             /** Duplicate Matches */
@@ -1237,10 +1239,18 @@ export interface components {
         /**
          * SplitRequest
          * @description Each group of design ids becomes a pattern; designs in no group stay in the set.
+         *
+         *     With `named_after` "zips" each group holds the designs of one entry of `designs_by_zip`.
          */
         SplitRequest: {
             /** Groups */
             groups: number[][];
+            /**
+             * Named After
+             * @default designs
+             * @enum {string}
+             */
+            named_after: "designs" | "zips";
         };
         /**
          * SplitResult
@@ -1349,6 +1359,16 @@ export interface components {
         UploadList: {
             /** Jobs */
             jobs: components["schemas"]["JobOut"][];
+        };
+        /**
+         * ZipDesignsOut
+         * @description The designs that came in one original ZIP, with the title of the pattern they were.
+         */
+        ZipDesignsOut: {
+            /** Design Ids */
+            design_ids: number[];
+            /** Title */
+            title: string;
         };
         /**
          * ZipOut

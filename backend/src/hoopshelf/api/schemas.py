@@ -233,6 +233,13 @@ class MotifOut(BaseModel):
     design_ids: list[int]
 
 
+class ZipDesignsOut(BaseModel):
+    """The designs that came in one original ZIP, with the title of the pattern they were."""
+
+    title: str
+    design_ids: list[int]
+
+
 class ZipOut(BaseModel):
     """`other_pattern_count` is the number of other patterns that hold designs of this ZIP."""
 
@@ -286,6 +293,7 @@ class PatternDetail(PatternSummary):
     images: list[ImageOut]
     designs: list[DesignOut]
     motifs: list[MotifOut]
+    designs_by_zip: list[ZipDesignsOut]
     asks_to_split: bool
     instructions: list[InstructionOut]
     other_files: list[FileOut]
@@ -346,7 +354,10 @@ MERGE_MAX_PATTERNS = 200
 
 
 class SplitRequest(BaseModel):
-    """Each group of design ids becomes a pattern; designs in no group stay in the set."""
+    """Each group of design ids becomes a pattern; designs in no group stay in the set.
+
+    With `named_after` "zips" each group holds the designs of one entry of `designs_by_zip`.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -354,6 +365,7 @@ class SplitRequest(BaseModel):
         list[Annotated[list[int], Field(min_length=1)]],
         Field(min_length=1, max_length=SPLIT_MAX_PATTERNS),
     ]
+    named_after: Literal["designs", "zips"] = "designs"
 
 
 class SplitResult(BaseModel):

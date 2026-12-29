@@ -10,11 +10,16 @@
 
 	type Props = {
 		title: string;
+		/** The page on the phone has a fixed title and names the pattern below it. */
+		phoneTitle: string;
+		phoneSubtitle: string;
 		confirmLabel: string;
 		/** The confirm button's label while the task runs. */
 		workingLabel: string;
 		working: boolean;
 		disabled?: boolean;
+		/** Says why the confirm button is disabled. */
+		hint?: string | null;
 		error?: string | null;
 		/** Settles once the task is done; `error` then says why it failed. */
 		onconfirm: () => Promise<void>;
@@ -24,10 +29,13 @@
 
 	let {
 		title,
+		phoneTitle,
+		phoneSubtitle,
 		confirmLabel,
 		workingLabel,
 		working,
 		disabled = false,
+		hint = null,
 		error = null,
 		onconfirm,
 		onclose,
@@ -35,6 +43,9 @@
 	}: Props = $props();
 
 	const fromTablet = new MediaQuery('min-width: 640px');
+
+	/** An error takes the place of the hint. */
+	const shownHint = $derived(error ? null : hint);
 
 	let dialog = $state<HTMLDialogElement>();
 	let confirmButton = $state<HTMLElement>();
@@ -76,13 +87,16 @@
 		<div class="panel">
 			<h2 class="title">{title}</h2>
 			{@render body()}
+			<div role="status">
+				{#if shownHint}<p class="hint">{shownHint}</p>{/if}
+			</div>
 			<div class="actions">{@render buttons()}</div>
 		</div>
 	{:else}
 		<div class="page">
-			<PhonePageHeader {title} onback={cancel} />
+			<PhonePageHeader title={phoneTitle} subtitle={phoneSubtitle} onback={cancel} />
 			{@render body()}
-			<StickyActionBar narrowFirst>{@render buttons()}</StickyActionBar>
+			<StickyActionBar narrowFirst hint={shownHint}>{@render buttons()}</StickyActionBar>
 		</div>
 	{/if}
 </dialog>
@@ -147,6 +161,13 @@
 
 	.error {
 		padding: 12px 24px 0;
+	}
+
+	.hint {
+		margin: 0;
+		padding: 20px 24px 0;
+		color: var(--text-muted);
+		font: 400 13px/1.4 var(--font-body);
 	}
 
 	.actions {
