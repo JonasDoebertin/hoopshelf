@@ -63,7 +63,7 @@ test('another format downloads under its own name', async ({ page }, testInfo) =
 	let entry = page.getByRole('menuitem', { name: /^PES · 6 files/ });
 	if (isPhone(testInfo)) {
 		const actions = await openMoreActions(page, testInfo);
-		entry = actions.getByRole('link', { name: /^PES · 6 files/ });
+		entry = actions.getByRole('link', { name: /^PES\s*6 files/ });
 	} else {
 		await page.getByRole('button', { name: 'Other format' }).click();
 	}

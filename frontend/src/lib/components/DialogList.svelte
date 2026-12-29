@@ -55,8 +55,11 @@
 		outline-offset: 2px;
 	}
 
-	/* The cut-off sixth row and the scroll bar show that the list goes on. */
-	@media (min-width: 640px) {
+	/*
+	 * The cut-off sixth row and the scroll bar show that the list goes on. In a low window the
+	 * whole dialog scrolls instead, so there is no scrolling area inside another.
+	 */
+	@media (min-width: 640px) and (min-height: 820px) {
 		.area {
 			max-height: 322px;
 			overflow-y: auto;

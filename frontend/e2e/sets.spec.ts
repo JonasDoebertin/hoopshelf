@@ -129,8 +129,28 @@ test('a refused split says why and keeps the dialog open', async ({
 	const dialog = await openSplitDialog(page, testInfo);
 	await dialog.getByRole('button', { name: /^Create \d+ patterns$/ }).click();
 
-	await expect(dialog.getByRole('alert')).toBeVisible();
+	await expect(dialog.getByRole('alert')).toBeInViewport({ ratio: 1 });
+	await expect(dialog.getByRole('button', { name: /^Create \d+ patterns$/ })).toBeFocused();
 	await checkDialog(page, testInfo, 'split dialog with an error');
+});
+
+test('the buttons and an error stay in sight in a low window with a long list', async ({
+	page,
+	seedPattern
+}, testInfo) => {
+	const setId = await seedPattern('school_alphabet');
+	await page.setViewportSize({ width: page.viewportSize()?.width ?? 0, height: 480 });
+	await page.goto(`/patterns/${setId}/edit`);
+	await page.route('**/api/patterns/*/split', (route) => route.fulfill({ status: 500 }));
+
+	const dialog = await openSplitDialog(page, testInfo);
+	const create = dialog.getByRole('button', { name: 'Create 27 patterns' });
+	await expect(create).toBeInViewport({ ratio: 1 });
+	await create.click();
+
+	await expect(dialog.getByRole('alert')).toBeInViewport({ ratio: 1 });
+	await expect(create).toBeInViewport({ ratio: 1 });
+	await expect(create).toBeFocused();
 });
 
 test('patterns merge into one set that keeps every original ZIP', async ({
