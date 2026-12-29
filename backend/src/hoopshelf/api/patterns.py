@@ -136,7 +136,13 @@ def split(
     conn: Annotated[sqlite3.Connection, Depends(get_db)],
 ) -> SplitResult:
     with rejections_as_api_errors():
-        new_ids = split_pattern(conn, request.app.state.paths, pattern_id, body.groups)
+        new_ids = split_pattern(
+            conn,
+            request.app.state.paths,
+            pattern_id,
+            body.groups,
+            named_after_zips=body.named_after == "zips",
+        )
     settings = load_settings(conn)
     return SplitResult(
         patterns=present_pattern_summaries(conn, new_ids, settings),

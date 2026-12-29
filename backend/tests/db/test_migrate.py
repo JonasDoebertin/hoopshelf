@@ -24,7 +24,7 @@ EXPECTED_TABLES = {
 }
 
 
-NEWEST_VERSION = 11
+NEWEST_VERSION = 12
 
 
 def test_migrate_applies_every_migration_and_is_idempotent(tmp_path):

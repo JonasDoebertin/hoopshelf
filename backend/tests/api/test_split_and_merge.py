@@ -412,6 +412,87 @@ def test_a_merged_set_gives_each_part_its_own_zip_back(client, autumn, uploaded)
     assert len(by_title["HB eiche"]["instructions"]) == 1
 
 
+def split_by_zip(client, pattern_id):
+    groups = [entry["design_ids"] for entry in detail(client, pattern_id)["designs_by_zip"]]
+    return client.post(
+        f"/api/patterns/{pattern_id}/split", json={"groups": groups, "named_after": "zips"}
+    )
+
+
+def zip_titles(pattern):
+    return [entry["title"] for entry in pattern["designs_by_zip"]]
+
+
+def test_splitting_by_zip_gives_the_merged_patterns_back(client, autumn, uploaded):
+    fox = uploaded("fox")
+    client.patch(f"/api/patterns/{fox}", json={"title": "Fox in the Woods"})
+    autumn_title = detail(client, autumn)["title"]
+    merged = detail(client, merge(client, [autumn, fox]).json()["id"])
+    assert zip_titles(merged) == [autumn_title, "Fox in the Woods"]
+
+    response = split_by_zip(client, merged["id"])
+
+    assert response.status_code == 200, response.json()
+    assert response.json()["remaining"] is None
+    parts = [detail(client, pattern["id"]) for pattern in response.json()["patterns"]]
+    assert [(part["title"], len(part["designs"])) for part in parts] == [
+        (autumn_title, 6),
+        ("Fox in the Woods", 1),
+    ]
+    assert [names(part["zips"]) for part in parts] == [["autumn_leaves.zip"], ["fox.zip"]]
+    assert {part["status"] for part in parts} == {"to_review"}
+    assert parts[1]["title_suggestion"] == {
+        "value": "Fox",
+        "source": "zip_name",
+        "detail": "fox.zip",
+    }
+
+
+def test_zips_keep_their_titles_when_a_set_is_merged_again(client, autumn, uploaded):
+    fox = uploaded("fox")
+    gnome = uploaded("christmas_gnome")
+    client.patch(f"/api/patterns/{fox}", json={"title": "Fox in the Woods"})
+    client.patch(f"/api/patterns/{gnome}", json={"title": "Gnome"})
+    animals = merge(client, [fox, autumn], title="Animals").json()["id"]
+
+    merged = detail(client, merge(client, [gnome, animals]).json()["id"])
+
+    assert zip_titles(merged)[:2] == ["Gnome", "Fox in the Woods"]
+
+
+def test_a_zip_shared_by_several_merged_patterns_goes_by_its_name(client, autumn, uploaded):
+    parts = split_by_motif(client, autumn)
+    fox = uploaded("fox")
+
+    merged = detail(client, merge(client, [*parts, fox]).json()["id"])
+
+    assert zip_titles(merged)[0] == "Autumn Leaves"
+    assert len(merged["designs_by_zip"][0]["design_ids"]) == 6
+
+
+def test_a_design_belongs_to_the_zip_most_of_its_files_came_in(client, autumn, uploaded):
+    fox = uploaded("fox")
+    merged = detail(client, merge(client, [autumn, fox]).json()["id"])
+    [fox_id] = merged["designs_by_zip"][1]["design_ids"]
+    leaf = next(design for design in merged["designs"] if design["id"] != fox_id)
+
+    response = client.patch(f"/api/files/{leaf['files'][0]['id']}", json={"design_id": fox_id})
+
+    assert response.status_code == 200, response.json()
+    assert response.json()["designs_by_zip"] == merged["designs_by_zip"]
+
+
+def test_parts_named_after_zips_hold_the_designs_of_one_zip(client, autumn, uploaded):
+    merged = detail(client, merge(client, [autumn, uploaded("fox")]).json()["id"])
+
+    response = client.post(
+        f"/api/patterns/{merged['id']}/split",
+        json={"groups": motif_groups(merged), "named_after": "zips"},
+    )
+
+    assert (response.status_code, response.json()["error"]["code"]) == (422, "invalid_split")
+
+
 def test_same_names_are_numbered_when_patterns_merge(client, paths, autumn, uploaded):
     """Both archives hold a design HB_eiche_100 with the same file names."""
     basics = uploaded("herbst_basics")
