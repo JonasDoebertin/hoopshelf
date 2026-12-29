@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { type Snippet, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	import { invalidate, snapshot } from '$app/navigation';
+	import { goto, invalidate, onNavigate, snapshot } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { PATTERN_LIST_DEPENDENCY } from '#lib/api/dependencies.js';
-	import { listPatterns, type PatternPage } from '#lib/api/patterns.js';
+	import { LIBRARY_SUMMARY_DEPENDENCY, PATTERN_LIST_DEPENDENCY } from '#lib/api/dependencies.js';
+	import { listPatterns, type PatternPage, type PatternSummary } from '#lib/api/patterns.js';
 	import type { components } from '#lib/api/schema.js';
 	import Banner from '#lib/components/Banner.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -13,6 +13,9 @@
 	import FilterBar from '#lib/components/FilterBar.svelte';
 	import type { FilterMenu, ViewMode } from '#lib/components/filter-bar.js';
 	import { t } from '#lib/i18n/index.svelte.js';
+	import { patternSelection } from '#lib/stores/pattern-selection.svelte.js';
+	import { toasts } from '#lib/stores/toasts.svelte.js';
+	import { upload } from '#lib/stores/upload.svelte.js';
 	import LibrarySearchField from './LibrarySearchField.svelte';
 	import {
 		chooseView,
@@ -24,9 +27,12 @@
 		parseLibraryQuery,
 		type PatternListParams
 	} from './libraryQuery.js';
+	import MergeDialog from './MergeDialog.svelte';
 	import PatternGrid from './PatternGrid.svelte';
 	import PatternList from './PatternList.svelte';
 	import { PatternPages } from './patternPages.svelte.js';
+	import SelectionBar from './SelectionBar.svelte';
+	import { libraryPathOf } from './search.svelte.js';
 	import { showLibrary } from './showLibrary.js';
 	import { LibraryTaxonomy } from './taxonomy.svelte.js';
 
@@ -52,6 +58,8 @@
 	const taxonomy = new LibraryTaxonomy();
 	let sentinelVisible = $state(false);
 	let shownListParams = '';
+	let filterBar = $state<HTMLElement>();
+	let merging = $state(false);
 
 	const query = $derived(parseLibraryQuery(page.url));
 	const status = $derived(fixedStatus ?? query.status);
@@ -130,6 +138,34 @@
 			observer.disconnect();
 			sentinelVisible = false;
 		};
+	}
+
+	/** What was picked belongs to the library; another page ends picking. */
+	onNavigate(({ to }) => {
+		if (!to || libraryPathOf(to.url.pathname) === null) patternSelection.stop();
+	});
+
+	const selection = $derived(patternSelection.active ? patternSelection : undefined);
+
+	function toggleSelecting() {
+		if (patternSelection.active) patternSelection.stop();
+		else patternSelection.start();
+	}
+
+	/** The bar goes away with its buttons, so focus returns to where picking began. */
+	function cancelSelecting() {
+		patternSelection.stop();
+		filterBar?.querySelector<HTMLElement>('[data-select-toggle]')?.focus();
+	}
+
+	async function showSet(set: PatternSummary) {
+		const merged = patternSelection.patterns;
+		merging = false;
+		for (const pattern of merged) upload.forgetPattern(pattern.id);
+		toasts.show(t('merge.done', { count: merged.length }));
+		await goto(resolve('/patterns/[id]/edit', { id: String(set.id) }), {
+			invalidate: [LIBRARY_SUMMARY_DEPENDENCY, PATTERN_LIST_DEPENDENCY]
+		});
 	}
 
 	function toggleTag(tag: string) {
@@ -281,13 +317,16 @@
 				takesFocusRequests
 			/>
 		</div>
-		<FilterBar
-			{statuses}
-			{menus}
-			sort={sortMenu}
-			{view}
-			onview={(mode: ViewMode) => show(chooseView(query, mode))}
-		/>
+		<div bind:this={filterBar}>
+			<FilterBar
+				{statuses}
+				{menus}
+				sort={sortMenu}
+				select={{ active: patternSelection.active, ontoggle: toggleSelecting }}
+				{view}
+				onview={(mode: ViewMode) => show(chooseView(query, mode))}
+			/>
+		</div>
 		<div class="results">
 			{#if pages.failed}
 				<Banner
@@ -308,9 +347,19 @@
 					{/if}
 				</div>
 			{:else if view === 'grid'}
-				<PatternGrid patterns={pages.items} busy={pages.loading} loadingMore={pages.loadingMore} />
+				<PatternGrid
+					patterns={pages.items}
+					busy={pages.loading}
+					loadingMore={pages.loadingMore}
+					{selection}
+				/>
 			{:else}
-				<PatternList patterns={pages.items} busy={pages.loading} loadingMore={pages.loadingMore} />
+				<PatternList
+					patterns={pages.items}
+					busy={pages.loading}
+					loadingMore={pages.loadingMore}
+					{selection}
+				/>
 			{/if}
 			{#if pages.moreFailed}
 				<Banner
@@ -325,7 +374,24 @@
 				<div class="next-page" aria-hidden="true" {@attach watchNextPage}></div>
 			{/if}
 		</div>
+		{#if patternSelection.active}
+			<div class="bar-space" aria-hidden="true"></div>
+			<SelectionBar
+				count={patternSelection.patterns.length}
+				canMerge={patternSelection.canMerge}
+				oncancel={cancelSelecting}
+				onmerge={() => (merging = true)}
+			/>
+		{/if}
 	</div>
+{/if}
+
+{#if merging}
+	<MergeDialog
+		patterns={patternSelection.patterns}
+		onclose={() => (merging = false)}
+		onmerged={(set: PatternSummary) => void showSet(set)}
+	/>
 {/if}
 
 <style>
@@ -374,6 +440,10 @@
 		display: flex;
 		justify-content: center;
 		padding: 24px 0;
+	}
+
+	.bar-space {
+		height: var(--bottom-bar-height, 0);
 	}
 
 	.next-page {

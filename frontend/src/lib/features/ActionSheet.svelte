@@ -25,6 +25,11 @@
 	}
 </script>
 
+{#snippet label(action: ActionMenuItem)}
+	<span class="label">{action.label}</span>
+	{#if action.detail}<span class="detail">{action.detail}</span>{/if}
+{/snippet}
+
 <BottomSheet
 	bind:open
 	{title}
@@ -34,8 +39,11 @@
 	oncancel={onclose}
 >
 	<ul class="actions">
-		{#each actions as action, index (action.label)}
-			<li>
+		{#each actions as action, index (index)}
+			{#if action.groupHeading}
+				<li class="group-heading">{action.groupHeading}</li>
+			{/if}
+			<li class:separated={action.separated}>
 				{#if action.href}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- download links point at the API, not at a route -->
 					<a
@@ -46,7 +54,7 @@
 						onclick={() => select(action)}
 					>
 						{#if action.icon}<action.icon class="icon" size={20} aria-hidden="true" />{/if}
-						{action.label}
+						{@render label(action)}
 					</a>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{:else}
@@ -58,7 +66,7 @@
 						onclick={() => select(action)}
 					>
 						{#if action.icon}<action.icon class="icon" size={20} aria-hidden="true" />{/if}
-						{action.label}
+						{@render label(action)}
 					</button>
 				{/if}
 			</li>
@@ -90,6 +98,29 @@
 		text-align: left;
 		text-decoration: none;
 		cursor: pointer;
+	}
+
+	.label {
+		flex: 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.detail {
+		flex-shrink: 0;
+		color: var(--text-muted);
+		font: 400 14px/1.3 var(--font-body);
+	}
+
+	.group-heading {
+		padding: 10px 10px 4px;
+		color: var(--text-muted);
+		font: 600 13px/1.3 var(--font-body);
+	}
+
+	.separated {
+		border-top: 1px solid var(--border);
 	}
 
 	.action :global(.icon) {

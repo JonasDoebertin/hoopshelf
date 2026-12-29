@@ -10,7 +10,11 @@
 	import Banner from '#lib/components/Banner.svelte';
 	import BottomSheet from '#lib/components/BottomSheet.svelte';
 	import Button from '#lib/components/Button.svelte';
+	import Checkbox from '#lib/components/Checkbox.svelte';
+	import ChoiceRow from '#lib/components/ChoiceRow.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
+	import DialogList from '#lib/components/DialogList.svelte';
+	import DialogListRow from '#lib/components/DialogListRow.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import FormatPill from '#lib/components/FormatPill.svelte';
@@ -44,6 +48,11 @@
 		}
 	];
 
+	const splitChoices = ['One pattern per motif', 'One pattern per design'];
+	const motifs = ['Eiche', 'Ahorn', 'Birke'];
+
+	let splitChoice = $state(splitChoices[0]);
+	let pickedMotifs = $state(['Ahorn']);
 	let tags = $state(['in-the-hoop']);
 	let notifications = $state(false);
 	let suggestions = $state(true);
@@ -176,6 +185,44 @@
 				</Button>
 			</div>
 			<ActionMenu label="File actions" items={menuItems} triggerVariant="outlined" align="start" />
+		</div>
+	</section>
+
+	<section>
+		<h2 class="type-h2">Split and merge</h2>
+		<div class="row top">
+			<div class="row">
+				<Checkbox checked={false} />
+				<Checkbox checked />
+			</div>
+			<div class="column fields" role="radiogroup" aria-label="How to split">
+				{#each splitChoices as label (label)}
+					<ChoiceRow
+						name="split"
+						{label}
+						detail="3 patterns"
+						selected={label === splitChoice}
+						onselect={() => (splitChoice = label)}
+					/>
+				{/each}
+			</div>
+			<div class="column fields">
+				<DialogList heading="Designs to take out" role="group">
+					{#each motifs as motif (motif)}
+						<DialogListRow
+							control="checkbox"
+							title={motif}
+							detail="2 designs"
+							thumbUrl={null}
+							checked={pickedMotifs.includes(motif)}
+							onselect={() =>
+								(pickedMotifs = pickedMotifs.includes(motif)
+									? pickedMotifs.filter((other) => other !== motif)
+									: [...pickedMotifs, motif])}
+						/>
+					{/each}
+				</DialogList>
+			</div>
 		</div>
 	</section>
 

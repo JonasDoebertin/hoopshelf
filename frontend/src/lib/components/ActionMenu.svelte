@@ -18,6 +18,8 @@
 		triggerVariant?: 'outlined' | 'plain';
 		/** `auto` opens toward the side with room for the menu. */
 		align?: 'start' | 'end' | 'auto';
+		/** In pixels. */
+		width?: number;
 		/** A menu that picks values marks the picked ones: one of them, or any number. */
 		selection?: 'single' | 'multiple';
 		/** Draws its own trigger: spread `props` on a button. */
@@ -34,6 +36,7 @@
 		label,
 		triggerVariant = 'plain',
 		align = 'end',
+		width = 240,
 		selection,
 		trigger: customTrigger,
 		header,
@@ -41,7 +44,6 @@
 		onclose
 	}: Props = $props();
 
-	const POPOVER_WIDTH = 240;
 	const WINDOW_MARGIN = 8;
 
 	const id = $props.id();
@@ -61,7 +63,7 @@
 	function placementFor(): 'start' | 'end' {
 		if (align !== 'auto') return align;
 		const right = trigger?.getBoundingClientRect().right ?? Infinity;
-		return right - POPOVER_WIDTH < WINDOW_MARGIN ? 'start' : 'end';
+		return right - width < WINDOW_MARGIN ? 'start' : 'end';
 	}
 
 	function headerField(): HTMLElement | null {
@@ -181,7 +183,7 @@
 		/>
 	{/if}
 	{#if open}
-		<div class="popover {placement}" style:width="{POPOVER_WIDTH}px">
+		<div class="popover {placement}" style:width="{width}px">
 			{#if header}
 				<div
 					class="header"
@@ -205,7 +207,8 @@
 						{#if item.icon}
 							<item.icon class="icon" size={18} aria-hidden="true" />
 						{/if}
-						<span class="label">{item.label}</span>
+						<span class="label" title={item.detail && item.label}>{item.label}</span>
+						{#if item.detail}<span class="detail">{item.detail}</span>{/if}
 						{#if item.checked}
 							<Check class="check" size={18} aria-hidden="true" />
 						{/if}
@@ -260,6 +263,7 @@
 		z-index: 20;
 		display: flex;
 		flex-direction: column;
+		max-width: calc(100vw - 16px);
 		max-height: min(420px, 60dvh);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-md);
@@ -320,6 +324,12 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.detail {
+		flex-shrink: 0;
+		color: var(--text-muted);
+		font: 400 13px/1.3 var(--font-body);
 	}
 
 	.item :global(.check) {

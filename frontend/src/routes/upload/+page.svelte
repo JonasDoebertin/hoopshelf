@@ -78,7 +78,7 @@
 				collapsible={false}
 				--upload-panel-width="100%"
 			/>
-		{:else if single?.phase === 'duplicate' && single.existing}
+		{:else if single?.phase === 'duplicate' && single.duplicate}
 			<h1 class="screen-title">{t('upload.phone.checking')}</h1>
 			<UploadProgressPanel
 				filename={single.filename}
@@ -97,7 +97,8 @@
 			<DuplicateZipPanel
 				variant="phone"
 				filename={single.filename}
-				existing={single.existing}
+				existing={single.duplicate.existing}
+				uploadedAt={single.duplicate.uploaded_at}
 				onopen={dismissAfterFollowing}
 				onclose={() => upload.dismiss()}
 			/>

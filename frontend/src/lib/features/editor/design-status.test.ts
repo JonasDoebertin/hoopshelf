@@ -23,6 +23,7 @@ function lacking(missing_formats: string[]): DesignOut {
 		id: 1,
 		name: 'Rose',
 		comment: '',
+		pattern_title: '',
 		width_mm: null,
 		height_mm: null,
 		stitch_count: null,

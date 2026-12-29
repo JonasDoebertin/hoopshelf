@@ -7,7 +7,23 @@
 	"common.confirm": "Confirm",
 	"deletePattern.confirm": "Delete pattern",
 	"deletePattern.phoneText": "{designs}, {files} and the original ZIP are deleted. This can’t be undone.",
+	"deletePattern.phoneTextSeveralZips": "{designs}, {files} and {zips} are deleted. This can’t be undone.",
+	"deletePattern.phoneTextZipStays": {
+		"one": "{designs} and {files} are deleted. The original ZIP stays because {count} other pattern uses it. This can’t be undone.",
+		"other": "{designs} and {files} are deleted. The original ZIP stays because {count} other patterns use it. This can’t be undone."
+	},
+	"deletePattern.phoneTextUsedZipsStay": "{designs} and {files} are deleted. Original ZIPs that other patterns use stay. This can’t be undone.",
+	"deletePattern.zips": {
+		"one": "{count} original ZIP",
+		"other": "{count} original ZIPs"
+	},
 	"deletePattern.text": "The pattern, its {designs}, {files} and the original ZIP are deleted. This can’t be undone.",
+	"deletePattern.textSeveralZips": "The pattern, its {designs}, {files} and {zips} are deleted. This can’t be undone.",
+	"deletePattern.textZipStays": {
+		"one": "The pattern, its {designs} and {files} are deleted. The original ZIP stays because {count} other pattern uses it. This can’t be undone.",
+		"other": "The pattern, its {designs} and {files} are deleted. The original ZIP stays because {count} other patterns use it. This can’t be undone."
+	},
+	"deletePattern.textUsedZipsStay": "The pattern, its {designs} and {files} are deleted. Original ZIPs that other patterns use stay. This can’t be undone.",
 	"deletePattern.title": "Delete “{title}”?",
 	"designComment.done": "Done",
 	"designComment.title": "Comment on {design}",
@@ -69,6 +85,7 @@
 	"detail.noNotes": "No notes yet. Add them under Edit.",
 	"detail.notes": "My notes",
 	"detail.originalZip": "Original ZIP",
+	"detail.originalZips": "Original ZIPs",
 	"detail.otherFormat": "Other format",
 	"detail.otherFormatItem": "{format} · {files} · {size}",
 	"detail.stitchesShort": "{stitches} st.",
@@ -105,6 +122,7 @@
 	"editor.details.cleanedFromFolderShort": "Cleaned up from the folder name",
 	"editor.details.cleanedFromZip": "Cleaned up from “{zip}”",
 	"editor.details.cleanedFromZipShort": "Cleaned up from the ZIP name",
+	"editor.details.fromDesignName": "From the design name",
 	"editor.details.createCategory": "Create category “{name}”",
 	"editor.details.fromHeadingShort": "From the PDF heading",
 	"editor.details.noCategory": "No category",
@@ -153,6 +171,10 @@
 	"editor.save": "Save to library",
 	"editor.saveAnyway": "Save anyway",
 	"editor.source": "From {zip} · {files}",
+	"editor.zipCount": {
+		"one": "{count} ZIP",
+		"other": "{count} ZIPs"
+	},
 	"error.ai_endpoint_required": "Enter an endpoint URL to use an AI service.",
 	"error.ai_not_configured": "Set up an AI service in the settings first.",
 	"error.category_exists": "This category already exists.",
@@ -165,6 +187,7 @@
 	"error.file_not_found": "We could not find this file.",
 	"error.file_not_movable": "Only embroidery files and other files can move to another design.",
 	"error.folder_exists": "A folder with this name is already in your library. Choose another title.",
+	"error.invalid_split": "These designs can’t be split this way. Close this and try again.",
 	"error.format_not_in_pattern": "We could not find this format in the pattern.",
 	"error.image_not_found": "We could not find this image.",
 	"error.internal_error": "Something went wrong on our side. Please try again.",
@@ -212,6 +235,7 @@
 	"filter.label": "Filters",
 	"filter.loadFailed": "This list could not be loaded.",
 	"filter.noTagMatch": "No tag matches.",
+	"filter.select": "Select",
 	"filter.sort": "Sort",
 	"filter.tags": "Tags",
 	"filter.toReview": "To review · {count}",
@@ -248,6 +272,53 @@
 	"library.results": "Results for “{query}”",
 	"library.summary": "{patterns} · {designs}",
 	"library.title": "Library",
+	"selection.pick": "Pick the patterns to merge",
+	"selection.count": "{count} selected",
+	"selection.merge": "Merge…",
+	"merge.title": {
+		"one": "Merge {count} pattern into one set",
+		"other": "Merge {count} patterns into one set"
+	},
+	"merge.titleLabel": "Title",
+	"merge.main": "Take title, category and cover from",
+	"merge.note": "The set gets all designs, tags, notes, photos and instructions. Every original ZIP stays available. The single patterns are replaced.",
+	"merge.confirm": "Merge patterns",
+	"merge.working": "Merging…",
+	"merge.done": {
+		"one": "{count} pattern merged",
+		"other": "{count} patterns merged"
+	},
+	"split.question.title": {
+		"one": "This ZIP holds {count} motif",
+		"other": "This ZIP holds {count} motifs"
+	},
+	"split.question.text": "Keep them together as one set, or give each motif its own pattern.",
+	"split.question.keep": "Keep as one set",
+	"split.open": "Split…",
+	"split.openPattern": "Split pattern…",
+	"split.title": "Split “{title}”",
+	"split.by": "How to split",
+	"split.motif": "One pattern per motif",
+	"split.motifDetail": "{patterns}, sizes stay together",
+	"split.design": "One pattern per design",
+	"split.takeOut": "Take out some designs",
+	"split.takeOutDetail": "They become one new pattern",
+	"split.newPatterns": "New patterns",
+	"split.designsToTakeOut": "Designs to take out",
+	"split.note": "Each new pattern gets the category, tags, notes, photos and instructions of the set and is marked To review. The set itself is replaced.",
+	"split.takeOutNote": "The new pattern gets the category, tags, notes, photos and instructions of the set and is marked To review. The set keeps its other designs.",
+	"split.create": {
+		"one": "Create {count} pattern",
+		"other": "Create {count} patterns"
+	},
+	"split.createOne": "Create pattern",
+	"split.working": "Creating…",
+	"split.done": {
+		"one": "{count} pattern created",
+		"other": "{count} patterns created"
+	},
+	"split.takenOut": "“{title}” is now its own pattern",
+	"split.openNew": "Open",
 	"loadFailed.retry": "Try again",
 	"loadFailed.text": "Couldn’t load this. Check the connection to your server.",
 	"match.category": "found in category “{text}”",
@@ -451,6 +522,7 @@
 	"upload.duplicate.open": "Open existing pattern",
 	"upload.duplicate.text": "{name} is identical to a ZIP you uploaded on {date}. Nothing new was added.",
 	"upload.duplicate.title": "You already have this pattern",
+	"upload.duplicate.titleSeveral": "You already have these patterns",
 	"upload.failure.connection_lost": "The upload was interrupted. Try again.",
 	"upload.failure.damaged_zip": "This ZIP is damaged and can’t be unpacked.",
 	"upload.failure.empty_upload": "This file is empty.",

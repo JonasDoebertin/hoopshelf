@@ -23,7 +23,17 @@ const autumnLeaves: PatternDetail = {
 	has_preferred_format: false,
 	hoop_sizes: [],
 	match: null,
-	zip_name: 'Herbstblaetter_2026.zip',
+	zips: [
+		{
+			id: 1,
+			name: 'Herbstblaetter_2026.zip',
+			size_bytes: 5 * 1024 * 1024,
+			other_pattern_count: 0,
+			download_url: '/api/patterns/1/originals/1'
+		}
+	],
+	motifs: [],
+	asks_to_split: false,
 	title_suggestion: {
 		value: 'Autumn Leaves Set',
 		source: 'zip_name',
@@ -60,6 +70,7 @@ const withOakLeaf: PatternDetail = {
 			id: 1,
 			name: 'Oak leaf 10x10',
 			comment: '',
+			pattern_title: '',
 			width_mm: 94,
 			height_mm: 98,
 			stitch_count: 11204,

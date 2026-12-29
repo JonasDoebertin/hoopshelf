@@ -26,7 +26,7 @@ function job(overrides: Partial<JobOut> = {}): JobOut {
 	};
 }
 
-function item(changes: Partial<Pick<UploadItem, 'phase' | 'job' | 'existing' | 'error'>> = {}) {
+function item(changes: Partial<Pick<UploadItem, 'phase' | 'job' | 'duplicate' | 'error'>> = {}) {
 	return Object.assign(UploadItem.ofJob(job()), changes);
 }
 
@@ -74,7 +74,8 @@ describe('queueRow', () => {
 			format_count: 4,
 			has_duplicate_files: false
 		};
-		const existing = { id: 7, status: 'saved' } as components['schemas']['PatternSummary'];
+		const existing = [{ id: 7, status: 'saved' }] as components['schemas']['PatternSummary'][];
+		const duplicate = { existing, uploaded_at: '2026-12-18T10:00:00Z' };
 
 		expect(
 			queueRow(item({ phase: 'ready', job: job({ state: 'done', pattern_id: 4, result }) }))
@@ -84,7 +85,7 @@ describe('queueRow', () => {
 			detail: '6 designs · 4 formats',
 			href: '/patterns/4/review'
 		});
-		expect(queueRow(item({ phase: 'duplicate', existing }))).toEqual({
+		expect(queueRow(item({ phase: 'duplicate', duplicate }))).toEqual({
 			state: 'duplicate',
 			name: 'Lebkuchen_Herz_Set.zip',
 			detail: 'Already in your library',

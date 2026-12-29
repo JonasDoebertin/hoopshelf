@@ -51,6 +51,12 @@ const existingPattern: PatternSummary = {
 	tags: []
 };
 
+const duplicateZip: components['schemas']['UploadDuplicate'] = {
+	outcome: 'duplicate_zip',
+	uploaded_at: '2026-12-18T10:00:00Z',
+	existing: [existingPattern]
+};
+
 function zip(name = 'Herbstblaetter_2026.zip', size = 6 * MB): File {
 	return new File([new Uint8Array(size)], name, { type: 'application/zip' });
 }
@@ -216,16 +222,15 @@ describe('upload store', () => {
 
 	it('shows the existing pattern when the same ZIP was uploaded before', async () => {
 		const dependencies = fakeDependencies({
-			uploadZip: vi.fn(() =>
-				Promise.resolve({ outcome: 'duplicate_zip', existing: existingPattern } as const)
-			)
+			uploadZip: vi.fn(() => Promise.resolve(duplicateZip))
 		});
 		const store = new UploadStore(dependencies);
 
 		await store.start([zip()]);
 
 		expect(store.single?.phase).toBe('duplicate');
-		expect(store.single?.existing).toEqual(existingPattern);
+		expect(store.single?.duplicate?.existing).toEqual([existingPattern]);
+		expect(store.single?.patternId).toBe(existingPattern.id);
 		expect(dependencies.refreshLibrary).not.toHaveBeenCalled();
 	});
 
@@ -633,7 +638,7 @@ describe('upload store', () => {
 		it('goes on after a duplicate, a refused file and a failed transfer', async () => {
 			const { store, uploadZip, finished } = acceptingServer();
 			uploadZip
-				.mockResolvedValueOnce({ outcome: 'duplicate_zip', existing: existingPattern })
+				.mockResolvedValueOnce(duplicateZip)
 				.mockRejectedValueOnce(new UploadFailure('connection_lost'));
 			finished.set('last.zip', { state: 'done', pattern_id: 9 });
 

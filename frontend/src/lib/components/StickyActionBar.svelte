@@ -3,12 +3,14 @@
 
 	type Props = {
 		children: Snippet;
+		/** Keeps the first button at its own width, as a Cancel next to the main action. */
+		narrowFirst?: boolean;
 	};
 
-	let { children }: Props = $props();
+	let { children, narrowFirst = false }: Props = $props();
 </script>
 
-<div class="sticky-action-bar">
+<div class="sticky-action-bar" class:narrow-first={narrowFirst}>
 	{@render children()}
 </div>
 
@@ -26,5 +28,9 @@
 
 	.sticky-action-bar > :global(*) {
 		flex: 1 1 0;
+	}
+
+	.narrow-first > :global(:first-child) {
+		flex: none;
 	}
 </style>

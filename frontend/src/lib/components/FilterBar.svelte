@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
@@ -13,6 +14,7 @@
 		FilterMenu,
 		FilterMenuSearch,
 		FilterOption,
+		SelectMode,
 		ViewMode
 	} from './filter-bar.js';
 	import FilterChip from './FilterChip.svelte';
@@ -21,11 +23,12 @@
 		statuses: (FilterChoice & { phoneLabel?: string })[];
 		menus: FilterMenu[];
 		sort: FilterMenu;
+		select: SelectMode;
 		view: ViewMode;
 		onview: (view: ViewMode) => void;
 	};
 
-	let { statuses, menus, sort, view, onview }: Props = $props();
+	let { statuses, menus, sort, select, view, onview }: Props = $props();
 
 	const phone = new MediaQuery('max-width: 639px');
 	let openSheetTitle = $state<string | null>(null);
@@ -48,6 +51,14 @@
 	function pick(menu: FilterMenu, option: FilterOption) {
 		if (menu.selection !== 'multiple') closeSheet();
 		option.onselect();
+	}
+
+	/** The check mark widens the button, which would push its end out of the phone's scrolling row. */
+	async function toggleSelecting(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
+		const button = event.currentTarget;
+		select.ontoggle();
+		await tick();
+		button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 	}
 </script>
 
@@ -98,6 +109,20 @@
 	{/if}
 {/snippet}
 
+{#snippet selectButton()}
+	<button
+		type="button"
+		class="select touch-target"
+		class:active={select.active}
+		aria-pressed={select.active}
+		data-select-toggle
+		onclick={toggleSelecting}
+	>
+		{#if select.active}<Check size={16} aria-hidden="true" />{/if}
+		{t('filter.select')}
+	</button>
+{/snippet}
+
 <div class="filter-bar" role="group" aria-label={t('filter.label')}>
 	{#each statuses as status (status.label)}
 		<FilterChip active={status.active} onclick={status.onselect}>
@@ -108,6 +133,7 @@
 		{@render menuChip(menu)}
 	{/each}
 	<span class="spacer"></span>
+	{#if !phone.current}{@render selectButton()}{/if}
 	{@render menuChip({ ...sort, align: 'end' })}
 	<div class="view-switch" role="group" aria-label={t('filter.view')}>
 		{#each views as option (option.mode)}
@@ -124,6 +150,7 @@
 			</button>
 		{/each}
 	</div>
+	{#if phone.current}{@render selectButton()}{/if}
 </div>
 
 {#if openSheet}
@@ -172,6 +199,37 @@
 
 	.spacer {
 		flex: 1;
+	}
+
+	.select {
+		display: inline-flex;
+		flex-shrink: 0;
+		align-items: center;
+		gap: 8px;
+		height: 40px;
+		padding: 0 14px;
+		border: 1px solid var(--border-strong);
+		border-radius: 10px;
+		background: var(--surface);
+		color: var(--text);
+		font: 600 14px/1 var(--font-body);
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.select:hover:not(.active) {
+		background: var(--surface-sunken);
+	}
+
+	.select.active {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+		color: var(--accent-ink);
+	}
+
+	.select:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 
 	.view-switch {
@@ -263,7 +321,33 @@
 		color: var(--accent);
 	}
 
+	@media (min-width: 640px) and (max-width: 1199px) {
+		.filter-bar {
+			gap: 8px;
+		}
+
+		.spacer {
+			margin-left: -8px;
+		}
+
+		.select {
+			order: 1;
+			margin-left: auto;
+		}
+
+		/* The full row has no space for it, and a wider button would jump to a row of its own. */
+		.select :global(svg) {
+			display: none;
+		}
+	}
+
 	@media (max-width: 639px) {
+		.select {
+			scroll-margin-inline: 16px;
+			height: 44px;
+			border-radius: var(--radius-pill);
+		}
+
 		.filter-bar {
 			flex-wrap: nowrap;
 			gap: 8px;

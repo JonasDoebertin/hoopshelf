@@ -4,14 +4,18 @@
 	import type { components } from '#lib/api/schema.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import Badge from './Badge.svelte';
+	import Checkbox from './Checkbox.svelte';
 	import FormatPill from './FormatPill.svelte';
 	import { THUMB_MAX_PX } from './image-size.js';
 
 	type Props = {
 		pattern: components['schemas']['PatternSummary'];
+		/** Picks the pattern instead of opening it, while patterns are being selected. */
+		onselect?: () => void;
+		selected?: boolean;
 	};
 
-	let { pattern }: Props = $props();
+	let { pattern, onselect, selected = false }: Props = $props();
 
 	const designs = $derived(t('pattern.designs', { count: pattern.design_count }));
 	const meta = $derived(
@@ -27,7 +31,7 @@
 	);
 </script>
 
-<a class="pattern-card" {href}>
+{#snippet content()}
 	<span class="cover" class:stitch={pattern.cover?.kind === 'stitch'}>
 		{#if pattern.cover}
 			<img
@@ -46,6 +50,9 @@
 			<span class="review-badge">
 				<Badge tone="review">{t('pattern.toReview')}</Badge>
 			</span>
+		{/if}
+		{#if onselect}
+			<span class="mark"><Checkbox checked={selected} size={28} /></span>
 		{/if}
 	</span>
 	<span class="body">
@@ -67,7 +74,22 @@
 			{/if}
 		</span>
 	</span>
-</a>
+{/snippet}
+
+{#if onselect}
+	<button
+		type="button"
+		class="pattern-card selectable"
+		class:selected
+		role="checkbox"
+		aria-checked={selected}
+		onclick={onselect}
+	>
+		{@render content()}
+	</button>
+{:else}
+	<a class="pattern-card" {href}>{@render content()}</a>
+{/if}
 
 <style>
 	.pattern-card {
@@ -85,6 +107,20 @@
 	.pattern-card:hover {
 		border-color: var(--border-strong);
 		box-shadow: var(--shadow-sm);
+	}
+
+	.selectable {
+		width: 100%;
+		padding: 0;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.selected,
+	.selected:hover {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 1px var(--accent);
 	}
 
 	.pattern-card:focus-visible {
@@ -121,6 +157,13 @@
 		position: absolute;
 		top: 12px;
 		left: 12px;
+	}
+
+	.mark {
+		position: absolute;
+		top: 12px;
+		right: 12px;
+		display: flex;
 	}
 
 	.body {

@@ -13,6 +13,7 @@ function design(id: number, name: string): DesignOut {
 		id,
 		name,
 		comment: '',
+		pattern_title: '',
 		width_mm: 60,
 		height_mm: 60,
 		stitch_count: 300,

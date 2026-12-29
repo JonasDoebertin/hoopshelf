@@ -37,6 +37,7 @@ function design(id: number, name: string, files: FileOut[]): DesignOut {
 		id,
 		name,
 		comment: '',
+		pattern_title: '',
 		width_mm: 94,
 		height_mm: 98,
 		stitch_count: 11204,
@@ -71,7 +72,17 @@ const autumnLeaves: PatternDetail = {
 	has_preferred_format: true,
 	hoop_sizes: ['10x10'],
 	match: null,
-	zip_name: 'Herbstblaetter_2026.zip',
+	zips: [
+		{
+			id: 1,
+			name: 'Herbstblaetter_2026.zip',
+			size_bytes: 5 * 1024 * 1024,
+			other_pattern_count: 0,
+			download_url: '/api/patterns/1/originals/1'
+		}
+	],
+	motifs: [],
+	asks_to_split: false,
 	title_suggestion: {
 		value: 'Autumn Leaves Set',
 		source: 'pdf_heading',
@@ -134,6 +145,9 @@ function fakeClient(overrides: Partial<EditorClient> = {}) {
 		moveFile: vi.fn<EditorClient['moveFile']>(() => Promise.resolve(autumnLeaves)),
 		deleteFile: vi.fn<EditorClient['deleteFile']>(() => Promise.resolve(autumnLeaves)),
 		deletePattern: vi.fn<EditorClient['deletePattern']>(() => Promise.resolve()),
+		splitPattern: vi.fn<EditorClient['splitPattern']>(() =>
+			Promise.resolve({ patterns: [], remaining: null })
+		),
 		createCategory: vi.fn<EditorClient['createCategory']>((name) =>
 			Promise.resolve({ id: 5, name, pattern_count: 0 })
 		),
@@ -187,6 +201,64 @@ describe('editor store', () => {
 			title: 'Autumn Leaves Mini'
 		});
 		expect(editor.pattern.title).toBe('Autumn Leaves Mini');
+	});
+
+	it('stores what she typed before it splits and keeps the rest of the set', async () => {
+		const rest = { ...autumnLeaves, design_count: 1, designs: [autumnLeaves.designs[0]] };
+		const client = fakeClient({
+			splitPattern: vi.fn(() => Promise.resolve({ patterns: [], remaining: rest }))
+		});
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.setNotes('Use tear-away stabiliser.');
+		const outcome = await editor.split([[2]]);
+
+		expect(client.updatePattern).toHaveBeenCalledExactlyOnceWith(1, {
+			notes: 'Use tear-away stabiliser.'
+		});
+		expect(client.splitPattern).toHaveBeenCalledExactlyOnceWith(1, [[2]]);
+		expect(outcome).toEqual({ patterns: [], remaining: rest });
+		expect(editor.pattern).toEqual(rest);
+		expect(client.refreshLibrary).toHaveBeenCalledOnce();
+		expect(client.forgetUploadOf).not.toHaveBeenCalled();
+	});
+
+	it('forgets the upload of a set that was split completely', async () => {
+		const client = fakeClient();
+		const editor = createEditor(autumnLeaves, client);
+
+		await editor.split([[1], [2]]);
+
+		expect(client.forgetUploadOf).toHaveBeenCalledExactlyOnceWith(1);
+	});
+
+	it('answers why a split failed instead of showing a toast behind the dialog', async () => {
+		const client = fakeClient({ splitPattern: vi.fn(() => Promise.reject(busy)) });
+		const editor = createEditor(autumnLeaves, client);
+
+		expect(await editor.split([[1], [2]])).toEqual({
+			error: 'Wait until this pattern has finished processing.'
+		});
+		expect(toasts.items).toEqual([]);
+	});
+
+	it('does not split while a change could not be stored', async () => {
+		const client = fakeClient({ updatePattern: vi.fn(() => Promise.reject(busy)) });
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.setTitle('Autumn');
+
+		expect(await editor.split([[1], [2]])).toHaveProperty('error');
+		expect(client.splitPattern).not.toHaveBeenCalled();
+	});
+
+	it('remembers that the motifs belong together', async () => {
+		const client = fakeClient();
+		const editor = createEditor(autumnLeaves, client);
+
+		await editor.keepAsSet();
+
+		expect(client.updatePattern).toHaveBeenCalledExactlyOnceWith(1, { kept_as_set: true });
 	});
 
 	it('sends what is pending at once on flush', async () => {

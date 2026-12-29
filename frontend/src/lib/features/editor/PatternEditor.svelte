@@ -2,19 +2,22 @@
 	import { tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { MediaQuery } from 'svelte/reactivity';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { LIBRARY_SUMMARY_DEPENDENCY } from '#lib/api/dependencies.js';
 	import type { CategoryRef } from '#lib/api/editing.js';
+	import type { PatternSummary } from '#lib/api/patterns.js';
 	import type { components } from '#lib/api/schema.js';
-	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import type { ActionMenuItem } from '#lib/components/action-menu.js';
 	import Badge from '#lib/components/Badge.svelte';
 	import Banner from '#lib/components/Banner.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import type { PickTarget } from '#lib/components/design-picker.js';
+	import IconButton from '#lib/components/IconButton.svelte';
 	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
 	import StickyActionBar from '#lib/components/StickyActionBar.svelte';
 	import ActionSheet from '#lib/features/ActionSheet.svelte';
@@ -23,7 +26,9 @@
 	import { isPlainClick, leavePage } from '#lib/features/detail/page-behind.svelte.js';
 	import { formatBytes } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
+	import { patternPath } from '#lib/navigation.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
+	import { toasts } from '#lib/stores/toasts.svelte.js';
 	import type { EditorMode } from './editor-mode.js';
 	import CoverSection from './CoverSection.svelte';
 	import { designIssue, isOnlyFile } from './design-status.js';
@@ -34,6 +39,8 @@
 	import FilesSection from './FilesSection.svelte';
 	import MoveFileDialog from './MoveFileDialog.svelte';
 	import MoveFileSheet from './MoveFileSheet.svelte';
+	import SplitDialog from './SplitDialog.svelte';
+	import SplitQuestion from './SplitQuestion.svelte';
 
 	type DesignOut = components['schemas']['DesignOut'];
 	type FileOut = components['schemas']['FileOut'];
@@ -49,6 +56,10 @@
 
 	let busy = $state<'save' | 'later' | 'done' | null>(null);
 	let confirmingDiscard = $state(false);
+	let showingActions = $state(false);
+	let splitting = $state(false);
+	let keepingAsSet = $state(false);
+	let pageHeading = $state<HTMLElement>();
 	let moving = $state<{ file: FileOut; design: DesignOut | null; anchor: Element | null } | null>(
 		null
 	);
@@ -70,6 +81,35 @@
 	/** Duplicates matter while she decides about an upload, not once the pattern is saved. */
 	const hasDuplicates = $derived(!editing && pattern.duplicate_matches.length > 0);
 	const fileCount = $derived(t('editor.fileCount', { count: pattern.file_count }));
+	const zipLabel = $derived(
+		pattern.zips.length === 1
+			? pattern.zips[0].name
+			: t('editor.zipCount', { count: pattern.zips.length })
+	);
+	const source = $derived(t('editor.source', { zip: zipLabel, files: fileCount }));
+	const phoneSubtitle = $derived.by(() => {
+		if (!editing) return t('editor.phoneSubtitle', { zip: zipLabel });
+		return pattern.zips.length === 1 ? zipLabel : source;
+	});
+	const canSplit = $derived(pattern.designs.length > 1);
+	const phoneActions = $derived<ActionMenuItem[]>([
+		...(canSplit
+			? [{ label: t('split.openPattern'), icon: LayoutGrid, onselect: () => (splitting = true) }]
+			: []),
+		...(!editing && hasDuplicates
+			? [{ label: t('editor.later'), onselect: () => void finishLater() }]
+			: []),
+		...(!editing && !hasDuplicates
+			? [
+					{
+						label: t('editor.discard'),
+						icon: Trash2,
+						tone: 'danger' as const,
+						onselect: () => (confirmingDiscard = true)
+					}
+				]
+			: [])
+	]);
 
 	const nameOf = (design: DesignOut) => editor.designName(design.id);
 
@@ -201,6 +241,33 @@
 		void finishEditing();
 	}
 
+	/** The question goes away with its buttons, so focus returns to the top of the page. */
+	async function keepAsSet() {
+		keepingAsSet = true;
+		try {
+			if (!(await editor.keepAsSet())) return;
+		} finally {
+			keepingAsSet = false;
+		}
+		await tick();
+		pageHeading?.focus({ preventScroll: true });
+	}
+
+	/** The set she was on is gone, so its page does not stay in the history. */
+	async function showNewPatterns(patterns: PatternSummary[]) {
+		splitting = false;
+		toasts.show(t('split.done', { count: patterns.length }));
+		await leavePage(resolve('/to-review')).catch(stayHere);
+	}
+
+	function announceTakenOut(taken: PatternSummary) {
+		splitting = false;
+		toasts.show(t('split.takenOut', { title: taken.title }), {
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served from the root
+			action: { label: t('split.openNew'), run: () => void goto(patternPath(taken)) }
+		});
+	}
+
 	async function discard(): Promise<boolean> {
 		if (!(await editor.discard())) return false;
 		await goto(resolve('/')).catch(stayHere);
@@ -208,42 +275,34 @@
 	}
 </script>
 
-{#snippet reviewMenu()}
-	<ActionMenu
+{#snippet moreActions()}
+	<IconButton
+		icon={Ellipsis}
 		label={t('editor.moreActions')}
-		items={hasDuplicates
-			? [{ label: t('editor.later'), onselect: () => void finishLater() }]
-			: [
-					{
-						label: t('editor.discard'),
-						icon: Trash2,
-						tone: 'danger',
-						onselect: () => (confirmingDiscard = true)
-					}
-				]}
+		variant="plain"
+		aria-haspopup="dialog"
+		onclick={() => (showingActions = true)}
 	/>
 {/snippet}
 
 <PhonePageHeader
 	title={heading}
-	subtitle={editing ? pattern.zip_name : t('editor.phoneSubtitle', { zip: pattern.zip_name })}
+	subtitle={phoneSubtitle}
 	backHref={editing ? patternHref : resolve('/')}
 	onback={editing ? backToPattern : undefined}
-	actions={editing ? undefined : reviewMenu}
+	actions={phoneActions.length > 0 ? moreActions : undefined}
 />
 
 <div class="pattern-editor">
 	<header class="header">
 		<div class="head-text">
 			<div class="head-row">
-				<h1 class="title">{heading}</h1>
+				<h1 class="title" tabindex="-1" bind:this={pageHeading}>{heading}</h1>
 				{#if pattern.status === 'to_review'}
 					<Badge tone="review">{t('pattern.toReview')}</Badge>
 				{/if}
 			</div>
-			<p class="source">
-				{t('editor.source', { zip: pattern.zip_name, files: fileCount })}
-			</p>
+			<p class="source">{source}</p>
 		</div>
 		<div class="actions">
 			{#if editing}
@@ -281,7 +340,17 @@
 		</div>
 	{/if}
 
-	<div class="columns">
+	<div class="columns" class:asking={pattern.asks_to_split}>
+		{#if pattern.asks_to_split}
+			<div class="question">
+				<SplitQuestion
+					motifCount={pattern.motifs.length}
+					keeping={keepingAsSet}
+					onkeep={keepAsSet}
+					onsplit={() => (splitting = true)}
+				/>
+			</div>
+		{/if}
 		<div class="details">
 			<DetailsSection {editor} {categories} showTitleOrigin={!editing} {aiEnabled} />
 		</div>
@@ -304,6 +373,7 @@
 				headingId={designHeadingId}
 				sectionHeadingId={designsHeadingId}
 				fileActions={actionsFor}
+				onsplit={canSplit && !phone.current ? () => (splitting = true) : undefined}
 				onfileactions={phone.current
 					? (file: FileOut, design: DesignOut) => (sheetFile = { file, design })
 					: undefined}
@@ -365,6 +435,23 @@
 	{/if}
 </div>
 
+{#if showingActions}
+	<ActionSheet
+		title={editor.title}
+		actions={phoneActions}
+		onclose={() => (showingActions = false)}
+	/>
+{/if}
+
+{#if splitting}
+	<SplitDialog
+		{editor}
+		onclose={() => (splitting = false)}
+		onsplit={(patterns: PatternSummary[]) => void showNewPatterns(patterns)}
+		ontakenout={announceTakenOut}
+	/>
+{/if}
+
 {#if sheetFile}
 	{@const { file, design } = sheetFile}
 	<ActionSheet
@@ -403,6 +490,7 @@
 	title={editor.title}
 	designCount={pattern.design_count}
 	fileCount={pattern.file_count}
+	zips={pattern.zips}
 	ondelete={discard}
 />
 
@@ -463,6 +551,10 @@
 		font: 700 22px/1.3 var(--font-heading);
 	}
 
+	.title:focus {
+		outline: none;
+	}
+
 	.source {
 		margin: 0;
 		overflow-wrap: anywhere;
@@ -503,6 +595,20 @@
 		align-items: start;
 		gap: 24px;
 		padding: 24px 24px 48px;
+	}
+
+	.columns.asking {
+		grid-template-areas:
+			'question'
+			'side'
+			'details'
+			'designs'
+			'files';
+	}
+
+	.question {
+		grid-area: question;
+		min-width: 0;
 	}
 
 	.details {
@@ -580,8 +686,21 @@
 			padding: 32px 48px 64px;
 		}
 
+		.columns.asking {
+			grid-template-areas:
+				'question side'
+				'details side'
+				'designs side'
+				'files side';
+			grid-template-rows: auto auto auto 1fr;
+		}
+
 		.side {
 			grid-row: 1 / span 3;
+		}
+
+		.asking .side {
+			grid-row: 1 / span 4;
 		}
 	}
 

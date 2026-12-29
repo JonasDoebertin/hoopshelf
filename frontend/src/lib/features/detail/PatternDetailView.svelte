@@ -1,14 +1,15 @@
 <script lang="ts">
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import Download from '@lucide/svelte/icons/download';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { resolve } from '$app/paths';
-	import { originalZipHref } from '#lib/api/downloads.js';
 	import type { PatternDetail } from '#lib/api/patterns.js';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import Badge from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import FileRow from '#lib/components/FileRow.svelte';
 	import { DEFAULT_LIBRARY_QUERY, libraryHref } from '#lib/features/library/libraryQuery.js';
-	import { formatDate, formatList } from '#lib/format/format.js';
+	import { formatBytes, formatDate, formatList } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { backToLibrary } from './back-to-library.svelte.js';
 	import { deletePatternAndLeave } from './delete-pattern.js';
@@ -89,9 +90,29 @@
 
 			<div class="actions">
 				<Button type="secondary" size="sm" href={editHref}>{t('detail.edit')}</Button>
-				<Button type="secondary" size="sm" href={originalZipHref(pattern.id)} download>
-					{t('detail.originalZip')}
-				</Button>
+				{#if pattern.zips.length === 1}
+					<Button type="secondary" size="sm" href={pattern.zips[0].download_url} download>
+						{t('detail.originalZip')}
+					</Button>
+				{:else if pattern.zips.length > 1}
+					<ActionMenu
+						label={t('detail.originalZips')}
+						align="start"
+						width={340}
+						items={pattern.zips.map((zip) => ({
+							label: zip.name,
+							detail: formatBytes(zip.size_bytes),
+							icon: Download,
+							href: zip.download_url
+						}))}
+					>
+						{#snippet trigger({ props })}
+							<button {...props} type="button" class="original-zips touch-target">
+								{t('detail.originalZips')}
+							</button>
+						{/snippet}
+					</ActionMenu>
+				{/if}
 				<span class="delete">
 					<Button type="ghost" size="sm" icon={Trash2} onclick={() => (confirmingDelete = true)}>
 						{t('detail.delete')}
@@ -138,6 +159,7 @@
 	title={pattern.title}
 	designCount={pattern.design_count}
 	fileCount={pattern.file_count}
+	zips={pattern.zips}
 	ondelete={() => deletePatternAndLeave(pattern.id)}
 />
 
@@ -226,6 +248,28 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
+	}
+
+	.original-zips {
+		height: 36px;
+		padding: 0 14px;
+		border: 1px solid var(--border-strong);
+		border-radius: 10px;
+		background: var(--surface);
+		color: var(--text);
+		font: 600 14px/1.2 var(--font-body);
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.original-zips:hover,
+	.original-zips[aria-expanded='true'] {
+		background: var(--surface-sunken);
+	}
+
+	.original-zips:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 
 	.delete :global(.button) {

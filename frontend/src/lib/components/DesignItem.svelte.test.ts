@@ -23,6 +23,7 @@ const oakLeaf: DesignOut = {
 	id: 1,
 	name: 'Oak leaf 10x10',
 	comment: '',
+	pattern_title: '',
 	width_mm: 94,
 	height_mm: 98,
 	stitch_count: 11204,

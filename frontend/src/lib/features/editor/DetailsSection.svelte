@@ -125,6 +125,7 @@
 				? t('editor.details.fromHeadingShort')
 				: t('editor.details.suggestedFromHeading', { heading: detail });
 		}
+		if (source === 'design_name') return t('editor.details.fromDesignName');
 		if (source === 'folder_name') {
 			return phone.current
 				? t('editor.details.cleanedFromFolderShort')

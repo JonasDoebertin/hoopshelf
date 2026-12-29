@@ -23,6 +23,7 @@ function letter(index: number): DesignOut {
 		id: index + 1,
 		name,
 		comment: '',
+		pattern_title: '',
 		width_mm: 50,
 		height_mm: 60,
 		stitch_count: 3000,
@@ -66,7 +67,17 @@ const alphabet: PatternDetail = {
 	has_preferred_format: true,
 	hoop_sizes: [],
 	match: null,
-	zip_name: 'Schul_ABC.zip',
+	zips: [
+		{
+			id: 1,
+			name: 'Schul_ABC.zip',
+			size_bytes: 5 * 1024 * 1024,
+			other_pattern_count: 0,
+			download_url: '/api/patterns/1/originals/1'
+		}
+	],
+	motifs: [],
+	asks_to_split: false,
 	title_suggestion: { value: 'School Alphabet', source: 'zip_name', detail: 'Schul_ABC.zip' },
 	images: [],
 	designs: Array.from({ length: LETTERS }, (_, index) => letter(index)),
