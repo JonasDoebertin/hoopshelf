@@ -11,14 +11,17 @@ vi.mock('#lib/api/settings.js', () => ({ updateSettings: vi.fn() }));
 vi.mock('#lib/api/refresh-library.js', () => ({ refreshLibrary: vi.fn(() => Promise.resolve()) }));
 
 const choices: Settings['preferred_format_choices'] = [
-	{ code: 'EXP', machines: 'Melco, Bernina' },
-	{ code: 'PES', machines: 'Brother, Babylock' },
-	{ code: 'JEF', machines: 'Janome' },
-	{ code: 'DST', machines: 'Tajima' },
-	{ code: 'VP3', machines: 'Pfaff, Husqvarna' },
-	{ code: 'HUS', machines: 'Husqvarna Viking' },
-	{ code: 'XXX', machines: 'Singer' },
-	{ code: 'VIP', machines: 'Pfaff' }
+	'EXP',
+	'PES',
+	'JEF',
+	'DST',
+	'VP3',
+	'HUS',
+	'XXX',
+	'VIP',
+	'SEW',
+	'PEC',
+	'SHV'
 ];
 
 function storedAs(preferredFormat: Settings['preferred_format']): Settings {
@@ -40,7 +43,7 @@ const radio = (code: string) => page.getByRole('radio', { name: new RegExp(`^${c
 function tilesPerRow(): number {
 	const tops = radio('EXP')
 		.elements()
-		.concat(choices.slice(1).map(({ code }) => radio(code).element()))
+		.concat(choices.slice(1).map((code) => radio(code).element()))
 		.map((input) => Math.round(input.getBoundingClientRect().top));
 	return tops.filter((top) => top === tops[0]).length;
 }
@@ -117,6 +120,14 @@ describe('PreferredFormatCard', () => {
 
 		olderAnswer.settle(storedAs('PES'));
 		await expect.element(radio('PES')).toBeChecked();
+	});
+
+	it('names the machines in the language of the app', async () => {
+		setLocale('de');
+		await render(PreferredFormatCard, { preferredFormat: 'EXP', choices });
+
+		await expect.element(radio('SEW')).toHaveAccessibleName('SEW Ältere Janome, Elna, Kenmore');
+		await expect.element(radio('EXP')).toHaveAccessibleName('EXP Melco, Bernina');
 	});
 
 	it('shows four tiles per row on a laptop and a tablet and two on a phone', async () => {

@@ -55,21 +55,21 @@
 	text={t('settings.preferredFormat.text')}
 >
 	<div class="tiles" role="radiogroup" aria-label={t('settings.preferredFormat.title')}>
-		{#each choices as choice (choice.code)}
-			<label class="tile" class:selected={choice.code === preferredFormat}>
+		{#each choices as code (code)}
+			<label class="tile" class:selected={code === preferredFormat}>
 				<input
 					class="choice-input"
 					type="radio"
 					name="{id}-format"
-					value={choice.code}
-					checked={choice.code === preferredFormat}
-					onchange={() => void choose(choice.code)}
+					value={code}
+					checked={code === preferredFormat}
+					onchange={() => void choose(code)}
 				/>
 				<span class="top">
-					<span class="code">{choice.code}</span>
+					<span class="code">{code}</span>
 					<span class="radio" aria-hidden="true"></span>
 				</span>
-				<span class="machines">{choice.machines}</span>
+				<span class="machines">{t(`settings.preferredFormat.machines.${code}`)}</span>
 			</label>
 		{/each}
 	</div>
