@@ -59,6 +59,7 @@ Backend commands run in `backend/` (uv, Python 3.14), frontend commands in `fron
 **Frontend**: SvelteKit in SPA mode with Svelte 5 runes.
 - Routes in `src/routes`, screens in `src/lib/features/<area>`, shared parts in `src/lib/components`, state in `src/lib/stores/*.svelte.ts`.
 - API calls go through `src/lib/api/` on the generated types.
+- The library at `/` lists and counts only saved patterns, `/to-review` only the others. Both use `LibraryView.svelte`; a search of the library links to its matches among the patterns to review.
 - Uploads are a queue (`stores/upload.svelte.ts`): the browser sends one ZIP at a time and polls only the job the server works on. A single ZIP keeps its own panels, several share the queue panels in `features/upload/`.
 - Colors, radii and spacing come only from `src/lib/styles/tokens.css`. `contrast.test.ts` checks the WCAG ratios of the token pairs.
 

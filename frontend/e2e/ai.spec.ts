@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { startAiService, SUGGESTED_TITLE } from './ai-service';
-import { expect, test } from './fixtures';
+import { expect, reviewNowLink, test } from './fixtures';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
@@ -21,7 +21,7 @@ async function uploadAndReview(page: Page, zip: string) {
 	await (await chooser).setFiles(zip);
 	await expect(page.getByText('Getting AI suggestions')).toBeVisible();
 	await expect(page.getByText('Ready to review')).toBeVisible({ timeout: 60_000 });
-	await page.getByRole('link', { name: 'Review now' }).click();
+	await reviewNowLink(page).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Review new pattern' })).toBeVisible();
 }
 

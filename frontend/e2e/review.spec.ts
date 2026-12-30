@@ -1,5 +1,5 @@
 import type { Page, TestInfo } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, reviewNowLink, test } from './fixtures';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
@@ -23,7 +23,7 @@ async function chooseZip(page: Page, testInfo: TestInfo, file: string) {
 async function uploadAndReview(page: Page, testInfo: TestInfo, zip: string) {
 	await page.goto('/');
 	await chooseZip(page, testInfo, zip);
-	await page.getByRole('link', { name: 'Review now' }).click();
+	await reviewNowLink(page).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Review new pattern' })).toBeVisible();
 }
 
@@ -41,7 +41,7 @@ function patternChange(page: Page) {
 	);
 }
 
-async function leaveForTheLibrary(page: Page, testInfo: TestInfo) {
+async function leaveTheReview(page: Page, testInfo: TestInfo) {
 	if (isPhone(testInfo)) {
 		await page.getByTestId('phone-page-header').getByRole('link', { name: 'Back' }).click();
 	} else {
@@ -108,7 +108,6 @@ test('the review keeps every change and saves the pattern to the library', async
 		await page.goto('/');
 		const card = page.getByTestId('pattern-grid').getByRole('link');
 		await expect(card).toContainText('Autumn Leaves');
-		await expect(card).not.toContainText('To review');
 	} else {
 		await expect(
 			page.getByTestId('top-bar').getByRole('link', { name: 'To review', exact: true })
@@ -183,7 +182,7 @@ test('a duplicate upload can be saved anyway or discarded', async ({
 	await page.getByRole('button', { name: 'Discard upload' }).click();
 	await confirmDelete(page, testInfo);
 
-	await expect(page).toHaveURL(/\/$/);
+	await expect(page).toHaveURL(/\/to-review$/);
 	await expect(page.getByTestId('pattern-grid').getByRole('link')).toHaveCount(1);
 });
 
@@ -198,7 +197,8 @@ test('a discarded upload leaves the library empty again', async ({ page, sampleZ
 	}
 	await confirmDelete(page, testInfo);
 
-	await expect(page).toHaveURL(/\/$/);
+	await expect(page).toHaveURL(/\/to-review$/);
+	await page.goto('/');
 	await expect(page.getByRole('heading', { name: 'No patterns yet' })).toBeVisible();
 });
 
@@ -206,8 +206,8 @@ test('notes typed right before leaving are kept', async ({ page, sampleZip }, te
 	await uploadAndReview(page, testInfo, await sampleZip('autumn_leaves'));
 
 	await page.getByRole('textbox', { name: 'Notes (your own instructions)' }).fill('Linen, 30 wt');
-	await leaveForTheLibrary(page, testInfo);
-	await expect(page).toHaveURL(/\/$/);
+	await leaveTheReview(page, testInfo);
+	await expect(page).toHaveURL(isPhone(testInfo) ? /\/to-review$/ : /\/$/);
 
 	await page.goto('/patterns/1/review');
 	await expect(page.getByRole('textbox', { name: 'Notes (your own instructions)' })).toHaveValue(
@@ -227,7 +227,7 @@ test('she stays on the review when a change could not be stored', async ({
 	);
 
 	await page.getByRole('textbox', { name: 'Notes (your own instructions)' }).fill('Linen, 30 wt');
-	await leaveForTheLibrary(page, testInfo);
+	await leaveTheReview(page, testInfo);
 
 	await expect(page.getByText(NOT_STORED, { exact: false })).toBeVisible();
 	await expect(page).toHaveURL(/\/patterns\/1\/review$/);

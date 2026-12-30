@@ -169,7 +169,7 @@
 	"editor.files.otherHintEmpty": "Files that aren’t embroidery designs land here.",
 	"editor.files.title": "Instructions & other files",
 	"editor.later": "Finish later",
-	"editor.laterNote": "If you leave now, the pattern stays in your library, marked To review.",
+	"editor.laterNote": "If you leave now, you find the pattern under To review.",
 	"editor.laterNoteShort": "Keeps it under To review",
 	"editor.moreActions": "More actions",
 	"editor.move.current": "current design",
@@ -237,7 +237,6 @@
 	"fileSheet.in": "In “{group}” · {size}",
 	"fileSheet.onlyFile": "Only file in “{design}”. The name points to {match}.",
 	"filter.all": "All",
-	"filter.allPatterns": "All patterns",
 	"filter.category": "Category",
 	"filter.done": "Done",
 	"filter.findTag": "Find a tag",
@@ -248,7 +247,6 @@
 	"filter.select": "Select",
 	"filter.sort": "Sort",
 	"filter.tags": "Tags",
-	"filter.toReview": "To review · {count}",
 	"filter.view": "View",
 	"filter.viewGrid": "Grid",
 	"filter.viewList": "List",
@@ -275,6 +273,19 @@
 	"library.noResults.action": "Show all patterns",
 	"library.noResults.text": "Try another word or remove a filter.",
 	"library.noResults.title": "No patterns found",
+	"library.onlyToReview.title": "Nothing in your library yet",
+	"library.onlyToReview.text": {
+		"one": "{count} pattern waits for your review. It shows up here once you save it.",
+		"other": "{count} patterns wait for your review. They show up here once you save them."
+	},
+	"library.reviewMatches": {
+		"one": "{count} match under To review",
+		"other": "{count} matches under To review"
+	},
+	"library.moreReviewMatches": {
+		"one": "{count} more match under To review",
+		"other": "{count} more matches under To review"
+	},
 	"library.patterns": {
 		"one": "{count} pattern",
 		"other": "{count} patterns"
@@ -371,7 +382,6 @@
 	"pattern.meta": "{category} · {designs}",
 	"pattern.toReview": "To review",
 	"patternCard.noPreferred": "No {format}",
-	"patternCard.otherFormats": "+ {formats}",
 	"picker.currentEmpty": "current design, removed once empty",
 	"picker.filter": "Filter designs",
 	"picker.none": "No design matches.",
@@ -591,7 +601,7 @@
 	"upload.queue.alreadyInLibrary": "Already in your library",
 	"upload.queue.done": "{done} of {total} done",
 	"upload.queue.hide": "Hide ZIPs",
-	"upload.queue.laterNote": "“Later” keeps them in the library, marked To review.",
+	"upload.queue.laterNote": "“Later” keeps them under To review.",
 	"upload.queue.newPatterns": {
 		"one": "{count} new pattern",
 		"other": "{count} new patterns"
@@ -605,7 +615,7 @@
 	"upload.ready.gettingSuggestions": "Getting AI suggestions…",
 	"upload.ready.label": "Ready to review",
 	"upload.ready.later": "Later",
-	"upload.ready.note": "“Later” keeps it in the library, marked To review.",
+	"upload.ready.note": "“Later” keeps it under To review.",
 	"upload.ready.review": "Review now",
 	"upload.ready.summary": "{designs} · {formats}",
 	"upload.step.ai_suggestions": "Getting AI suggestions",

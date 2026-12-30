@@ -15,38 +15,54 @@
 	const tabletOrLaptop = new MediaQuery('min-width: 640px');
 
 	let fileInput = $state<HTMLInputElement>();
+
+	const toReviewCount = $derived(data.summary?.to_review_count ?? 0);
 </script>
 
 <LibraryView
 	firstPage={data.firstPage}
 	listParams={data.listParams}
+	reviewMatches={data.reviewMatches}
 	cancelFirstPage={data.cancelFirstPage}
 	summary={data.summary}
 >
 	{#snippet firstRun()}
 		<div class="empty-library">
-			<EmptyState title={t('library.empty.title')} text={t('library.empty.text')}>
-				<span class="first-upload">
-					{#if tabletOrLaptop.current}
-						<Button icon={Upload} onclick={() => fileInput?.click()}>
-							{t('library.empty.action')}
+			{#if toReviewCount > 0}
+				<EmptyState
+					title={t('library.onlyToReview.title')}
+					text={t('library.onlyToReview.text', { count: toReviewCount })}
+				>
+					<span class="first-action">
+						<Button href={resolve('/to-review')} wide={!tabletOrLaptop.current}>
+							{t('upload.ready.review')}
 						</Button>
-						<input
-							bind:this={fileInput}
-							type="file"
-							accept={ZIP_ACCEPT}
-							multiple
-							hidden
-							onchange={(event) => void upload.start(takeChosenFiles(event.currentTarget))}
-						/>
-					{:else}
-						<Button href={resolve('/upload')} icon={Upload} wide>
-							{t('library.empty.action')}
-						</Button>
-					{/if}
-				</span>
-			</EmptyState>
-			<p class="drop-hint">{t('library.empty.dropHint')}</p>
+					</span>
+				</EmptyState>
+			{:else}
+				<EmptyState title={t('library.empty.title')} text={t('library.empty.text')}>
+					<span class="first-action">
+						{#if tabletOrLaptop.current}
+							<Button icon={Upload} onclick={() => fileInput?.click()}>
+								{t('library.empty.action')}
+							</Button>
+							<input
+								bind:this={fileInput}
+								type="file"
+								accept={ZIP_ACCEPT}
+								multiple
+								hidden
+								onchange={(event) => void upload.start(takeChosenFiles(event.currentTarget))}
+							/>
+						{:else}
+							<Button href={resolve('/upload')} icon={Upload} wide>
+								{t('library.empty.action')}
+							</Button>
+						{/if}
+					</span>
+				</EmptyState>
+				<p class="drop-hint">{t('library.empty.dropHint')}</p>
+			{/if}
 		</div>
 	{/snippet}
 </LibraryView>
@@ -63,7 +79,7 @@
 		--empty-state-padding: 24px 16px;
 	}
 
-	.first-upload {
+	.first-action {
 		width: 100%;
 	}
 
@@ -80,7 +96,7 @@
 			--empty-state-padding: 32px;
 		}
 
-		.first-upload {
+		.first-action {
 			width: auto;
 		}
 	}

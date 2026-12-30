@@ -45,7 +45,10 @@
 	const withPhoneHeader = $derived(!onPatternPage && !onSettingsSection);
 	/** While patterns are picked, the selection bar takes the place of the tab bar. */
 	const withTabBar = $derived(!onPatternPage && !patternSelection.active);
-	const libraryIsEmpty = $derived(data.summary?.pattern_count === 0);
+	const onReviewList = $derived(page.route.id === '/to-review');
+	const nothingToSearch = $derived(
+		data.summary?.pattern_count === 0 && !(onReviewList && data.summary.to_review_count > 0)
+	);
 
 	/** A pattern page waits for its data; a skeleton shows once the wait becomes noticeable. */
 	const SKELETON_DELAY_MS = 150;
@@ -105,7 +108,7 @@
 		</TopBar>
 		{#if withPhoneHeader}
 			<PhoneHeader
-				onsearch={libraryIsEmpty ? undefined : () => void librarySearch.requestFocus()}
+				onsearch={nothingToSearch ? undefined : () => void librarySearch.requestFocus()}
 			/>
 		{/if}
 		<main>

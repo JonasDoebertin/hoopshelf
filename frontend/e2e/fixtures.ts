@@ -305,4 +305,9 @@ export const test = base.extend<TestOptions & Fixtures>({
 	}
 });
 
+/** Opens the review of the pattern just uploaded; the empty library has a link of the same name to the whole list. */
+export function reviewNowLink(page: Page, name = 'Review now') {
+	return page.getByRole('link', { name }).and(page.locator('[href$="/review"]'));
+}
+
 export { expect };

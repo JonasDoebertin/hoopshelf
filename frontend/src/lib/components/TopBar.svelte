@@ -92,7 +92,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
-		height: 40px;
+		height: 44px;
 		padding: 0 14px;
 		border-radius: 10px;
 		color: var(--text-muted);
@@ -137,6 +137,10 @@
 		.top-bar {
 			gap: 28px;
 			padding: 0 32px;
+		}
+
+		.section {
+			height: 40px;
 		}
 
 		.search {

@@ -101,6 +101,8 @@ class LicenseTextOut(LicensedPackageOut):
 
 
 class LibrarySummary(BaseModel):
+    """`pattern_count` and `design_count` cover the saved patterns, as the library shows only those."""
+
     pattern_count: int
     design_count: int
     to_review_count: int

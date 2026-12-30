@@ -42,28 +42,26 @@ async function renderCard(pattern: PatternSummary) {
 }
 
 describe('PatternCard', () => {
-	it('shows the preferred format first and the other formats beside it', async () => {
+	it('shows only the preferred format when the pattern has it', async () => {
 		await renderCard(autumnLeaves);
 
 		await expect.element(page.getByText('Autumn Leaves Set')).toBeVisible();
 		await expect.element(page.getByText('Seasons · 6 designs')).toBeVisible();
 		await expect.element(page.getByText('EXP', { exact: true })).toBeVisible();
-		await expect.element(page.getByText('+ PES, JEF, DST')).toBeInTheDocument();
-		await expect.element(page.getByText('To review')).not.toBeInTheDocument();
+		await expect.element(page.getByText(/PES/)).not.toBeInTheDocument();
 	});
 
 	it('says when the preferred format is missing and lists the formats there are', async () => {
 		await renderCard(christmasGnome);
 
 		await expect.element(page.getByText('No EXP')).toBeVisible();
-		await expect.element(page.getByText('PES, JEF, HUS')).toBeInTheDocument();
+		await expect.element(page.getByText('PES, JEF, HUS')).toBeVisible();
 		await expect.element(page.getByText('2 designs', { exact: true })).toBeVisible();
 	});
 
-	it('marks a pattern still to review and links to its review', async () => {
+	it('links to the review of a pattern still to review', async () => {
 		await renderCard(christmasGnome);
 
-		await expect.element(page.getByText('To review')).toBeVisible();
 		await expect
 			.element(page.getByRole('link', { name: /Christmas Gnome/ }))
 			.toHaveAttribute('href', '/patterns/4/review');

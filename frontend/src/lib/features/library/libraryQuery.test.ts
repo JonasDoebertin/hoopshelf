@@ -16,24 +16,22 @@ describe('parseLibraryQuery', () => {
 	it('reads the search and the tags from the URL', () => {
 		expect(parseLibraryQuery(url('?q=leaf&tag=a&tag=b'))).toEqual({
 			q: 'leaf',
-			status: null,
 			category: null,
 			tags: ['a', 'b'],
 			view: null
 		});
 	});
 
-	it('reads the status, the category and the view', () => {
-		expect(parseLibraryQuery(url('?status=to_review&category=4&view=list'))).toEqual({
+	it('reads the category and the view', () => {
+		expect(parseLibraryQuery(url('?category=4&view=list'))).toEqual({
 			...DEFAULT_LIBRARY_QUERY,
-			status: 'to_review',
 			category: 4,
 			view: 'list'
 		});
 	});
 
 	it('falls back to the defaults for values it does not know', () => {
-		expect(parseLibraryQuery(url('?q=%20%20&status=gone&category=x&view=table&tag='))).toEqual(
+		expect(parseLibraryQuery(url('?q=%20%20&category=x&view=table&tag='))).toEqual(
 			DEFAULT_LIBRARY_QUERY
 		);
 	});
@@ -63,15 +61,12 @@ describe('toSearchParams', () => {
 	it('writes every chosen value and repeats the tag parameter', () => {
 		const params = toSearchParams({
 			q: 'oak leaf',
-			status: 'saved',
 			category: 2,
 			tags: ['leaf', 'gift'],
 			view: 'grid'
 		});
 
-		expect(params.toString()).toBe(
-			'q=oak+leaf&status=saved&category=2&tag=leaf&tag=gift&view=grid'
-		);
+		expect(params.toString()).toBe('q=oak+leaf&category=2&tag=leaf&tag=gift&view=grid');
 	});
 
 	it('reads back what it wrote', () => {
@@ -112,7 +107,7 @@ describe('a search text without a letter or digit', () => {
 
 	it('keeps the grid and is not sent to the pattern list', () => {
 		expect(effectiveView(query)).toBe('grid');
-		expect(toListParams(query, 'newest')).toEqual({ sort: 'newest' });
+		expect(toListParams(query, 'saved', 'newest')).toEqual({ status: 'saved', sort: 'newest' });
 	});
 });
 
@@ -123,16 +118,19 @@ describe('toListParams', () => {
 				{
 					...DEFAULT_LIBRARY_QUERY,
 					q: 'leaf',
-					status: 'to_review',
 					category: 3,
 					tags: ['gift']
 				},
+				'to_review',
 				'oldest'
 			)
 		).toEqual({ q: 'leaf', status: 'to_review', category_id: 3, tag: ['gift'], sort: 'oldest' });
 	});
 
 	it('sends no filter that is not set', () => {
-		expect(toListParams(DEFAULT_LIBRARY_QUERY, 'newest')).toEqual({ sort: 'newest' });
+		expect(toListParams(DEFAULT_LIBRARY_QUERY, 'saved', 'newest')).toEqual({
+			status: 'saved',
+			sort: 'newest'
+		});
 	});
 });

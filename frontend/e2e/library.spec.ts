@@ -46,9 +46,8 @@ test('she searches, filters and sorts the library and finds her view again', asy
 	await markDocument(page);
 
 	await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeAttached();
-	if (!isPhone(testInfo)) await expect(page.getByText('5 patterns · 38 designs')).toBeVisible();
-	await expect(filterBar(page).getByRole('button', { name: 'To review · 2' })).toBeVisible();
-	await expect(cards(page)).toHaveCount(5);
+	if (!isPhone(testInfo)) await expect(page.getByText('3 patterns · 34 designs')).toBeVisible();
+	await expect(cards(page)).toHaveCount(3);
 	const newestFirst = await cardTitles(page);
 	const byTitle = [...newestFirst].sort((a, b) => a.localeCompare(b, 'en'));
 
@@ -64,7 +63,7 @@ test('she searches, filters and sorts the library and finds her view again', asy
 	await page.goBack();
 	await expect(page).toHaveURL(/\/$/);
 	await expect(page.getByRole('searchbox', { name: 'Search' })).toHaveValue('');
-	await expect(cards(page)).toHaveCount(5);
+	await expect(cards(page)).toHaveCount(3);
 
 	await chooseFromMenu(
 		page,
@@ -88,7 +87,7 @@ test('she searches, filters and sorts the library and finds her view again', asy
 
 	await page.goBack();
 	await expect(page).toHaveURL(/\/$/);
-	await expect(cards(page)).toHaveCount(5);
+	await expect(cards(page)).toHaveCount(3);
 	expect(await cardTitles(page)).toEqual(byTitle);
 	await expectSameDocument(page);
 });
@@ -145,15 +144,85 @@ test('the review list shows only patterns still to review', async ({
 	await expect(page.getByRole('heading', { level: 1, name: 'To review' })).toBeAttached();
 
 	await expect(cards(page)).toHaveCount(2);
-	for (const card of await cards(page).all()) await expect(card).toContainText('To review');
+	for (const card of await cards(page).all()) {
+		await expect(card).toHaveAttribute('href', /\/review$/);
+	}
 	await expectSameDocument(page);
+});
+
+test('a search of the library leads to its matches among the patterns to review', async ({
+	page,
+	seedLibrary
+}) => {
+	await seedLibrary();
+	await page.goto('/');
+	await expect(cards(page)).toHaveCount(3);
+	const search = page.getByRole('searchbox', { name: 'Search' });
+
+	await search.fill('gnome');
+	await expect(page.getByRole('heading', { name: 'No patterns found' })).toBeVisible();
+	await expect(page.getByRole('link', { name: '1 match under To review' })).toBeVisible();
+
+	await search.fill('herbst');
+	await expect(rows(page)).toHaveCount(1);
+	await page.getByRole('link', { name: '1 more match under To review' }).click();
+	await expect(page).toHaveURL(/\/to-review\?q=herbst$/);
+	await expect(rows(page)).toHaveCount(1);
+	await expect(rows(page)).toHaveAttribute('href', /\/review$/);
+	await expect(page.getByRole('link', { name: /under To review/ })).toHaveCount(0);
+});
+
+test('a card names other formats only without the preferred one, and stays as high as the rest', async ({
+	page,
+	seedPattern,
+	setPreferredFormat
+}) => {
+	await setPreferredFormat('EXP');
+	await seedPattern('autumn_leaves', { changes: { status: 'saved', title: 'With EXP' } });
+	await seedPattern('christmas_gnome', { changes: { status: 'saved', title: 'Without EXP' } });
+	await page.goto('/');
+
+	const withPreferred = cards(page).filter({ hasText: 'With EXP' });
+	const withoutPreferred = cards(page).filter({ hasText: 'Without EXP' });
+	await expect(withPreferred).toContainText('EXP');
+	await expect(withPreferred).not.toContainText(/PES|DST/);
+	await expect(withoutPreferred).toContainText('No EXP');
+	await expect(withoutPreferred).toContainText('PES');
+
+	const [one, other] = await Promise.all([
+		withPreferred.boundingBox(),
+		withoutPreferred.boundingBox()
+	]);
+	expect(one!.height).toBeCloseTo(other!.height, 0);
+});
+
+test('a list row shows whole tags and counts the rest', async ({ page, seedPattern }, testInfo) => {
+	test.skip(testInfo.project.name !== 'laptop', 'Smaller screens leave the tags out');
+	const tags = [
+		'advent calendar',
+		'appliqué',
+		'baby',
+		'christmas',
+		'gift',
+		'winter',
+		'woodland animals'
+	];
+	await seedPattern('fox', { changes: { status: 'saved', tags } });
+	await page.goto('/?view=list');
+
+	const more = rows(page).getByTitle(/woodland animals/);
+	await expect(more).toHaveText(/^\s*\+\d$/);
+	const row = (await rows(page).boundingBox())!;
+	const chip = (await more.boundingBox())!;
+	expect(chip.x + chip.width).toBeLessThan(row.x + row.width);
+	await expect(rows(page).getByText('advent calendar', { exact: true }).first()).toBeVisible();
 });
 
 test('she finds a tag by typing and combines tags', async ({ page, seedLibrary }, testInfo) => {
 	await seedLibrary();
 	await page.goto('/');
 	await markDocument(page);
-	await expect(cards(page)).toHaveCount(5);
+	await expect(cards(page)).toHaveCount(3);
 
 	await filterBar(page).getByRole('button', { name: /^Tags/ }).click();
 	const options = isPhone(testInfo) ? page.getByRole('dialog') : page.getByRole('menu');

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, reviewNowLink, test } from './fixtures';
 
 const PATTERN_TITLE = 'Herbstblätter – Autumn Leaves Set';
 
@@ -58,7 +58,7 @@ async function expectSameDocument(page: Page) {
 	).toBe(true);
 }
 
-test('an uploaded ZIP waits in the library and a second upload is refused', async ({
+test('an uploaded ZIP waits under To review and a second upload is refused', async ({
 	page,
 	sampleZip
 }, testInfo) => {
@@ -72,10 +72,12 @@ test('an uploaded ZIP waits in the library and a second upload is refused', asyn
 	await page.getByRole('button', { name: 'Later' }).click();
 
 	await expect(page).toHaveURL(/\/$/);
+	await expect(page.getByRole('heading', { name: 'Nothing in your library yet' })).toBeVisible();
+	await page.getByRole('main').getByRole('link', { name: 'Review now' }).click();
+	await expect(page).toHaveURL(/\/to-review$/);
 	const cards = page.getByTestId('pattern-grid').getByRole('link');
 	await expect(cards).toHaveCount(1);
 	await expect(cards.first()).toContainText(PATTERN_TITLE);
-	await expect(cards.first()).toContainText('To review');
 	if (!isPhone(testInfo)) {
 		await expect(
 			page.getByTestId('top-bar').getByRole('link', { name: 'To review 1' })
@@ -109,7 +111,7 @@ test('Review now opens the review without loading the page again', async ({
 	await chooseZip(page, testInfo, zip);
 	await expectProgressThenReady(page, testInfo);
 	await markDocument(page);
-	await page.getByRole('link', { name: 'Review now' }).click();
+	await reviewNowLink(page).click();
 
 	await expect(page).toHaveURL(/\/patterns\/1\/review$/);
 	await expectReviewOf(page, PATTERN_TITLE);

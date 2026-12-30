@@ -229,7 +229,7 @@
 	async function finishLater() {
 		busy = 'later';
 		try {
-			if (await editor.flush()) await goto(resolve('/')).catch(stayHere);
+			if (await editor.flush()) await goto(resolve('/to-review')).catch(stayHere);
 		} finally {
 			busy = null;
 		}
@@ -288,7 +288,7 @@
 
 	async function discard(): Promise<boolean> {
 		if (!(await editor.discard())) return false;
-		await goto(resolve('/')).catch(stayHere);
+		await goto(resolve('/to-review')).catch(stayHere);
 		return true;
 	}
 </script>
@@ -306,7 +306,7 @@
 <PhonePageHeader
 	title={heading}
 	subtitle={phoneSubtitle}
-	backHref={editing ? patternHref : resolve('/')}
+	backHref={editing ? patternHref : resolve('/to-review')}
 	onback={editing ? backToPattern : undefined}
 	actions={phoneActions.length > 0 ? moreActions : undefined}
 />
