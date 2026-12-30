@@ -254,7 +254,7 @@ Keep `reasoning_effort` in there. Without it, this model thinks at its highest l
 
 ### What is sent
 
-Hoopshelf asks after each upload, and again when you click **Ask AI again** while you review or edit a pattern. Each request goes only to the endpoint you entered and contains:
+Hoopshelf asks after each upload, once for each new pattern after you split a set, and again when you click **Ask AI again** while you review or edit a pattern. Each request goes only to the endpoint you entered and contains:
 
 - an instruction to answer with a title, a category and up to six tags as JSON, in the language of the interface,
 - the name of the uploaded ZIP, and the title of the pattern once you have changed it,
@@ -265,6 +265,8 @@ Hoopshelf asks after each upload, and again when you click **Ask AI again** whil
 - the text of the PDF and Word instructions in the ZIP (up to 6,000 characters),
 - up to four images, each as a JPEG of at most 768 pixels: photos from the ZIP and stitch previews, two of each when there are enough,
 - your extra request parameters.
+
+When a split has spread the designs of a ZIP over several patterns, its name, photos, instructions and other files describe all of them. Hoopshelf then leaves these out and sends only the designs of the one pattern.
 
 If the service refuses the images (any 4xx answer other than 401, 403 or 429), Hoopshelf asks once more without them. A request ends after 70 seconds at the latest. If the service fails, the upload still finishes, just without suggestions.
 

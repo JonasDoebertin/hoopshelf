@@ -5,21 +5,19 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from uuid import uuid4
 
 from PIL import Image
 
 from hoopshelf.ai.job import ai_config_from
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import (
-    AI_JOB_KIND,
     AI_STEP,
     Job,
     Step,
     attach_pattern,
-    create_job,
     ensure_running,
     get_job,
+    queue_suggestions,
     set_step,
     store_job_result,
     will_ask_for_suggestions,
@@ -151,13 +149,8 @@ class _IngestRun:
             if ai_config_from(load_settings(conn)) is None:
                 self._set_step(AI_STEP, "skipped")
                 return
-            create_job(
-                conn,
-                job_id=uuid4().hex,
-                kind=AI_JOB_KIND,
-                step_keys=(AI_STEP,),
-                pattern_id=pattern_id,
-                asked_by_person=get_job(conn, self._job.id).asked_by_person,
+            queue_suggestions(
+                conn, pattern_id, asked_by_person=get_job(conn, self._job.id).asked_by_person
             )
             self._set_step(AI_STEP, "done")
 

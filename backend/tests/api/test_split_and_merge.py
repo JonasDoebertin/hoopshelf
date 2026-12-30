@@ -555,3 +555,91 @@ def test_a_file_missing_in_the_library_does_not_stop_the_split(client, paths, au
     parts = split_by_motif(client, autumn)
 
     assert len(detail(client, parts[1])["designs"]) == 2
+
+
+def run_ai_requests(client, ai_service):
+    """Run the waiting jobs; the text and the number of images of each request they sent."""
+    ai_service.requests.clear()
+    client.app.state.worker.run_pending()
+    contents = [request["body"]["messages"][1]["content"] for request in ai_service.requests]
+    return [
+        (content[0]["text"], sum(part["type"] == "image_url" for part in content))
+        for content in contents
+    ]
+
+
+def ask_again(client, pattern_id, ai_service):
+    assert client.post(f"/api/patterns/{pattern_id}/suggestions").status_code == 202
+    [request] = run_ai_requests(client, ai_service)
+    return request
+
+
+SET_ONLY = ("autumn_leaves.zip", "Herbst_Vorschau.jpg", "Herbst_Anleitung.pdf", "Garnfarben")
+
+
+def test_the_ai_service_is_asked_about_each_new_pattern_alone(
+    client, autumn, ai_service, enable_ai
+):
+    enable_ai(ai_service.url)
+    text, image_count = ask_again(client, autumn, ai_service)
+    assert all(name in text for name in SET_ONLY)
+
+    parts = split_by_motif(client, autumn)
+
+    assert [detail(client, part)["ai"] for part in parts] == [None, None, None]
+    requests = run_ai_requests(client, ai_service)
+    assert len(requests) == 3
+    for part, (text, image_count) in zip(parts, requests, strict=True):
+        own = names(detail(client, part)["designs"])
+        others = {
+            name
+            for other in parts
+            if other != part
+            for name in names(detail(client, other)["designs"])
+        }
+        assert all(f"- {name}:" in text for name in own)
+        assert not [name for name in others if f"- {name}:" in text]
+        assert not [name for name in SET_ONLY if name in text]
+        assert image_count == len(own)
+        assert detail(client, part)["ai"]["status"] == "ready"
+
+
+def test_the_rest_of_a_set_is_not_asked_about_but_goes_alone_from_then_on(
+    client, autumn, ai_service, enable_ai
+):
+    enable_ai(ai_service.url)
+    taken = motif_groups(detail(client, autumn))[0]
+
+    split(client, autumn, [taken])
+
+    assert len(run_ai_requests(client, ai_service)) == 1
+    text, _ = ask_again(client, autumn, ai_service)
+    assert not [name for name in SET_ONLY if name in text]
+
+
+def test_a_part_with_a_whole_zip_goes_with_its_photos_and_instructions(
+    client, autumn, uploaded, ai_service, enable_ai
+):
+    merged = merge(client, [autumn, uploaded("fox")]).json()["id"]
+    enable_ai(ai_service.url)
+
+    split_by_zip(client, merged)
+
+    (autumn_text, image_count), (fox_text, _) = run_ai_requests(client, ai_service)
+    assert all(name in autumn_text for name in SET_ONLY)
+    assert image_count == 4
+    assert "fox.zip" in fox_text
+    assert not [name for name in SET_ONLY if name in fox_text]
+
+
+def test_photos_count_again_once_all_parts_are_merged(client, autumn, ai_service, enable_ai):
+    parts = split_by_motif(client, autumn)
+    enable_ai(ai_service.url)
+
+    two = merge(client, parts[:2]).json()["id"]
+    text, _ = ask_again(client, two, ai_service)
+    assert not [name for name in SET_ONLY if name in text]
+
+    everything = merge(client, [two, parts[2]]).json()["id"]
+    text, _ = ask_again(client, everything, ai_service)
+    assert all(name in text for name in SET_ONLY)

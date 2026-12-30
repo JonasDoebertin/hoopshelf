@@ -24,7 +24,7 @@ EXPECTED_TABLES = {
 }
 
 
-NEWEST_VERSION = 12
+NEWEST_VERSION = 13
 
 
 def test_migrate_applies_every_migration_and_is_idempotent(tmp_path):
@@ -316,6 +316,29 @@ def test_upgraded_patterns_hand_their_zip_to_the_zip_table(tmp_path, monkeypatch
     assert (pattern["title"], pattern["cover_image_id"], pattern["kept_as_set"]) == ("Fox", 2, 0)
     with transaction(conn):
         assert add_pattern(conn) == 8
+
+
+def test_upgrading_from_version_12_marks_the_zips_a_split_shared(tmp_path, monkeypatch):
+    conn = migrated_to_version_1(tmp_path, monkeypatch)
+    fill_version_1(conn)
+    with monkeypatch.context() as patch:
+        up_to_12 = migrate_module.numbered_migrations()[:12]
+        patch.setattr(migrate_module, "numbered_migrations", lambda: up_to_12)
+        migrate(conn)
+    with transaction(conn):
+        for checksum in ("abc", "def"):
+            conn.execute(
+                "INSERT INTO pattern_zips (pattern_id, name, size_bytes, sha256, uploaded_at)"
+                " VALUES (?, ?, 10, ?, 'now')",
+                (add_pattern(conn), f"{checksum}.zip", checksum),
+            )
+
+    migrate(conn)
+
+    partial = conn.execute(
+        "SELECT sha256, is_partial FROM pattern_zips WHERE sha256 IN ('abc', 'def') ORDER BY id"
+    ).fetchall()
+    assert [tuple(row) for row in partial] == [("abc", 1), ("abc", 1), ("def", 0)]
 
 
 def test_upgraded_patterns_keep_their_title_source_and_accept_a_folder(tmp_path, monkeypatch):

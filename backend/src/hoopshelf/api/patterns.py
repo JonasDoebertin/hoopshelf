@@ -143,6 +143,7 @@ def split(
             body.groups,
             named_after_zips=body.named_after == "zips",
         )
+    request.app.state.worker.wake()
     settings = load_settings(conn)
     return SplitResult(
         patterns=present_pattern_summaries(conn, new_ids, settings),

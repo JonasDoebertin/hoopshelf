@@ -26,12 +26,15 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
+from hoopshelf.ai.job import ai_config_from
 from hoopshelf.db.connection import transaction
+from hoopshelf.db.jobs import queue_suggestions
 from hoopshelf.db.patterns import (
     DESIGN_NAME_MAX_LENGTH,
     add_folder_tombstone,
     choose_default_cover,
     copy_row,
+    count_patterns_with_zip,
     delete_design,
     delete_file_row,
     get_pattern,
@@ -40,6 +43,7 @@ from hoopshelf.db.patterns import (
     list_files,
     list_images,
     list_zips,
+    mark_zip_partial,
     remove_folder_tombstone,
     reserve_pattern_ids,
     set_cover,
@@ -70,6 +74,7 @@ from hoopshelf.ingest.library import FolderNameTaken, delete_pattern_folder, pat
 from hoopshelf.ingest.motifs import Motif, SizedDesign, find_motifs
 from hoopshelf.ingest.titles import clean_design_name, clean_zip_name
 from hoopshelf.paths import Paths
+from hoopshelf.settings.store import load_settings
 
 TITLE_MAX_LENGTH = 200
 NOTES_SEPARATOR = "\n\n"
@@ -144,7 +149,8 @@ def split_pattern(
 
     When the groups hold every design, the new patterns replace the set. Otherwise the set
     keeps the designs no group names. A new pattern is named after its designs, or after its
-    original ZIP; then each group has to hold the designs of one ZIP.
+    original ZIP; then each group has to hold the designs of one ZIP. The AI service, if there
+    is one, is asked about each new pattern.
     """
 
     def plan(sources: list[_Source]) -> list[_NewPattern]:
@@ -153,9 +159,10 @@ def split_pattern(
         # The library lists the highest id of the same moment first.
         ids = reversed(reserve_pattern_ids(conn, len(groups)))
         created_at = _now()
+        asks_ai = ai_config_from(load_settings(conn)) is not None
         titles = _titles_after_zips if named_after_zips else _titles_after_designs
         return [
-            _part_of_set(source, set(group), title, new_id, created_at)
+            _part_of_set(source, set(group), title, new_id, created_at, asks_ai=asks_ai)
             for group, title, new_id in zip(groups, titles(source, groups), ids, strict=True)
         ]
 
@@ -175,7 +182,7 @@ def merge_patterns(
 
     def plan(sources: list[_Source]) -> list[_NewPattern]:
         [new_id] = reserve_pattern_ids(conn, 1)
-        return [_merged_set(sources, new_id, title)]
+        return [_merged_set(sources, new_id, title, _zips_still_split(conn, sources))]
 
     in_order = [main_pattern_id, *(other for other in pattern_ids if other != main_pattern_id)]
     [merged_id] = _replace(conn, paths, in_order, plan)
@@ -206,6 +213,7 @@ class _PlacedFile:
 @dataclass(frozen=True)
 class _PlacedZip(_PlacedFile):
     title: str | None
+    is_partial: bool
 
 
 @dataclass(frozen=True)
@@ -230,6 +238,7 @@ class _NewPattern:
     notes: str
     tags: tuple[str, ...]
     ai_state: str | None
+    asks_ai: bool
     created_at: str
     designs: tuple[tuple[sqlite3.Row, str], ...]
     """The rows to copy, each with its name in the new pattern."""
@@ -301,6 +310,9 @@ class _Leftovers:
             if file["design_id"] in design_ids:
                 delete_file_row(conn, file["id"])
                 self._files.append((source.pattern["folder_name"], file["stored_path"]))
+        for zip_row in source.zips:
+            if zip_row["sha256"] in _zips_of_designs(source, design_ids):
+                mark_zip_partial(conn, zip_row["id"])
         for design_id in design_ids:
             delete_design(conn, design_id)
         update_pattern(conn, pattern_id, {"kept_as_set": 1})
@@ -368,7 +380,13 @@ def _titles_after_zips(source: _Source, groups: Sequence[Sequence[int]]) -> list
 
 
 def _part_of_set(
-    source: _Source, design_ids: set[int], title: _PartTitle, new_id: int, created_at: str
+    source: _Source,
+    design_ids: set[int],
+    title: _PartTitle,
+    new_id: int,
+    created_at: str,
+    *,
+    asks_ai: bool,
 ) -> _NewPattern:
     pattern = source.pattern
     designs = [design for design in source.designs if design["id"] in design_ids]
@@ -384,6 +402,8 @@ def _part_of_set(
         )
     ]
     images = _images_with(source, design_ids, files)
+    others = {design["id"] for design in source.designs} - design_ids
+    zips_of_others = _zips_of_designs(source, others)
     folder = pattern["folder_name"]
     return _NewPattern(
         id=new_id,
@@ -395,11 +415,21 @@ def _part_of_set(
         category_id=pattern["category_id"],
         notes=pattern["notes"],
         tags=source.tags,
-        ai_state=_suggestions_without_title(pattern["ai_state"]),
+        ai_state=None if asks_ai else _suggestions_without_title(pattern["ai_state"]),
+        asks_ai=asks_ai,
         created_at=created_at,
         designs=tuple((design, design["name"]) for design in designs),
         files=tuple(_PlacedFile(file, folder, file["stored_path"]) for file in files),
-        zips=tuple(_PlacedZip(row, folder, row["name"], row["title"]) for row in zips),
+        zips=tuple(
+            _PlacedZip(
+                row,
+                folder,
+                row["name"],
+                title=row["title"],
+                is_partial=bool(row["is_partial"]) or row["sha256"] in zips_of_others,
+            )
+            for row in zips
+        ),
         images=images,
         cover_image_id=_first_stitch_image(designs, images),
     )
@@ -411,8 +441,8 @@ def _zips_of_part(source: _Source, design_ids: set[int]) -> list[sqlite3.Row]:
     A set merged from several ZIPs hands each part only its own ZIP, photos and instructions,
     and nothing gets lost with the set.
     """
-    own = {file["zip_sha256"] for file in source.files if file["design_id"] in design_ids}
-    of_designs = {file["zip_sha256"] for file in source.files if file["design_id"] is not None}
+    own = _zips_of_designs(source, design_ids)
+    of_designs = _zips_of_designs(source, {design["id"] for design in source.designs})
     return [row for row in source.zips if row["sha256"] in own or row["sha256"] not in of_designs]
 
 
@@ -427,6 +457,10 @@ def _title_of_part(source: _Source, designs: Sequence[sqlite3.Row]) -> str:
         elif members:
             titles.append(motif.title or source.pattern["title"])
     return ", ".join(dict.fromkeys(titles))[:TITLE_MAX_LENGTH].rstrip(", ")
+
+
+def _zips_of_designs(source: _Source, design_ids: set[int]) -> set[str]:
+    return {file["zip_sha256"] for file in source.files if file["design_id"] in design_ids}
 
 
 def _suggestions_without_title(ai_state: str | None) -> str | None:
@@ -458,7 +492,20 @@ def _first_stitch_image(
     return next((by_design[row["id"]] for row in designs if row["id"] in by_design), None)
 
 
-def _merged_set(sources: Sequence[_Source], new_id: int, title: str) -> _NewPattern:
+def _zips_still_split(conn: sqlite3.Connection, sources: Sequence[_Source]) -> set[str]:
+    """The split ZIPs the merge does not bring back together."""
+    split_zips = {row["sha256"] for source in sources for row in source.zips if row["is_partial"]}
+    holders = Counter(row["sha256"] for source in sources for row in source.zips)
+    return {
+        checksum
+        for checksum in split_zips
+        if holders[checksum] == 1 or holders[checksum] < count_patterns_with_zip(conn, checksum)
+    }
+
+
+def _merged_set(
+    sources: Sequence[_Source], new_id: int, title: str, partial_zips: set[str]
+) -> _NewPattern:
     main = sources[0].pattern
     designs = [design for source in sources for design in source.designs]
     names = _unique_design_names([design["name"] for design in designs])
@@ -479,10 +526,11 @@ def _merged_set(sources: Sequence[_Source], new_id: int, title: str) -> _NewPatt
         notes=NOTES_SEPARATOR.join(notes),
         tags=tuple(tags.values()),
         ai_state=None,
+        asks_ai=False,
         created_at=main["created_at"],
         designs=tuple(zip(designs, names, strict=True)),
         files=tuple(files),
-        zips=tuple(_merged_zips(sources)),
+        zips=tuple(_merged_zips(sources, partial_zips)),
         images=tuple(
             image
             for source in sources
@@ -535,7 +583,7 @@ def _origin(file: sqlite3.Row) -> tuple:
     return file["zip_sha256"], file["original_path"], file["sha256"]
 
 
-def _merged_zips(sources: Sequence[_Source]) -> list[_PlacedZip]:
+def _merged_zips(sources: Sequence[_Source], partial_zips: set[str]) -> list[_PlacedZip]:
     zips: dict[str, tuple[sqlite3.Row, str]] = {}
     for source in sources:
         for row in source.zips:
@@ -543,7 +591,9 @@ def _merged_zips(sources: Sequence[_Source]) -> list[_PlacedZip]:
     names = unique_file_names(row["name"] for row, _ in zips.values())
     titles = _titles_of_merged_zips(sources)
     return [
-        _PlacedZip(row, folder, name, titles.get(checksum))
+        _PlacedZip(
+            row, folder, name, title=titles.get(checksum), is_partial=checksum in partial_zips
+        )
         for (checksum, (row, folder)), name in zip(zips.items(), names, strict=True)
     ]
 
@@ -608,7 +658,8 @@ def _insert(conn: sqlite3.Connection, paths: Paths, new: _NewPattern) -> None:
     )
     own = {"pattern_id": new.id}
     for row in new.zips:
-        copy_row(conn, "pattern_zips", row.row, own | {"name": row.name, "title": row.title})
+        changes = {"name": row.name, "title": row.title, "is_partial": row.is_partial}
+        copy_row(conn, "pattern_zips", row.row, own | changes)
     design_ids = {
         row["id"]: copy_row(
             conn, "designs", row, own | {"name": name, "preview_source_file_id": None}
@@ -640,6 +691,8 @@ def _insert(conn: sqlite3.Connection, paths: Paths, new: _NewPattern) -> None:
     )
     set_cover(conn, new.id, image_ids.get(new.cover_image_id) or choose_default_cover(conn, new.id))
     set_pattern_tags(conn, new.id, new.tags)
+    if new.asks_ai:
+        queue_suggestions(conn, new.id)
 
 
 def _insert_images(
