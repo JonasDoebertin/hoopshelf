@@ -142,7 +142,7 @@ test('the menu of an instruction fits in German', async ({
 	const pear = await openDesign(page, testInfo, 'Pear');
 	await pear.getByRole('button', { name: 'Aktionen für Pear.pdf' }).click();
 
-	const entry = page.getByText('Zum ganzen Muster verschieben');
+	const entry = page.getByText('Zum ganzen Motiv verschieben');
 	await expect(entry).toBeVisible();
 	expect(await entry.evaluate((label) => label.scrollWidth <= label.clientWidth)).toBe(true);
 });
