@@ -217,7 +217,7 @@ describe('CategoriesCard', () => {
 		setLocale('de');
 		await page.getByRole('button', { name: 'Fonts umbenennen' }).click();
 		await expect
-			.element(page.getByText('Das eine Muster in dieser Kategorie zieht mit um.'))
+			.element(page.getByText('Das eine Motiv in dieser Kategorie zieht mit um.'))
 			.toBeVisible();
 	});
 

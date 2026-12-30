@@ -36,10 +36,10 @@ test('upload, review, save, search and download speak German', async ({
 	await page.goto('/');
 
 	await test.step('empty library', async () => {
-		await expect(page.getByRole('heading', { name: 'Noch keine Muster' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Noch keine Motive' })).toBeVisible();
 		await expect(
 			page.getByText(
-				'Lade eine Muster-ZIP aus einem Shop hoch. Hoopshelf sortiert die Dateien und zeichnet eine Vorschau jedes Designs.'
+				'Lade eine Motiv-ZIP aus einem Shop hoch. Hoopshelf sortiert die Dateien und zeichnet eine Vorschau jedes Designs.'
 			)
 		).toBeVisible();
 		await expectNoSidewaysScrolling(page, testInfo, 'empty library');
@@ -48,8 +48,8 @@ test('upload, review, save, search and download speak German', async ({
 	await test.step('upload', async () => {
 		const chooser = page.waitForEvent('filechooser');
 		if (isPhone(testInfo)) {
-			await page.getByRole('link', { name: 'Erstes Muster hochladen' }).click();
-			await expect(page.getByRole('heading', { name: 'Muster hinzufügen' })).toBeVisible();
+			await page.getByRole('link', { name: 'Erstes Motiv hochladen' }).click();
+			await expect(page.getByRole('heading', { name: 'Motiv hinzufügen' })).toBeVisible();
 			await expect(
 				page.getByText(
 					'Wähle die ZIPs, die du gerade heruntergeladen hast. Meist liegen sie unter Dateien → Downloads.'
@@ -58,13 +58,13 @@ test('upload, review, save, search and download speak German', async ({
 			await expectNoSidewaysScrolling(page, testInfo, 'upload');
 			await page.getByRole('button', { name: 'ZIP-Dateien auswählen' }).click();
 		} else {
-			await page.getByRole('button', { name: 'Erstes Muster hochladen' }).click();
+			await page.getByRole('button', { name: 'Erstes Motiv hochladen' }).click();
 		}
 		await (await chooser).setFiles(await sampleZip('autumn_leaves'));
 		await page.getByText('Entpacken', { exact: true }).first().waitFor();
 		if (isPhone(testInfo)) {
 			await expect(
-				page.getByRole('heading', { name: 'Dein Muster wird hinzugefügt' })
+				page.getByRole('heading', { name: 'Dein Motiv wird hinzugefügt' })
 			).toBeVisible();
 		}
 		await expect(page.getByText('Bereit zum Prüfen')).toBeVisible({ timeout: 60_000 });
@@ -74,9 +74,7 @@ test('upload, review, save, search and download speak German', async ({
 	});
 
 	await test.step('review', async () => {
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Neues Muster prüfen' })
-		).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'Neues Motiv prüfen' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Details', exact: true })).toBeVisible();
 		await expect(page.getByRole('combobox', { name: 'Kategorie' })).toBeVisible();
 		await expectNoSidewaysScrolling(page, testInfo, 'review');
@@ -116,7 +114,7 @@ test('upload, review, save, search and download speak German', async ({
 			: page.getByTestId('top-bar').getByRole('link', { name: 'Bibliothek' });
 		await library.click();
 		await expect(page).toHaveURL(/\/$/);
-		if (!isPhone(testInfo)) await expect(page.getByText('1 Muster · 6 Designs')).toBeVisible();
+		if (!isPhone(testInfo)) await expect(page.getByText('1 Motiv · 6 Designs')).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Zu prüfen · 0' })).toBeVisible();
 		await expectNoSidewaysScrolling(page, testInfo, 'library');
 
@@ -124,7 +122,7 @@ test('upload, review, save, search and download speak German', async ({
 		await expect(
 			page.getByRole('heading', { level: 1, name: 'Ergebnisse für „eiche“' })
 		).toBeVisible();
-		await expect(page.getByRole('status').filter({ hasText: /^1 Muster$/ })).toBeAttached();
+		await expect(page.getByRole('status').filter({ hasText: /^1 Motiv$/ })).toBeAttached();
 		await expect(
 			page.getByTestId('pattern-list').getByText('gefunden im Design „HB_eiche_100“')
 		).toBeVisible();
