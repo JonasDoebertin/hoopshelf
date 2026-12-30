@@ -59,8 +59,10 @@ from hoopshelf.ingest.reading import (
     instruction_paths,
     measurement_columns,
     read_design,
+    sort_companions,
     suggest_title_from_files,
 )
+from hoopshelf.ingest.sorting import FILE_SORTING_VERSION
 from hoopshelf.ingest.titles import TitleSuggestion
 from hoopshelf.ingest.unpack import unpack_zip
 from hoopshelf.jobs.worker import JobHandler
@@ -90,6 +92,8 @@ class _Design:
 class _Content:
     files: list[ClassifiedFile]
     designs: list[_Design]
+    companions: dict[PurePosixPath, int]
+    """The position of the design each companion file belongs to."""
     documents: dict[PurePosixPath, DocumentText | None]
     title: TitleSuggestion
 
@@ -206,12 +210,11 @@ class _IngestRun:
         with self._writing():
             self._set_step("unpacking", "done", {"file_count": len(unpacked.files)})
             self._set_step("reading_designs", "active")
-        files = classify_unpacked(unpacked.files)
+        classified = classify_unpacked(unpacked.files)
         preferred_format = load_settings(self._conn).preferred_format
-        designs = [
-            self._read_design(group, preferred_format)
-            for group in group_designs(embroidery_files(files))
-        ]
+        groups = group_designs(embroidery_files(classified))
+        files, companions = sort_companions(classified, groups)
+        designs = [self._read_design(group, preferred_format) for group in groups]
         documents = {
             path: read_document(self._unpack_dir / path) for path in instruction_paths(files)
         }
@@ -221,7 +224,13 @@ class _IngestRun:
             list(documents),
             lambda path: documents[path].heading if documents[path] else None,
         )
-        return _Content(files=files, designs=designs, documents=documents, title=title)
+        return _Content(
+            files=files,
+            designs=designs,
+            companions=companions,
+            documents=documents,
+            title=title,
+        )
 
     def _read_design(self, group: DesignGroup, preferred_format: str) -> _Design:
         reading = read_design(group, self._unpack_dir, preferred_format)
@@ -238,6 +247,7 @@ class _IngestRun:
             title_suggestion=title.title,
             title_suggestion_source=title.source,
             title_suggestion_detail=title.detail,
+            file_sorting_version=FILE_SORTING_VERSION,
         )
         insert_zip(
             conn,
@@ -250,6 +260,7 @@ class _IngestRun:
         set_folder_name(conn, pattern_id, folder_name)
         design_of_file: dict[PurePosixPath, int] = {}
         design_of_preview_source: dict[PurePosixPath, int] = {}
+        design_ids = []
         for design in content.designs:
             design_id = insert_design(
                 conn,
@@ -257,9 +268,13 @@ class _IngestRun:
                 name=design.group.name,
                 **measurement_columns(design.info),
             )
+            design_ids.append(design_id)
             design_of_file.update({file.stored_path: design_id for file in design.group.files})
             if design.preview_source is not None:
                 design_of_preview_source[design.preview_source] = design_id
+        design_of_file.update(
+            {path: design_ids[position] for path, position in content.companions.items()}
+        )
         for file in content.files:
             path = file.unpacked.stored_path
             file_id = insert_file(
@@ -285,7 +300,7 @@ class _IngestRun:
             "done",
             {
                 "design_count": len(content.designs),
-                "format_count": _format_count(file.format for file in content.files),
+                "format_count": _format_count((file.kind, file.format) for file in content.files),
             },
         )
         self._set_step("checking_duplicates", "active")
@@ -401,7 +416,7 @@ class _IngestRun:
             "title": get_pattern(self._conn, pattern_id)["title"],
             "design_count": len(list_designs(self._conn, pattern_id)),
             "format_count": _format_count(
-                file["format"] for file in list_files(self._conn, pattern_id)
+                (file["kind"], file["format"]) for file in list_files(self._conn, pattern_id)
             ),
             "has_duplicate_files": has_duplicate_files,
         }
@@ -417,8 +432,8 @@ def _document_fields(document: DocumentText | None) -> dict:
     }
 
 
-def _format_count(formats: Iterable[str | None]) -> int:
-    return len({file_format for file_format in formats if file_format})
+def _format_count(files: Iterable[tuple[str, str | None]]) -> int:
+    return len({file_format for kind, file_format in files if kind == "embroidery"})
 
 
 def _in_path_order(files: Iterable[sqlite3.Row]) -> list[sqlite3.Row]:

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { components } from '#lib/api/schema.js';
 import { setLocale } from '#lib/i18n/index.svelte.js';
-import { designIssue } from './design-status.js';
+import { designChips, designIssue, isLoneFlagged, isOnlyFile } from './design-status.js';
 
 type DesignOut = components['schemas']['DesignOut'];
 type FileOut = components['schemas']['FileOut'];
@@ -12,6 +12,7 @@ function file(id: number, format: string): FileOut {
 		name: `Rose.${format.toLowerCase()}`,
 		format,
 		kind: 'embroidery',
+		companion_ids: [],
 		is_preferred: false,
 		size_bytes: 1024,
 		download_url: `/api/files/${id}/download`
@@ -38,6 +39,32 @@ function lacking(missing_formats: string[]): DesignOut {
 		files: [file(1, 'PES'), file(2, 'JEF')]
 	};
 }
+
+/** A design whose EXP has an INF that belongs to it. */
+function withCompanion(...others: FileOut[]): DesignOut {
+	const exp = { ...file(1, 'EXP'), companion_ids: [2] };
+	const inf: FileOut = { ...file(2, 'INF'), kind: 'other' };
+	return { ...lacking(['PES']), formats: ['EXP'], files: [exp, inf, ...others] };
+}
+
+describe('companion files', () => {
+	it('leave the design together with their EXP', () => {
+		const design = withCompanion();
+		expect(isOnlyFile(design, design.files[0])).toBe(true);
+		expect(isOnlyFile(design, design.files[1])).toBe(false);
+	});
+
+	it('do not hide that other files stay in the design', () => {
+		const design = withCompanion(file(3, 'PES'));
+		expect(isOnlyFile(design, design.files[0])).toBe(false);
+	});
+
+	it('get no chip and do not count as a second embroidery file', () => {
+		const design = withCompanion();
+		expect(isLoneFlagged(design)).toBe(true);
+		expect(designChips(design, ['EXP', 'PES']).map(({ format }) => format)).toEqual(['EXP']);
+	});
+});
 
 describe('designIssue', () => {
 	afterEach(() => setLocale('en'));

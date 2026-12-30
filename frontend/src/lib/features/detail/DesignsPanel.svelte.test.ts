@@ -18,6 +18,7 @@ function file(name: string, isPreferred = false): FileOut {
 		name,
 		format: name.split('.').pop()!.toUpperCase(),
 		kind: 'embroidery',
+		companion_ids: [],
 		is_preferred: isPreferred,
 		size_bytes: 42 * 1024,
 		download_url: `/api/files/${id}/download`

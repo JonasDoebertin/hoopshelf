@@ -139,7 +139,7 @@
 
 	function sheetText(file: FileOut, design: DesignOut | null): string {
 		const match = likelyMatchOf(design);
-		if (design && match && isOnlyFile(design, file.id)) {
+		if (design && match && isOnlyFile(design, file)) {
 			return t('fileSheet.onlyFile', { design: nameOf(design), match: nameOf(match) });
 		}
 		const group = design ? nameOf(design) : t('editor.files.other');
@@ -459,7 +459,7 @@
 		fileTitle
 		text={sheetText(file, design)}
 		actions={actionsFor(file, design)}
-		suggestFirst={likelyMatchOf(design) !== null && isOnlyFile(design ?? undefined, file.id)}
+		suggestFirst={likelyMatchOf(design) !== null && isOnlyFile(design ?? undefined, file)}
 		onclose={() => (sheetFile = null)}
 	/>
 {/if}
@@ -472,7 +472,7 @@
 		designs: pattern.designs,
 		nameOf,
 		currentDesignId: design?.id ?? null,
-		currentEmptiesOut: isOnlyFile(design ?? undefined, file.id),
+		currentEmptiesOut: isOnlyFile(design ?? undefined, file),
 		likelyMatchId: match?.id ?? null,
 		likelyMatchNote: match ? designIssue(match) : null,
 		onmove: (target: PickTarget) => moveTo(file, target),

@@ -1,10 +1,16 @@
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
 from pyembroidery import EmbPattern
 
 from hoopshelf.ingest.classify import FileKind, classify_file
+from hoopshelf.ingest.companions import (
+    EXP,
+    DesignsByFileName,
+    design_of_companion,
+    format_of_other_file,
+)
 from hoopshelf.ingest.grouping import DesignGroup, EmbroideryFile
 from hoopshelf.ingest.titles import (
     TitleSuggestion,
@@ -44,6 +50,34 @@ def embroidery_files(classified: Iterable[ClassifiedFile]) -> list[EmbroideryFil
 
 def instruction_paths(classified: Iterable[ClassifiedFile]) -> list[PurePosixPath]:
     return [file.unpacked.stored_path for file in classified if file.kind == "instruction"]
+
+
+def sort_companions(
+    files: Iterable[ClassifiedFile], designs: Sequence[DesignGroup]
+) -> tuple[list[ClassifiedFile], dict[PurePosixPath, int]]:
+    """The files with the companions of an EXP marked, and the design of each companion.
+
+    Designs are given as their position; a companion picture no longer counts as a photo.
+    """
+    exp_files = DesignsByFileName(
+        (file.original_path, position)
+        for position, design in enumerate(designs)
+        for file in design.files
+        if file.format == EXP
+    )
+    sorted_files = []
+    design_of_file = {}
+    for file in files:
+        design = design_of_companion(exp_files, file.unpacked.original_path)
+        if design is None:
+            sorted_files.append(file)
+            continue
+        stored_path = file.unpacked.stored_path
+        design_of_file[stored_path] = design
+        sorted_files.append(
+            replace(file, kind="other", format=format_of_other_file(stored_path.name))
+        )
+    return sorted_files, design_of_file
 
 
 def read_design(design: DesignGroup, files_root: Path, preferred_format: str) -> DesignReading:

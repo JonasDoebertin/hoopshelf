@@ -16,7 +16,13 @@
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
 	import DesignCommentPrompt from './DesignCommentPrompt.svelte';
-	import { designChips, designIssue, designSpecs, type DesignChip } from './design-status.js';
+	import {
+		designChips,
+		designIssue,
+		designSpecs,
+		isLoneFlagged,
+		type DesignChip
+	} from './design-status.js';
 	import NeedsLookBanner from './NeedsLookBanner.svelte';
 
 	type DesignOut = components['schemas']['DesignOut'];
@@ -102,10 +108,6 @@
 
 	function preferredFirst(files: FileOut[]): FileOut[] {
 		return [...files].sort((a, b) => Number(b.is_preferred) - Number(a.is_preferred));
-	}
-
-	function isLoneFlagged(design: DesignOut): boolean {
-		return design.needs_look && design.files.length === 1;
 	}
 </script>
 

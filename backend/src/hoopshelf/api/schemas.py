@@ -170,6 +170,8 @@ class FileOut(BaseModel):
     name: str
     format: str | None
     kind: Literal["embroidery", "image", "instruction", "other"]
+    companion_ids: list[int]
+    """The files that belong to an EXP: they are downloaded, moved and deleted with it."""
     size_bytes: int
     is_preferred: bool
     download_url: str

@@ -39,6 +39,7 @@ from hoopshelf.db.patterns import (
     list_zips,
 )
 from hoopshelf.db.taxonomy import current_category_name
+from hoopshelf.ingest.companions import EXP, companions_by_exp
 from hoopshelf.ingest.duplicates import find_matching_files
 from hoopshelf.ingest.needs_look import Assessment, assess_designs
 from hoopshelf.ingest.sets import designs_by_zip, motifs_of, title_of_design
@@ -275,7 +276,7 @@ def _present_pattern_detail(
             pattern["status"] == "to_review" and not pattern["kept_as_set"] and len(motifs) > 1
         ),
         instructions=[_present_instruction(file, settings) for file in instruction_files],
-        other_files=[_present_file(file, settings) for file in other_files],
+        other_files=_present_files(other_files, settings),
         needs_look_count=sum(design.needs_look for design in design_outs),
         duplicate_matches=_present_duplicate_matches(conn, pattern_id, designs, settings),
         hoop_sizes=[label for label in HOOP_LABELS if label in hoops],
@@ -294,16 +295,31 @@ def _present_ai(conn: sqlite3.Connection, ai_state: str | None) -> AiSuggestions
     return suggestions
 
 
-def _present_file(file: sqlite3.Row, settings: Settings) -> FileOut:
+def _present_file(
+    file: sqlite3.Row, settings: Settings, companions: Sequence[sqlite3.Row] = ()
+) -> FileOut:
     return FileOut(
         id=file["id"],
         name=file["name"],
         format=file["format"],
         kind=file["kind"],
+        companion_ids=[companion["id"] for companion in companions],
         size_bytes=file["size_bytes"],
         is_preferred=file["format"] is not None and file["format"] == settings.preferred_format,
         download_url=f"/api/files/{file['id']}/download",
     )
+
+
+def _present_files(files: Sequence[sqlite3.Row], settings: Settings) -> list[FileOut]:
+    """The files of one design, or those without one, each EXP followed by its companions."""
+    companions_of = companions_by_exp(files)
+    companion_ids = {file["id"] for companions in companions_of.values() for file in companions}
+    return [
+        _present_file(member, settings, companions_of.get(member["id"], ()))
+        for file in files
+        if file["id"] not in companion_ids
+        for member in (file, *companions_of.get(file["id"], ()))
+    ]
 
 
 def _present_instruction(file: sqlite3.Row, settings: Settings) -> InstructionOut:
@@ -390,7 +406,7 @@ def _present_design(
         thumb_url=(
             image_thumb_url(stitch_image["id"], stitch_image["version"]) if stitch_image else None
         ),
-        files=[_present_file(file, settings) for file in ordered_files],
+        files=_present_files(ordered_files, settings),
         formats=sort_formats(format_codes, settings.preferred_format),
         missing_formats=sort_formats(assessment.missing_formats, settings.preferred_format),
         duplicate_formats=sort_formats(assessment.duplicate_formats, settings.preferred_format),
@@ -400,10 +416,14 @@ def _present_design(
 
 
 def _present_downloads(files: list[sqlite3.Row], settings: Settings) -> list[DownloadOut]:
+    """What each archive holds; the one with the EXP files holds their companions too."""
     sizes: dict[str, list[int]] = defaultdict(list)
     for file in files:
         if file["design_id"] is not None and file["kind"] == "embroidery" and file["format"]:
             sizes[file["format"]].append(file["size_bytes"])
+    in_designs = [file for file in files if file["design_id"] is not None]
+    for companions in companions_by_exp(in_designs).values():
+        sizes[EXP].extend(companion["size_bytes"] for companion in companions)
     return [
         DownloadOut(
             format=code,

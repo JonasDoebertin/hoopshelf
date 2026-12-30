@@ -25,6 +25,7 @@ function file(name: string): FileOut {
 		name,
 		format,
 		kind: 'embroidery',
+		companion_ids: [],
 		is_preferred: format === PREFERRED,
 		size_bytes: 12 * 1024,
 		download_url: `/api/files/${nextFileId}/download`

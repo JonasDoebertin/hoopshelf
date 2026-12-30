@@ -8,7 +8,7 @@ from pathlib import Path
 
 from hoopshelf.ingest.documents import read_document
 from hoopshelf.ingest.errors import IngestError
-from hoopshelf.ingest.grouping import EmbroideryFile, group_designs
+from hoopshelf.ingest.grouping import DesignGroup, group_designs
 from hoopshelf.ingest.motifs import SizedDesign, find_motifs
 from hoopshelf.ingest.needs_look import assess_designs
 from hoopshelf.ingest.reading import (
@@ -17,6 +17,7 @@ from hoopshelf.ingest.reading import (
     embroidery_files,
     instruction_paths,
     read_design,
+    sort_companions,
     suggest_title_from_files,
 )
 from hoopshelf.ingest.unpack import unpack_zip
@@ -78,17 +79,19 @@ def _analyze(
 ) -> dict:
     result = unpack_zip(zip_path, files_root)
     classified = classify_unpacked(result.files)
+    groups = group_designs(embroidery_files(classified))
+    files, design_of_companion = sort_companions(classified, groups)
     title = suggest_title_from_files(
         zip_path.name,
-        group_designs(embroidery_files(classified)),
+        groups,
         instruction_paths(classified),
         lambda path: _pdf_heading(files_root / path),
     )
-    designs = _design_entries(
-        embroidery_files(classified), files_root, previews_dir, preferred_format
-    )
+    designs = _design_entries(groups, files_root, previews_dir, preferred_format)
+    for path, position in design_of_companion.items():
+        designs[position]["companions"].append(path.as_posix())
     return {
-        "files": [_file_entry(file) for file in classified],
+        "files": [_file_entry(file) for file in files],
         "skipped_system_files": result.skipped_system_files,
         "designs": designs,
         "motifs": _motif_entries(designs),
@@ -108,12 +111,11 @@ def _file_entry(file: ClassifiedFile) -> dict:
 
 
 def _design_entries(
-    files: list[EmbroideryFile],
+    designs: list[DesignGroup],
     files_root: Path,
     previews_dir: Path | None,
     preferred_format: str,
 ) -> list[dict]:
-    designs = group_designs(files)
     assessments = assess_designs(
         {
             index: (design.name, [file.format for file in design.files])
@@ -132,6 +134,7 @@ def _design_entries(
             {
                 "name": design.name,
                 "formats": sorted(file.format for file in design.files),
+                "companions": [],
                 "missing_formats": list(assessment.missing_formats),
                 "duplicate_formats": list(assessment.duplicate_formats),
                 "likely_match": (

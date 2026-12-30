@@ -6,7 +6,7 @@ from email.message import Message
 
 import pytest
 
-from hoopshelf.api import downloads
+from hoopshelf.api import archives
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.patterns import list_zips
 from tests.conftest import original_zip_of
@@ -181,13 +181,13 @@ def test_missing_stored_file_fails_without_leaving_an_archive(
 def test_file_removed_while_the_archive_is_built_is_not_found(
     client, pattern_id, paths, monkeypatch
 ):
-    write = downloads.write_format_archive
+    write = archives.write_format_archive
 
     def remove_first_then_write(entries, target):
         entries[0][1].unlink()
         return write(entries, target)
 
-    monkeypatch.setattr(downloads, "write_format_archive", remove_first_then_write)
+    monkeypatch.setattr(archives, "write_format_archive", remove_first_then_write)
 
     response = client.get(f"/api/patterns/{pattern_id}/download", params={"format": "EXP"})
 

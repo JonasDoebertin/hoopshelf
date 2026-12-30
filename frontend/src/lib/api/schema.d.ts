@@ -170,7 +170,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download File */
+        /**
+         * Download File
+         * @description The file itself, or a ZIP of an EXP and its companions, which the machine reads together.
+         */
         get: operations["download_file"];
         put?: never;
         post?: never;
@@ -823,6 +826,8 @@ export interface components {
         };
         /** FileOut */
         FileOut: {
+            /** Companion Ids */
+            companion_ids: number[];
             /** Download Url */
             download_url: string;
             /** Format */
@@ -881,6 +886,8 @@ export interface components {
         };
         /** InstructionOut */
         InstructionOut: {
+            /** Companion Ids */
+            companion_ids: number[];
             /**
              * Document Type
              * @enum {string}

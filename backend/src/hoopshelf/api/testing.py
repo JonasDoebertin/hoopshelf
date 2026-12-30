@@ -16,6 +16,7 @@ from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import list_active_jobs
 from hoopshelf.db.patterns import insert_pattern, insert_zip
 from hoopshelf.db.taxonomy import add_default_categories_once
+from hoopshelf.ingest.sorting import FILE_SORTING_VERSION
 from hoopshelf.paths import INTERNAL_DIR_NAME, Paths
 from hoopshelf.search.index import reindex_pattern
 from hoopshelf.settings.password import store_password_fingerprint
@@ -76,6 +77,7 @@ def add_bare_patterns(
                 title_suggestion=title,
                 title_suggestion_source="zip_name",
                 title_suggestion_detail=f"{title}.zip",
+                file_sorting_version=FILE_SORTING_VERSION,
             )
             insert_zip(
                 conn, pattern_id=pattern_id, name=f"{title}.zip", size_bytes=0, sha256=uuid4().hex

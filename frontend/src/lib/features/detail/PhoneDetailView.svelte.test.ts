@@ -31,6 +31,7 @@ function file(id: number, name: string, format: string, isPreferred: boolean): F
 		name,
 		format,
 		kind: 'embroidery',
+		companion_ids: [],
 		is_preferred: isPreferred,
 		size_bytes: 42 * KB,
 		download_url: `/api/files/${id}/download`

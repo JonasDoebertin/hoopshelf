@@ -1,6 +1,7 @@
 from uuid import uuid4
 
 from hoopshelf.db.patterns import insert_design, insert_file, insert_pattern, insert_zip
+from hoopshelf.ingest.sorting import FILE_SORTING_VERSION
 
 
 def add_pattern(conn, *, title: str = "Fox", zip_sha256: str | None = None) -> int:
@@ -11,6 +12,7 @@ def add_pattern(conn, *, title: str = "Fox", zip_sha256: str | None = None) -> i
         title_suggestion=title,
         title_suggestion_source="zip_name",
         title_suggestion_detail="fox.zip",
+        file_sorting_version=FILE_SORTING_VERSION,
     )
     insert_zip(
         conn,

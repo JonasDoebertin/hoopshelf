@@ -112,7 +112,7 @@ To see what Hoopshelf makes of any ZIP without uploading it, run the ingest comm
 uv run python -m hoopshelf.ingest /tmp/fox.zip
 ```
 
-It unpacks the ZIP with the same limits as an upload and prints JSON: every file with its kind, format and checksum, the designs with their formats, size and stitch count, the motifs it finds in them, and the suggested title. Two options:
+It unpacks the ZIP with the same limits as an upload and prints JSON: every file with its kind, format and checksum, the designs with their formats, companion files, size and stitch count, the motifs it finds in them, and the suggested title. Two options:
 
 - `--out DIR` keeps the unpacked files in `DIR/files` and draws the stitch previews into `DIR/previews`. `DIR` must be empty or not exist.
 - `--preferred-format EXP` picks the format to prefer for previews. The default is PES.

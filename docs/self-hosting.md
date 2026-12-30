@@ -261,7 +261,7 @@ Hoopshelf asks after each upload, once for each new pattern after you split a se
 - the names of your existing categories (up to 100) and tags (up to 200); if you have more, the least used ones are left out. The default categories come with a short description,
 - the names of the folders in the ZIP (up to 20),
 - the designs (up to 100), each with its name, size, stitch count and number of colors,
-- the names of the other files in the ZIP (up to 200),
+- the names of the files in the ZIP that belong to no design (up to 200),
 - the text of the PDF and Word instructions in the ZIP (up to 6,000 characters),
 - up to four images, each as a JPEG of at most 768 pixels: photos from the ZIP and stitch previews, two of each when there are enough,
 - your extra request parameters.

@@ -13,6 +13,7 @@ function file(id: number, format: string, preferred = false): FileOut {
 		name: `HB_eiche_100.${format.toLowerCase()}`,
 		format,
 		kind: 'embroidery',
+		companion_ids: [],
 		is_preferred: preferred,
 		size_bytes: 42 * 1024,
 		download_url: `/api/files/${id}/download`

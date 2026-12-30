@@ -2,7 +2,7 @@ from pathlib import Path
 
 from tests.builders.documents import docx_bytes, pdf_bytes
 from tests.builders.embroidery import embroidery_bytes
-from tests.builders.images import jpeg_bytes
+from tests.builders.images import jpeg_bytes, solid_image_bytes
 from tests.builders.zips import ZipBuilder
 
 _AUTUMN_DESIGNS = [
@@ -74,6 +74,20 @@ def fox_zip(path: Path) -> Path:
     return archive.build(path)
 
 
+def bernina_zip(path: Path) -> Path:
+    """Two designs with the companions of their EXP files, and a photo and an INF of their own."""
+    archive = ZipBuilder()
+    for name in ("Fox", "Owl"):
+        for fmt in ("exp", "pes"):
+            archive.add(f"{name}.{fmt}", embroidery_bytes(fmt, stitches=300, seed=name))
+        archive.add(f"{name}.inf", f"thread colors of {name}".encode())
+        archive.add(f"{name}.bmp", solid_image_bytes(100, 100, fmt="BMP"))
+    archive.add("Fox.art80", b"BERNINA software 8")
+    archive.add("Preview.bmp", solid_image_bytes(400, 300, fmt="BMP"))
+    archive.add("Shop.inf", b"another INF")
+    return archive.build(path)
+
+
 def christmas_gnome_zip(path: Path) -> Path:
     archive = ZipBuilder()
     for fmt in ("pes", "jef", "hus"):
@@ -100,4 +114,5 @@ SCENARIOS = {
     "school_alphabet": school_alphabet_zip,
     "fox": fox_zip,
     "christmas_gnome": christmas_gnome_zip,
+    "bernina": bernina_zip,
 }

@@ -247,6 +247,7 @@ class _NewPattern:
     images: tuple[sqlite3.Row, ...]
     cover_image_id: int | None
     """The image of a source pattern whose copy becomes the cover."""
+    file_sorting_version: int
 
     @property
     def folder_name(self) -> str:
@@ -432,6 +433,7 @@ def _part_of_set(
         ),
         images=images,
         cover_image_id=_first_stitch_image(designs, images),
+        file_sorting_version=pattern["file_sorting_version"],
     )
 
 
@@ -538,6 +540,7 @@ def _merged_set(
             if image["kind"] == "stitch" or image["file_id"] in file_ids
         ),
         cover_image_id=main["cover_image_id"],
+        file_sorting_version=min(source.pattern["file_sorting_version"] for source in sources),
     )
 
 
@@ -655,6 +658,7 @@ def _insert(conn: sqlite3.Connection, paths: Paths, new: _NewPattern) -> None:
         title_suggestion=new.title_suggestion,
         title_suggestion_source=new.title_suggestion_source,
         title_suggestion_detail=new.title_suggestion_detail,
+        file_sorting_version=new.file_sorting_version,
     )
     own = {"pattern_id": new.id}
     for row in new.zips:

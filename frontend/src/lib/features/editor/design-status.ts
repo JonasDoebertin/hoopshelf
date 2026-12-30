@@ -24,7 +24,7 @@ function presentFormats(design: DesignOut): string[] {
 /** One chip per format, in the order of the pattern's formats, missing ones in their place. */
 export function designChips(design: DesignOut, formatOrder: string[]): DesignChip[] {
 	const files = embroideryFiles(design);
-	const lone = design.needs_look && files.length === 1;
+	const lone = isLoneFlagged(design);
 	const present = presentFormats(design).map((format): DesignChip => {
 		const ofFormat = files.filter((file) => file.format === format);
 		const flagged = lone || ofFormat.length > 1;
@@ -100,9 +100,18 @@ export function needsLookSentence(
 	return t('needsLook.count', { count: needsLookCount });
 }
 
-/** Whether the file is the only file of its design, so that moving it removes the design. */
-export function isOnlyFile(design: DesignOut | undefined, fileId: number): boolean {
-	return design?.files.length === 1 && design.files[0].id === fileId;
+/**
+ * Whether the design has no other files, so that moving this one removes the design. The
+ * companions of an EXP move with it.
+ */
+export function isOnlyFile(design: DesignOut | undefined, file: FileOut): boolean {
+	const moving = new Set([file.id, ...file.companion_ids]);
+	return design !== undefined && design.files.every(({ id }) => moving.has(id));
+}
+
+/** Whether a design needs a look because it has one embroidery file; companions do not count. */
+export function isLoneFlagged(design: DesignOut): boolean {
+	return design.needs_look && embroideryFiles(design).length === 1;
 }
 
 const naturalOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });

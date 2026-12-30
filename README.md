@@ -12,7 +12,7 @@ Status: version 0.3.0.
 - Sets can be split and merged. Hoopshelf notices when a ZIP holds several motifs and offers one entry per motif, with the sizes of a motif kept together. You can also take single designs out of a set, or merge several entries into one. A merged set can be split back into the entries it was made from.
 - Stitch previews drawn from the embroidery files themselves, next to the images from the ZIP. Any image can be the cover.
 - The first page of PDF instructions as a preview; one click opens the whole PDF.
-- A preferred format, for example EXP, shown first for every design and downloadable for a whole set as one ZIP. All other formats stay available.
+- A preferred format, for example EXP, shown first for every design and downloadable for a whole set as one ZIP. All other formats stay available. The INF and BMP files that BERNINA machines read with an EXP come along with it.
 - Stitch files download under the name of their design, for example `Autumn leaf.pes` instead of `A1234_v2.pes`. Rename the design, and the download follows. The files in the library folder keep their original names.
 - The original ZIP is kept unchanged and can be downloaded at any time, as can every single file. That stays true after a split or a merge.
 - Several ZIPs can be dropped at once. They are added one after another, and a duplicate or damaged ZIP does not stop the rest.
