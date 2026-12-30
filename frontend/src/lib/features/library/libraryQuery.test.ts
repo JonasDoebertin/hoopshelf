@@ -13,13 +13,12 @@ import {
 const url = (search: string) => new URL(`http://x/${search}`);
 
 describe('parseLibraryQuery', () => {
-	it('reads the search, the tags and the sort from the URL', () => {
-		expect(parseLibraryQuery(url('?q=leaf&tag=a&tag=b&sort=title_asc'))).toEqual({
+	it('reads the search and the tags from the URL', () => {
+		expect(parseLibraryQuery(url('?q=leaf&tag=a&tag=b'))).toEqual({
 			q: 'leaf',
 			status: null,
 			category: null,
 			tags: ['a', 'b'],
-			sort: 'title_asc',
 			view: null
 		});
 	});
@@ -34,9 +33,9 @@ describe('parseLibraryQuery', () => {
 	});
 
 	it('falls back to the defaults for values it does not know', () => {
-		expect(
-			parseLibraryQuery(url('?q=%20%20&status=gone&category=x&sort=random&view=table&tag='))
-		).toEqual(DEFAULT_LIBRARY_QUERY);
+		expect(parseLibraryQuery(url('?q=%20%20&status=gone&category=x&view=table&tag='))).toEqual(
+			DEFAULT_LIBRARY_QUERY
+		);
 	});
 
 	it('cuts the search text and the tags to what the pattern list accepts', () => {
@@ -67,12 +66,11 @@ describe('toSearchParams', () => {
 			status: 'saved',
 			category: 2,
 			tags: ['leaf', 'gift'],
-			sort: 'oldest',
 			view: 'grid'
 		});
 
 		expect(params.toString()).toBe(
-			'q=oak+leaf&status=saved&category=2&tag=leaf&tag=gift&sort=oldest&view=grid'
+			'q=oak+leaf&status=saved&category=2&tag=leaf&tag=gift&view=grid'
 		);
 	});
 
@@ -80,8 +78,7 @@ describe('toSearchParams', () => {
 		const query = {
 			...DEFAULT_LIBRARY_QUERY,
 			q: 'eiche',
-			tags: ['baby'],
-			sort: 'title_desc' as const
+			tags: ['baby']
 		};
 
 		expect(parseLibraryQuery(url(`?${toSearchParams(query)}`))).toEqual(query);
@@ -115,24 +112,27 @@ describe('a search text without a letter or digit', () => {
 
 	it('keeps the grid and is not sent to the pattern list', () => {
 		expect(effectiveView(query)).toBe('grid');
-		expect(toListParams(query)).toEqual({ sort: 'newest' });
+		expect(toListParams(query, 'newest')).toEqual({ sort: 'newest' });
 	});
 });
 
 describe('toListParams', () => {
 	it('turns the query into the parameters of the pattern list', () => {
 		expect(
-			toListParams({
-				...DEFAULT_LIBRARY_QUERY,
-				q: 'leaf',
-				status: 'to_review',
-				category: 3,
-				tags: ['gift']
-			})
-		).toEqual({ q: 'leaf', status: 'to_review', category_id: 3, tag: ['gift'], sort: 'newest' });
+			toListParams(
+				{
+					...DEFAULT_LIBRARY_QUERY,
+					q: 'leaf',
+					status: 'to_review',
+					category: 3,
+					tags: ['gift']
+				},
+				'oldest'
+			)
+		).toEqual({ q: 'leaf', status: 'to_review', category_id: 3, tag: ['gift'], sort: 'oldest' });
 	});
 
 	it('sends no filter that is not set', () => {
-		expect(toListParams(DEFAULT_LIBRARY_QUERY)).toEqual({ sort: 'newest' });
+		expect(toListParams(DEFAULT_LIBRARY_QUERY, 'newest')).toEqual({ sort: 'newest' });
 	});
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { librarySort } from './librarySort.svelte.js';
 import { loadLibrary } from './loadLibrary.js';
 
 describe('loadLibrary', () => {
@@ -21,5 +22,17 @@ describe('loadLibrary', () => {
 
 		expect(requests[0].signal.aborted).toBe(true);
 		await expect(firstPage).resolves.toBeNull();
+	});
+
+	it('asks for the sort order she chose last, not for one in the URL', () => {
+		librarySort.choose('title_desc');
+
+		const { listParams } = loadLibrary({
+			url: new URL('http://x/?sort=oldest'),
+			fetch: vi.fn(() => new Promise<Response>(() => {})),
+			depends: vi.fn()
+		});
+
+		expect(listParams).toEqual({ sort: 'title_desc' });
 	});
 });
