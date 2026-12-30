@@ -212,6 +212,8 @@ class DesignOut(BaseModel):
     image_id: int | None
     thumb_url: str | None
     files: list[FileOut]
+    instructions: list[InstructionOut]
+    """The ones about this design alone; a pattern with a single design lists them itself."""
     formats: list[str]
     missing_formats: list[str]
     duplicate_formats: list[str]

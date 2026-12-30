@@ -110,20 +110,12 @@ def test_deleting_answers_with_the_fresh_pattern(client, conn_for_client, paths,
     assert original_zip_digest(paths, conn_for_client, fox) == digest
 
 
-def test_images_and_instructions_do_not_move(client, conn_for_client, uploaded, school):
-    autumn = uploaded("autumn_leaves")
+def test_images_do_not_move(client, conn_for_client, school):
     design_id = detail_of(client, school)["designs"][0]["id"]
-    autumn_design_id = detail_of(client, autumn)["designs"][0]["id"]
     photo = file_named(conn_for_client, school, "Schulalphabet_Vorschau.jpg")
-    instruction = file_named(conn_for_client, autumn, "Herbst_Anleitung.pdf")
 
     assert_error(
         client.patch(f"/api/files/{photo['id']}", json={"design_id": design_id}),
-        422,
-        "file_not_movable",
-    )
-    assert_error(
-        client.patch(f"/api/files/{instruction['id']}", json={"design_id": autumn_design_id}),
         422,
         "file_not_movable",
     )

@@ -60,6 +60,7 @@ from hoopshelf.ingest.reading import (
     measurement_columns,
     read_design,
     sort_companions,
+    sort_instructions,
     suggest_title_from_files,
 )
 from hoopshelf.ingest.sorting import FILE_SORTING_VERSION
@@ -92,8 +93,8 @@ class _Design:
 class _Content:
     files: list[ClassifiedFile]
     designs: list[_Design]
-    companions: dict[PurePosixPath, int]
-    """The position of the design each companion file belongs to."""
+    design_of_file: dict[PurePosixPath, int]
+    """The position of the design each companion and instruction belongs to."""
     documents: dict[PurePosixPath, DocumentText | None]
     title: TitleSuggestion
 
@@ -214,6 +215,7 @@ class _IngestRun:
         preferred_format = load_settings(self._conn).preferred_format
         groups = group_designs(embroidery_files(classified))
         files, companions = sort_companions(classified, groups)
+        instructions = sort_instructions(files, groups)
         designs = [self._read_design(group, preferred_format) for group in groups]
         documents = {
             path: read_document(self._unpack_dir / path) for path in instruction_paths(files)
@@ -222,12 +224,13 @@ class _IngestRun:
             self._uploaded_name,
             [design.group for design in designs],
             list(documents),
+            instructions,
             lambda path: documents[path].heading if documents[path] else None,
         )
         return _Content(
             files=files,
             designs=designs,
-            companions=companions,
+            design_of_file=companions | instructions,
             documents=documents,
             title=title,
         )
@@ -273,7 +276,7 @@ class _IngestRun:
             if design.preview_source is not None:
                 design_of_preview_source[design.preview_source] = design_id
         design_of_file.update(
-            {path: design_ids[position] for path, position in content.companions.items()}
+            {path: design_ids[position] for path, position in content.design_of_file.items()}
         )
         for file in content.files:
             path = file.unpacked.stored_path

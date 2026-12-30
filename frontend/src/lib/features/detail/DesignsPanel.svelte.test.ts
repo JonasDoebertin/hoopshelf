@@ -42,6 +42,7 @@ function design(name: string, extra: Partial<DesignOut> = {}): DesignOut {
 		duplicate_formats: [],
 		needs_look: false,
 		likely_match_design_id: null,
+		instructions: [],
 		image_id: null,
 		thumb_url: null,
 		files: [file(`${stem}.exp`, true), file(`${stem}.pes`)],

@@ -104,7 +104,7 @@ To get one of the scenario ZIPs as a file, for example to upload it in the brows
 uv run python -m tests.builders fox /tmp/fox.zip
 ```
 
-The scenarios are `autumn_leaves`, `herbst_basics`, `school_alphabet`, `fox` and `christmas_gnome`.
+The scenarios are `autumn_leaves`, `herbst_basics`, `school_alphabet`, `fox`, `christmas_gnome`, `bernina` and `fruit_minis`.
 
 To see what Hoopshelf makes of any ZIP without uploading it, run the ingest command from `backend/`:
 
@@ -112,7 +112,7 @@ To see what Hoopshelf makes of any ZIP without uploading it, run the ingest comm
 uv run python -m hoopshelf.ingest /tmp/fox.zip
 ```
 
-It unpacks the ZIP with the same limits as an upload and prints JSON: every file with its kind, format and checksum, the designs with their formats, companion files, size and stitch count, the motifs it finds in them, and the suggested title. Two options:
+It unpacks the ZIP with the same limits as an upload and prints JSON: every file with its kind, format and checksum, the designs with their formats, companion files, instructions, size and stitch count, the motifs it finds in them, and the suggested title. Two options:
 
 - `--out DIR` keeps the unpacked files in `DIR/files` and draws the stitch previews into `DIR/previews`. `DIR` must be empty or not exist.
 - `--preferred-format EXP` picks the format to prefer for previews. The default is PES.

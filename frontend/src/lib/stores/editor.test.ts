@@ -49,6 +49,7 @@ function design(id: number, name: string, files: FileOut[]): DesignOut {
 		duplicate_formats: [],
 		needs_look: false,
 		likely_match_design_id: null,
+		instructions: [],
 		image_id: null,
 		thumb_url: null,
 		files

@@ -35,6 +35,7 @@ const oakLeaf: DesignOut = {
 	duplicate_formats: [],
 	needs_look: false,
 	likely_match_design_id: null,
+	instructions: [],
 	image_id: 3,
 	thumb_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
 	files: [file(11, 'EXP', true), file(12, 'PES'), file(13, 'JEF'), file(14, 'DST')]

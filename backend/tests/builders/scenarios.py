@@ -88,6 +88,19 @@ def bernina_zip(path: Path) -> Path:
     return archive.build(path)
 
 
+def fruit_minis_zip(path: Path) -> Path:
+    """Two designs with a PDF each, one found by its folder and one by its name, and a general one."""
+    archive = ZipBuilder()
+    for name in ("Apple", "Pear"):
+        for fmt in ("exp", "pes"):
+            archive.add(f"{name}/{name}.{fmt}", embroidery_bytes(fmt, stitches=300, seed=name))
+    sheets = {"Apple/_Overview.pdf": "Apple sheet", "Sheets/Pear.pdf": "Pear sheet"}
+    for file_name, heading in sheets.items():
+        archive.add(file_name, pdf_bytes([(heading, 24), ("Three thread colors", 11)]))
+    archive.add("Manual.pdf", pdf_bytes([("Fruit Minis", 24), ("Use tear-away stabilizer", 11)]))
+    return archive.build(path)
+
+
 def christmas_gnome_zip(path: Path) -> Path:
     archive = ZipBuilder()
     for fmt in ("pes", "jef", "hus"):
@@ -115,4 +128,5 @@ SCENARIOS = {
     "fox": fox_zip,
     "christmas_gnome": christmas_gnome_zip,
     "bernina": bernina_zip,
+    "fruit_minis": fruit_minis_zip,
 }

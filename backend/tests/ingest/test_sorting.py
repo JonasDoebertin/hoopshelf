@@ -23,7 +23,7 @@ from hoopshelf.ingest.sorting import FILE_SORTING_VERSION, sort_outdated_pattern
 from hoopshelf.jobs.worker import Worker
 from hoopshelf.main import create_app
 from hoopshelf.settings.store import load_settings
-from tests.builders.scenarios import bernina_zip
+from tests.builders.scenarios import bernina_zip, fruit_minis_zip
 from tests.conftest import stage_upload
 
 COMPANIONS = ("Fox.inf", "Fox.bmp", "Owl.inf", "Owl.bmp")
@@ -188,3 +188,37 @@ def test_the_app_sorts_old_patterns_after_its_start(config, conn, old_pattern_id
         app.state.library_upkeep.join(10)
 
     assert places(conn, old_pattern_id) == SORTED
+
+
+@pytest.fixture
+def fruit_id(paths, conn, tmp_path):
+    """A set as version 1 of the rules sorted it, with every instruction left to the pattern."""
+    job = stage_upload(paths, conn, fruit_minis_zip(tmp_path / "fruit.zip"))
+    Worker(paths.db_file, {"ingest": make_ingest_handler(paths, IngestLimits())}).run_pending()
+    pattern_id = get_job(conn, job.id).pattern_id
+    with transaction(conn):
+        conn.execute("UPDATE files SET design_id = NULL WHERE kind = 'instruction'")
+        conn.execute("UPDATE patterns SET file_sorting_version = 1")
+    return pattern_id
+
+
+def test_instructions_of_an_old_pattern_join_their_designs(paths, conn, fruit_id):
+    sort(conn, paths)
+
+    assert places(conn, fruit_id) == {
+        "_Overview.pdf": ("Apple", "instruction", None),
+        "Pear.pdf": ("Pear", "instruction", None),
+        "Manual.pdf": (None, "instruction", None),
+    }
+
+
+def test_a_new_rule_leaves_what_older_rules_sorted(paths, conn, pattern_id):
+    inf = next(file for file in list_files(conn, pattern_id) if file["name"] == "Fox.inf")
+    move_file(conn, paths, load_settings(conn), inf["id"], None)
+    with transaction(conn):
+        conn.execute("UPDATE patterns SET file_sorting_version = 1")
+
+    sort(conn, paths)
+
+    assert places(conn, pattern_id)["Fox.inf"] == (None, "other", None)
+    assert get_pattern(conn, pattern_id)["file_sorting_version"] == FILE_SORTING_VERSION

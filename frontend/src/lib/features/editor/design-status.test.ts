@@ -35,6 +35,7 @@ function lacking(missing_formats: string[]): DesignOut {
 		duplicate_formats: [],
 		needs_look: true,
 		likely_match_design_id: null,
+		instructions: [],
 		image_id: null,
 		thumb_url: null,
 		files: [file(1, 'PES'), file(2, 'JEF')]

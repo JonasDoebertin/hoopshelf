@@ -53,6 +53,7 @@ const oakLeaf: DesignOut = {
 	duplicate_formats: [],
 	needs_look: false,
 	likely_match_design_id: null,
+	instructions: [],
 	image_id: null,
 	thumb_url: null,
 	files: [file(12, 'HB_eiche_100.exp', 'EXP', true), file(11, 'HB_eiche_100.pes', 'PES', false)]

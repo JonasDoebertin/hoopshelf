@@ -71,7 +71,7 @@ from hoopshelf.previews.images import write_derivatives
 from hoopshelf.search.index import reindex_pattern
 from hoopshelf.settings.store import Settings, load_settings
 
-MOVABLE_KINDS = frozenset({"embroidery", "other"})
+MOVABLE_KINDS = frozenset({"embroidery", "instruction", "other"})
 REFRESH_ATTEMPTS = 2
 REPAIR_MAX_DESIGNS = 20
 REPAIR_MAX_SECONDS = 60.0
@@ -176,7 +176,8 @@ def move_file(
 ) -> int:
     """Move a file to another design of its pattern, or to "Other files" with None.
 
-    An EXP takes its companions along.
+    An EXP takes its companions along. The last other file of a design takes the instructions
+    of the design along.
     """
     with transaction(conn):
         file = _existing_file(conn, file_id)
@@ -191,7 +192,8 @@ def move_file(
         images_before = image_ids_of(conn, pattern_id)
         for moved in (file, *companions_of(conn, file)):
             set_file_design(conn, moved["id"], design_id, _format_in_design(moved, design_id))
-        remaining = _settle_designs(conn, (file["design_id"], design_id))
+        _move_lone_instructions(conn, file["design_id"], design_id)
+        remaining = _settle_designs(conn, _designs_redrawn_after(file, design_id))
         keep_a_cover(conn, pattern_id)
         finish_correction(conn, pattern_id)
         removed_images = images_before - image_ids_of(conn, pattern_id)
@@ -212,7 +214,8 @@ def delete_file(conn: sqlite3.Connection, paths: Paths, settings: Settings, file
         deleted_files = (file, *companions_of(conn, file))
         for deleted in deleted_files:
             delete_file_row(conn, deleted["id"])
-        remaining = _settle_designs(conn, (file["design_id"],))
+        _move_lone_instructions(conn, file["design_id"], None)
+        remaining = _settle_designs(conn, _designs_redrawn_after(file))
         keep_a_cover(conn, pattern_id)
         finish_correction(conn, pattern_id)
         removed_images = images_before - image_ids_of(conn, pattern_id)
@@ -453,6 +456,23 @@ def _apply(
         keep_a_cover(conn, snapshot.pattern_id)
         finish_correction(conn, snapshot.pattern_id)
     return removed_images
+
+
+def _designs_redrawn_after(file: sqlite3.Row, *other_design_ids: int | None) -> tuple:
+    """The designs a moved or deleted file may change; an instruction changes no preview."""
+    return () if file["kind"] == "instruction" else (file["design_id"], *other_design_ids)
+
+
+def _move_lone_instructions(
+    conn: sqlite3.Connection, design_id: int | None, new_design_id: int | None
+) -> None:
+    """Instructions alone make no design, so they leave one that lost its other files."""
+    if design_id is None:
+        return
+    files = list_design_files(conn, design_id)
+    if all(file["kind"] == "instruction" for file in files):
+        for file in files:
+            set_file_design(conn, file["id"], new_design_id, file["format"])
 
 
 def _settle_designs(conn: sqlite3.Connection, design_ids: tuple[int | None, ...]) -> list[int]:

@@ -18,6 +18,7 @@ from hoopshelf.ingest.reading import (
     instruction_paths,
     read_design,
     sort_companions,
+    sort_instructions,
     suggest_title_from_files,
 )
 from hoopshelf.ingest.unpack import unpack_zip
@@ -81,15 +82,19 @@ def _analyze(
     classified = classify_unpacked(result.files)
     groups = group_designs(embroidery_files(classified))
     files, design_of_companion = sort_companions(classified, groups)
+    design_of_instruction = sort_instructions(files, groups)
     title = suggest_title_from_files(
         zip_path.name,
         groups,
         instruction_paths(classified),
+        design_of_instruction,
         lambda path: _pdf_heading(files_root / path),
     )
     designs = _design_entries(groups, files_root, previews_dir, preferred_format)
     for path, position in design_of_companion.items():
         designs[position]["companions"].append(path.as_posix())
+    for path, position in design_of_instruction.items():
+        designs[position]["instructions"].append(path.as_posix())
     return {
         "files": [_file_entry(file) for file in files],
         "skipped_system_files": result.skipped_system_files,
@@ -135,6 +140,7 @@ def _design_entries(
                 "name": design.name,
                 "formats": sorted(file.format for file in design.files),
                 "companions": [],
+                "instructions": [],
                 "missing_formats": list(assessment.missing_formats),
                 "duplicate_formats": list(assessment.duplicate_formats),
                 "likely_match": (
