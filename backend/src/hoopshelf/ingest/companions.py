@@ -16,11 +16,11 @@ from hoopshelf.ingest.grouping import stem_key
 EXP = "EXP"
 _THREAD_COLORS = "inf"
 _MACHINE_PICTURE = "bmp"
-_COMPANION_EXTENSIONS = frozenset({_THREAD_COLORS, _MACHINE_PICTURE})
+COMPANION_EXTENSIONS = (_THREAD_COLORS, _MACHINE_PICTURE)
 
 
 def is_companion(file: sqlite3.Row) -> bool:
-    return file["kind"] == "other" and _extension(file["name"]) in _COMPANION_EXTENSIONS
+    return file["kind"] == "other" and _extension(file["name"]) in COMPANION_EXTENSIONS
 
 
 def format_of_other_file(name: str) -> str | None:
@@ -65,19 +65,26 @@ def companions_by_exp(files: Iterable[sqlite3.Row]) -> dict[int, list[sqlite3.Ro
     """The companions of each EXP by its file id, among files of one pattern.
 
     Pairs are made within a design. Files without a design make pairs too, but only by equal
-    names in one ZIP; in a design, a companion someone moved in belongs to the only EXP.
+    names in one ZIP; in a design, a companion someone moved in belongs to the only EXP. An EXP
+    has at most one INF and one BMP, the ones that match its name and folder best.
     """
     files_of_design: dict[int | None, list[sqlite3.Row]] = defaultdict(list)
     for file in files:
         files_of_design[file["design_id"]].append(file)
-    companions: dict[int, list[sqlite3.Row]] = defaultdict(list)
+    found: dict[int, dict[str, sqlite3.Row]] = defaultdict(dict)
     for members in files_of_design.values():
         exp_files = [file for file in members if _is_exp(file)]
-        for file in sorted(members, key=lambda file: file["original_path"].casefold()):
-            exp = _exp_of(file, exp_files) if is_companion(file) else None
-            if exp is not None:
-                companions[exp["id"]].append(file)
-    return dict(companions)
+        matches = [
+            (match, file["original_path"].casefold(), file)
+            for file in members
+            if is_companion(file) and (match := _exp_of(file, exp_files)) is not None
+        ]
+        for (_, exp_id), _, file in sorted(matches, key=lambda match: match[:2]):
+            found[exp_id].setdefault(_extension(file["name"]), file)
+    return {
+        exp_id: [companions[key] for key in COMPANION_EXTENSIONS if key in companions]
+        for exp_id, companions in found.items()
+    }
 
 
 def companions_of(conn: sqlite3.Connection, file: sqlite3.Row) -> list[sqlite3.Row]:
@@ -87,7 +94,8 @@ def companions_of(conn: sqlite3.Connection, file: sqlite3.Row) -> list[sqlite3.R
     return companions_by_exp(list_files(conn, file["pattern_id"])).get(file["id"], [])
 
 
-def _exp_of(companion: sqlite3.Row, exp_files: list[sqlite3.Row]) -> sqlite3.Row | None:
+def _exp_of(companion: sqlite3.Row, exp_files: list[sqlite3.Row]) -> tuple[int, int] | None:
+    """How far the match is from the best one, and the file id of the EXP."""
     folder, stem = _path_key(companion["original_path"])
     same_stem = [exp for exp in exp_files if _path_key(exp["original_path"])[1] == stem]
     same_zip = [exp for exp in same_stem if exp["zip_sha256"] == companion["zip_sha256"]]
@@ -95,7 +103,14 @@ def _exp_of(companion: sqlite3.Row, exp_files: list[sqlite3.Row]) -> sqlite3.Row
     choices = [same_folder, same_zip]
     if companion["design_id"] is not None:
         choices += [same_stem, exp_files]
-    return next((choice[0] for choice in choices if len(choice) == 1), None)
+    return next(
+        (
+            (distance, choice[0]["id"])
+            for distance, choice in enumerate(choices)
+            if len(choice) == 1
+        ),
+        None,
+    )
 
 
 def _is_exp(file: sqlite3.Row) -> bool:

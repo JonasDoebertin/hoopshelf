@@ -7,6 +7,7 @@
 	import { formatDimensions, formatNumber } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { ActionMenuItem } from './action-menu.js';
+	import { companionPositions } from './companion-files.js';
 	import FileRow from './FileRow.svelte';
 	import Button from './Button.svelte';
 	import IconButton from './IconButton.svelte';
@@ -73,9 +74,7 @@
 					stitches: formatNumber(design.stitch_count, 0)
 				})
 	);
-	const files = $derived(
-		[...design.files].sort((a, b) => Number(b.is_preferred) - Number(a.is_preferred))
-	);
+	const companions = $derived(companionPositions(design.files));
 
 	async function startRenaming() {
 		nameBeforeRenaming = name;
@@ -178,10 +177,12 @@
 			</span>
 		{/if}
 	{/if}
-	{#if files.length > 0}
+	{#if design.files.length > 0}
 		<ul class="files">
-			{#each files as file (file.id)}
-				<li><FileRow {file} actions={fileActions?.(file)} /></li>
+			{#each design.files as file (file.id)}
+				<li>
+					<FileRow {file} actions={fileActions?.(file)} companion={companions.get(file.id)} />
+				</li>
 			{/each}
 		</ul>
 	{/if}

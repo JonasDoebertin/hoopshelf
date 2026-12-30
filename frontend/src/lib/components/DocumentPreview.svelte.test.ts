@@ -16,6 +16,7 @@ const pdf: Instruction = {
 	kind: 'instruction',
 	size_bytes: 1000,
 	companion_ids: [],
+	archive_name: null,
 	is_preferred: false,
 	download_url: '/api/files/7/download',
 	document_type: 'pdf',

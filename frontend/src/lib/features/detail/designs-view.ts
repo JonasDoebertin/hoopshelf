@@ -29,7 +29,6 @@ export function storeDesignsView(view: DesignsView): void {
 }
 
 type DesignOut = components['schemas']['DesignOut'];
-type FileOut = components['schemas']['FileOut'];
 
 /** Designs whose name contains the query, ignoring case; all of them for an empty query. */
 export function filterDesigns(designs: DesignOut[], query: string): DesignOut[] {
@@ -39,6 +38,3 @@ export function filterDesigns(designs: DesignOut[], query: string): DesignOut[] 
 }
 
 /** The design's files with the one in her machine's format first. */
-export function filesPreferredFirst(design: DesignOut): FileOut[] {
-	return [...design.files].sort((a, b) => Number(b.is_preferred) - Number(a.is_preferred));
-}

@@ -111,6 +111,16 @@
 			: [])
 	]);
 
+	const deleteFileText = $derived.by(() => {
+		const files = [...pattern.designs.flatMap((design) => design.files), ...pattern.other_files];
+		const [first, second] = (fileToDelete?.companion_ids ?? []).map(
+			(id) => files.find((file) => file.id === id)?.name ?? ''
+		);
+		if (second) return t('editor.deleteFilePrompt.textWithTwoCompanions', { first, second });
+		if (first) return t('editor.deleteFilePrompt.textWithCompanion', { companion: first });
+		return t('editor.deleteFilePrompt.text');
+	});
+
 	const nameOf = (design: DesignOut) => editor.designName(design.id);
 
 	function actionsFor(file: FileOut, design: DesignOut | null): ActionMenuItem[] {
@@ -498,7 +508,7 @@
 	bind:open={confirmingFileDelete}
 	tone="danger"
 	title={t('editor.deleteFilePrompt.title', { name: fileToDelete?.name ?? '' })}
-	text={t('editor.deleteFilePrompt.text')}
+	text={deleteFileText}
 	confirmLabel={t('editor.file.delete')}
 	cancelLabel={t('common.cancel')}
 	confirming={deletingFile}

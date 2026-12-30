@@ -14,6 +14,9 @@ type ActionMenuItemBase = {
 	separated?: boolean;
 };
 
+/** Fits the longest entry of a file's menu in every language, in pixels. */
+export const FILE_MENU_WIDTH = 280;
+
 /** An item runs `onselect`, or downloads `href` when it is a download link and then runs `onselect`. */
 export type ActionMenuItem = ActionMenuItemBase &
 	({ onselect: () => void; href?: never } | { href: string; onselect?: () => void });

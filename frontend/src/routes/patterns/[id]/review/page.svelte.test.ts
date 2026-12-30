@@ -58,6 +58,7 @@ const oakFile: FileOut = {
 	format: 'EXP',
 	kind: 'embroidery',
 	companion_ids: [],
+	archive_name: null,
 	is_preferred: true,
 	size_bytes: 42 * 1024,
 	download_url: '/api/files/11/download'

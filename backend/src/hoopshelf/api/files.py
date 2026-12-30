@@ -1,5 +1,5 @@
 import sqlite3
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
@@ -13,7 +13,7 @@ from hoopshelf.api.images import IMMUTABLE_PRIVATE
 from hoopshelf.api.presenters import present_pattern_detail
 from hoopshelf.api.schemas import FileUpdate, PatternDetail
 from hoopshelf.ingest.corrections import delete_file, move_file
-from hoopshelf.ingest.export import download_file_name, own_file_name, single_download_files
+from hoopshelf.ingest.export import companion_archive_names, own_file_name, single_download_files
 from hoopshelf.settings.store import load_settings
 
 router = APIRouter(prefix="/api/files")
@@ -46,7 +46,7 @@ def download_file(
     name, path = entries[0]
     if len(entries) == 1:
         return FileResponse(path, media_type="application/octet-stream", filename=name)
-    archive_name = download_file_name(PurePosixPath(name).stem, row["format"])
+    archive_name = companion_archive_names(conn, row["pattern_id"])[file_id]
     return archive_response(request.app.state.paths, entries, archive_name)
 
 

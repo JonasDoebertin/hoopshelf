@@ -42,6 +42,7 @@ function letter(index: number): DesignOut {
 				format: 'EXP',
 				kind: 'embroidery',
 				companion_ids: [],
+				archive_name: null,
 				is_preferred: true,
 				size_bytes: 4096,
 				download_url: `/api/files/${index + 100}/download`

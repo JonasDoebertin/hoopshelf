@@ -13,6 +13,7 @@ function file(id: number, format: string): FileOut {
 		format,
 		kind: 'embroidery',
 		companion_ids: [],
+		archive_name: null,
 		is_preferred: false,
 		size_bytes: 1024,
 		download_url: `/api/files/${id}/download`

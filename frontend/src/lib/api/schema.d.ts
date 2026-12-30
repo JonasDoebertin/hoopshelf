@@ -826,6 +826,8 @@ export interface components {
         };
         /** FileOut */
         FileOut: {
+            /** Archive Name */
+            archive_name: string | null;
             /** Companion Ids */
             companion_ids: number[];
             /** Download Url */
@@ -886,6 +888,8 @@ export interface components {
         };
         /** InstructionOut */
         InstructionOut: {
+            /** Archive Name */
+            archive_name: string | null;
             /** Companion Ids */
             companion_ids: number[];
             /**

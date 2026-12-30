@@ -41,10 +41,12 @@ def archive_names(response):
 def test_a_design_lists_companions_right_after_their_exp(client, pattern_id):
     fox = design(client, pattern_id)
 
-    assert names(fox["files"]) == ["Fox.pes", "Fox.exp", "Fox.bmp", "Fox.inf", "Fox.art80"]
-    companions = [file_of(fox, extension)["id"] for extension in (".bmp", ".inf")]
+    assert names(fox["files"]) == ["Fox.pes", "Fox.exp", "Fox.inf", "Fox.bmp", "Fox.art80"]
+    companions = [file_of(fox, extension)["id"] for extension in (".inf", ".bmp")]
     assert file_of(fox, ".exp")["companion_ids"] == companions
     assert file_of(fox, ".pes")["companion_ids"] == []
+    assert file_of(fox, ".exp")["archive_name"] == "Fox_EXP.zip"
+    assert file_of(fox, ".pes")["archive_name"] is None
 
 
 def test_companions_are_no_formats_of_their_own(client, pattern_id):
@@ -68,11 +70,11 @@ def test_the_exp_download_counts_and_holds_the_companions(client, pattern_id):
 
     assert archive_names(response) == [
         "Owl.exp",
-        "Owl.bmp",
         "Owl.inf",
+        "Owl.bmp",
         "Red fox 1.5.exp",
-        "Red fox 1.5.bmp",
         "Red fox 1.5.inf",
+        "Red fox 1.5.bmp",
     ]
     assert (exp["file_count"], exp["total_bytes"]) == (6, sum(sizes))
 
@@ -84,7 +86,7 @@ def test_a_single_exp_comes_as_a_zip_with_its_companions(client, pattern_id, pat
 
     assert name == "Fox_EXP.zip"
     assert response.headers["content-type"] == "application/zip"
-    assert archive_names(response) == ["Fox.exp", "Fox.bmp", "Fox.inf"]
+    assert archive_names(response) == ["Fox.exp", "Fox.inf", "Fox.bmp"]
     assert list(paths.outgoing_dir.iterdir()) == []
 
 
@@ -115,14 +117,16 @@ def test_companions_follow_the_number_of_their_exp(client, pattern_id):
     archive = zipfile.ZipFile(io.BytesIO(response.content))
     assert archive.namelist() == [
         "Fox.exp",
-        "Fox.bmp",
         "Fox.inf",
+        "Fox.bmp",
         "Fox (2).exp",
-        "Fox (2).bmp",
         "Fox (2).inf",
+        "Fox (2).bmp",
     ]
     assert archive.read("Fox.inf") == b"thread colors of Fox"
     assert archive.read("Fox (2).inf") == b"thread colors of Owl"
+    moved = client.get(f"/api/files/{file_of(owl, '.exp')['id']}/download")
+    assert 'filename="Fox-2_EXP.zip"' in moved.headers["content-disposition"]
 
 
 def test_a_missing_companion_does_not_hold_back_the_exp(client, pattern_id, paths):
@@ -145,7 +149,7 @@ def test_moving_an_exp_out_and_back_takes_its_companions_along(client, pattern_i
 
     moved_out = client.patch(f"/api/files/{exp['id']}", json={"design_id": None}).json()
 
-    assert names(moved_out["other_files"]) == ["Fox.exp", "Fox.bmp", "Fox.inf", "Shop.inf"]
+    assert names(moved_out["other_files"]) == ["Fox.exp", "Fox.inf", "Fox.bmp", "Shop.inf"]
     assert names(design(client, pattern_id)["files"]) == ["Fox.pes", "Fox.art80"]
 
     client.patch(f"/api/files/{exp['id']}", json={"design_id": fox["id"]})
@@ -184,5 +188,5 @@ def test_a_split_gives_each_design_its_own_companions(client, pattern_id):
         part = detail(client, pattern["id"])
         [only] = part["designs"]
         companions = [name for name in names(only["files"]) if name.endswith((".inf", ".bmp"))]
-        assert companions == [f"{only['name']}.bmp", f"{only['name']}.inf"]
+        assert companions == [f"{only['name']}.inf", f"{only['name']}.bmp"]
         assert names(part["other_files"]) == ["Shop.inf"]

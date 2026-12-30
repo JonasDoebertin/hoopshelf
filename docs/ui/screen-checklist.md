@@ -122,6 +122,18 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [x] `FFnd5` Texts and states: the hints above the buttons while no design or every design is ticked
 - [x] `FFnd5` Component states and texts
 
+## 12 · BERNINA companion files `A6Xxl`
+
+- [x] `lYYDD` Pattern page · `/patterns/{id}`, laptop, right after the download of an EXP with an INF and a BMP
+- [x] `o4D6W` File menu · `/patterns/{id}/edit`, laptop, ⋯ of an EXP with companions
+- [x] `uV9Rr` Delete, two companions · the same, "Delete file" chosen
+- [ ] `Id4RI`, `ubhNy` Delete, no companion and one companion · the same dialog with the other two texts (texts compared, no screenshot)
+- [x] `M622pj` Open design · `/patterns/{id}/edit`, phone
+- [x] `ShaMS` File sheet · the same, ⋯ of an EXP with companions
+- [x] `jp1Nh` Delete, two companions · the same, "Delete file" chosen
+- [ ] `s9FWmy`, `VuIgY` Delete, no companion and one companion · the same sheet with the other two texts (texts compared, no screenshot)
+- [x] `ajQIi` Pattern page · `/patterns/{id}`, phone, right after the download of an EXP with companions
+
 ## Kept differences
 
 Differences the app keeps on purpose, so a walk does not report them again:
@@ -146,3 +158,5 @@ Differences the app keeps on purpose, so a walk does not report them again:
 - The edit page on the phone has a ⋯ button once a pattern has two or more designs.
 - The note where a title comes from is left out on the review page once the pattern has another title, as after a split by original ZIP, which brings back the title from before the merge.
 - "Select" has no check mark on the tablet (`ry8SO`), where the row also holds the Tags chip and the longer sort label. At narrow widths it sits in a second row at the right.
+- Every file row on the phone is 44 px high; `M622pj` spaces the rows without companions wider.
+- The files behind an open file sheet are not highlighted (`ShaMS`).

@@ -167,6 +167,8 @@ class FileOut(BaseModel):
     kind: Literal["embroidery", "image", "instruction", "other"]
     companion_ids: list[int]
     """The files that belong to an EXP: they are downloaded, moved and deleted with it."""
+    archive_name: str | None
+    """The name of the ZIP an EXP with companions is downloaded as; other files come as they are."""
     size_bytes: int
     is_preferred: bool
     download_url: str

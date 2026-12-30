@@ -7,7 +7,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path, PurePosixPath
 
 from hoopshelf.db.patterns import list_design_files, list_designs, list_files, path_order_key
-from hoopshelf.ingest.companions import companions_by_exp, companions_of, is_companion
+from hoopshelf.ingest.companions import EXP, companions_by_exp, companions_of, is_companion
 from hoopshelf.ingest.zipnames import (
     numbered_component,
     replace_path_separators,
@@ -93,6 +93,22 @@ def single_download_files(
         (names.get(member["id"]) or own_file_name(member), member)
         for member in (file, *companions_of(conn, file))
     ]
+
+
+def companion_archive_names(conn: sqlite3.Connection, pattern_id: int) -> dict[int, str]:
+    """The name of the ZIP an EXP with companions is downloaded as, by the file id of the EXP."""
+    files = list_files(conn, pattern_id)
+    companions = companions_by_exp(files)
+    if not companions:
+        return {}
+    names = design_file_names(conn, pattern_id)
+    return {
+        file["id"]: download_file_name(
+            PurePosixPath(names.get(file["id"]) or own_file_name(file)).stem, EXP
+        )
+        for file in files
+        if file["id"] in companions
+    }
 
 
 def design_file_name(design_name: str, own_name: str) -> str:

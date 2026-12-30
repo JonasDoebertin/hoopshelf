@@ -64,6 +64,12 @@ def test_a_companion_moved_into_a_design_belongs_to_its_only_exp():
     assert pairs(("Fox.exp", 1, "z"), ("Elk.exp", 1, "z"), ("Owl.inf", 1, "z")) == {}
 
 
+def test_an_exp_has_one_companion_of_each_kind_and_the_same_name_wins():
+    assert pairs(
+        ("Fox.exp", 1, "z"), ("Elk.inf", 1, "z"), ("Fox.bmp", 1, "z"), ("Fox.inf", 1, "z")
+    ) == {1: [4, 3]}
+
+
 def test_files_without_a_design_pair_only_by_name_within_their_zip():
     assert pairs(
         ("Fox.exp", None, "z"),

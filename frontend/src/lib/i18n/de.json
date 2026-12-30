@@ -112,6 +112,8 @@
 	"editor.cover.images": "Bilder in diesem Muster",
 	"editor.cover.title": "Titelbild",
 	"editor.deleteFilePrompt.text": "Die Datei wird aus diesem Muster entfernt. Die Original-ZIP behält eine Kopie.",
+	"editor.deleteFilePrompt.textWithCompanion": "Die Datei und ihre Begleitdatei „{companion}“ werden aus diesem Muster entfernt. Die Original-ZIP behält Kopien von beiden.",
+	"editor.deleteFilePrompt.textWithTwoCompanions": "Die Datei und ihre Begleitdateien „{first}“ und „{second}“ werden aus diesem Muster entfernt. Die Original-ZIP behält Kopien von allen dreien.",
 	"editor.deleteFilePrompt.title": "„{name}“ löschen?",
 	"editor.designs.summary": "{designs} · {files}",
 	"editor.designs.title": "Designs",
@@ -149,6 +151,7 @@
 	},
 	"editor.file.delete": "Datei löschen",
 	"editor.file.download": "Datei herunterladen",
+	"editor.file.downloadArchive": "{count} Dateien als ZIP herunterladen",
 	"editor.file.moveToDesign": "Zu Design verschieben…",
 	"editor.file.moveToOther": "Zu anderen Dateien verschieben",
 	"editor.fileCount": {

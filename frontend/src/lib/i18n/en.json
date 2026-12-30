@@ -112,6 +112,8 @@
 	"editor.cover.images": "Images in this pattern",
 	"editor.cover.title": "Cover",
 	"editor.deleteFilePrompt.text": "The file is removed from this pattern. The original ZIP keeps a copy.",
+	"editor.deleteFilePrompt.textWithCompanion": "The file and its companion file “{companion}” are removed from this pattern. The original ZIP keeps a copy of both.",
+	"editor.deleteFilePrompt.textWithTwoCompanions": "The file and its companion files “{first}” and “{second}” are removed from this pattern. The original ZIP keeps a copy of all three.",
 	"editor.deleteFilePrompt.title": "Delete “{name}”?",
 	"editor.designs.summary": "{designs} · {files}",
 	"editor.designs.title": "Designs",
@@ -149,6 +151,7 @@
 	},
 	"editor.file.delete": "Delete file",
 	"editor.file.download": "Download file",
+	"editor.file.downloadArchive": "Download {count} files as ZIP",
 	"editor.file.moveToDesign": "Move to design…",
 	"editor.file.moveToOther": "Move to other files",
 	"editor.fileCount": {

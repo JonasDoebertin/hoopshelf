@@ -7,6 +7,7 @@
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import Badge from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
+	import { companionPositions } from '#lib/components/companion-files.js';
 	import FileRow from '#lib/components/FileRow.svelte';
 	import { DEFAULT_LIBRARY_QUERY, libraryHref } from '#lib/features/library/libraryQuery.js';
 	import { formatBytes, formatDate, formatList } from '#lib/format/format.js';
@@ -43,6 +44,7 @@
 		const hoops = formatList(pattern.hoop_sizes);
 		return t('detail.metaWithHoops', { designs, hoops, added });
 	});
+	const companions = $derived(companionPositions(pattern.other_files));
 	const hasNotes = $derived(pattern.notes.trim() !== '');
 	const hasInstructions = $derived(pattern.instructions.length > 0);
 </script>
@@ -147,7 +149,7 @@
 			<h2 class="section-title" id="{headingIds}-other">{t('editor.files.other')}</h2>
 			<ul class="file-list">
 				{#each pattern.other_files as file (file.id)}
-					<li><FileRow {file} /></li>
+					<li><FileRow {file} companion={companions.get(file.id)} /></li>
 				{/each}
 			</ul>
 		</section>

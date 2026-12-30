@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { components } from '#lib/api/schema.js';
+	import { companionPositions } from '#lib/components/companion-files.js';
 	import DocumentPreview from '#lib/components/DocumentPreview.svelte';
 	import FileRow from '#lib/components/FileRow.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
@@ -20,6 +21,7 @@
 	let { editor, otherHeadingId, fileActions, onfileactions }: Props = $props();
 	const instructions = $derived(editor.pattern.instructions);
 	const otherFiles = $derived(editor.pattern.other_files);
+	const companions = $derived(companionPositions(otherFiles));
 </script>
 
 <EditorSection title={t('editor.files.title')}>
@@ -39,6 +41,7 @@
 						<li>
 							<FileRow
 								{file}
+								companion={companions.get(file.id)}
 								actions={onfileactions ? undefined : fileActions(file)}
 								onactions={onfileactions ? () => onfileactions(file) : undefined}
 							/>

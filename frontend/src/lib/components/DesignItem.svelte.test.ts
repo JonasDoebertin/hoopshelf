@@ -14,6 +14,7 @@ function file(id: number, format: string, preferred = false): FileOut {
 		format,
 		kind: 'embroidery',
 		companion_ids: [],
+		archive_name: null,
 		is_preferred: preferred,
 		size_bytes: 42 * 1024,
 		download_url: `/api/files/${id}/download`
@@ -36,7 +37,7 @@ const oakLeaf: DesignOut = {
 	likely_match_design_id: null,
 	image_id: 3,
 	thumb_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
-	files: [file(12, 'PES'), file(13, 'JEF'), file(11, 'EXP', true), file(14, 'DST')]
+	files: [file(11, 'EXP', true), file(12, 'PES'), file(13, 'JEF'), file(14, 'DST')]
 };
 
 describe('DesignItem', () => {
@@ -48,20 +49,23 @@ describe('DesignItem', () => {
 		await expect.element(page.getByText('11,204 stitches')).toBeVisible();
 	});
 
-	it('lists the preferred file first', async () => {
-		await render(DesignItem, { design: oakLeaf });
-		await expect.element(page.getByRole('listitem')).toHaveLength(4);
+	it('joins the companions of an EXP to it, up to the last one', async () => {
+		const companion = (id: number, name: string): FileOut => ({
+			...file(id, 'EXP'),
+			name,
+			format: null,
+			kind: 'other'
+		});
+		const exp = { ...file(11, 'EXP', true), companion_ids: [21, 22], archive_name: 'Oak_EXP.zip' };
+		const files = [exp, companion(21, 'oak.inf'), companion(22, 'oak.bmp'), file(12, 'PES')];
+		const { container } = await render(DesignItem, { design: { ...oakLeaf, files } });
 
-		const names = page
-			.getByRole('listitem')
-			.elements()
-			.map((item) => item.textContent ?? '');
-		expect(names.map((name) => /HB_eiche_100\.(\w+)/.exec(name)?.[1])).toEqual([
-			'exp',
-			'pes',
-			'jef',
-			'dst'
-		]);
+		const connectorOf = (row: Element) => row.querySelector('.connector')?.classList;
+		const [expRow, infRow, bmpRow, pesRow] = container.querySelectorAll('.file-row');
+		expect(connectorOf(expRow)).toBeUndefined();
+		expect(connectorOf(infRow)).toContain('middle');
+		expect(connectorOf(bmpRow)).toContain('last');
+		expect(connectorOf(pesRow)).toBeUndefined();
 	});
 
 	it('leaves out measurements it does not know', async () => {

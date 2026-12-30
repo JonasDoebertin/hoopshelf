@@ -7,7 +7,8 @@
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import type { components } from '#lib/api/schema.js';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
-	import type { ActionMenuItem } from '#lib/components/action-menu.js';
+	import { FILE_MENU_WIDTH, type ActionMenuItem } from '#lib/components/action-menu.js';
+	import { companionPositions } from '#lib/components/companion-files.js';
 	import DesignListRow from '#lib/components/DesignListRow.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import FileChip from '#lib/components/FileChip.svelte';
@@ -105,10 +106,6 @@
 			}
 		];
 	}
-
-	function preferredFirst(files: FileOut[]): FileOut[] {
-		return [...files].sort((a, b) => Number(b.is_preferred) - Number(a.is_preferred));
-	}
 </script>
 
 {#snippet chip(design: DesignOut, entry: DesignChip)}
@@ -129,6 +126,7 @@
 			items={fileActions(file, design)}
 			label={t('fileRow.actions', { file: file.name })}
 			align="start"
+			width={FILE_MENU_WIDTH}
 		>
 			{#snippet trigger({ props, open })}
 				<FileChip
@@ -217,13 +215,15 @@
 						{/each}
 					{/snippet}
 					{#snippet files()}
+						{@const companions = companionPositions(design.files)}
 						<ul class="files">
-							{#each preferredFirst(design.files) as file (file.id)}
+							{#each design.files as file (file.id)}
 								<li>
 									<FileRow
 										{file}
 										flagged={isLoneFlagged(design) ||
 											design.duplicate_formats.includes(file.format ?? '')}
+										companion={companions.get(file.id)}
 										showSize={layout === 'chips'}
 										actions={onfileactions ? undefined : fileActions(file, design)}
 										onactions={onfileactions ? () => onfileactions(file, design) : undefined}
