@@ -10,8 +10,9 @@ router = APIRouter(prefix="/api/library")
 
 SUMMARY_SQL = """
 SELECT
-  (SELECT COUNT(*) FROM patterns) AS pattern_count,
-  (SELECT COUNT(*) FROM designs) AS design_count,
+  (SELECT COUNT(*) FROM patterns WHERE status = 'saved') AS pattern_count,
+  (SELECT COUNT(*) FROM designs JOIN patterns ON patterns.id = designs.pattern_id
+    WHERE patterns.status = 'saved') AS design_count,
   (SELECT COUNT(*) FROM patterns WHERE status = 'to_review') AS to_review_count
 """
 

@@ -3,7 +3,8 @@
 	import type { LucideIcon } from '@lucide/svelte';
 	import CircleDot from '@lucide/svelte/icons/circle-dot';
 
-	type Tone = 'neutral' | 'accent' | 'review' | 'success' | 'warning' | 'danger' | 'info';
+	type Tone =
+		'neutral' | 'accent' | 'no-format' | 'review' | 'success' | 'warning' | 'danger' | 'info';
 
 	type Props = {
 		children: Snippet;
@@ -45,6 +46,14 @@
 		background: var(--accent);
 		color: var(--text-inverse);
 		font: 600 12px/1.25 var(--font-mono);
+	}
+
+	/* As high as the pill of a format, so it can take its place. */
+	.no-format {
+		padding: 3px 8px;
+		background: var(--surface-sunken);
+		color: var(--text-muted);
+		font-size: 12px;
 	}
 
 	.review {

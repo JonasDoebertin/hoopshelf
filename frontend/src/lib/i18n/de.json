@@ -169,7 +169,7 @@
 	"editor.files.otherHintEmpty": "Dateien, die keine Stickdesigns sind, landen hier.",
 	"editor.files.title": "Anleitungen & andere Dateien",
 	"editor.later": "Später fertigstellen",
-	"editor.laterNote": "Wenn du jetzt gehst, bleibt das Motiv in deiner Bibliothek, markiert als Zu prüfen.",
+	"editor.laterNote": "Wenn du jetzt gehst, findest du das Motiv unter Zu prüfen.",
 	"editor.laterNoteShort": "Bleibt unter Zu prüfen",
 	"editor.moreActions": "Weitere Aktionen",
 	"editor.move.current": "aktuelles Design",
@@ -237,7 +237,6 @@
 	"fileSheet.in": "In „{group}“ · {size}",
 	"fileSheet.onlyFile": "Einzige Datei in „{design}“. Der Name deutet auf {match}.",
 	"filter.all": "Alle",
-	"filter.allPatterns": "Alle Motive",
 	"filter.category": "Kategorie",
 	"filter.done": "Fertig",
 	"filter.findTag": "Tag suchen",
@@ -248,7 +247,6 @@
 	"filter.select": "Auswählen",
 	"filter.sort": "Sortieren",
 	"filter.tags": "Tags",
-	"filter.toReview": "Zu prüfen · {count}",
 	"filter.view": "Ansicht",
 	"filter.viewGrid": "Raster",
 	"filter.viewList": "Liste",
@@ -275,6 +273,19 @@
 	"library.noResults.action": "Alle Motive zeigen",
 	"library.noResults.text": "Versuch es mit einem anderen Wort oder entferne einen Filter.",
 	"library.noResults.title": "Keine Motive gefunden",
+	"library.onlyToReview.title": "Noch nichts in deiner Bibliothek",
+	"library.onlyToReview.text": {
+		"one": "{count} Motiv wartet darauf, dass du es prüfst. Sobald du es speicherst, erscheint es hier.",
+		"other": "{count} Motive warten darauf, dass du sie prüfst. Sobald du sie speicherst, erscheinen sie hier."
+	},
+	"library.reviewMatches": {
+		"one": "{count} Treffer unter Zu prüfen",
+		"other": "{count} Treffer unter Zu prüfen"
+	},
+	"library.moreReviewMatches": {
+		"one": "{count} weiterer Treffer unter Zu prüfen",
+		"other": "{count} weitere Treffer unter Zu prüfen"
+	},
 	"library.patterns": {
 		"one": "{count} Motiv",
 		"other": "{count} Motive"
@@ -371,7 +382,6 @@
 	"pattern.meta": "{category} · {designs}",
 	"pattern.toReview": "Zu prüfen",
 	"patternCard.noPreferred": "Kein {format}",
-	"patternCard.otherFormats": "+ {formats}",
 	"picker.currentEmpty": "aktuelles Design, wird entfernt, sobald es leer ist",
 	"picker.filter": "Designs filtern",
 	"picker.none": "Kein Design passt.",
@@ -591,7 +601,7 @@
 	"upload.queue.alreadyInLibrary": "Schon in deiner Bibliothek",
 	"upload.queue.done": "{done} von {total} fertig",
 	"upload.queue.hide": "ZIPs ausblenden",
-	"upload.queue.laterNote": "„Später“ behält sie in der Bibliothek, markiert als Zu prüfen.",
+	"upload.queue.laterNote": "„Später“ behält sie unter Zu prüfen.",
 	"upload.queue.newPatterns": {
 		"one": "{count} neues Motiv",
 		"other": "{count} neue Motive"
@@ -605,7 +615,7 @@
 	"upload.ready.gettingSuggestions": "KI-Vorschläge werden geholt …",
 	"upload.ready.label": "Bereit zum Prüfen",
 	"upload.ready.later": "Später",
-	"upload.ready.note": "„Später“ behält es in der Bibliothek, markiert als Zu prüfen.",
+	"upload.ready.note": "„Später“ behält es unter Zu prüfen.",
 	"upload.ready.review": "Jetzt prüfen",
 	"upload.ready.summary": "{designs} · {formats}",
 	"upload.step.ai_suggestions": "KI-Vorschläge holen",

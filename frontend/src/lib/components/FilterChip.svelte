@@ -68,6 +68,12 @@
 		color: var(--text-inverse);
 	}
 
+	@media (max-width: 639px) {
+		.filter-chip {
+			padding: 0 12px;
+		}
+	}
+
 	@media (min-width: 1200px) {
 		.filter-chip {
 			height: 40px;

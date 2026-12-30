@@ -9,7 +9,6 @@
 	import BottomSheet from './BottomSheet.svelte';
 	import Field from './Field.svelte';
 	import type {
-		FilterChoice,
 		FilterMenu,
 		FilterMenuSearch,
 		FilterOption,
@@ -19,7 +18,6 @@
 	import FilterChip from './FilterChip.svelte';
 
 	type Props = {
-		statuses: (FilterChoice & { phoneLabel?: string })[];
 		menus: FilterMenu[];
 		sort: FilterMenu;
 		select: SelectMode;
@@ -27,7 +25,7 @@
 		onview: (view: ViewMode) => void;
 	};
 
-	let { statuses, menus, sort, select, view, onview }: Props = $props();
+	let { menus, sort, select, view, onview }: Props = $props();
 
 	const phone = new MediaQuery('max-width: 639px');
 	let openSheetTitle = $state<string | null>(null);
@@ -116,11 +114,6 @@
 
 <div class="filter-bar" role="group" aria-label={t('filter.label')}>
 	<div class="chips">
-		{#each statuses as status (status.label)}
-			<FilterChip active={status.active} onclick={status.onselect}>
-				{phone.current ? (status.phoneLabel ?? status.label) : status.label}
-			</FilterChip>
-		{/each}
 		{#each menus as menu (menu.title)}
 			{@render menuChip(menu)}
 		{/each}
@@ -203,7 +196,7 @@
 		flex-shrink: 0;
 		align-items: center;
 		gap: 8px;
-		height: 40px;
+		height: 44px;
 		padding: 0 14px;
 		border: 1px solid var(--border-strong);
 		border-radius: 10px;
@@ -233,7 +226,6 @@
 		display: flex;
 		flex-shrink: 0;
 		gap: 2px;
-		padding: 3px;
 		border-radius: 10px;
 		background: var(--surface-sunken);
 	}
@@ -242,11 +234,11 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 40px;
-		height: 34px;
+		width: 44px;
+		height: 44px;
 		padding: 0;
 		border: 0;
-		border-radius: var(--radius-sm);
+		border-radius: 10px;
 		background: transparent;
 		color: var(--text-muted);
 		cursor: pointer;
@@ -262,9 +254,19 @@
 		outline-offset: 1px;
 	}
 
-	@media (max-width: 1199px) {
+	@media (min-width: 1200px) {
+		.select {
+			height: 40px;
+		}
+
+		.view-switch {
+			padding: 3px;
+		}
+
 		.view {
-			width: 44px;
+			width: 40px;
+			height: 34px;
+			border-radius: var(--radius-sm);
 		}
 	}
 
@@ -318,26 +320,6 @@
 		color: var(--accent);
 	}
 
-	@media (min-width: 640px) and (max-width: 1199px) {
-		.filter-bar {
-			gap: 8px;
-		}
-
-		.spacer {
-			margin-left: -8px;
-		}
-
-		.select {
-			order: 1;
-			margin-left: auto;
-		}
-
-		/* The full row has no space for it, and a wider button would jump to a row of its own. */
-		.select :global(svg) {
-			display: none;
-		}
-	}
-
 	@media (max-width: 639px) {
 		.filter-bar {
 			flex-wrap: nowrap;
@@ -350,7 +332,7 @@
 			--fade: 32px;
 			display: flex;
 			flex: 1;
-			gap: 8px;
+			gap: 6px;
 			min-width: 0;
 			margin-block: -4px;
 			padding: 4px var(--fade) 4px 16px;
@@ -362,7 +344,6 @@
 
 		.select {
 			gap: var(--check-gap);
-			height: 44px;
 			border-radius: var(--radius-pill);
 			--check-gap: 6px;
 			--check-size: 16px;

@@ -98,7 +98,7 @@ test('several ZIPs are added one after another, whatever happens to one of them'
 	seedPattern,
 	sampleZip
 }, testInfo) => {
-	await seedPattern('autumn_leaves');
+	await seedPattern('autumn_leaves', { changes: { status: 'saved' } });
 	const notAZip = testInfo.outputPath('holiday.jpg');
 	await writeFile(notAZip, 'photo');
 	await openUploads(page, testInfo);
@@ -172,7 +172,7 @@ test('a queue without news only offers to close it', async ({
 	seedPattern,
 	sampleZip
 }, testInfo) => {
-	await seedPattern('autumn_leaves');
+	await seedPattern('autumn_leaves', { changes: { status: 'saved' } });
 	await openUploads(page, testInfo);
 
 	await chooseFiles(page, pickButton(testInfo), [

@@ -1,5 +1,3 @@
-export type FilterChoice = { label: string; active: boolean; onselect: () => void };
-
 export type FilterOption = {
 	/** Stable across languages and names, so a value named like the "All" entry stays apart. */
 	key: string;

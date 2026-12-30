@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { type Snippet, tick, untrack } from 'svelte';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { goto, invalidate, onNavigate, snapshot } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -24,6 +25,7 @@
 		hasFilters,
 		isSearching,
 		LIBRARY_SORTS,
+		libraryHref,
 		type LibraryQuery,
 		type LibrarySort,
 		parseLibraryQuery,
@@ -43,16 +45,26 @@
 		firstPage: Promise<PatternPage | null>;
 		/** The list parameters `firstPage` was asked with; later pages use them too. */
 		listParams: PatternListParams;
-		/** Aborts the request of `firstPage` once a newer query replaces it. */
+		/** How many patterns to review the search of the library also finds. */
+		reviewMatches?: Promise<number>;
+		/** Aborts these requests once a newer query replaces them. */
 		cancelFirstPage?: () => void;
 		summary: components['schemas']['LibrarySummary'] | null;
-		/** Set on the review list, which always shows one status. */
-		fixedStatus?: 'to_review';
-		/** Shown instead of the list while the library holds no pattern at all. */
+		/** Shows the patterns still to review instead of the saved ones. */
+		reviewList?: boolean;
+		/** Shown instead of the list while the library holds no saved pattern. */
 		firstRun?: Snippet;
 	};
 
-	let { firstPage, listParams, cancelFirstPage, summary, fixedStatus, firstRun }: Props = $props();
+	let {
+		firstPage,
+		listParams,
+		reviewMatches,
+		cancelFirstPage,
+		summary,
+		reviewList = false,
+		firstRun
+	}: Props = $props();
 
 	const NEXT_PAGE_MARGIN = '800px 0px';
 
@@ -63,16 +75,13 @@
 	let shownListParams = '';
 	let filterBar = $state<HTMLElement>();
 	let merging = $state(false);
+	let reviewMatchCount = $state(0);
 
 	const query = $derived(parseLibraryQuery(page.url));
-	const status = $derived(fixedStatus ?? query.status);
 	const view = $derived(effectiveView(query));
 	const searching = $derived(isSearching(query));
-	const ownPath = $derived(fixedStatus ? resolve('/to-review') : resolve('/'));
-	/** Only what she chose counts, not the status the review list always shows. */
-	const filtered = $derived(
-		searching || hasFilters(fixedStatus ? { ...query, status: null } : query)
-	);
+	const ownPath = $derived(reviewList ? resolve('/to-review') : resolve('/'));
+	const filtered = $derived(searching || hasFilters(query));
 
 	/** Where she was in the list, kept with the history entry so going back returns there. */
 	type Place = { listParams: string; count: number; scrollY: number };
@@ -117,6 +126,14 @@
 	$effect(() => () => pages.stop());
 
 	$effect(() => {
+		let current = true;
+		void (reviewMatches ?? Promise.resolve(0)).then((count) => {
+			if (current) reviewMatchCount = count;
+		});
+		return () => (current = false);
+	});
+
+	$effect(() => {
 		void summary;
 		taxonomy.reload();
 	});
@@ -127,8 +144,8 @@
 		}
 	});
 
-	function show(next: LibraryQuery, path: string = ownPath) {
-		void showLibrary(path, next);
+	function show(next: LibraryQuery) {
+		void showLibrary(ownPath, next);
 	}
 
 	function sortBy(sort: LibrarySort) {
@@ -192,11 +209,11 @@
 
 	const title = $derived.by(() => {
 		if (searching) return t('library.results', { query: query.q });
-		return fixedStatus ? t('nav.toReview') : t('library.title');
+		return reviewList ? t('nav.toReview') : t('library.title');
 	});
 
 	const subline = $derived.by(() => {
-		if (!filtered && !fixedStatus && summary) {
+		if (!filtered && !reviewList && summary) {
 			return t('library.summary', {
 				patterns: t('library.patterns', { count: summary.pattern_count }),
 				designs: t('pattern.designs', { count: summary.design_count })
@@ -204,22 +221,6 @@
 		}
 		return pages.items === null ? '' : t('library.patterns', { count: pages.total });
 	});
-
-	const statuses = $derived([
-		{
-			label: t('filter.allPatterns'),
-			phoneLabel: t('filter.all'),
-			active: status === null,
-			onselect: () => show({ ...query, status: null }, resolve('/'))
-		},
-		{
-			label: t('filter.toReview', { count: summary?.to_review_count ?? 0 }),
-			active: status === 'to_review',
-			onselect: () => {
-				if (!fixedStatus) show({ ...query, status: 'to_review' });
-			}
-		}
-	]);
 
 	const chosenCategory = $derived(taxonomy.categories.find(({ id }) => id === query.category));
 	const tagNames = $derived([
@@ -319,11 +320,9 @@
 	{@render firstRun()}
 {:else}
 	<div class="library-view">
-		<header class="page-head" class:searching>
+		<header class="page-head" class:phone-hidden={!searching && !reviewList}>
 			<h1 class="page-title">{title}</h1>
-			{#if subline}
-				<p class="page-sub">{subline}</p>
-			{/if}
+			<p class="page-sub">{subline}</p>
 			<p class="visually-hidden" role="status">{resultCount}</p>
 		</header>
 		<div class="page-search">
@@ -332,9 +331,8 @@
 				takesFocusRequests
 			/>
 		</div>
-		<div bind:this={filterBar}>
+		<div class="filters" bind:this={filterBar}>
 			<FilterBar
-				{statuses}
 				{menus}
 				sort={sortMenu}
 				select={{ active: patternSelection.active, ontoggle: toggleSelecting }}
@@ -353,11 +351,13 @@
 				</Banner>
 			{:else if nothingFound}
 				<div class="nothing-found">
-					{#if fixedStatus && !filtered}
+					{#if reviewList && !filtered}
 						<EmptyState title={t('toReview.empty.title')} text={t('toReview.empty.text')} />
 					{:else}
 						<EmptyState title={t('library.noResults.title')} text={t('library.noResults.text')}>
-							<Button type="secondary" href={resolve('/')}>{t('library.noResults.action')}</Button>
+							<Button type="secondary" href={ownPath} wide={phone.current}>
+								{t('library.noResults.action')}
+							</Button>
 						</EmptyState>
 					{/if}
 				</div>
@@ -387,6 +387,19 @@
 			{/if}
 			{#if pages.hasMore}
 				<div class="next-page" aria-hidden="true" {@attach watchNextPage}></div>
+			{:else if reviewMatchCount > 0 && !pages.loading && !pages.failed}
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- only the query string is added to the resolved path -->
+				<a
+					class="review-matches"
+					class:centered={nothingFound}
+					href={libraryHref(resolve('/to-review'), query)}
+				>
+					{nothingFound
+						? t('library.reviewMatches', { count: reviewMatchCount })
+						: t('library.moreReviewMatches', { count: reviewMatchCount })}
+					<ChevronRight size={16} aria-hidden="true" />
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/if}
 		</div>
 		{#if patternSelection.active}
@@ -420,24 +433,28 @@
 
 	.page-head {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		column-gap: 16px;
+		flex-direction: column;
+		gap: 4px;
 	}
 
 	.page-title {
 		margin: 0;
 		color: var(--text);
-		font: 700 24px/1.25 var(--font-heading);
+		font: 700 20px/1.15 var(--font-heading);
+		overflow-wrap: anywhere;
 	}
 
+	/* Keeps its line while the count is on its way, so the list below does not jump. */
 	.page-sub {
+		min-height: 1lh;
 		margin: 0;
 		color: var(--text-muted);
-		font: 400 15px/1.4 var(--font-body);
+		font: 400 14px/1.3 var(--font-body);
 	}
 
-	.page-search {
+	/* On the phone, the headline names the list right below it. */
+	.page-search,
+	.filters {
 		order: -1;
 	}
 
@@ -455,7 +472,7 @@
 	.nothing-found {
 		display: flex;
 		justify-content: center;
-		padding: 24px 0;
+		padding-top: 24px;
 	}
 
 	.bar-space {
@@ -466,8 +483,38 @@
 		height: 1px;
 	}
 
+	.review-matches {
+		display: inline-flex;
+		align-items: center;
+		align-self: flex-start;
+		gap: 4px;
+		min-height: 44px;
+		border-radius: var(--radius-sm);
+		color: var(--accent);
+		font: 600 14px/1.3 var(--font-body);
+		text-decoration: none;
+	}
+
+	.review-matches:hover {
+		text-decoration: underline;
+	}
+
+	.review-matches:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
+	.review-matches.centered {
+		align-self: center;
+		margin-top: -20px;
+	}
+
 	@media (max-width: 639px) {
-		.page-head:not(.searching) {
+		.nothing-found {
+			--empty-state-padding: 24px 16px;
+		}
+
+		.page-head.phone-hidden {
 			position: absolute;
 			width: 1px;
 			height: 1px;
@@ -483,7 +530,8 @@
 			padding: 28px 32px;
 		}
 
-		.page-search {
+		.page-search,
+		.filters {
 			order: 0;
 		}
 
@@ -493,13 +541,15 @@
 
 		.page-title {
 			font-size: 32px;
-			line-height: 1.3;
+		}
+
+		.page-sub {
+			font-size: 15px;
 		}
 	}
 
 	@media (min-width: 1200px) {
 		.library-view {
-			gap: 24px;
 			padding: 36px 64px;
 		}
 

@@ -1,5 +1,5 @@
 import type { Page, Route, TestInfo } from '@playwright/test';
-import { expect, REQUEST_HEADERS, test } from './fixtures';
+import { expect, REQUEST_HEADERS, reviewNowLink, test } from './fixtures';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -353,7 +353,7 @@ test('a ready pattern can be reviewed while its AI suggestions are on their way'
 
 	const suggestions = page.getByRole('listitem').filter({ hasText: 'Getting AI suggestions' });
 	await expect(suggestions).toContainText('In progress');
-	const reviewNow = page.getByRole('link', { name: 'Review now' });
+	const reviewNow = reviewNowLink(page);
 	await suggestions.scrollIntoViewIfNeeded();
 	await expect(reviewNow).toBeInViewport({ ratio: 1 });
 	if (isPhone(testInfo)) {

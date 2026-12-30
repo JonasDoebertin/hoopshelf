@@ -92,12 +92,12 @@ def test_category_and_tags_are_presented_with_tags_sorted_ignoring_case(
     assert item["tags"] == ["Apple", "mango", "zebra"]
 
 
-def test_summary_counts_the_uploaded_pattern(client, uploaded):
+def test_summary_counts_an_uploaded_pattern_as_to_review_only(client, uploaded):
     uploaded("autumn_leaves")
 
     assert client.get("/api/library/summary").json() == {
-        "pattern_count": 1,
-        "design_count": 6,
+        "pattern_count": 0,
+        "design_count": 0,
         "to_review_count": 1,
     }
 

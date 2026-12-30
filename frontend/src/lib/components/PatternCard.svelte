@@ -21,9 +21,6 @@
 	const meta = $derived(
 		pattern.category ? t('pattern.meta', { category: pattern.category.name, designs }) : designs
 	);
-	const otherFormats = $derived(
-		pattern.formats.filter((format) => format !== pattern.preferred_format).join(', ')
-	);
 	const href = $derived(
 		pattern.status === 'to_review'
 			? resolve('/patterns/[id]/review', { id: String(pattern.id) })
@@ -46,11 +43,6 @@
 				<Image size={32} aria-hidden="true" />
 			</span>
 		{/if}
-		{#if pattern.status === 'to_review'}
-			<span class="review-badge">
-				<Badge tone="review">{t('pattern.toReview')}</Badge>
-			</span>
-		{/if}
 		{#if onselect}
 			<span class="mark"><Checkbox checked={selected} size={28} /></span>
 		{/if}
@@ -61,16 +53,11 @@
 		<span class="formats">
 			{#if pattern.has_preferred_format}
 				<FormatPill format={pattern.preferred_format} preferred />
-				{#if otherFormats}
-					<span class="other-formats">
-						{t('patternCard.otherFormats', { formats: otherFormats })}
-					</span>
-				{/if}
 			{:else}
-				<Badge>{t('patternCard.noPreferred', { format: pattern.preferred_format })}</Badge>
-				{#if otherFormats}
-					<span class="other-formats">{otherFormats}</span>
-				{/if}
+				<Badge tone="no-format">
+					{t('patternCard.noPreferred', { format: pattern.preferred_format })}
+				</Badge>
+				<span class="other-formats">{pattern.formats.join(', ')}</span>
 			{/if}
 		</span>
 	</span>
@@ -153,12 +140,6 @@
 		color: var(--border-strong);
 	}
 
-	.review-badge {
-		position: absolute;
-		top: 12px;
-		left: 12px;
-	}
-
 	.mark {
 		position: absolute;
 		top: 12px;
@@ -227,7 +208,7 @@
 		}
 
 		.other-formats {
-			display: none;
+			font-size: 12px;
 		}
 	}
 

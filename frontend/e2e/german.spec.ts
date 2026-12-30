@@ -1,5 +1,5 @@
 import type { Page, TestInfo } from '@playwright/test';
-import { expect, REQUEST_HEADERS, test } from './fixtures';
+import { expect, REQUEST_HEADERS, reviewNowLink, test } from './fixtures';
 import { sidewaysOverflow } from './overflow';
 
 test.describe.configure({ timeout: 180_000 });
@@ -70,7 +70,7 @@ test('upload, review, save, search and download speak German', async ({
 		await expect(page.getByText('Bereit zum Prüfen')).toBeVisible({ timeout: 60_000 });
 		await expect(page.getByText('6 Designs · 4 Formate')).toBeVisible();
 		await expectNoSidewaysScrolling(page, testInfo, 'ready to review');
-		await page.getByRole('link', { name: 'Jetzt prüfen' }).click();
+		await reviewNowLink(page, 'Jetzt prüfen').click();
 	});
 
 	await test.step('review', async () => {
@@ -115,7 +115,6 @@ test('upload, review, save, search and download speak German', async ({
 		await library.click();
 		await expect(page).toHaveURL(/\/$/);
 		if (!isPhone(testInfo)) await expect(page.getByText('1 Motiv · 6 Designs')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Zu prüfen · 0' })).toBeVisible();
 		await expectNoSidewaysScrolling(page, testInfo, 'library');
 
 		await page.getByRole('searchbox', { name: 'Suchen' }).fill('eiche');

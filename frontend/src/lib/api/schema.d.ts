@@ -980,7 +980,10 @@ export interface components {
              */
             state: "pending" | "active" | "done" | "skipped" | "failed";
         };
-        /** LibrarySummary */
+        /**
+         * LibrarySummary
+         * @description `pattern_count` and `design_count` cover the saved patterns, as the library shows only those.
+         */
         LibrarySummary: {
             /** Design Count */
             design_count: number;

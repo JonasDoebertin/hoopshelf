@@ -37,7 +37,6 @@ describe('PatternRow', () => {
 		await expect.element(page.getByText('Seasons · 2 designs')).toBeVisible();
 		await expect.element(page.getByText('gift', { exact: true })).toBeVisible();
 		await expect.element(page.getByText('EXP', { exact: true })).toBeVisible();
-		await expect.element(page.getByText('To review')).not.toBeInTheDocument();
 		await expect.element(page.getByRole('link')).toHaveAttribute('href', '/patterns/5');
 	});
 
@@ -45,7 +44,6 @@ describe('PatternRow', () => {
 		await renderRow({ ...mapleNapkin, match: { field: 'design', text: 'Maple leaf' } });
 
 		await expect.element(page.getByText('Seasons · found in design “Maple leaf”')).toBeVisible();
-		await expect.element(page.getByText('To review')).toBeVisible();
 		await expect.element(page.getByRole('link')).toHaveAttribute('href', '/patterns/5/review');
 	});
 
@@ -78,7 +76,7 @@ describe('PatternRow', () => {
 		await expect.element(page.getByText('Seasons', { exact: true })).toBeVisible();
 		expect(box('.detail').top).toBeGreaterThan(box('.thumb').bottom);
 		expect(box('.detail').left).toBe(box('.thumb').left);
-		expect(box('.detail').right).toBe(box('.badges').right);
+		expect(box('.detail').right).toBe(box('.pill').right);
 		expect(box('.detail').height).toBeCloseTo(2 * 14 * 1.3, 0);
 		expect(box('.category').top).toBeGreaterThan(box('.title').top);
 		expect(box('.separator').width).toBe(0);
@@ -95,5 +93,39 @@ describe('PatternRow', () => {
 		await renderRow({ ...mapleNapkin, has_preferred_format: false, formats: ['PES'] });
 
 		await expect.element(page.getByText('No EXP')).toBeVisible();
+		await expect.element(page.getByText('PES', { exact: true })).toBeVisible();
+	});
+
+	it('starts the tags at the same place whatever the format column says', async () => {
+		const start = async (pattern: PatternSummary) =>
+			(await renderRow(pattern)).container.querySelector('.tags')!.getBoundingClientRect().left;
+
+		expect(await start({ ...mapleNapkin, has_preferred_format: false })).toBe(
+			await start(mapleNapkin)
+		);
+	});
+
+	it('counts the tags that do not fit instead of cutting them off', async () => {
+		await page.viewport(1000, 800);
+		const tags = [
+			'table runner',
+			'christmas',
+			'kitchen towel',
+			'gift for grandma',
+			'autumn',
+			'leaf'
+		];
+		await renderRow({ ...mapleNapkin, tags });
+
+		await expect.element(page.getByTitle(/leaf$/)).toBeVisible();
+		const line = page.getByRole('link').element().querySelector('.fitting-tags')!;
+		const shown = [...line.querySelectorAll('.tag:not(.left-out)')];
+		const hiddenCount = Number(line.querySelector('[title]')!.textContent);
+		expect(shown.length + hiddenCount).toBe(tags.length);
+		expect(shown.length).toBeGreaterThan(1);
+		const lineEnd = line.getBoundingClientRect().right;
+		for (const element of line.querySelectorAll(':scope > :not(.left-out)')) {
+			expect(element.getBoundingClientRect().right).toBeLessThanOrEqual(lineEnd);
+		}
 	});
 });

@@ -19,13 +19,14 @@ def insert_pattern(conn, folder_name, status):
     return cursor.lastrowid
 
 
-def test_summary_counts_patterns_designs_and_patterns_to_review(client, conn_for_client):
+def test_summary_counts_saved_patterns_apart_from_those_to_review(client, conn_for_client):
     with transaction(conn_for_client):
-        reviewed = insert_pattern(conn_for_client, "one", "to_review")
-        insert_pattern(conn_for_client, "two", "saved")
-        for name in ("a", "b", "c"):
+        to_review = insert_pattern(conn_for_client, "one", "to_review")
+        saved = insert_pattern(conn_for_client, "two", "saved")
+        insert_pattern(conn_for_client, "three", "saved")
+        for pattern_id, name in ((to_review, "a"), (saved, "b"), (saved, "c"), (saved, "d")):
             conn_for_client.execute(
-                "INSERT INTO designs (pattern_id, name) VALUES (?, ?)", (reviewed, name)
+                "INSERT INTO designs (pattern_id, name) VALUES (?, ?)", (pattern_id, name)
             )
     assert client.get("/api/library/summary").json() == {
         "pattern_count": 2,

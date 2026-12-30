@@ -1,7 +1,7 @@
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { startAiService, SUGGESTED_TITLE } from './ai-service';
 import { checkScreen } from './a11y';
-import { expect, REQUEST_HEADERS, test } from './fixtures';
+import { expect, REQUEST_HEADERS, reviewNowLink, test } from './fixtures';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -19,6 +19,7 @@ const SCREENS = [
 	{ name: 'search results', path: '/?q=eiche' },
 	{ name: 'search results with a match in a PDF', path: '/?q=stickvlies' },
 	{ name: 'search without results', path: '/?q=nothing-like-this' },
+	{ name: 'search with matches to review', path: '/?q=herbst' },
 	{ name: 'to review', path: '/to-review' },
 	{ name: 'pattern', path: `/patterns/${SAVED_PATTERN}` },
 	{ name: 'edit', path: `/patterns/${SAVED_PATTERN}/edit` },
@@ -57,6 +58,16 @@ test('every screen meets WCAG AA and has touch-sized targets', async ({
 				.toHaveCount(1);
 		});
 	}
+});
+
+test('a library with nothing but patterns to review meets WCAG AA', async ({
+	page,
+	seedPattern
+}, testInfo) => {
+	await seedPattern('fox');
+	await open(page, '/');
+	await expect(page.getByRole('heading', { name: 'Nothing in your library yet' })).toBeVisible();
+	await checkScreen(page, testInfo, 'only patterns to review');
 });
 
 test('every section of a pattern on the phone meets WCAG AA', async ({
@@ -232,7 +243,7 @@ test('upload, review, save, search, download and delete work by keyboard alone',
 		}
 		await (await chooser).setFiles(await sampleZip('autumn_leaves'));
 		await expect(page.getByText('Ready to review')).toBeVisible({ timeout: 60_000 });
-		await pressOn(page, page.getByRole('link', { name: 'Review now' }), 'review now');
+		await pressOn(page, reviewNowLink(page), 'review now');
 		await expect(page.getByRole('heading', { level: 1, name: 'Review new pattern' })).toBeVisible();
 	});
 

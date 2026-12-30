@@ -1,6 +1,6 @@
 # Screen checklist
 
-Every frame of the "Flows" page (id `vHPPx`) in `docs/ui/hoopshelf.pen`, with the route and state that shows it in the app. Tick a frame off after comparing the running app with a screenshot of the frame taken through the pencil MCP (`Export([id], "png", …)` or `TakeScreenshot`). Compare spacing, type and color; the standing rulings in the ledger win where a frame disagrees with them (previews are never cropped, the tablet keeps the Tags chip, and others).
+Every frame of the "Flows" page (id `vHPPx`) in `docs/ui/hoopshelf.pen`, with the route and state that shows it in the app. Tick a frame off after comparing the running app with a screenshot of the frame taken through the pencil MCP (`Export([id], "png", …)` or `TakeScreenshot`). Compare spacing, type and color; the standing rulings in the ledger win where a frame disagrees with them (previews are never cropped, and others).
 
 Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the preferred format EXP. Widths: phone 390, tablet 834, laptop 1440.
 
@@ -150,12 +150,21 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [x] `L22KM` Sheet of an instruction · `/patterns/{id}/edit`, phone, ⋯ of an instruction in a design
 - [x] `Y0lsq4` Move sheet · the same, "Move to design…" and "Whole pattern" chosen
 
+## 14 · Library with saved patterns only
+
+- [x] `z8Rd9`, `D1V5p`, `eZuMm` Library · `/`, laptop, tablet and phone
+- [x] `T8cBU`, `d1n2q`, `oHhO3` To review · `/to-review`, laptop, tablet and phone
+- [x] `TJJrA`, `yXQrY`, `HGAum` Only patterns to review · `/` with no saved pattern and one or more to review
+- [x] `u9Xwh`, `H8n7xm`, `QuZA1` Matches under To review · `/?q=…` that also finds patterns to review
+- [x] `O250Ok`, `dpN1P`, `EKsiT` No patterns found · `/?q=…` that only finds patterns to review
+- [x] `PvyZs`, `FzEk4`, `tuwEE` Row states · `/?view=list`, laptop, tablet and phone
+- [x] `pXrLy` Formats on a card · `/`, with and without the preferred format
+
 ## Kept differences
 
 Differences the app keeps on purpose, so a walk does not report them again:
 
 - Previews and photos are never cropped; frames that draw a cropped fill show the whole image on the frame background.
-- The tablet library keeps the Tags chip, the "Newest first" label and the count line.
 - The "To review" count pill uses dark text on a light background for AA contrast instead of white on orange.
 - Pattern pages on the phone have no tab bar; the download block sits in the sticky bar at the bottom (`J2bdHm`, `wbgNA`).
 - File rows are 44 px high for touch instead of 40 px.
@@ -173,7 +182,8 @@ Differences the app keeps on purpose, so a walk does not report them again:
 - The delete prompt has its own wording for a pattern with several original ZIPs and for ZIPs that other patterns use.
 - The edit page on the phone has a ⋯ button once a pattern has two or more designs.
 - The note where a title comes from is left out on the review page once the pattern has another title, as after a split by original ZIP, which brings back the title from before the merge.
-- "Select" has no check mark on the tablet (`ry8SO`), where the row also holds the Tags chip and the longer sort label. At narrow widths it sits in a second row at the right.
+- On the phone, the chip row of the library also holds the switch between grid and list, at its end.
+- A search that finds nothing in the library says "2 matches under To review" without the "more" of the frames (`O250Ok`, `dpN1P`, `EKsiT`).
 - Every file row on the phone is 44 px high; `M622pj` spaces the rows without companions wider.
 - The files behind an open file sheet are not highlighted (`ShaMS`, `L22KM`).
 - The rows of a large set run from left to right, not down the columns (`pL60T`, `XUbtE`).
