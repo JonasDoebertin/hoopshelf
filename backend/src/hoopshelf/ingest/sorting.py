@@ -14,6 +14,7 @@ from hoopshelf.db.patterns import (
     get_pattern,
     list_files,
     list_patterns_with_outdated_sorting,
+    set_file_design,
     set_file_sorting_version,
     sort_file_into_design,
 )
@@ -26,12 +27,17 @@ from hoopshelf.ingest.companions import (
     format_of_other_file,
 )
 from hoopshelf.ingest.corrections import image_ids_of, keep_a_cover, remove_derivatives
+from hoopshelf.ingest.instructions import DesignOfInstruction
 from hoopshelf.ingest.library import pattern_folder_state
 from hoopshelf.paths import Paths
 from hoopshelf.search.index import reindex_pattern
 
-FILE_SORTING_VERSION = 1
-"""Raise it when the rules that sort files into designs change: the next start applies them."""
+FILE_SORTING_VERSION = 2
+"""Raise it when the rules that sort files into designs change: the next start applies them.
+
+A new rule gets a step of its own in `_sort_again`, so a pattern older rules already sorted only
+goes through the new one.
+"""
 
 
 def sort_outdated_patterns(
@@ -58,8 +64,11 @@ def _sort_again(conn: sqlite3.Connection, paths: Paths, pattern_id: int) -> None
         for file in list_files(conn, pattern_id):
             files_of_zip[file["zip_sha256"]].append(file)
         for files in files_of_zip.values():
-            _recognize_embroidery_files(conn, files)
-            _take_in_companions(conn, files)
+            if pattern["file_sorting_version"] < 1:
+                _recognize_embroidery_files(conn, files)
+                _take_in_companions(conn, files)
+            if pattern["file_sorting_version"] < 2:
+                _take_in_instructions(conn, files)
         keep_a_cover(conn, pattern_id)
         reindex_pattern(conn, pattern_id)
         set_file_sorting_version(conn, pattern_id, FILE_SORTING_VERSION)
@@ -104,3 +113,17 @@ def _take_in_companions(conn: sqlite3.Connection, files: list[sqlite3.Row]) -> N
                 file_format=format_of_other_file(file["name"]),
                 design_id=design_id,
             )
+
+
+def _take_in_instructions(conn: sqlite3.Connection, files: list[sqlite3.Row]) -> None:
+    design_of = DesignOfInstruction(
+        (file["original_path"], file["design_id"])
+        for file in files
+        if file["kind"] == "embroidery" and file["design_id"] is not None
+    )
+    for file in files:
+        if file["kind"] != "instruction" or file["design_id"] is not None:
+            continue
+        design_id = design_of.find(file["original_path"])
+        if design_id is not None:
+            set_file_design(conn, file["id"], design_id, file["format"])

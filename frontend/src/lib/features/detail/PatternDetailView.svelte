@@ -9,6 +9,8 @@
 	import Button from '#lib/components/Button.svelte';
 	import { companionPositions } from '#lib/components/companion-files.js';
 	import FileRow from '#lib/components/FileRow.svelte';
+	import { isCompactList } from '#lib/components/instruction-files.js';
+	import InstructionList from '#lib/components/InstructionList.svelte';
 	import { DEFAULT_LIBRARY_QUERY, libraryHref } from '#lib/features/library/libraryQuery.js';
 	import { formatBytes, formatDate, formatList } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
@@ -18,7 +20,6 @@
 	import DesignsPanel from './DesignsPanel.svelte';
 	import DownloadActions from './DownloadActions.svelte';
 	import Gallery from './Gallery.svelte';
-	import InstructionsPanel from './InstructionsPanel.svelte';
 
 	type Props = {
 		pattern: PatternDetail;
@@ -47,6 +48,7 @@
 	const companions = $derived(companionPositions(pattern.other_files));
 	const hasNotes = $derived(pattern.notes.trim() !== '');
 	const hasInstructions = $derived(pattern.instructions.length > 0);
+	const compactDocs = $derived(isCompactList(pattern.instructions));
 </script>
 
 <article class="pattern-detail" aria-labelledby="{headingIds}-title">
@@ -123,7 +125,11 @@
 			</div>
 
 			{#if hasNotes || hasInstructions}
-				<div class="notes-and-docs" class:side-by-side={hasNotes && hasInstructions}>
+				<div
+					class="notes-and-docs"
+					class:side-by-side={hasNotes && hasInstructions}
+					class:compact-docs={compactDocs}
+				>
 					{#if hasNotes}
 						<section class="notes" aria-labelledby="{headingIds}-notes">
 							<h2 class="notes-label" id="{headingIds}-notes">{t('detail.notes')}</h2>
@@ -132,7 +138,7 @@
 					{/if}
 					{#if hasInstructions}
 						<div class="docs">
-							<InstructionsPanel instructions={pattern.instructions} />
+							<InstructionList instructions={pattern.instructions} />
 						</div>
 					{/if}
 				</div>
@@ -293,6 +299,10 @@
 		grid-template-columns: minmax(0, 1fr) 250px;
 	}
 
+	.notes-and-docs.side-by-side.compact-docs {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
 	.notes {
 		display: flex;
 		flex-direction: column;
@@ -317,7 +327,13 @@
 	}
 
 	.docs {
+		--document-page-height: 150px;
+
 		max-width: 250px;
+	}
+
+	.compact-docs .docs {
+		max-width: 412px;
 	}
 
 	.section-title {

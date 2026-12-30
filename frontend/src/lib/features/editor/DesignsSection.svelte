@@ -41,7 +41,12 @@
 	}: Props = $props();
 
 	const designs = $derived(editor.pattern.designs);
-	const fileCount = $derived(designs.reduce((count, design) => count + design.files.length, 0));
+	const fileCount = $derived(
+		designs.reduce(
+			(count, { files, instructions }) => count + files.length + instructions.length,
+			0
+		)
+	);
 	const largeSet = $derived(designs.length > LARGE_SET);
 	const duplicateOf = $derived(
 		new Map(

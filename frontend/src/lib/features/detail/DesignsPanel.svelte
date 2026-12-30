@@ -1,8 +1,10 @@
 <script lang="ts">
 	import Download from '@lucide/svelte/icons/download';
+	import FileText from '@lucide/svelte/icons/file-text';
 	import Spline from '@lucide/svelte/icons/spline';
 	import type { components } from '#lib/api/schema.js';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/components/action-menu.js';
 	import { announceCompanionArchive } from '#lib/components/companion-files.js';
 	import DesignItem from '#lib/components/DesignItem.svelte';
 	import Field from '#lib/components/Field.svelte';
@@ -50,12 +52,21 @@
 			: null;
 	}
 
-	function fileItems(design: DesignOut) {
-		return design.files.map((file) => ({
+	function fileItems(design: DesignOut): ActionMenuItem[] {
+		const files = design.files.map((file) => ({
 			label: file.name,
 			href: file.download_url,
 			onselect: () => announceCompanionArchive(file)
 		}));
+		const instructions = design.instructions.map((instruction, index) => ({
+			label: instruction.name,
+			icon: FileText,
+			iconTone: 'danger' as const,
+			href: instruction.view_url ?? instruction.download_url,
+			newTab: instruction.view_url !== null,
+			separated: index === 0 && files.length > 0
+		}));
+		return [...files, ...instructions];
 	}
 </script>
 

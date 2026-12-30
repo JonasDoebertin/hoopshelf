@@ -16,7 +16,10 @@
 		items: ActionMenuItem[];
 		label?: string;
 		triggerVariant?: 'outlined' | 'plain';
-		/** `auto` opens toward the side with room for the menu. */
+		/**
+		 * The side of the trigger the menu lines up with. `start` switches to the end when it would
+		 * leave the window, `auto` the other way around.
+		 */
 		align?: 'start' | 'end' | 'auto';
 		/** In pixels. */
 		width?: number;
@@ -59,11 +62,14 @@
 		{ single: 'menuitemradio', multiple: 'menuitemcheckbox', none: 'menuitem' }[selection ?? 'none']
 	);
 
-	/** Opens to the left of the trigger's end unless that leaves the window. */
+	/** Keeps the asked side unless the menu would leave the window there and fits on the other. */
 	function placementFor(): 'start' | 'end' {
-		if (align !== 'auto') return align;
-		const right = trigger?.getBoundingClientRect().right ?? Infinity;
-		return right - width < WINDOW_MARGIN ? 'start' : 'end';
+		if (align === 'end' || !trigger) return 'end';
+		const { left, right } = trigger.getBoundingClientRect();
+		const endFits = right - width >= WINDOW_MARGIN;
+		if (align === 'auto') return endFits ? 'end' : 'start';
+		const startFits = left + width <= innerWidth - WINDOW_MARGIN;
+		return startFits || !endFits ? 'start' : 'end';
 	}
 
 	function headerField(): HTMLElement | null {
@@ -205,7 +211,7 @@
 				{#each items as item, index (index)}
 					{#snippet content()}
 						{#if item.icon}
-							<item.icon class="icon" size={18} aria-hidden="true" />
+							<item.icon class={['icon', item.iconTone]} size={18} aria-hidden="true" />
 						{/if}
 						<span class="label" title={item.detail && item.label}>{item.label}</span>
 						{#if item.detail}<span class="detail">{item.detail}</span>{/if}
@@ -213,8 +219,11 @@
 							<Check class="check" size={18} aria-hidden="true" />
 						{/if}
 					{/snippet}
+					{#if item.separated}
+						<div class="divider" role="separator"></div>
+					{/if}
 					{#if item.href}
-						<!-- eslint-disable svelte/no-navigation-without-resolve -- download links point at the API, not at a route -->
+						<!-- eslint-disable svelte/no-navigation-without-resolve -- file links point at the API, not at a route -->
 						<a
 							bind:this={itemElements[index]}
 							class="item"
@@ -222,7 +231,9 @@
 							role="menuitem"
 							tabindex="-1"
 							href={item.href}
-							download
+							target={item.newTab ? '_blank' : undefined}
+							rel={item.newTab ? 'noopener' : undefined}
+							download={item.newTab ? undefined : ''}
 							onclick={() => select(item)}
 						>
 							{@render content()}
@@ -317,6 +328,17 @@
 	.item :global(.icon) {
 		flex-shrink: 0;
 		color: var(--text-muted);
+	}
+
+	.item :global(.icon.danger) {
+		color: var(--danger);
+	}
+
+	.divider {
+		flex-shrink: 0;
+		height: 1px;
+		margin: 4px 0;
+		background: var(--border);
 	}
 
 	.label {

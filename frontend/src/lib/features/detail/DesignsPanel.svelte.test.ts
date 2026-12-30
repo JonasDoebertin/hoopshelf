@@ -2,6 +2,7 @@ import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { components } from '#lib/api/schema.js';
+import { instructionFixture } from '#lib/components/instruction.fixture.js';
 import { setLocale } from '#lib/i18n/index.svelte.js';
 import DesignsPanel from './DesignsPanel.svelte';
 import { DESIGNS_VIEW_STORAGE_KEY } from './designs-view.js';
@@ -42,6 +43,7 @@ function design(name: string, extra: Partial<DesignOut> = {}): DesignOut {
 		duplicate_formats: [],
 		needs_look: false,
 		likely_match_design_id: null,
+		instructions: [],
 		image_id: null,
 		thumb_url: null,
 		files: [file(`${stem}.exp`, true), file(`${stem}.pes`)],
@@ -100,6 +102,20 @@ describe('DesignsPanel', () => {
 		await expect.element(items.nth(0)).toHaveTextContent('Letter_M.exp');
 		await expect.element(items.nth(1)).toHaveTextContent('Letter_M.pes');
 		await expect.element(items.nth(0)).toHaveAttribute('download');
+	});
+
+	it('sets the instructions of a tile apart below its files', async () => {
+		const [first, ...rest] = letters;
+		const pdf = instructionFixture(901, 'Letter_A.pdf');
+		await render(DesignsPanel, { designs: [{ ...first, instructions: [pdf] }, ...rest] });
+
+		await page.getByRole('button', { name: 'Files of Letter A' }).click();
+
+		await expect.element(page.getByRole('separator')).toHaveLength(1);
+		const entry = page.getByRole('menuitem').last();
+		await expect.element(entry).toHaveTextContent('Letter_A.pdf');
+		await expect.element(entry).toHaveAttribute('target', '_blank');
+		await expect.element(entry).not.toHaveAttribute('download');
 	});
 
 	it('treats 12 designs as a small set and 13 as a large one', async () => {

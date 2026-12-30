@@ -28,6 +28,7 @@ from hoopshelf.db.patterns import (
     path_order_key,
 )
 from hoopshelf.db.taxonomy import list_categories, suggest_tags
+from hoopshelf.ingest.instructions import instructions_of_pattern
 from hoopshelf.jobs.worker import JobHandler
 from hoopshelf.paths import Paths
 from hoopshelf.settings.store import Settings, load_settings
@@ -64,6 +65,7 @@ def collect_request(
     The caller reads it inside one `read_snapshot`, so the rows fit together.
     When there are too many categories or tags, the least used ones are left out. After a split,
     what the ZIP holds besides the designs is about the other patterns too, so it is left out.
+    So are the instructions of single designs in a set, which hold sizes, colors and the like.
     """
     pattern = get_pattern(conn, pattern_id)
     if pattern is None:
@@ -78,6 +80,9 @@ def collect_request(
         ),
         key=lambda file: path_order_key(file["stored_path"]),
     )
+    designs = list_designs(conn, pattern_id)
+    instructions = instructions_of_pattern(files, designs)
+    instruction_ids = {file["id"] for file in instructions}
     return SuggestionRequest(
         zip_name=", ".join(row["name"] for row in zips if not row["is_partial"]),
         chosen_title=(
@@ -92,17 +97,16 @@ def collect_request(
                 stitch_count=design["stitch_count"],
                 color_count=design["color_count"],
             )
-            for design in list_designs(conn, pattern_id)
+            for design in designs
         ),
         other_file_names=tuple(
             file["stored_path"]
             for file in files
-            if file["kind"] != "embroidery" and file["design_id"] is None
+            if file["id"] in instruction_ids
+            or (file["kind"] != "embroidery" and file["design_id"] is None)
         ),
         instruction_text=INSTRUCTION_SEPARATOR.join(
-            file["extracted_text"]
-            for file in files
-            if file["kind"] == "instruction" and file["extracted_text"]
+            file["extracted_text"] for file in instructions if file["extracted_text"]
         ),
         categories=_prompt_categories(conn),
         tags=tuple(row["name"] for row in suggest_tags(conn, "", MAX_TAGS)),

@@ -13,6 +13,8 @@
 	import Field from '#lib/components/Field.svelte';
 	import { companionPositions } from '#lib/components/companion-files.js';
 	import FileRow from '#lib/components/FileRow.svelte';
+	import InstructionList from '#lib/components/InstructionList.svelte';
+	import InstructionRows from '#lib/components/InstructionRows.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
 	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
 	import StickyActionBar from '#lib/components/StickyActionBar.svelte';
@@ -25,7 +27,6 @@
 	import type { DetailSection as Section } from './detail-place.svelte.js';
 	import { filterDesigns, isLargeSet } from './designs-view.js';
 	import { announceDownload, downloadFileCount, splitDownloads } from './download-choice.js';
-	import InstructionsPanel from './InstructionsPanel.svelte';
 	import PhoneDesignRow from './PhoneDesignRow.svelte';
 	import PhoneGallery from './PhoneGallery.svelte';
 
@@ -54,6 +55,18 @@
 	const shownDesigns = $derived(largeSet ? filterDesigns(pattern.designs, query) : pattern.designs);
 	const companions = $derived(companionPositions(pattern.other_files));
 	const notes = $derived(pattern.notes.trim());
+	const designInstructions = $derived(
+		pattern.designs.flatMap((design) =>
+			design.instructions.map((instruction) => ({
+				instruction,
+				name: design.name,
+				note: instruction.name
+			}))
+		)
+	);
+	const hasInstructions = $derived(
+		pattern.instructions.length > 0 || designInstructions.length > 0
+	);
 
 	const sections = $derived<{ id: Section; label: string }[]>([
 		{ id: 'designs', label: t('detail.tabs.designs', { count: pattern.designs.length }) },
@@ -219,12 +232,21 @@
 			role="tabpanel"
 			id={panelId('instructions')}
 			aria-labelledby={tabId('instructions')}
-			tabindex={pattern.instructions.length > 0 ? undefined : 0}
+			tabindex={hasInstructions ? undefined : 0}
 			hidden={section !== 'instructions'}
 		>
 			{#if pattern.instructions.length > 0}
-				<InstructionsPanel instructions={pattern.instructions} />
-			{:else}
+				<div class="docs"><InstructionList instructions={pattern.instructions} /></div>
+			{/if}
+			{#if designInstructions.length > 0}
+				<section class="design-instructions">
+					<h2 class="group-label" id="{ids}-design-instructions">
+						{t('detail.instructionsOfDesigns')}
+					</h2>
+					<InstructionRows rows={designInstructions} labelledby="{ids}-design-instructions" />
+				</section>
+			{/if}
+			{#if !hasInstructions}
 				<p class="empty">{t('detail.noInstructions')}</p>
 			{/if}
 		</div>
@@ -372,6 +394,26 @@
 		margin: 8px 0 4px;
 		color: var(--text);
 		font: 700 20px/1.3 var(--font-heading);
+	}
+
+	.docs {
+		--document-page-height: 150px;
+	}
+
+	.design-instructions {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.docs + .design-instructions {
+		padding-top: 6px;
+	}
+
+	.group-label {
+		margin: 0;
+		color: var(--text);
+		font: 600 14px/1.4 var(--font-body);
 	}
 
 	.notes {

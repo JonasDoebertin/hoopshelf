@@ -2,17 +2,19 @@ import type { components } from '#lib/api/schema.js';
 
 type DesignOut = components['schemas']['DesignOut'];
 
-/** A design id, or "other" for the other files of the pattern. */
+/** A design id, or "other" for the files of the pattern that are in no design. */
 export type PickTarget = number | 'other';
 
 export type DesignPickerProps = {
 	title: string;
 	designs: DesignOut[];
 	nameOf: (design: DesignOut) => string;
-	/** Where the file is now; null when it is among the other files. */
+	/** Where the file is now; null when it is in no design. */
 	currentDesignId: number | null;
 	/** Moving the file away leaves its design empty, which removes the design. */
 	currentEmptiesOut?: boolean;
+	/** An instruction leaves its design for the whole pattern instead of the other files. */
+	forInstruction?: boolean;
 	likelyMatchId?: number | null;
 	/** What the likely match lacks, shown under its name. */
 	likelyMatchNote?: string | null;

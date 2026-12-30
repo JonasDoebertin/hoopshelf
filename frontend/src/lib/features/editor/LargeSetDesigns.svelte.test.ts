@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import type { PatternDetail } from '#lib/api/patterns.js';
 import type { ActionMenuItem } from '#lib/components/action-menu.js';
 import type { components } from '#lib/api/schema.js';
+import { instructionFixture } from '#lib/components/instruction.fixture.js';
 import { createEditor, type EditorClient } from '#lib/stores/editor.svelte.js';
 import LargeSetDesigns from './LargeSetDesigns.svelte';
 
@@ -48,6 +49,7 @@ function design(id: number, name: string, files: FileOut[], flags: Partial<Desig
 		duplicate_formats: [],
 		needs_look: false,
 		likely_match_design_id: null,
+		instructions: [],
 		image_id: null,
 		thumb_url: null,
 		files,
@@ -136,6 +138,11 @@ async function renderAlphabet(
 
 const rows = () => page.getByRole('article');
 const row = (name: string) => page.getByRole('article', { name, exact: true });
+
+function isBelowNameIn(name: string, chip: Element): boolean {
+	const heading = row(name).getByRole('heading').element();
+	return chip.getBoundingClientRect().top >= heading.getBoundingClientRect().bottom;
+}
 
 describe('LargeSetDesigns', () => {
 	it('lists every design of the alphabet in one compact row', async () => {
@@ -333,5 +340,32 @@ describe('LargeSetDesigns', () => {
 
 		expect(editor.designComment(1)).toBe('');
 		expect(editor.hasUnsavedChanges).toBe(false);
+	});
+
+	it('keeps up to three chips beside the name', async () => {
+		await renderAlphabet();
+
+		const chip = row('Schul_ABC_A').getByRole('button', { name: /^PES/ });
+		expect(isBelowNameIn('Schul_ABC_A', chip.element())).toBe(false);
+	});
+
+	it('puts the chips of every row below the names once one design has more than three', async () => {
+		const [first, ...rest] = schoolAlphabet.designs;
+		const withInstruction = {
+			...first,
+			instructions: [instructionFixture(901, 'Schul_ABC_A.pdf')]
+		};
+		const editor = createEditor(
+			{ ...schoolAlphabet, designs: [withInstruction, ...rest] },
+			unusedClient
+		);
+		await renderAlphabet(undefined, editor);
+
+		const instruction = row('Schul_ABC_A').getByRole('button', {
+			name: 'Instructions, PDF: Schul_ABC_A.pdf'
+		});
+		expect(isBelowNameIn('Schul_ABC_A', instruction.element())).toBe(true);
+		const otherChip = row('Schul_ABC_B').getByRole('button', { name: /^PES/ });
+		expect(isBelowNameIn('Schul_ABC_B', otherChip.element())).toBe(true);
 	});
 });

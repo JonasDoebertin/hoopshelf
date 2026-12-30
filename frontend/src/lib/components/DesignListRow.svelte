@@ -20,6 +20,8 @@
 		filesId?: string;
 		/** Chips: one per format, click a chip to act on its file. Collapsible: tap to show the files. */
 		layout: 'chips' | 'collapsible';
+		/** The chips stand below the name across the row instead of beside it. */
+		chipsBelow?: boolean;
 		expanded?: boolean;
 		renaming?: boolean;
 		actions?: ActionMenuItem[];
@@ -38,6 +40,7 @@
 		headingId,
 		filesId: givenFilesId,
 		layout,
+		chipsBelow = false,
 		expanded = $bindable(false),
 		renaming = $bindable(false),
 		actions,
@@ -95,6 +98,7 @@
 <article
 	class="design-list-row {layout}"
 	class:flagged
+	class:chips-below={chipsBelow}
 	class:expanded={expanded && files}
 	aria-label={name}
 >
@@ -145,13 +149,16 @@
 				<span class="note" class:issue={flagged}>{note}</span>
 			</span>
 		{/if}
-		{#if layout === 'chips' && chips && !renaming}
-			<span class="chips">{@render chips()}</span>
+		{#if layout === 'chips' && chips && !chipsBelow && !renaming}
+			<span class="chip-list">{@render chips()}</span>
 		{/if}
 		{#if actions && (layout === 'chips' || expanded)}
 			<ActionMenu items={actions} label={t('designList.actions', { design: name })} />
 		{/if}
 	</div>
+	{#if layout === 'chips' && chips && chipsBelow}
+		<div class="chip-list">{@render chips()}</div>
+	{/if}
 	{#if files && expanded}
 		<div class="files" id={filesId}>{@render files()}</div>
 	{/if}
@@ -258,11 +265,50 @@
 		font: 700 16px/1.3 var(--font-body);
 	}
 
-	.chips {
+	.chip-list {
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: 6px;
+	}
+
+	/* The border is part of the 8 px around the row. */
+	.chips-below {
+		padding-bottom: 7px;
+	}
+
+	.chips-below .head {
+		padding: 7px 5px 8px 7px;
+	}
+
+	.chips-below .name {
+		display: -webkit-box;
+		overflow-wrap: anywhere;
+		white-space: normal;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+
+	.chips-below .chip-list {
+		justify-content: flex-start;
+		padding: 0 7px;
+	}
+
+	.chips-below .files {
+		padding: 8px 4px 0 0;
+	}
+
+	.chips-below.flagged {
+		padding-bottom: 6px;
+	}
+
+	.chips-below.flagged .head {
+		padding: 6px 4px 8px 6px;
+	}
+
+	.chips-below.flagged .chip-list {
+		padding: 0 6px;
 	}
 
 	.collapsible .heading {

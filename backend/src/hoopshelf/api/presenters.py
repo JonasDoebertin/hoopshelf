@@ -42,6 +42,7 @@ from hoopshelf.db.taxonomy import current_category_name
 from hoopshelf.ingest.companions import EXP, companions_by_exp
 from hoopshelf.ingest.duplicates import find_matching_files
 from hoopshelf.ingest.export import companion_archive_names
+from hoopshelf.ingest.instructions import instructions_of_pattern
 from hoopshelf.ingest.needs_look import Assessment, assess_designs
 from hoopshelf.ingest.sets import designs_by_zip, motifs_of, title_of_design
 from hoopshelf.naturalsort import natural_sort_key
@@ -236,11 +237,18 @@ def _present_pattern_detail(
     motifs = motifs_of(designs)
     zips = list_zips(conn, pattern_id)
     archive_names = companion_archive_names(conn, pattern_id)
+    instruction_files = instructions_of_pattern(files, designs)
+    shown_with_pattern = {file["id"] for file in instruction_files}
     design_outs = [
         _present_design(
             design,
             title_of_design(pattern["title"], design, motifs),
-            files_of_design[design["id"]],
+            [file for file in files_of_design[design["id"]] if file["kind"] != "instruction"],
+            [
+                file
+                for file in files_of_design[design["id"]]
+                if file["kind"] == "instruction" and file["id"] not in shown_with_pattern
+            ],
             archive_names,
             assessments[design["id"]],
             stitch_image_of_design.get(design["id"]),
@@ -248,7 +256,6 @@ def _present_pattern_detail(
         )
         for design in designs
     ]
-    instruction_files = [file for file in loose_files if file["kind"] == "instruction"]
     other_files = [file for file in loose_files if file["kind"] not in ("image", "instruction")]
     hoops = {
         hoop_for(design["width_mm"], design["height_mm"])
@@ -383,6 +390,7 @@ def _present_design(
     design: sqlite3.Row,
     pattern_title: str,
     files: list[sqlite3.Row],
+    instructions: list[sqlite3.Row],
     archive_names: Mapping[int, str],
     assessment: Assessment,
     stitch_image: sqlite3.Row | None,
@@ -419,6 +427,7 @@ def _present_design(
             image_thumb_url(stitch_image["id"], stitch_image["version"]) if stitch_image else None
         ),
         files=_present_files(ordered_files, archive_names, settings),
+        instructions=[_present_instruction(file, settings) for file in instructions],
         formats=sort_formats(format_codes, settings.preferred_format),
         missing_formats=sort_formats(assessment.missing_formats, settings.preferred_format),
         duplicate_formats=sort_formats(assessment.duplicate_formats, settings.preferred_format),

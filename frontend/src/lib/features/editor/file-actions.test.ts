@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { components } from '#lib/api/schema.js';
+import { instructionFixture } from '#lib/components/instruction.fixture.js';
 import { setLocale } from '#lib/i18n/index.svelte.js';
 import { fileActions } from './file-actions.js';
 
@@ -22,7 +23,7 @@ function downloadLabel(file: FileOut) {
 		canMoveToDesign: false,
 		inDesign: true,
 		onmovetodesign: vi.fn(),
-		onmovetoother: vi.fn(),
+		onleavedesign: vi.fn(),
 		ondelete: vi.fn()
 	});
 	return actions.find(({ href }) => href === file.download_url)?.label;
@@ -41,5 +42,35 @@ describe('fileActions', () => {
 		expect(downloadLabel(withCompanions)).toBe('Download 3 files as ZIP');
 		setLocale('de');
 		expect(downloadLabel(withCompanions)).toBe('3 Dateien als ZIP herunterladen');
+	});
+
+	const labels = (file: FileOut, place: { canMoveToDesign: boolean; inDesign: boolean }) =>
+		fileActions(file, {
+			...place,
+			onmovetodesign: vi.fn(),
+			onleavedesign: vi.fn(),
+			ondelete: vi.fn()
+		}).map(({ label }) => label);
+
+	it('offers to open a PDF and to move it to the whole pattern', () => {
+		const pdf = instructionFixture(4, 'Fox.pdf');
+
+		expect(labels(pdf, { canMoveToDesign: true, inDesign: true })).toEqual([
+			'Open',
+			'Move to design…',
+			'Move to the whole pattern',
+			'Download file',
+			'Delete file'
+		]);
+	});
+
+	it('only downloads a document the browser cannot show', () => {
+		const docx = instructionFixture(5, 'Fox.docx');
+
+		expect(labels(docx, { canMoveToDesign: true, inDesign: false })).toEqual([
+			'Move to design…',
+			'Download file',
+			'Delete file'
+		]);
 	});
 });

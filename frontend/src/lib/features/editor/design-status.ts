@@ -8,7 +8,7 @@ type FileOut = components['schemas']['FileOut'];
 
 export type DesignChip = {
 	format: string;
-	state: Exclude<FileChipState, 'open'>;
+	state: Exclude<FileChipState, 'open' | 'instruction'>;
 	/** The files of this format: none when it is missing, more than one when it is doubled. */
 	files: FileOut[];
 };
@@ -42,6 +42,17 @@ export function designChips(design: DesignOut, formatOrder: string[]): DesignChi
 		return index === -1 ? formatOrder.length : index;
 	};
 	return [...present, ...missing].sort((a, b) => position(a.format) - position(b.format));
+}
+
+/** Up to this many chips fit beside the name of a design. */
+const MAX_CHIPS_BESIDE_NAME = 3;
+
+/** Whether the chips stand below the names: all rows of a set use the same form. */
+export function needsChipsBelow(designs: DesignOut[], formatOrder: string[]): boolean {
+	return designs.some(
+		(design) =>
+			designChips(design, formatOrder).length + design.instructions.length > MAX_CHIPS_BESIDE_NAME
+	);
 }
 
 /** What is wrong with a design in a few words, or null when nothing is. */

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Folder from '@lucide/svelte/icons/folder';
+	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { DesignPickerProps, PickTarget } from './design-picker.js';
 	import Field from './Field.svelte';
@@ -20,6 +21,7 @@
 		nameOf,
 		currentDesignId,
 		currentEmptiesOut = false,
+		forInstruction = false,
 		likelyMatchId = null,
 		likelyMatchNote = null,
 		selecting = false,
@@ -67,8 +69,8 @@
 			...matching,
 			{
 				target: 'other',
-				name: t('editor.files.other'),
-				note: t('picker.otherNote'),
+				name: forInstruction ? t('picker.wholePattern') : t('editor.files.other'),
+				note: forInstruction ? t('picker.wholePatternNote') : t('picker.otherNote'),
 				warning: false,
 				thumb: null,
 				disabled: false
@@ -76,6 +78,7 @@
 		];
 	});
 
+	const OutsideIcon = $derived(forInstruction ? LayoutGrid : Folder);
 	const firstEnabled = $derived(options.findIndex((option) => !option.disabled));
 	const selectedIndex = $derived(options.findIndex((option) => option.target === selected));
 	const shownActive = $derived(
@@ -152,7 +155,7 @@
 				onkeydown={() => undefined}
 			>
 				{#if option.target === 'other'}
-					<span class="folder"><Folder size={16} aria-hidden="true" /></span>
+					<span class="outside"><OutsideIcon size={16} aria-hidden="true" /></span>
 				{:else}
 					<StitchPreview src={option.thumb} size={32} variant="sunken" />
 				{/if}
@@ -220,7 +223,7 @@
 		opacity: 0.55;
 	}
 
-	.folder {
+	.outside {
 		display: flex;
 		flex-shrink: 0;
 		align-items: center;

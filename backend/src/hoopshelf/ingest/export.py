@@ -34,7 +34,8 @@ def design_file_names(conn: sqlite3.Connection, pattern_id: int) -> dict[int, st
     """The download name of every file that belongs to a design, by file id.
 
     The names are unique within the pattern, so a file has the same name on its own and in the
-    archive of its format. A companion always carries the name of its EXP.
+    archive of its format. A companion always carries the name of its EXP. An instruction keeps
+    its own name and is not among them.
     """
     files = list_files(conn, pattern_id)
     exp_of_companion = {
@@ -47,6 +48,8 @@ def design_file_names(conn: sqlite3.Connection, pattern_id: int) -> dict[int, st
     companions_in_order = []
     for design in list_designs(conn, pattern_id):
         for file in sorted(list_design_files(conn, design["id"]), key=_file_order):
+            if file["kind"] == "instruction":
+                continue
             if file["id"] in exp_of_companion:
                 companions_in_order.append(file)
             else:

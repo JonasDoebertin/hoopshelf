@@ -756,6 +756,8 @@ export interface components {
             id: number;
             /** Image Id */
             image_id: number | null;
+            /** Instructions */
+            instructions: components["schemas"]["InstructionOut"][];
             /** Likely Match Design Id */
             likely_match_design_id: number | null;
             /** Missing Formats */

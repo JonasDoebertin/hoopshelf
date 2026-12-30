@@ -1,15 +1,18 @@
 <script lang="ts" module>
-	export type FileChipState = 'default' | 'preferred' | 'flagged' | 'missing' | 'open';
+	export type FileChipState =
+		'default' | 'preferred' | 'flagged' | 'missing' | 'open' | 'instruction';
 </script>
 
 <script lang="ts">
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import FileText from '@lucide/svelte/icons/file-text';
 	import Plus from '@lucide/svelte/icons/plus';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 	import { t } from '#lib/i18n/index.svelte.js';
 
 	type Props = Omit<HTMLButtonAttributes, 'children'> & {
+		/** The embroidery format, or the document type of an instruction. */
 		format: string;
 		state: FileChipState;
 		/** The file behind the chip; a missing format has none. */
@@ -23,10 +26,11 @@
 	let { format, state, fileName = '', count = 1, open = false, ...rest }: Props = $props();
 
 	const icons = { flagged: TriangleAlert, missing: Plus, open: ChevronDown } as const;
-	const shownState = $derived(open ? 'open' : state);
+	const shownState = $derived(open && state !== 'instruction' ? 'open' : state);
 	const Icon = $derived(shownState in icons ? icons[shownState as keyof typeof icons] : null);
 	const text = $derived(count > 1 ? `${format} ×${count}` : format);
 	const label = $derived.by(() => {
+		if (state === 'instruction') return t('fileChip.instruction', { type: format, file: fileName });
 		if (state === 'missing') return t('fileChip.missing', { format });
 		if (count > 1) return t('fileChip.doubled', { format, count });
 		if (state === 'flagged') return t('fileChip.flagged', { format, file: fileName });
@@ -36,7 +40,9 @@
 </script>
 
 {#snippet content()}
-	{#if Icon}
+	{#if state === 'instruction'}
+		<FileText class="document" size={14} aria-hidden="true" />
+	{:else if Icon}
 		<Icon size={12} strokeWidth={2.5} aria-hidden="true" />
 	{/if}
 	{text}
@@ -49,6 +55,7 @@
 		{...rest}
 		type="button"
 		class="file-chip touch-target {shownState}"
+		class:menu-open={open}
 		aria-label={label}
 		title={fileName || undefined}
 	>
@@ -100,6 +107,22 @@
 	.missing {
 		border: 1.5px dashed var(--border-strong);
 		background: transparent;
+	}
+
+	.instruction {
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		color: var(--text);
+	}
+
+	.instruction :global(.document) {
+		color: var(--danger);
+	}
+
+	.instruction.menu-open {
+		padding: 0 9px;
+		border: 2px solid var(--accent);
 	}
 
 	.open {

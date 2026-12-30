@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
@@ -12,6 +12,7 @@ from hoopshelf.ingest.companions import (
     format_of_other_file,
 )
 from hoopshelf.ingest.grouping import DesignGroup, EmbroideryFile
+from hoopshelf.ingest.instructions import DesignOfInstruction
 from hoopshelf.ingest.titles import (
     TitleSuggestion,
     folder_of_all,
@@ -80,6 +81,23 @@ def sort_companions(
     return sorted_files, design_of_file
 
 
+def sort_instructions(
+    files: Iterable[ClassifiedFile], designs: Sequence[DesignGroup]
+) -> dict[PurePosixPath, int]:
+    """The design of each instruction that is about one design, given as its position."""
+    design_of = DesignOfInstruction(
+        (file.original_path, position)
+        for position, design in enumerate(designs)
+        for file in design.files
+    )
+    found = {
+        file.unpacked.stored_path: design_of.find(file.unpacked.original_path)
+        for file in files
+        if file.kind == "instruction"
+    }
+    return {path: position for path, position in found.items() if position is not None}
+
+
 def read_design(design: DesignGroup, files_root: Path, preferred_format: str) -> DesignReading:
     chosen = choose_preview_source(design.files, files_root, preferred_format)
     if chosen is None:
@@ -104,10 +122,17 @@ def suggest_title_from_files(
     zip_name: str,
     designs: Sequence[DesignGroup],
     instructions: Sequence[PurePosixPath],
+    design_of_instruction: Mapping[PurePosixPath, int],
     heading_of: Callable[[PurePosixPath], str | None],
 ) -> TitleSuggestion:
-    """Suggest a title, asking for PDF headings only until one fits."""
-    headings = (heading_of(path) for path in pdfs_in_title_order(instructions))
+    """Suggest a title, asking for PDF headings only until one fits.
+
+    The instruction of one design does not name a set of several.
+    """
+    about_the_pattern = [
+        path for path in instructions if len(designs) == 1 or path not in design_of_instruction
+    ]
+    headings = (heading_of(path) for path in pdfs_in_title_order(about_the_pattern))
     return suggest_title(
         zip_name,
         headings,
