@@ -1,7 +1,7 @@
 import pytest
 
 from hoopshelf.db.connection import connect, transaction
-from hoopshelf.settings.formats import PREFERRED_FORMAT_CHOICES
+from hoopshelf.settings.formats import PREFERRED_FORMATS
 from hoopshelf.settings.store import Settings, load_settings
 from hoopshelf.settings.store import save_settings as store_settings
 
@@ -68,9 +68,9 @@ def test_unsupported_preferred_format_is_rejected(conn):
 
 
 def test_preferred_format_choices_follow_the_settings_screen():
-    assert [code for code, _ in PREFERRED_FORMAT_CHOICES] == [
-        "EXP", "PES", "JEF", "DST", "VP3", "HUS", "XXX", "VIP",
-    ]  # fmt: skip
+    assert PREFERRED_FORMATS == (
+        "EXP", "PES", "JEF", "DST", "VP3", "HUS", "XXX", "VIP", "SEW", "PEC", "SHV",
+    )  # fmt: skip
 
 
 def test_exp_preferred_fixture_sets_the_format(conn, exp_preferred):

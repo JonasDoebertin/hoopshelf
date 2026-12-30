@@ -3,7 +3,7 @@ import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
 
-from hoopshelf.settings.formats import PREFERRED_FORMAT_CHOICES
+from hoopshelf.settings.formats import PREFERRED_FORMATS
 
 
 @dataclass(frozen=True)
@@ -19,7 +19,6 @@ class Settings:
 
 
 SETTING_KEYS = frozenset(f.name for f in fields(Settings))
-PREFERRED_FORMAT_CODES = frozenset(code for code, _ in PREFERRED_FORMAT_CHOICES)
 
 
 def load_settings(conn: sqlite3.Connection) -> Settings:
@@ -32,7 +31,7 @@ def save_settings(conn: sqlite3.Connection, changes: Mapping[str, object]) -> Se
     unknown_keys = set(changes) - SETTING_KEYS
     if unknown_keys:
         raise KeyError(f"Unknown settings: {', '.join(sorted(unknown_keys))}")
-    if changes.get("preferred_format", "PES") not in PREFERRED_FORMAT_CODES:
+    if changes.get("preferred_format", "PES") not in PREFERRED_FORMATS:
         raise ValueError(f"Unsupported preferred format: {changes['preferred_format']}")
 
     conn.executemany(

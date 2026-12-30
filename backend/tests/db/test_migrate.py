@@ -5,6 +5,7 @@ import pytest
 from hoopshelf.db import migrate as migrate_module
 from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.migrate import migrate
+from hoopshelf.db.patterns import list_patterns_with_outdated_sorting
 from tests.builders.rows import add_design, add_pattern
 
 EXPECTED_TABLES = {
@@ -24,7 +25,7 @@ EXPECTED_TABLES = {
 }
 
 
-NEWEST_VERSION = 13
+NEWEST_VERSION = 14
 
 
 def test_migrate_applies_every_migration_and_is_idempotent(tmp_path):
@@ -326,11 +327,17 @@ def test_upgrading_from_version_12_marks_the_zips_a_split_shared(tmp_path, monke
         patch.setattr(migrate_module, "numbered_migrations", lambda: up_to_12)
         migrate(conn)
     with transaction(conn):
-        for checksum in ("abc", "def"):
+        for pattern_id, checksum in ((2, "abc"), (3, "def")):
+            conn.execute(
+                "INSERT INTO patterns (id, title, status, folder_name, title_suggestion,"
+                " title_suggestion_source, title_suggestion_detail, created_at, updated_at)"
+                " VALUES (?, 'Owl', 'to_review', ?, 'Owl', 'zip_name', 'owl.zip', 'now', 'now')",
+                (pattern_id, f"Owl ({pattern_id})"),
+            )
             conn.execute(
                 "INSERT INTO pattern_zips (pattern_id, name, size_bytes, sha256, uploaded_at)"
                 " VALUES (?, ?, 10, ?, 'now')",
-                (add_pattern(conn), f"{checksum}.zip", checksum),
+                (pattern_id, f"{checksum}.zip", checksum),
             )
 
     migrate(conn)
@@ -358,3 +365,12 @@ def test_upgraded_patterns_keep_their_title_source_and_accept_a_folder(tmp_path,
     conn.execute("UPDATE patterns SET title_suggestion_source = 'folder_name' WHERE id = 1")
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("UPDATE patterns SET title_suggestion_source = 'guess' WHERE id = 1")
+
+
+def test_upgraded_patterns_wait_to_be_sorted_again(tmp_path, monkeypatch):
+    conn = migrated_to_version_1(tmp_path, monkeypatch)
+    fill_version_1(conn)
+
+    migrate(conn)
+
+    assert list_patterns_with_outdated_sorting(conn, 1) == [1]

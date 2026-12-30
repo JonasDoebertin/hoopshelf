@@ -14,7 +14,6 @@ from hoopshelf.api.schemas import (
     AiConnectionTestOut,
     AiSettingsOut,
     PasswordStatus,
-    PreferredFormatChoice,
     PreferredFormatCode,
     SettingsOut,
 )
@@ -23,7 +22,7 @@ from hoopshelf.config import Config
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.sessions import create_session, delete_other_sessions
 from hoopshelf.db.taxonomy import translate_default_categories
-from hoopshelf.settings.formats import PREFERRED_FORMAT_CHOICES
+from hoopshelf.settings.formats import PREFERRED_FORMATS
 from hoopshelf.settings.password import hash_password, store_password_fingerprint
 from hoopshelf.settings.store import Settings, load_settings, save_settings
 
@@ -296,10 +295,7 @@ def _settings_out(settings: Settings, config: Config) -> SettingsOut:
     locked_by_env = config.password is not None
     return SettingsOut(
         preferred_format=settings.preferred_format,
-        preferred_format_choices=[
-            PreferredFormatChoice(code=code, machines=machines)
-            for code, machines in PREFERRED_FORMAT_CHOICES
-        ],
+        preferred_format_choices=list(PREFERRED_FORMATS),
         language=settings.language,
         password=PasswordStatus(
             set=locked_by_env or settings.password_hash is not None,

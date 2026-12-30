@@ -1,10 +1,10 @@
 <script lang="ts">
 	import Download from '@lucide/svelte/icons/download';
 	import type { components } from '#lib/api/schema.js';
+	import { announceCompanionArchive } from '#lib/components/companion-files.js';
 	import StitchPreview from '#lib/components/StitchPreview.svelte';
 	import { formatDimensions, formatNumber } from '#lib/format/format.js';
 	import { t } from '#lib/i18n/index.svelte.js';
-	import { filesPreferredFirst } from './designs-view.js';
 
 	type Props = {
 		design: components['schemas']['DesignOut'];
@@ -13,7 +13,7 @@
 	let { design }: Props = $props();
 
 	const nameId = $props.id();
-	const file = $derived(filesPreferredFirst(design)[0]);
+	const file = $derived(design.files.at(0));
 	const specs = $derived(
 		[
 			design.width_mm !== null &&
@@ -39,6 +39,7 @@
 			class="download"
 			href={file.download_url}
 			download
+			onclick={() => announceCompanionArchive(file)}
 			aria-label={t('fileRow.download', { file: file.name })}
 		>
 			<Download size={16} aria-hidden="true" />

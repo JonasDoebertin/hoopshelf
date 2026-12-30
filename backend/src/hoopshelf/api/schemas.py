@@ -13,13 +13,13 @@ from pydantic import (
 from hoopshelf.ai.client import ErrorCode
 from hoopshelf.db.patterns import DESIGN_COMMENT_MAX_LENGTH, DESIGN_NAME_MAX_LENGTH
 from hoopshelf.db.taxonomy import TAG_NAME_MAX_LENGTH, normalize_name
-from hoopshelf.settings.formats import PREFERRED_FORMAT_CHOICES
+from hoopshelf.settings.formats import PREFERRED_FORMATS
 
 PATTERN_TITLE_MAX_LENGTH = 200
 PATTERN_NOTES_MAX_LENGTH = 20_000
 CATEGORY_NAME_MAX_LENGTH = 60
 
-PreferredFormatCode = Literal[*(code for code, _ in PREFERRED_FORMAT_CHOICES)]
+PreferredFormatCode = Literal[*PREFERRED_FORMATS]
 
 
 class SessionOut(BaseModel):
@@ -28,11 +28,6 @@ class SessionOut(BaseModel):
     password_source: Literal["env", "settings"] | None
     language: str
     version: str
-
-
-class PreferredFormatChoice(BaseModel):
-    code: PreferredFormatCode
-    machines: str
 
 
 class PasswordStatus(BaseModel):
@@ -59,7 +54,7 @@ class AiConnectionTestOut(BaseModel):
 
 class SettingsOut(BaseModel):
     preferred_format: PreferredFormatCode
-    preferred_format_choices: list[PreferredFormatChoice]
+    preferred_format_choices: list[PreferredFormatCode]
     language: str
     password: PasswordStatus
     update_check_enabled: bool
@@ -170,6 +165,10 @@ class FileOut(BaseModel):
     name: str
     format: str | None
     kind: Literal["embroidery", "image", "instruction", "other"]
+    companion_ids: list[int]
+    """The files that belong to an EXP: they are downloaded, moved and deleted with it."""
+    archive_name: str | None
+    """The name of the ZIP an EXP with companions is downloaded as; other files come as they are."""
     size_bytes: int
     is_preferred: bool
     download_url: str

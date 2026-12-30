@@ -31,6 +31,8 @@ function file(id: number, name: string, format: string, isPreferred: boolean): F
 		name,
 		format,
 		kind: 'embroidery',
+		companion_ids: [],
+		archive_name: null,
 		is_preferred: isPreferred,
 		size_bytes: 42 * KB,
 		download_url: `/api/files/${id}/download`
@@ -53,7 +55,7 @@ const oakLeaf: DesignOut = {
 	likely_match_design_id: null,
 	image_id: null,
 	thumb_url: null,
-	files: [file(11, 'HB_eiche_100.pes', 'PES', false), file(12, 'HB_eiche_100.exp', 'EXP', true)]
+	files: [file(12, 'HB_eiche_100.exp', 'EXP', true), file(11, 'HB_eiche_100.pes', 'PES', false)]
 };
 
 const autumnLeaves: PatternDetail = {

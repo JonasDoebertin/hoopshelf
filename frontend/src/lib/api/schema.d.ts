@@ -170,7 +170,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download File */
+        /**
+         * Download File
+         * @description The file itself, or a ZIP of an EXP and its companions, which the machine reads together.
+         */
         get: operations["download_file"];
         put?: never;
         post?: never;
@@ -823,6 +826,10 @@ export interface components {
         };
         /** FileOut */
         FileOut: {
+            /** Archive Name */
+            archive_name: string | null;
+            /** Companion Ids */
+            companion_ids: number[];
             /** Download Url */
             download_url: string;
             /** Format */
@@ -881,6 +888,10 @@ export interface components {
         };
         /** InstructionOut */
         InstructionOut: {
+            /** Archive Name */
+            archive_name: string | null;
+            /** Companion Ids */
+            companion_ids: number[];
             /**
              * Document Type
              * @enum {string}
@@ -1182,16 +1193,6 @@ export interface components {
             /** Title */
             title?: string;
         };
-        /** PreferredFormatChoice */
-        PreferredFormatChoice: {
-            /**
-             * Code
-             * @enum {string}
-             */
-            code: "EXP" | "PES" | "JEF" | "DST" | "VP3" | "HUS" | "XXX" | "VIP";
-            /** Machines */
-            machines: string;
-        };
         /** SessionOut */
         SessionOut: {
             /** Language */
@@ -1215,9 +1216,9 @@ export interface components {
              * Preferred Format
              * @enum {string}
              */
-            preferred_format: "EXP" | "PES" | "JEF" | "DST" | "VP3" | "HUS" | "XXX" | "VIP";
+            preferred_format: "EXP" | "PES" | "JEF" | "DST" | "VP3" | "HUS" | "XXX" | "VIP" | "SEW" | "PEC" | "SHV";
             /** Preferred Format Choices */
-            preferred_format_choices: components["schemas"]["PreferredFormatChoice"][];
+            preferred_format_choices: ("EXP" | "PES" | "JEF" | "DST" | "VP3" | "HUS" | "XXX" | "VIP" | "SEW" | "PEC" | "SHV")[];
             /** Update Check Enabled */
             update_check_enabled: boolean;
         };
@@ -1227,7 +1228,7 @@ export interface components {
             /** Language */
             language?: string | null;
             /** Preferred Format */
-            preferred_format?: ("EXP" | "PES" | "JEF" | "DST" | "VP3" | "HUS" | "XXX" | "VIP") | null;
+            preferred_format?: ("EXP" | "PES" | "JEF" | "DST" | "VP3" | "HUS" | "XXX" | "VIP" | "SEW" | "PEC" | "SHV") | null;
             /** Update Check Enabled */
             update_check_enabled?: boolean | null;
         };

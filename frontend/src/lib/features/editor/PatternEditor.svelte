@@ -111,6 +111,16 @@
 			: [])
 	]);
 
+	const deleteFileText = $derived.by(() => {
+		const files = [...pattern.designs.flatMap((design) => design.files), ...pattern.other_files];
+		const [first, second] = (fileToDelete?.companion_ids ?? []).map(
+			(id) => files.find((file) => file.id === id)?.name ?? ''
+		);
+		if (second) return t('editor.deleteFilePrompt.textWithTwoCompanions', { first, second });
+		if (first) return t('editor.deleteFilePrompt.textWithCompanion', { companion: first });
+		return t('editor.deleteFilePrompt.text');
+	});
+
 	const nameOf = (design: DesignOut) => editor.designName(design.id);
 
 	function actionsFor(file: FileOut, design: DesignOut | null): ActionMenuItem[] {
@@ -139,7 +149,7 @@
 
 	function sheetText(file: FileOut, design: DesignOut | null): string {
 		const match = likelyMatchOf(design);
-		if (design && match && isOnlyFile(design, file.id)) {
+		if (design && match && isOnlyFile(design, file)) {
 			return t('fileSheet.onlyFile', { design: nameOf(design), match: nameOf(match) });
 		}
 		const group = design ? nameOf(design) : t('editor.files.other');
@@ -459,7 +469,7 @@
 		fileTitle
 		text={sheetText(file, design)}
 		actions={actionsFor(file, design)}
-		suggestFirst={likelyMatchOf(design) !== null && isOnlyFile(design ?? undefined, file.id)}
+		suggestFirst={likelyMatchOf(design) !== null && isOnlyFile(design ?? undefined, file)}
 		onclose={() => (sheetFile = null)}
 	/>
 {/if}
@@ -472,7 +482,7 @@
 		designs: pattern.designs,
 		nameOf,
 		currentDesignId: design?.id ?? null,
-		currentEmptiesOut: isOnlyFile(design ?? undefined, file.id),
+		currentEmptiesOut: isOnlyFile(design ?? undefined, file),
 		likelyMatchId: match?.id ?? null,
 		likelyMatchNote: match ? designIssue(match) : null,
 		onmove: (target: PickTarget) => moveTo(file, target),
@@ -498,7 +508,7 @@
 	bind:open={confirmingFileDelete}
 	tone="danger"
 	title={t('editor.deleteFilePrompt.title', { name: fileToDelete?.name ?? '' })}
-	text={t('editor.deleteFilePrompt.text')}
+	text={deleteFileText}
 	confirmLabel={t('editor.file.delete')}
 	cancelLabel={t('common.cancel')}
 	confirming={deletingFile}

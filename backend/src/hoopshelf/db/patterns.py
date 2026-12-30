@@ -23,6 +23,7 @@ def insert_pattern(
     title_suggestion: str,
     title_suggestion_source: str,
     title_suggestion_detail: str,
+    file_sorting_version: int,
     pattern_id: int | None = None,
 ) -> int:
     """Insert a pattern to review; `pattern_id` is one that `reserve_pattern_ids` gave out."""
@@ -30,7 +31,8 @@ def insert_pattern(
     cursor = conn.execute(
         "INSERT INTO patterns (id, title, status, folder_name,"
         " title_suggestion, title_suggestion_source, title_suggestion_detail,"
-        " created_at, updated_at) VALUES (?, ?, 'to_review', ?, ?, ?, ?, ?, ?)",
+        " file_sorting_version, created_at, updated_at)"
+        " VALUES (?, ?, 'to_review', ?, ?, ?, ?, ?, ?, ?)",
         (
             pattern_id,
             title,
@@ -38,6 +40,7 @@ def insert_pattern(
             title_suggestion,
             title_suggestion_source,
             title_suggestion_detail,
+            file_sorting_version,
             now,
             now,
         ),
@@ -233,6 +236,43 @@ def set_file_design(
 ) -> None:
     conn.execute(
         "UPDATE files SET design_id = ?, format = ? WHERE id = ?", (design_id, file_format, file_id)
+    )
+
+
+def sort_file_into_design(
+    conn: sqlite3.Connection,
+    file_id: int,
+    *,
+    kind: str,
+    file_format: str | None,
+    design_id: int | None,
+) -> None:
+    """Change what a file counts as; a file that is no photo any more loses its image."""
+    conn.execute(
+        "UPDATE files SET kind = ?, format = ?, design_id = ? WHERE id = ?",
+        (kind, file_format, design_id, file_id),
+    )
+    if kind != "image":
+        conn.execute("DELETE FROM images WHERE file_id = ?", (file_id,))
+
+
+def list_patterns_with_outdated_sorting(
+    conn: sqlite3.Connection, file_sorting_version: int
+) -> list[int]:
+    """Patterns whose files older rules sorted into designs, the newest first."""
+    rows = conn.execute(
+        "SELECT id FROM patterns WHERE file_sorting_version < ? ORDER BY id DESC",
+        (file_sorting_version,),
+    )
+    return [row["id"] for row in rows]
+
+
+def set_file_sorting_version(
+    conn: sqlite3.Connection, pattern_id: int, file_sorting_version: int
+) -> None:
+    conn.execute(
+        "UPDATE patterns SET file_sorting_version = ? WHERE id = ?",
+        (file_sorting_version, pattern_id),
     )
 
 

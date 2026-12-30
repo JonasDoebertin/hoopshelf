@@ -18,6 +18,8 @@ function file(name: string, isPreferred = false): FileOut {
 		name,
 		format: name.split('.').pop()!.toUpperCase(),
 		kind: 'embroidery',
+		companion_ids: [],
+		archive_name: null,
 		is_preferred: isPreferred,
 		size_bytes: 42 * 1024,
 		download_url: `/api/files/${id}/download`
@@ -42,7 +44,7 @@ function design(name: string, extra: Partial<DesignOut> = {}): DesignOut {
 		likely_match_design_id: null,
 		image_id: null,
 		thumb_url: null,
-		files: [file(`${stem}.pes`), file(`${stem}.exp`, true)],
+		files: [file(`${stem}.exp`, true), file(`${stem}.pes`)],
 		...extra
 	};
 }

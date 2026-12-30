@@ -3,7 +3,7 @@ import dataclasses
 from fastapi.testclient import TestClient
 
 from hoopshelf.main import create_app
-from hoopshelf.settings.formats import PREFERRED_FORMAT_CHOICES
+from hoopshelf.settings.formats import PREFERRED_FORMATS
 
 
 def test_defaults_are_served(client):
@@ -24,13 +24,10 @@ def test_defaults_are_served(client):
     }
 
 
-def test_the_eight_format_choices_come_with_their_machines(client):
+def test_the_format_choices_are_served_in_the_order_of_the_tiles(client):
     choices = client.get("/api/settings").json()["preferred_format_choices"]
 
-    assert choices == [
-        {"code": code, "machines": machines} for code, machines in PREFERRED_FORMAT_CHOICES
-    ]
-    assert len(choices) == 8
+    assert choices == list(PREFERRED_FORMATS)
 
 
 def test_a_new_preferred_format_shows_in_lists_from_the_next_request(client, uploaded):

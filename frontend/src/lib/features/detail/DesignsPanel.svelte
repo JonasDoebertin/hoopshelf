@@ -3,6 +3,7 @@
 	import Spline from '@lucide/svelte/icons/spline';
 	import type { components } from '#lib/api/schema.js';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import { announceCompanionArchive } from '#lib/components/companion-files.js';
 	import DesignItem from '#lib/components/DesignItem.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
@@ -11,7 +12,6 @@
 	import { t } from '#lib/i18n/index.svelte.js';
 	import {
 		type DesignsView,
-		filesPreferredFirst,
 		filterDesigns,
 		isLargeSet,
 		storeDesignsView,
@@ -51,9 +51,10 @@
 	}
 
 	function fileItems(design: DesignOut) {
-		return filesPreferredFirst(design).map((file) => ({
+		return design.files.map((file) => ({
 			label: file.name,
-			href: file.download_url
+			href: file.download_url,
+			onselect: () => announceCompanionArchive(file)
 		}));
 	}
 </script>

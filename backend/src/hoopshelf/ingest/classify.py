@@ -25,7 +25,7 @@ READABLE_EMBROIDERY_EXTENSIONS = (
     - _TOO_GENERIC_EXTENSIONS
 )
 UNREADABLE_EMBROIDERY_EXTENSIONS = frozenset(
-    {"art", "emb", "vip", "vp4", "csd", "jan", "pxf", "ofm"}
+    {"art", "art70", "art80", "art90", "emb", "vip", "vp4", "csd", "jan", "pxf", "ofm"}
 )
 EMBROIDERY_EXTENSIONS = READABLE_EMBROIDERY_EXTENSIONS | UNREADABLE_EMBROIDERY_EXTENSIONS
 IMAGE_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "gif", "webp", "bmp"})

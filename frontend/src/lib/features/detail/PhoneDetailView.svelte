@@ -11,6 +11,7 @@
 	import Badge from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
+	import { companionPositions } from '#lib/components/companion-files.js';
 	import FileRow from '#lib/components/FileRow.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
 	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
@@ -51,6 +52,7 @@
 	const { preferred, primary, others } = $derived(splitDownloads(pattern.downloads));
 	const largeSet = $derived(isLargeSet(pattern.designs.length));
 	const shownDesigns = $derived(largeSet ? filterDesigns(pattern.designs, query) : pattern.designs);
+	const companions = $derived(companionPositions(pattern.other_files));
 	const notes = $derived(pattern.notes.trim());
 
 	const sections = $derived<{ id: Section; label: string }[]>([
@@ -190,7 +192,7 @@
 					<h2 class="section-title" id="{ids}-other">{t('editor.files.other')}</h2>
 					<ul class="file-list">
 						{#each pattern.other_files as file (file.id)}
-							<li><FileRow {file} /></li>
+							<li><FileRow {file} companion={companions.get(file.id)} /></li>
 						{/each}
 					</ul>
 				</section>

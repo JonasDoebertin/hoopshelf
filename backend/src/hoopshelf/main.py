@@ -44,12 +44,14 @@ from hoopshelf.db.jobs import delete_finished_before, requeue_interrupted
 from hoopshelf.db.migrate import migrate
 from hoopshelf.db.sessions import delete_expired_sessions
 from hoopshelf.db.taxonomy import add_default_categories_once, translate_default_categories
+from hoopshelf.ingest.background import LibraryUpkeep
 from hoopshelf.ingest.corrections import remove_preview_temporaries, start_repair_in_background
 from hoopshelf.ingest.export import remove_leftover_archives
 from hoopshelf.ingest.library import reconcile_folders, staged_job_ids
 from hoopshelf.ingest.limits import IngestLimits
 from hoopshelf.ingest.pipeline import make_ingest_handler
-from hoopshelf.ingest.redrawing import PreviewRedrawing
+from hoopshelf.ingest.redrawing import redraw_outdated_previews
+from hoopshelf.ingest.sorting import sort_outdated_patterns
 from hoopshelf.jobs.worker import Worker
 from hoopshelf.paths import Paths
 from hoopshelf.search.index import rebuild_outdated_search_index
@@ -96,17 +98,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "ai_suggest": make_ai_handler(paths),
         },
     )
-    redrawing = PreviewRedrawing(paths)
+    upkeep = LibraryUpkeep(paths, [sort_outdated_patterns, redraw_outdated_previews])
     app.state.worker = worker
-    app.state.preview_redrawing = redrawing
+    app.state.library_upkeep = upkeep
     if app.state.start_worker:
         worker.start()
         app.state.correction_repair = start_repair_in_background(paths)
-        redrawing.start()
+        upkeep.start()
     try:
         yield
     finally:
-        redrawing.stop()
+        upkeep.stop()
         worker.stop()
 
 

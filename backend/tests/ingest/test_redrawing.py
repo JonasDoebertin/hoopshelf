@@ -217,7 +217,7 @@ def test_a_stopped_run_leaves_the_rest_for_the_next_start(paths, conn, school, l
 def test_the_app_redraws_outdated_previews_after_the_start(config, paths, conn, fox):
     app = create_app(config)
     with TestClient(app):
-        app.state.preview_redrawing.join(10)
+        app.state.library_upkeep.join(10)
 
     [image] = stitch_images(conn, fox)
     assert image["drawing_version"] == STITCH_DRAWING_VERSION

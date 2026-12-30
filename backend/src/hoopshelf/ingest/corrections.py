@@ -57,6 +57,7 @@ from hoopshelf.db.patterns import (
     update_design,
 )
 from hoopshelf.db.taxonomy import normalize_name
+from hoopshelf.ingest.companions import companions_of, format_of_other_file
 from hoopshelf.ingest.grouping import DesignGroup, EmbroideryFile
 from hoopshelf.ingest.library import pattern_folder_state
 from hoopshelf.ingest.reading import measurement_columns, read_design
@@ -173,7 +174,10 @@ def move_file(
     file_id: int,
     design_id: int | None,
 ) -> int:
-    """Move a file to another design of its pattern, or to "Other files" with None."""
+    """Move a file to another design of its pattern, or to "Other files" with None.
+
+    An EXP takes its companions along.
+    """
     with transaction(conn):
         file = _existing_file(conn, file_id)
         pattern_id = file["pattern_id"]
@@ -185,7 +189,8 @@ def move_file(
         if design_id == file["design_id"]:
             return pattern_id
         images_before = image_ids_of(conn, pattern_id)
-        set_file_design(conn, file_id, design_id, _format_in_design(file, design_id))
+        for moved in (file, *companions_of(conn, file)):
+            set_file_design(conn, moved["id"], design_id, _format_in_design(moved, design_id))
         remaining = _settle_designs(conn, (file["design_id"], design_id))
         keep_a_cover(conn, pattern_id)
         finish_correction(conn, pattern_id)
@@ -197,19 +202,22 @@ def move_file(
 
 
 def delete_file(conn: sqlite3.Connection, paths: Paths, settings: Settings, file_id: int) -> int:
-    """Delete a file of any kind from its pattern and from `files/`."""
+    """Delete a file of any kind, and the companions of an EXP, from its pattern and `files/`."""
     with transaction(conn):
         file = _existing_file(conn, file_id)
         pattern_id = file["pattern_id"]
         ensure_pattern_idle(conn, paths, pattern_id)
         folder_name = get_pattern(conn, pattern_id)["folder_name"]
         images_before = image_ids_of(conn, pattern_id)
-        delete_file_row(conn, file_id)
+        deleted_files = (file, *companions_of(conn, file))
+        for deleted in deleted_files:
+            delete_file_row(conn, deleted["id"])
         remaining = _settle_designs(conn, (file["design_id"],))
         keep_a_cover(conn, pattern_id)
         finish_correction(conn, pattern_id)
         removed_images = images_before - image_ids_of(conn, pattern_id)
-    remove_stored_file(paths, folder_name, file["stored_path"])
+    for deleted in deleted_files:
+        remove_stored_file(paths, folder_name, deleted["stored_path"])
     remove_derivatives(paths, pattern_id, removed_images)
     _remove_page_preview(paths, pattern_id, file_id)
     for remaining_design_id in remaining:
@@ -493,7 +501,7 @@ def _format_in_design(file: sqlite3.Row, design_id: int | None) -> str | None:
         return file["format"]
     if design_id is None:
         return None
-    return PurePosixPath(file["name"]).suffix.removeprefix(".").upper() or None
+    return format_of_other_file(file["name"])
 
 
 def keep_a_cover(conn: sqlite3.Connection, pattern_id: int) -> None:

@@ -57,6 +57,8 @@ const oakFile: FileOut = {
 	name: 'HB_eiche_100.exp',
 	format: 'EXP',
 	kind: 'embroidery',
+	companion_ids: [],
+	archive_name: null,
 	is_preferred: true,
 	size_bytes: 42 * 1024,
 	download_url: '/api/files/11/download'

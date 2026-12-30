@@ -95,7 +95,9 @@ def collect_request(
             for design in list_designs(conn, pattern_id)
         ),
         other_file_names=tuple(
-            file["stored_path"] for file in files if file["kind"] != "embroidery"
+            file["stored_path"]
+            for file in files
+            if file["kind"] != "embroidery" and file["design_id"] is None
         ),
         instruction_text=INSTRUCTION_SEPARATOR.join(
             file["extracted_text"]

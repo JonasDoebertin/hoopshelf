@@ -12,6 +12,11 @@ from hoopshelf.ingest.classify import (
     [
         ("A.PES", ("embroidery", "PES")),
         ("x.art", ("embroidery", "ART")),
+        ("x.ART70", ("embroidery", "ART70")),
+        ("x.art80", ("embroidery", "ART80")),
+        ("x.art90", ("embroidery", "ART90")),
+        ("x.inf", ("other", None)),
+        ("x.dgt", ("other", None)),
         ("Foto.JPG", ("image", None)),
         ("Anleitung.docx", ("instruction", None)),
         ("alt.doc", ("instruction", None)),

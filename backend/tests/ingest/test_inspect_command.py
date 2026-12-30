@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 from builders.documents import pdf_bytes
-from builders.scenarios import autumn_leaves_zip, school_alphabet_zip
+from builders.scenarios import autumn_leaves_zip, bernina_zip, school_alphabet_zip
 from builders.zips import ZipBuilder
 
 from hoopshelf.ingest import __main__ as inspect_command
@@ -41,6 +41,15 @@ def test_lists_classified_files(tmp_path, capsys):
     ]
     formats = {file["format"] for file in output["files"] if file["kind"] == "embroidery"}
     assert formats == {"EXP", "PES", "JEF", "DST"}
+
+
+def test_companions_are_listed_with_their_design(tmp_path, capsys):
+    _, output = _run(capsys, bernina_zip(tmp_path / "bernina.zip"))
+
+    companions = {design["name"]: sorted(design["companions"]) for design in output["designs"]}
+    assert companions == {"Fox": ["Fox.bmp", "Fox.inf"], "Owl": ["Owl.bmp", "Owl.inf"]}
+    kinds = {file["stored_path"]: file["kind"] for file in output["files"]}
+    assert (kinds["Fox.bmp"], kinds["Preview.bmp"]) == ("other", "image")
 
 
 def _scratch(tmp_path, monkeypatch):

@@ -12,6 +12,7 @@ from hoopshelf.db.patterns import (
     set_cover,
 )
 from hoopshelf.db.taxonomy import get_or_create_category, set_pattern_tags
+from hoopshelf.ingest.sorting import FILE_SORTING_VERSION
 from hoopshelf.search.index import reindex_pattern
 
 DESIGNS_PER_PATTERN = 8
@@ -55,6 +56,7 @@ def seed_pattern(
         title_suggestion=title,
         title_suggestion_source="zip_name",
         title_suggestion_detail=f"{motif.lower()}_{number}.zip",
+        file_sorting_version=FILE_SORTING_VERSION,
     )
     insert_zip(
         conn,

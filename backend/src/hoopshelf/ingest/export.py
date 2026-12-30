@@ -6,7 +6,8 @@ import zipfile
 from collections.abc import Iterable, Sequence
 from pathlib import Path, PurePosixPath
 
-from hoopshelf.db.patterns import list_design_files, list_designs, path_order_key
+from hoopshelf.db.patterns import list_design_files, list_designs, list_files, path_order_key
+from hoopshelf.ingest.companions import EXP, companions_by_exp, companions_of, is_companion
 from hoopshelf.ingest.zipnames import (
     numbered_component,
     replace_path_separators,
@@ -33,15 +34,81 @@ def design_file_names(conn: sqlite3.Connection, pattern_id: int) -> dict[int, st
     """The download name of every file that belongs to a design, by file id.
 
     The names are unique within the pattern, so a file has the same name on its own and in the
-    archive of its format.
+    archive of its format. A companion always carries the name of its EXP.
     """
-    file_ids = []
-    names = []
+    files = list_files(conn, pattern_id)
+    exp_of_companion = {
+        companion["id"]: exp_id
+        for exp_id, companions in companions_by_exp(files).items()
+        for companion in companions
+    }
+    names: dict[int, str] = {}
+    lone_companion_names: dict[int, str] = {}
+    companions_in_order = []
     for design in list_designs(conn, pattern_id):
         for file in sorted(list_design_files(conn, design["id"]), key=_file_order):
-            file_ids.append(file["id"])
-            names.append(design_file_name(design["name"], own_file_name(file)))
-    return dict(zip(file_ids, unique_file_names(names), strict=True))
+            if file["id"] in exp_of_companion:
+                companions_in_order.append(file)
+            else:
+                group = lone_companion_names if is_companion(file) else names
+                group[file["id"]] = design_file_name(design["name"], own_file_name(file))
+    names = _unique_by_id(names)
+    companion_names = {
+        file["id"]: _name_like_exp(names[exp_of_companion[file["id"]]], own_file_name(file))
+        for file in companions_in_order
+    }
+    return _unique_by_id(names | companion_names | lone_companion_names)
+
+
+def _unique_by_id(names: dict[int, str]) -> dict[int, str]:
+    return dict(zip(names, unique_file_names(names.values()), strict=True))
+
+
+def _name_like_exp(exp_name: str, own_name: str) -> str:
+    return f"{PurePosixPath(exp_name).stem}{PurePosixPath(own_name).suffix}"
+
+
+def format_archive_files(
+    conn: sqlite3.Connection, pattern_id: int, code: str
+) -> list[tuple[str, sqlite3.Row]]:
+    """The files of a format under their download names, each EXP followed by its companions."""
+    all_files = list_files(conn, pattern_id)
+    files = {file["id"]: file for file in all_files}
+    companions = companions_by_exp(all_files)
+    names = design_file_names(conn, pattern_id)
+    return [
+        (names[member["id"]], member)
+        for file in (files[file_id] for file_id in names)
+        if file["kind"] == "embroidery" and file["format"] == code
+        for member in (file, *companions.get(file["id"], ()))
+    ]
+
+
+def single_download_files(
+    conn: sqlite3.Connection, file: sqlite3.Row
+) -> list[tuple[str, sqlite3.Row]]:
+    """The file under its download name; an EXP is followed by the companions it needs."""
+    names = design_file_names(conn, file["pattern_id"])
+    return [
+        (names.get(member["id"]) or own_file_name(member), member)
+        for member in (file, *companions_of(conn, file))
+    ]
+
+
+def companion_archive_names(conn: sqlite3.Connection, pattern_id: int) -> dict[int, str]:
+    """The name of the ZIP an EXP with companions is downloaded as, by the file id of the EXP."""
+    files = list_files(conn, pattern_id)
+    companions = companions_by_exp(files)
+    if not companions:
+        return {}
+    names = design_file_names(conn, pattern_id)
+    return {
+        file["id"]: download_file_name(
+            PurePosixPath(names.get(file["id"]) or own_file_name(file)).stem, EXP
+        )
+        for file in files
+        if file["id"] in companions
+    }
 
 
 def design_file_name(design_name: str, own_name: str) -> str:

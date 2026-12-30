@@ -5,16 +5,12 @@ of the whole library up to date. Only the pictures change: measurements, preview
 the time a pattern was last changed stay as they are.
 """
 
-import logging
 import sqlite3
 import threading
-import time
-from collections.abc import Callable, Iterable
-from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
-from hoopshelf.db.connection import connect, transaction
+from hoopshelf.db.connection import transaction
 from hoopshelf.db.patterns import (
     bump_image_version,
     get_design,
@@ -25,6 +21,7 @@ from hoopshelf.db.patterns import (
     list_pdfs_with_outdated_page_preview,
     set_drawing_version,
 )
+from hoopshelf.ingest.background import one_at_a_time
 from hoopshelf.ingest.corrections import (
     discard_derivatives,
     draw_derivatives,
@@ -36,73 +33,22 @@ from hoopshelf.paths import Paths
 from hoopshelf.previews.embroidery import STITCH_DRAWING_VERSION, load_pattern
 from hoopshelf.previews.pdf_page import PAGE_DRAWING_VERSION
 
-_STOP_JOIN_SECONDS = 2.0
-
-logger = logging.getLogger(__name__)
-
-
-class PreviewRedrawing:
-    def __init__(self, paths: Paths) -> None:
-        self._paths = paths
-        self._stop_event = threading.Event()
-        self._thread = threading.Thread(target=self._run, name="hoopshelf-redraw", daemon=True)
-
-    def start(self) -> None:
-        self._thread.start()
-
-    def stop(self) -> None:
-        self._stop_event.set()
-        self.join(_STOP_JOIN_SECONDS)
-
-    def join(self, timeout: float) -> None:
-        if self._thread.ident is not None:
-            self._thread.join(timeout)
-
-    def _run(self) -> None:
-        try:
-            with closing(connect(self._paths.db_file)) as conn:
-                redraw_outdated_previews(conn, self._paths, self._stop_event)
-        except Exception:
-            logger.exception("Redrawing outdated previews failed")
-
 
 def redraw_outdated_previews(
     conn: sqlite3.Connection, paths: Paths, stop_event: threading.Event
 ) -> None:
-    _one_at_a_time(
+    one_at_a_time(
         list_designs_with_outdated_drawing(conn, STITCH_DRAWING_VERSION),
         lambda design_id: _redraw(conn, paths, design_id),
         stop_event,
         failure_message="Design %d keeps its old preview",
     )
-    _one_at_a_time(
+    one_at_a_time(
         list_pdfs_with_outdated_page_preview(conn, PAGE_DRAWING_VERSION),
         lambda file_id: _redraw_page(conn, paths, file_id),
         stop_event,
         failure_message="PDF %d keeps its old page preview",
     )
-
-
-def _one_at_a_time(
-    ids: Iterable[int],
-    redraw: Callable[[int], None],
-    stop_event: threading.Event,
-    *,
-    failure_message: str,
-) -> None:
-    """Redraw one preview after the other, resting as long as each one took.
-
-    The rests keep the app quick while a large library is redrawn.
-    """
-    for row_id in ids:
-        if stop_event.is_set():
-            return
-        started = time.monotonic()
-        try:
-            redraw(row_id)
-        except Exception:
-            logger.warning(failure_message, row_id, exc_info=True)
-        stop_event.wait(time.monotonic() - started)
 
 
 def _redraw_page(conn: sqlite3.Connection, paths: Paths, file_id: int) -> None:
