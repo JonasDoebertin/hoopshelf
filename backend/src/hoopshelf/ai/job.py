@@ -62,16 +62,24 @@ def collect_request(
     """Everything the AI service is told about the pattern and the library.
 
     The caller reads it inside one `read_snapshot`, so the rows fit together.
-    When there are too many categories or tags, the least used ones are left out.
+    When there are too many categories or tags, the least used ones are left out. After a split,
+    what the ZIP holds besides the designs is about the other patterns too, so it is left out.
     """
     pattern = get_pattern(conn, pattern_id)
     if pattern is None:
         raise PatternGone(pattern_id)
+    zips = list_zips(conn, pattern_id)
+    partial_zips = {row["sha256"] for row in zips if row["is_partial"]}
     files = sorted(
-        list_files(conn, pattern_id), key=lambda file: path_order_key(file["stored_path"])
+        (
+            file
+            for file in list_files(conn, pattern_id)
+            if file["design_id"] is not None or file["zip_sha256"] not in partial_zips
+        ),
+        key=lambda file: path_order_key(file["stored_path"]),
     )
     return SuggestionRequest(
-        zip_name=", ".join(row["name"] for row in list_zips(conn, pattern_id)),
+        zip_name=", ".join(row["name"] for row in zips if not row["is_partial"]),
         chosen_title=(
             pattern["title"] if pattern["title"] != pattern["title_suggestion"] else None
         ),
@@ -192,7 +200,7 @@ def _prompt_images(
     images = list_images(conn, pattern_id)
     stored_path_of_file = {file["id"]: file["stored_path"] for file in files}
     photos = sorted(
-        (image for image in images if image["kind"] == "photo"),
+        (image for image in images if image["file_id"] in stored_path_of_file),
         key=lambda image: path_order_key(stored_path_of_file[image["file_id"]]),
     )
     stitch_of_design = {image["design_id"]: image for image in images if image["kind"] == "stitch"}

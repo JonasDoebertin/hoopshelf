@@ -85,6 +85,16 @@ def count_other_patterns_with_zip(
     ).fetchone()[0]
 
 
+def mark_zip_partial(conn: sqlite3.Connection, zip_id: int) -> None:
+    conn.execute("UPDATE pattern_zips SET is_partial = 1 WHERE id = ?", (zip_id,))
+
+
+def count_patterns_with_zip(conn: sqlite3.Connection, zip_sha256: str) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) FROM pattern_zips WHERE sha256 = ?", (zip_sha256,)
+    ).fetchone()[0]
+
+
 def copy_row(
     conn: sqlite3.Connection, table: str, row: sqlite3.Row, changes: Mapping[str, object]
 ) -> int:

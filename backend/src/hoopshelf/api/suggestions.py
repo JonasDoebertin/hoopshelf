@@ -2,7 +2,6 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Annotated
-from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request
 
@@ -30,12 +29,10 @@ from hoopshelf.api.schemas import (
 )
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import (
-    AI_JOB_KIND,
-    AI_STEP,
     Job,
-    create_job,
     list_active_jobs_of_pattern,
     mark_asked_by_person,
+    queue_suggestions,
     will_ask_for_suggestions,
 )
 from hoopshelf.db.patterns import get_pattern
@@ -62,14 +59,7 @@ def ask_for_suggestions(
             raise ApiError(409, "ai_not_configured")
         job = _active_suggestion_job(conn, pattern_id)
         if job is None:
-            job = create_job(
-                conn,
-                job_id=uuid4().hex,
-                kind=AI_JOB_KIND,
-                step_keys=(AI_STEP,),
-                pattern_id=pattern_id,
-                asked_by_person=True,
-            )
+            job = queue_suggestions(conn, pattern_id, asked_by_person=True)
         else:
             mark_asked_by_person(conn, job.id)
     request.app.state.worker.wake()

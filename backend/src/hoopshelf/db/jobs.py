@@ -3,6 +3,7 @@ import sqlite3
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from uuid import uuid4
 
 STEP_KEYS = (
     "uploading",
@@ -109,6 +110,20 @@ def create_job(
     job = get_job(conn, job_id)
     assert job is not None
     return job
+
+
+def queue_suggestions(
+    conn: sqlite3.Connection, pattern_id: int, *, asked_by_person: bool = False
+) -> Job:
+    """Queue a request to the AI service as a job of its own."""
+    return create_job(
+        conn,
+        job_id=uuid4().hex,
+        kind=AI_JOB_KIND,
+        step_keys=(AI_STEP,),
+        pattern_id=pattern_id,
+        asked_by_person=asked_by_person,
+    )
 
 
 def mark_asked_by_person(conn: sqlite3.Connection, job_id: str) -> None:

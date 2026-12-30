@@ -533,7 +533,7 @@ def stop_in_the_ai_step(paths, conn, monkeypatch, zip_path):
             ('{"key": "ai_suggestions", "state": "pending", "detail": {}}', staged.id),
         )
     with monkeypatch.context() as patch:
-        patch.setattr(pipeline, "create_job", crash)
+        patch.setattr(pipeline, "queue_suggestions", crash)
         with transaction(conn):
             claimed = claim_next_job(conn)
         with pytest.raises(SimulatedCrash):

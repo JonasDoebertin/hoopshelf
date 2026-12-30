@@ -45,7 +45,7 @@ Backend commands run in `backend/` (uv, Python 3.14), frontend commands in `fron
 - Designs that show the same picture in several sizes are one motif (`ingest/motifs.py`). Splitting and merging (`ingest/sets.py`) write new pattern folders with hard links to the old files, swap the database rows in one transaction and only then delete the old folders (`ingest/deletion.py`).
 - After a change to the stitch drawing (`previews/embroidery.py`), raise `STITCH_DRAWING_VERSION`: the next start redraws every older preview in the background (`ingest/redrawing.py`). `PAGE_DRAWING_VERSION` (`previews/pdf_page.py`) does the same for the first pages of PDFs.
 - PDF pages are drawn by PDFium in a process of its own with a time and memory limit (`previews/pdf_renderer.py`). Never load PDFium in the app: it is not thread-safe, and a broken file could take the app down.
-- AI suggestions are a separate `ai_suggest` job queued at the end of an ingest. `claim_next_job` runs uploads before these, but a request someone made with "Ask AI again" before both.
+- AI suggestions are a separate `ai_suggest` job queued at the end of an ingest and for every new pattern of a split. After a split, `pattern_zips.is_partial` keeps the photos and instructions of the shared ZIP out of the request. `claim_next_job` runs uploads before these, but a request someone made with "Ask AI again" before both.
 - The AI client (`ai/client.py`) speaks the OpenAI chat-completions format with a whole-request deadline (`ai/deadline.py`) and a size cap. Any failure leaves the upload complete, just without suggestions.
 
 **API errors** (`api/errors.py`): raise `ApiError(status, code, params)`.
