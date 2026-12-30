@@ -50,11 +50,11 @@ test('the back link returns to the library view she came from, also after a relo
 }, testInfo) => {
 	await seedBarePatterns(3);
 
-	await page.goto('/?sort=title_desc');
+	await page.goto('/?status=saved');
 	await card(page, 'Pattern 002').click();
 	await expect(title(page, 'Pattern 002')).toBeVisible();
 	await backToLibrary(page, testInfo);
-	await expect(page).toHaveURL(/\/\?sort=title_desc$/);
+	await expect(page).toHaveURL(/\/\?status=saved$/);
 
 	await page.goForward();
 	await expect(title(page, 'Pattern 002')).toBeVisible();
@@ -62,7 +62,7 @@ test('the back link returns to the library view she came from, also after a relo
 	await page.reload();
 	await expect(title(page, 'Pattern 002')).toBeVisible();
 	await backToLibrary(page, testInfo);
-	await expect(page).toHaveURL(/\/\?sort=title_desc$/);
+	await expect(page).toHaveURL(/\/\?status=saved$/);
 });
 
 const scrollToCard = async (page: Page, title: string) => {
@@ -102,7 +102,7 @@ test('after editing, the pattern page still returns to the library view and plac
 	await seedPattern('fox', { changes: { title: 'Fox', status: 'saved' } });
 	await seedBarePatterns(80);
 
-	await page.goto('/?sort=title_desc');
+	await page.goto('/?status=saved');
 	const fox = await scrollToCard(page, 'Fox');
 	await fox.click();
 	await expect(title(page, 'Fox')).toBeVisible();
@@ -114,13 +114,13 @@ test('after editing, the pattern page still returns to the library view and plac
 	await expect(page).toHaveURL(/\/patterns\/1$/);
 	await expect(title(page, 'Fox in the forest')).toBeVisible();
 	await page.goBack();
-	await expect(page).toHaveURL(/\/\?sort=title_desc$/);
+	await expect(page).toHaveURL(/\/\?status=saved$/);
 	await expect(card(page, 'Fox in the forest')).toBeInViewport();
 
 	await page.goForward();
 	await expect(title(page, 'Fox in the forest')).toBeVisible();
 	await backToLibrary(page, testInfo);
-	await expect(page).toHaveURL(/\/\?sort=title_desc$/);
+	await expect(page).toHaveURL(/\/\?status=saved$/);
 	await expect(card(page, 'Fox in the forest')).toBeInViewport();
 });
 
@@ -131,7 +131,7 @@ test('the edit page without the pattern page behind it does not stay in the hist
 }) => {
 	await seedPattern('fox', { changes: { title: 'Fox', status: 'saved' } });
 
-	await page.goto('/?sort=title_desc');
+	await page.goto('/?status=saved');
 	await page.goto('/patterns/1/edit');
 	await page.getByRole('button', { name: 'Done' }).click();
 
@@ -139,7 +139,7 @@ test('the edit page without the pattern page behind it does not stay in the hist
 	await expect(title(page, 'Fox')).toBeVisible();
 	allowReload();
 	await page.goBack();
-	await expect(page).toHaveURL(/\/\?sort=title_desc$/);
+	await expect(page).toHaveURL(/\/\?status=saved$/);
 });
 
 test('a deleted pattern leaves no page behind that is gone', async ({
@@ -150,12 +150,12 @@ test('a deleted pattern leaves no page behind that is gone', async ({
 	await seedBarePatterns(3);
 
 	await page.goto('/');
-	await page.goto('/?sort=title_desc');
+	await page.goto('/?status=saved');
 	await card(page, 'Pattern 002').click();
 	await expect(title(page, 'Pattern 002')).toBeVisible();
 	await deletePattern(page, testInfo, 'Pattern 002');
 
-	await expect(page).toHaveURL(/\/\?sort=title_desc$/);
+	await expect(page).toHaveURL(/\/\?status=saved$/);
 	await expect(card(page, 'Pattern 003')).toBeVisible();
 	await expect(card(page, 'Pattern 002')).toHaveCount(0);
 	allowReload();

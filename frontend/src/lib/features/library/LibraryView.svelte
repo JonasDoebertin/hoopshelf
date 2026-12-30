@@ -6,6 +6,7 @@
 	import { page } from '$app/state';
 	import { LIBRARY_SUMMARY_DEPENDENCY, PATTERN_LIST_DEPENDENCY } from '#lib/api/dependencies.js';
 	import { listPatterns, type PatternPage, type PatternSummary } from '#lib/api/patterns.js';
+	import { refreshPatternList } from '#lib/api/refresh-library.js';
 	import type { components } from '#lib/api/schema.js';
 	import Banner from '#lib/components/Banner.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -24,9 +25,11 @@
 		isSearching,
 		LIBRARY_SORTS,
 		type LibraryQuery,
+		type LibrarySort,
 		parseLibraryQuery,
 		type PatternListParams
 	} from './libraryQuery.js';
+	import { librarySort } from './librarySort.svelte.js';
 	import MergeDialog from './MergeDialog.svelte';
 	import PatternGrid from './PatternGrid.svelte';
 	import PatternList from './PatternList.svelte';
@@ -126,6 +129,12 @@
 
 	function show(next: LibraryQuery, path: string = ownPath) {
 		void showLibrary(path, next);
+	}
+
+	function sortBy(sort: LibrarySort) {
+		if (sort === librarySort.current) return;
+		librarySort.choose(sort);
+		void refreshPatternList();
 	}
 
 	function watchNextPage(sentinel: HTMLElement) {
@@ -276,7 +285,7 @@
 	]);
 
 	const sortMenu = $derived<FilterMenu>({
-		label: t(`sort.${query.sort}`),
+		label: t(`sort.${librarySort.current}`),
 		phoneLabel: t('filter.sort'),
 		title: t('filter.sort'),
 		active: false,
@@ -284,8 +293,8 @@
 		options: LIBRARY_SORTS.map((sort) => ({
 			key: sort,
 			label: t(`sort.${sort}`),
-			checked: sort === query.sort,
-			onselect: () => show({ ...query, sort })
+			checked: sort === librarySort.current,
+			onselect: () => sortBy(sort)
 		}))
 	});
 

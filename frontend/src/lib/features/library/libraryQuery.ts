@@ -12,13 +12,14 @@ export type LibrarySort = (typeof LIBRARY_SORTS)[number];
 export type LibraryStatus = (typeof STATUSES)[number];
 export type LibraryViewMode = (typeof VIEWS)[number];
 
+export const DEFAULT_LIBRARY_SORT: LibrarySort = 'newest';
+
 /** Everything that decides which patterns the list holds, in the order of the URL. */
 export type LibraryFilters = {
 	q: string;
 	status: LibraryStatus | null;
 	category: number | null;
 	tags: string[];
-	sort: LibrarySort;
 };
 
 /** The library view as the URL describes it. `view` is null while she has not chosen one. */
@@ -33,7 +34,6 @@ export const DEFAULT_LIBRARY_QUERY: LibraryQuery = {
 	status: null,
 	category: null,
 	tags: [],
-	sort: 'newest',
 	view: null
 };
 
@@ -67,8 +67,7 @@ export function parseLibraryFilters(params: ReadableParams): LibraryFilters {
 		q: searchText(params.get('q')),
 		status: oneOf(STATUSES, params.get('status')),
 		category: categoryId(params.get('category')),
-		tags: [...new Set(tags)].slice(0, TAG_FILTER_MAX_COUNT),
-		sort: oneOf(LIBRARY_SORTS, params.get('sort')) ?? DEFAULT_LIBRARY_QUERY.sort
+		tags: [...new Set(tags)].slice(0, TAG_FILTER_MAX_COUNT)
 	};
 }
 
@@ -85,7 +84,6 @@ export function toSearchParams(query: LibraryQuery): URLSearchParams {
 	if (query.status) params.set('status', query.status);
 	if (query.category !== null) params.set('category', String(query.category));
 	for (const tag of query.tags) params.append('tag', tag);
-	if (query.sort !== DEFAULT_LIBRARY_QUERY.sort) params.set('sort', query.sort);
 	if (query.view) params.set('view', query.view);
 	return params;
 }
@@ -121,12 +119,12 @@ export function hasFilters(query: LibraryFilters): boolean {
 	return query.status !== null || query.category !== null || query.tags.length > 0;
 }
 
-export function toListParams(filters: LibraryFilters): PatternListParams {
+export function toListParams(filters: LibraryFilters, sort: LibrarySort): PatternListParams {
 	return {
 		...(isSearching(filters) && { q: filters.q }),
 		...(filters.status && { status: filters.status }),
 		...(filters.category !== null && { category_id: filters.category }),
 		...(filters.tags.length > 0 && { tag: filters.tags }),
-		sort: filters.sort
+		sort
 	};
 }

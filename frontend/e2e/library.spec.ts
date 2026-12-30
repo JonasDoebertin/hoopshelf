@@ -36,7 +36,7 @@ async function chooseFromMenu(page: Page, testInfo: TestInfo, chip: RegExp, opti
 	}
 }
 
-test('she searches, filters and sorts the library and the URL keeps the view', async ({
+test('she searches, filters and sorts the library and finds her view again', async ({
 	page,
 	seedLibrary,
 	allowReload
@@ -50,6 +50,7 @@ test('she searches, filters and sorts the library and the URL keeps the view', a
 	await expect(filterBar(page).getByRole('button', { name: 'To review · 2' })).toBeVisible();
 	await expect(cards(page)).toHaveCount(5);
 	const newestFirst = await cardTitles(page);
+	const byTitle = [...newestFirst].sort((a, b) => a.localeCompare(b, 'en'));
 
 	const search = page.getByRole('searchbox', { name: 'Search' });
 	await search.pressSequentially('eiche', { delay: SEARCH_DEBOUNCE_MARGIN_MS });
@@ -71,11 +72,8 @@ test('she searches, filters and sorts the library and the URL keeps the view', a
 		isPhone(testInfo) ? /^Sort/ : /Newest first/,
 		'Title A to Z'
 	);
-	await expect(page).toHaveURL(/\?sort=title_asc$/);
-	await expect
-		.poll(() => cardTitles(page))
-		.toEqual([...newestFirst].sort((a, b) => a.localeCompare(b, 'en')));
-	expect(await cardTitles(page)).not.toEqual(newestFirst);
+	await expect.poll(() => cardTitles(page)).toEqual(byTitle);
+	expect(byTitle).not.toEqual(newestFirst);
 
 	await chooseFromMenu(page, testInfo, /^Category/, 'Fonts');
 	await expect(cards(page)).toHaveCount(1);
@@ -87,14 +85,48 @@ test('she searches, filters and sorts the library and the URL keeps the view', a
 	await markDocument(page);
 	await expect(cards(page)).toHaveCount(1);
 	await expect(filterBar(page).getByRole('button', { name: 'Fonts' })).toBeVisible();
-	await expect(page).toHaveURL(/sort=title_asc/);
 
 	await page.goBack();
-	await expect(cards(page)).toHaveCount(5);
-	await page.goBack();
 	await expect(page).toHaveURL(/\/$/);
-	await expect.poll(() => cardTitles(page)).toEqual(newestFirst);
+	await expect(cards(page)).toHaveCount(5);
+	expect(await cardTitles(page)).toEqual(byTitle);
 	await expectSameDocument(page);
+});
+
+test('the library keeps the sort order she chose last, whichever way she opens it', async ({
+	page,
+	context,
+	seedBarePatterns
+}, testInfo) => {
+	await seedBarePatterns(3);
+	const newestFirst = ['Pattern 003', 'Pattern 002', 'Pattern 001'];
+	const byTitle = newestFirst.toReversed();
+	const navigation = (tab: Page) =>
+		tab.getByTestId(isPhone(testInfo) ? 'phone-tab-bar' : 'top-bar');
+	const chooseSort = (current: RegExp, option: string) =>
+		chooseFromMenu(page, testInfo, isPhone(testInfo) ? /^Sort/ : current, option);
+
+	await page.goto('/');
+	await expect.poll(() => cardTitles(page)).toEqual(newestFirst);
+	await chooseSort(/Newest first/, 'Title A to Z');
+	await expect.poll(() => cardTitles(page)).toEqual(byTitle);
+
+	await navigation(page).getByRole('link', { name: 'Settings' }).click();
+	await expect(page).toHaveURL(/\/settings$/);
+	await navigation(page).getByRole('link', { name: 'Library' }).click();
+	await expect.poll(() => cardTitles(page)).toEqual(byTitle);
+
+	const newTab = await context.newPage();
+	await newTab.goto('/?sort=newest');
+	await expect.poll(() => cardTitles(newTab)).toEqual(byTitle);
+	await newTab.close();
+
+	await chooseSort(/Title A to Z/, 'Newest first');
+	await expect.poll(() => cardTitles(page)).toEqual(newestFirst);
+	await page.goBack();
+	await expect(page).toHaveURL(/\/settings$/);
+	await page.goBack();
+	await expect.poll(() => cardTitles(page)).toEqual(newestFirst);
 });
 
 test('the review list shows only patterns still to review', async ({
