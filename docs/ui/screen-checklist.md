@@ -134,6 +134,22 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [ ] `s9FWmy`, `VuIgY` Delete, no companion and one companion · the same sheet with the other two texts (texts compared, no screenshot)
 - [x] `ajQIi` Pattern page · `/patterns/{id}`, phone, right after the download of an EXP with companions
 
+## 13 · Many formats and instructions per design `nh007`
+
+- [x] `pL60T` 26 letters in 10 formats · `/patterns/{id}/edit`, laptop, one design open, one being renamed
+- [x] `del1j` Menu of an instruction chip and move picker · the same
+- [x] `hSgBR` Small set, menu of an instruction · `/patterns/{id}/edit`, laptop
+- [x] `b9F1U` Compact list next to "My notes" · `/patterns/{id}`, laptop, three general instructions
+- [x] `CAIlf` Tile menu · `/patterns/{id}`, laptop, a large set with an instruction per design
+- [x] `lTv7Z` Section with 1, 2, 3 and no instructions, and without other files · `/patterns/{id}/edit`, laptop
+- [x] `IA1q0` Row with German texts · the same as `XUbtE`, with a long name
+- [x] `XUbtE` The same set as `pL60T` · `/patterns/{id}/edit`, tablet
+- [x] `p4CDDo` Instructions tab · `/patterns/{id}`, phone, "Instructions" chosen
+- [x] `wZqQt` Compact list · `/patterns/{id}/edit`, phone, three general instructions
+- [x] `McTNZ` No instructions left, no other files · the same
+- [x] `L22KM` Sheet of an instruction · `/patterns/{id}/edit`, phone, ⋯ of an instruction in a design
+- [x] `Y0lsq4` Move sheet · the same, "Move to design…" and "Whole pattern" chosen
+
 ## Kept differences
 
 Differences the app keeps on purpose, so a walk does not report them again:
@@ -159,4 +175,5 @@ Differences the app keeps on purpose, so a walk does not report them again:
 - The note where a title comes from is left out on the review page once the pattern has another title, as after a split by original ZIP, which brings back the title from before the merge.
 - "Select" has no check mark on the tablet (`ry8SO`), where the row also holds the Tags chip and the longer sort label. At narrow widths it sits in a second row at the right.
 - Every file row on the phone is 44 px high; `M622pj` spaces the rows without companions wider.
-- The files behind an open file sheet are not highlighted (`ShaMS`).
+- The files behind an open file sheet are not highlighted (`ShaMS`, `L22KM`).
+- The rows of a large set run from left to right, not down the columns (`pL60T`, `XUbtE`).

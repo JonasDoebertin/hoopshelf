@@ -74,6 +74,7 @@
 					stitches: formatNumber(design.stitch_count, 0)
 				})
 	);
+	const files = $derived<FileOut[]>([...design.files, ...design.instructions]);
 	const companions = $derived(companionPositions(design.files));
 
 	async function startRenaming() {
@@ -177,9 +178,9 @@
 			</span>
 		{/if}
 	{/if}
-	{#if design.files.length > 0}
+	{#if files.length > 0}
 		<ul class="files">
-			{#each design.files as file (file.id)}
+			{#each files as file (file.id)}
 				<li>
 					<FileRow {file} actions={fileActions?.(file)} companion={companions.get(file.id)} />
 				</li>

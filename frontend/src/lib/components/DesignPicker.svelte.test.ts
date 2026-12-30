@@ -102,6 +102,18 @@ describe('DesignPicker', () => {
 		await expect.element(page.getByRole('option')).not.toBeInTheDocument();
 	});
 
+	it('offers the whole pattern last for an instruction', async () => {
+		const picker = props({ forInstruction: true });
+		await render(DesignPicker, picker);
+
+		await expect
+			.element(page.getByRole('option').last())
+			.toHaveTextContent('Whole pattern for all designs');
+		await page.getByRole('option', { name: /^Whole pattern/ }).click();
+
+		expect(picker.onchoose).toHaveBeenCalledExactlyOnceWith('other');
+	});
+
 	it('highlights only what the sheet will move to', async () => {
 		const picker = props({ selecting: true, selected: roseLarge.id, focusFilter: false });
 		await render(DesignPicker, picker);
@@ -142,5 +154,15 @@ describe('MoveFileSheet', () => {
 			.element(sheet.getByRole('option', { name: /^Daisy/, selected: true }))
 			.toBeVisible();
 		await expect.element(sheet.getByRole('button', { name: 'Move to Daisy' })).toBeVisible();
+	});
+
+	it('moves an instruction to the whole pattern', async () => {
+		const onmove = vi.fn();
+		await render(MoveFileSheet, { ...props({ forInstruction: true }), onmove, onclose: vi.fn() });
+
+		await page.getByRole('option', { name: /^Whole pattern/ }).click();
+		await page.getByRole('button', { name: 'Move to the whole pattern' }).click();
+
+		expect(onmove).toHaveBeenCalledExactlyOnceWith('other');
 	});
 });

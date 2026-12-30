@@ -45,12 +45,14 @@
 			{/if}
 			<li class:separated={action.separated}>
 				{#if action.href}
-					<!-- eslint-disable svelte/no-navigation-without-resolve -- download links point at the API, not at a route -->
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- file links point at the API, not at a route -->
 					<a
 						class="action"
 						class:danger={action.tone === 'danger'}
 						href={action.href}
-						download
+						target={action.newTab ? '_blank' : undefined}
+						rel={action.newTab ? 'noopener' : undefined}
+						download={action.newTab ? undefined : ''}
 						onclick={() => select(action)}
 					>
 						{#if action.icon}<action.icon class="icon" size={20} aria-hidden="true" />{/if}

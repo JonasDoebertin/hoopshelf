@@ -101,6 +101,27 @@ def fruit_minis_zip(path: Path) -> Path:
     return archive.build(path)
 
 
+def many_formats_zip(path: Path) -> Path:
+    """A set in the formats of many machines, with a PDF per letter; one letter lacks its PES."""
+    archive = ZipBuilder()
+    for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        name = f"Schul_ABC_{letter}"
+        for fmt in ("exp", "pes", "jef", "dst", "vp3", "hus", "xxx", "vip", "sew", "art80"):
+            if letter == "O" and fmt == "pes":
+                continue
+            archive.add(f"{name}.{fmt}", _bytes_in_any_format(fmt, letter))
+        archive.add(f"{name}.pdf", pdf_bytes([(f"Letter {letter}", 24), ("Satin stitch", 11)]))
+    archive.add("Lizenz.txt", b"Private use only.\n")
+    return archive.build(path)
+
+
+def _bytes_in_any_format(fmt: str, seed: str) -> bytes:
+    """The app lists formats it cannot read, so any content will do for them."""
+    if fmt in ("vip", "sew", "art80"):
+        return f"{fmt} of {seed}".encode()
+    return embroidery_bytes(fmt, width_mm=50, height_mm=60, stitches=300, seed=seed)
+
+
 def christmas_gnome_zip(path: Path) -> Path:
     archive = ZipBuilder()
     for fmt in ("pes", "jef", "hus"):
@@ -129,4 +150,5 @@ SCENARIOS = {
     "christmas_gnome": christmas_gnome_zip,
     "bernina": bernina_zip,
     "fruit_minis": fruit_minis_zip,
+    "many_formats": many_formats_zip,
 }

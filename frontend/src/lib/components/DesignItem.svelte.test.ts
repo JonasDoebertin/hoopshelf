@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { components } from '#lib/api/schema.js';
 import DesignItem from './DesignItem.svelte';
+import { instructionFixture } from './instruction.fixture.js';
 
 type DesignOut = components['schemas']['DesignOut'];
 type FileOut = components['schemas']['FileOut'];
@@ -67,6 +68,18 @@ describe('DesignItem', () => {
 		expect(connectorOf(infRow)).toContain('middle');
 		expect(connectorOf(bmpRow)).toContain('last');
 		expect(connectorOf(pesRow)).toBeUndefined();
+	});
+
+	it('lists the instructions of the design last', async () => {
+		const pdf = instructionFixture(21, 'HB_eiche_100.pdf');
+		await render(DesignItem, { design: { ...oakLeaf, instructions: [pdf] } });
+
+		await expect
+			.element(page.getByRole('listitem').last())
+			.toHaveTextContent('PDF HB_eiche_100.pdf 210 KB');
+		await expect
+			.element(page.getByRole('link', { name: 'Open HB_eiche_100.pdf' }))
+			.toHaveAttribute('href', '/api/files/21/view');
 	});
 
 	it('leaves out measurements it does not know', async () => {

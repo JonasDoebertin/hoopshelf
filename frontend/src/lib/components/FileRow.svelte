@@ -1,14 +1,12 @@
 <script lang="ts">
-	import Download from '@lucide/svelte/icons/download';
-	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import type { components } from '#lib/api/schema.js';
 	import { formatBytes } from '#lib/format/format.js';
-	import { t } from '#lib/i18n/index.svelte.js';
-	import ActionMenu from './ActionMenu.svelte';
-	import { FILE_MENU_WIDTH, type ActionMenuItem } from './action-menu.js';
-	import { announceCompanionArchive, type CompanionPosition } from './companion-files.js';
+	import type { ActionMenuItem } from './action-menu.js';
+	import type { CompanionPosition } from './companion-files.js';
+	import FileControl from './FileControl.svelte';
 	import FormatPill from './FormatPill.svelte';
-	import IconButton from './IconButton.svelte';
+	import { documentType, isInstruction } from './instruction-files.js';
+	import InstructionPill from './InstructionPill.svelte';
 
 	type Props = {
 		file: components['schemas']['FileOut'];
@@ -29,6 +27,8 @@
 		<span class="format">
 			<FormatPill format={file.format} preferred={file.is_preferred} />
 		</span>
+	{:else if isInstruction(file)}
+		<span class="format"><InstructionPill type={documentType(file)} /></span>
 	{:else if companion}
 		<span class="connector {companion}" aria-hidden="true"></span>
 	{/if}
@@ -36,30 +36,7 @@
 	{#if showSize}
 		<span class="size">{formatBytes(file.size_bytes)}</span>
 	{/if}
-	{#if onactions}
-		<IconButton
-			icon={Ellipsis}
-			label={t('fileRow.actions', { file: file.name })}
-			variant="plain"
-			aria-haspopup="dialog"
-			onclick={onactions}
-		/>
-	{:else if actions}
-		<ActionMenu
-			items={actions}
-			label={t('fileRow.actions', { file: file.name })}
-			width={FILE_MENU_WIDTH}
-		/>
-	{:else}
-		<IconButton
-			icon={Download}
-			label={t('fileRow.download', { file: file.name })}
-			variant="plain"
-			href={file.download_url}
-			download
-			onclick={() => announceCompanionArchive(file)}
-		/>
-	{/if}
+	<FileControl {file} {actions} {onactions} />
 </div>
 
 <style>
@@ -81,7 +58,7 @@
 		width: 64px;
 	}
 
-	.format > :global(.format-pill) {
+	.format > :global(*) {
 		justify-content: center;
 		width: 100%;
 	}

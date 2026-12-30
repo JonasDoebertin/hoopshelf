@@ -16,11 +16,17 @@
 	let chosen = $state<PickTarget>();
 
 	const target = $derived(chosen ?? picker.likelyMatchId ?? undefined);
-	const targetName = $derived.by(() => {
-		if (target === 'other') return t('editor.files.other');
-		const design = picker.designs.find((candidate) => candidate.id === target);
-		return design ? picker.nameOf(design) : '';
+	const confirmLabel = $derived.by(() => {
+		if (target === undefined) return t('moveSheet.title');
+		if (target === 'other' && picker.forInstruction) return t('editor.file.moveToPattern');
+		return t('moveSheet.confirm', { target: nameOfTarget(target) });
 	});
+
+	function nameOfTarget(place: PickTarget): string {
+		if (place === 'other') return t('editor.files.other');
+		const design = picker.designs.find((candidate) => candidate.id === place);
+		return design ? picker.nameOf(design) : '';
+	}
 
 	function choose(next: PickTarget) {
 		chosen = next;
@@ -37,9 +43,7 @@
 <BottomSheet
 	bind:open
 	title={t('moveSheet.title')}
-	confirmLabel={target === undefined
-		? t('moveSheet.title')
-		: t('moveSheet.confirm', { target: targetName })}
+	{confirmLabel}
 	confirmIcon={ArrowRightLeft}
 	confirmDisabled={target === undefined}
 	cancelLabel={t('common.cancel')}

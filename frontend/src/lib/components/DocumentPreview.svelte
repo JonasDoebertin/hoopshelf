@@ -1,34 +1,27 @@
 <script lang="ts">
-	import Download from '@lucide/svelte/icons/download';
-	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import FileText from '@lucide/svelte/icons/file-text';
-	import type { components } from '#lib/api/schema.js';
-	import { t } from '#lib/i18n/index.svelte.js';
-	import IconButton from './IconButton.svelte';
+	import type { ActionMenuItem } from './action-menu.js';
+	import FileControl from './FileControl.svelte';
+	import { documentMeta, type InstructionOut } from './instruction-files.js';
 
 	type Props = {
-		instruction: components['schemas']['InstructionOut'];
+		instruction: InstructionOut;
+		actions?: ActionMenuItem[];
+		/** Offers the actions somewhere else, such as a bottom sheet on the phone. */
+		onactions?: () => void;
 	};
 
-	let { instruction }: Props = $props();
+	let { instruction, actions, onactions }: Props = $props();
 
-	const type = $derived(instruction.document_type.toUpperCase());
-	const meta = $derived(
-		instruction.page_count === null
-			? type
-			: t('documentPreview.meta', {
-					type,
-					pages: t('documentPreview.pages', { count: instruction.page_count })
-				})
-	);
+	const hasActions = $derived(actions !== undefined || onactions !== undefined);
 	/** A PDF opens in the browser's viewer; other documents download. */
 	const viewUrl = $derived(instruction.view_url);
 	const pagePreview = $derived(instruction.page_preview);
 	let brokenPreviewUrl = $state<string>();
 </script>
 
-<article class="document-preview" aria-label={instruction.name}>
-	<!-- A shortcut for the pointer; the button below carries the name and the keyboard focus. -->
+<article class="document-preview" class:with-actions={hasActions} aria-label={instruction.name}>
+	<!-- A shortcut for the pointer; the control below carries the name and the keyboard focus. -->
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- the API gives the URLs -->
 	<a
 		class="page"
@@ -66,26 +59,9 @@
 		<FileText class="icon" size={20} aria-hidden="true" />
 		<span class="text">
 			<span class="name" title={instruction.name}>{instruction.name}</span>
-			<span class="sub">{meta}</span>
+			<span class="sub">{documentMeta(instruction)}</span>
 		</span>
-		{#if viewUrl}
-			<IconButton
-				icon={ExternalLink}
-				label={t('documentPreview.open', { file: instruction.name })}
-				variant="plain"
-				href={viewUrl}
-				target="_blank"
-				rel="noopener"
-			/>
-		{:else}
-			<IconButton
-				icon={Download}
-				label={t('fileRow.download', { file: instruction.name })}
-				variant="plain"
-				href={instruction.download_url}
-				download
-			/>
-		{/if}
+		<FileControl file={instruction} {actions} {onactions} />
 	</div>
 </article>
 
@@ -93,7 +69,6 @@
 	.document-preview {
 		display: flex;
 		flex-direction: column;
-		overflow: hidden;
 		border: 1px solid var(--border);
 		border-radius: 14px;
 		background: var(--surface);
@@ -107,7 +82,7 @@
 		box-shadow: var(--shadow-md);
 	}
 
-	.document-preview:hover .meta :global(.icon-button) {
+	.document-preview:not(.with-actions):hover .meta :global(.icon-button) {
 		background: var(--surface-sunken);
 	}
 
@@ -117,6 +92,7 @@
 		height: var(--document-page-height, 200px);
 		padding: 20px 36px 0;
 		overflow: hidden;
+		border-radius: 13px 13px 0 0;
 		background: var(--surface-sunken);
 		text-decoration: none;
 	}

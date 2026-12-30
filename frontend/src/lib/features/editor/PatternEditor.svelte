@@ -17,6 +17,7 @@
 	import Banner from '#lib/components/Banner.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import type { PickTarget } from '#lib/components/design-picker.js';
+	import { isInstruction } from '#lib/components/instruction-files.js';
 	import IconButton from '#lib/components/IconButton.svelte';
 	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
 	import StickyActionBar from '#lib/components/StickyActionBar.svelte';
@@ -70,6 +71,7 @@
 
 	const headingIds = $props.id();
 	const designHeadingId = (designId: number) => `${headingIds}-design-${designId}`;
+	const filesHeadingId = `${headingIds}-files`;
 	const otherFilesHeadingId = `${headingIds}-other-files`;
 	const designsHeadingId = `${headingIds}-designs`;
 
@@ -126,10 +128,10 @@
 	function actionsFor(file: FileOut, design: DesignOut | null): ActionMenuItem[] {
 		const designCount = pattern.designs.length;
 		return fileActions(file, {
-			canMoveToDesign: design ? designCount > 1 : designCount > 0,
+			canMoveToDesign: design || isInstruction(file) ? designCount > 1 : designCount > 0,
 			inDesign: design !== null,
 			onmovetodesign: () => startMoving(file, design),
-			onmovetoother: () => void moveFile(file, null),
+			onleavedesign: () => void moveFile(file, null),
 			ondelete: () => askToDeleteFile(file)
 		});
 	}
@@ -152,8 +154,13 @@
 		if (design && match && isOnlyFile(design, file)) {
 			return t('fileSheet.onlyFile', { design: nameOf(design), match: nameOf(match) });
 		}
-		const group = design ? nameOf(design) : t('editor.files.other');
+		const group = design ? nameOf(design) : sectionOf(file);
 		return t('fileSheet.in', { group, size: formatBytes(file.size_bytes) });
+	}
+
+	/** Where the page lists a file that is in no design. */
+	function sectionOf(file: FileOut): string {
+		return isInstruction(file) ? t('editor.files.instructions') : t('editor.files.other');
 	}
 
 	/**
@@ -163,7 +170,8 @@
 	async function moveFile(file: FileOut, designId: number | null) {
 		if (!(await editor.moveFile(file.id, designId))) return;
 		await tick();
-		const heading = designId === null ? otherFilesHeadingId : designHeadingId(designId);
+		const headingOutside = isInstruction(file) ? filesHeadingId : otherFilesHeadingId;
+		const heading = designId === null ? headingOutside : designHeadingId(designId);
 		(document.getElementById(heading) ?? document.getElementById(designsHeadingId))?.focus();
 	}
 
@@ -397,6 +405,7 @@
 		>
 			<FilesSection
 				{editor}
+				headingId={filesHeadingId}
 				otherHeadingId={otherFilesHeadingId}
 				fileActions={(file: FileOut) => actionsFor(file, null)}
 				onfileactions={phone.current
@@ -482,6 +491,7 @@
 		designs: pattern.designs,
 		nameOf,
 		currentDesignId: design?.id ?? null,
+		forInstruction: isInstruction(file),
 		currentEmptiesOut: isOnlyFile(design ?? undefined, file),
 		likelyMatchId: match?.id ?? null,
 		likelyMatchNote: match ? designIssue(match) : null,

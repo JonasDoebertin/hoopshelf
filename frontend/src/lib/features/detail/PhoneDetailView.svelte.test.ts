@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { PatternDetail } from '#lib/api/patterns.js';
 import type { components } from '#lib/api/schema.js';
+import { instructionFixture } from '#lib/components/instruction.fixture.js';
 import { setLocale } from '#lib/i18n/index.svelte.js';
 import { toasts } from '#lib/stores/toasts.svelte.js';
 import PhoneDetailView from './PhoneDetailView.svelte';
@@ -192,6 +193,19 @@ describe('PhoneDetailView', () => {
 		await expect.element(instructions).toHaveAttribute('aria-selected', 'true');
 		await userEvent.keyboard('{Home}');
 		await expect.element(designs).toHaveAttribute('aria-selected', 'true');
+	});
+
+	it('lists the instructions of single designs by the name of the design', async () => {
+		const pdf = instructionFixture(901, 'Sheet.pdf');
+		const pattern = { ...autumnLeaves, designs: [{ ...oakLeaf, instructions: [pdf] }] };
+		await render(PhoneDetailView, { pattern, section: 'instructions' });
+
+		const list = page.getByRole('list', { name: 'For single designs' });
+		await expect.element(list.getByRole('listitem')).toHaveTextContent('Oak leaf 10x10 Sheet.pdf');
+		await expect.element(list.getByRole('link', { name: 'Open Sheet.pdf' })).toBeVisible();
+		await expect
+			.element(page.getByText('The ZIP came without instructions.'))
+			.not.toBeInTheDocument();
 	});
 
 	it('names every original ZIP of a merged set', async () => {

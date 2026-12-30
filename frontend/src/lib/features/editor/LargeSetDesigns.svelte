@@ -11,9 +11,14 @@
 	import { companionPositions } from '#lib/components/companion-files.js';
 	import DesignListRow from '#lib/components/DesignListRow.svelte';
 	import Field from '#lib/components/Field.svelte';
-	import FileChip from '#lib/components/FileChip.svelte';
+	import FileChip, { type FileChipState } from '#lib/components/FileChip.svelte';
 	import FileRow from '#lib/components/FileRow.svelte';
 	import FilterChip from '#lib/components/FilterChip.svelte';
+	import {
+		documentType,
+		isInstruction,
+		type InstructionOut
+	} from '#lib/components/instruction-files.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
 	import DesignCommentPrompt from './DesignCommentPrompt.svelte';
@@ -22,6 +27,7 @@
 		designIssue,
 		designSpecs,
 		isLoneFlagged,
+		needsChipsBelow,
 		type DesignChip
 	} from './design-status.js';
 	import NeedsLookBanner from './NeedsLookBanner.svelte';
@@ -56,6 +62,7 @@
 
 	const pattern = $derived(editor.pattern);
 	const designs = $derived(pattern.designs);
+	const chipsBelow = $derived(layout === 'chips' && needsChipsBelow(designs, pattern.formats));
 	const needsLookCount = $derived(pattern.needs_look_count);
 	const showsNeedsLook = $derived(needsLookOnly && needsLookCount > 0);
 	const nameOf = (design: DesignOut) => editor.designName(design.id);
@@ -75,6 +82,12 @@
 					nameOf(design).toLocaleLowerCase().includes(needle))
 		);
 	});
+
+	/** Instructions never need a look, even in a design that does. */
+	function needsLook(file: FileOut, design: DesignOut): boolean {
+		if (isInstruction(file)) return false;
+		return isLoneFlagged(design) || design.duplicate_formats.includes(file.format ?? '');
+	}
 
 	function toggle(designId: number) {
 		if (expanded.has(designId)) expanded.delete(designId);
@@ -122,26 +135,28 @@
 			onclick={() => toggle(design.id)}
 		/>
 	{:else}
-		<ActionMenu
-			items={fileActions(file, design)}
-			label={t('fileRow.actions', { file: file.name })}
-			align="start"
-			width={FILE_MENU_WIDTH}
-		>
-			{#snippet trigger({ props, open })}
-				<FileChip
-					{...props}
-					format={entry.format}
-					state={entry.state}
-					{open}
-					fileName={file.name}
-				/>
-			{/snippet}
-		</ActionMenu>
+		{@render menuChip(design, file, entry.format, entry.state)}
 	{/if}
 {/snippet}
 
-<div class="large-set-designs {layout}">
+{#snippet instructionChip(design: DesignOut, instruction: InstructionOut)}
+	{@render menuChip(design, instruction, documentType(instruction), 'instruction')}
+{/snippet}
+
+{#snippet menuChip(design: DesignOut, file: FileOut, format: string, state: FileChipState)}
+	<ActionMenu
+		items={fileActions(file, design)}
+		label={t('fileRow.actions', { file: file.name })}
+		align="start"
+		width={FILE_MENU_WIDTH}
+	>
+		{#snippet trigger({ props, open })}
+			<FileChip {...props} {format} {state} {open} fileName={file.name} />
+		{/snippet}
+	</ActionMenu>
+{/snippet}
+
+<div class="large-set-designs {layout}" class:chips-below={chipsBelow}>
 	{#if withFilters && needsLookCount > 0}
 		<NeedsLookBanner
 			{designs}
@@ -191,6 +206,7 @@
 				<DesignListRow
 					{design}
 					{layout}
+					{chipsBelow}
 					name={nameOf(design)}
 					note={issue ?? designSpecs(design)}
 					flagged={issue !== null}
@@ -213,16 +229,18 @@
 						{#each designChips(design, pattern.formats) as entry (entry.format)}
 							{@render chip(design, entry)}
 						{/each}
+						{#each design.instructions as instruction (instruction.id)}
+							{@render instructionChip(design, instruction)}
+						{/each}
 					{/snippet}
 					{#snippet files()}
 						{@const companions = companionPositions(design.files)}
 						<ul class="files">
-							{#each design.files as file (file.id)}
+							{#each [...design.files, ...design.instructions] as file (file.id)}
 								<li>
 									<FileRow
 										{file}
-										flagged={isLoneFlagged(design) ||
-											design.duplicate_formats.includes(file.format ?? '')}
+										flagged={needsLook(file, design)}
 										companion={companions.get(file.id)}
 										showSize={layout === 'chips'}
 										actions={onfileactions ? undefined : fileActions(file, design)}
@@ -288,6 +306,10 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+
+	.chips-below .rows {
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
 	}
 
 	.collapsible .rows {
