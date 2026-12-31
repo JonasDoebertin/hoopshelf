@@ -19,8 +19,8 @@ from hoopshelf.api.schemas import (
 from hoopshelf.db.connection import transaction
 from hoopshelf.db.jobs import is_pattern_busy
 from hoopshelf.db.patterns import (
+    can_be_cover,
     get_pattern,
-    image_belongs_to,
     list_pattern_ids,
     update_pattern,
 )
@@ -196,7 +196,7 @@ def _check_update(
             {"fields": [{"location": ["body", "category_id"], "type": "not_found"}]},
         )
     cover_image_id = changes.get("cover_image_id")
-    if cover_image_id is not None and not image_belongs_to(conn, cover_image_id, pattern_id):
+    if cover_image_id is not None and not can_be_cover(conn, cover_image_id, pattern_id):
         raise ApiError(422, "invalid_cover")
 
 

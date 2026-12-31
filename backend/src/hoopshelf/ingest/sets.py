@@ -580,9 +580,7 @@ def _merged_files(sources: Sequence[_Source]) -> list[_PlacedFile]:
 
 
 def _origin(file: sqlite3.Row) -> tuple:
-    """Equal for copies of one file of one ZIP; a file without a known ZIP equals only itself."""
-    if file["zip_sha256"] is None:
-        return (file["id"],)
+    """Equal for copies of one file of one ZIP, or of one file someone added before a split."""
     return file["zip_sha256"], file["original_path"], file["sha256"]
 
 

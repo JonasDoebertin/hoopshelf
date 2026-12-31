@@ -1,3 +1,4 @@
+import re
 import sqlite3
 import threading
 
@@ -36,7 +37,7 @@ SECURITY_HEADERS = {
     "X-Frame-Options": "SAMEORIGIN",
 }
 MAX_REQUEST_BODY_BYTES = 256 * 1024
-STREAMED_API_ROUTES = frozenset({("POST", "/api/uploads")})
+STREAMED_API_ROUTES = re.compile(r"POST (/api/uploads|/api/patterns/[0-9]+/files)")
 
 
 def is_api_path(path: str) -> bool:
@@ -95,7 +96,7 @@ class LimitRequestBody:
     def applies_to(scope: Scope) -> bool:
         if scope["type"] != "http" or not is_api_path(scope["path"]):
             return False
-        return (scope["method"], scope["path"]) not in STREAMED_API_ROUTES
+        return not STREAMED_API_ROUTES.fullmatch(f"{scope['method']} {scope['path']}")
 
     @staticmethod
     async def refuse(scope: Scope, receive: Receive, send: Send) -> None:

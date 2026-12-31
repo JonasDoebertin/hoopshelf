@@ -11,9 +11,10 @@ from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
 from hoopshelf.api.images import IMMUTABLE_PRIVATE
 from hoopshelf.api.presenters import present_pattern_detail
-from hoopshelf.api.schemas import FileUpdate, PatternDetail
+from hoopshelf.api.schemas import FileRename, FileUpdate, PatternDetail
 from hoopshelf.ingest.corrections import delete_file, move_file
 from hoopshelf.ingest.export import companion_archive_names, own_file_name, single_download_files
+from hoopshelf.ingest.pattern_files import rename_file
 from hoopshelf.settings.store import load_settings
 
 router = APIRouter(prefix="/api/files")
@@ -88,6 +89,18 @@ def patch_file(
     with rejections_as_api_errors():
         pattern_id = move_file(conn, request.app.state.paths, settings, file_id, body.design_id)
     return present_pattern_detail(conn, pattern_id, settings)
+
+
+@router.post("/{file_id}/rename", operation_id="rename_file", response_model=PatternDetail)
+def rename(
+    file_id: int,
+    body: FileRename,
+    request: Request,
+    conn: Annotated[sqlite3.Connection, Depends(get_db)],
+) -> PatternDetail:
+    with rejections_as_api_errors():
+        pattern_id = rename_file(conn, request.app.state.paths, file_id, body.stem)
+    return present_pattern_detail(conn, pattern_id, load_settings(conn))
 
 
 @router.delete("/{file_id}", operation_id="delete_file", response_model=PatternDetail)
