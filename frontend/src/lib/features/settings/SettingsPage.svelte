@@ -4,7 +4,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { About } from '#lib/api/about.js';
-	import { type CategoryList, loadCategoryList } from '#lib/api/editing.js';
+	import { type CategoryList, listTags, loadCategoryList, type TagOut } from '#lib/api/editing.js';
 	import { getSettings, type Settings } from '#lib/api/settings.js';
 	import PhonePageHeader from '#lib/components/PhonePageHeader.svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
@@ -16,17 +16,19 @@
 	import PasswordCard from './PasswordCard.svelte';
 	import PhoneSettingsMenu from './PhoneSettingsMenu.svelte';
 	import PreferredFormatCard from './PreferredFormatCard.svelte';
+	import TagsCard from './TagsCard.svelte';
 	import { SETTINGS_SECTIONS, type SettingsSection } from './sections.js';
 
 	type Props = {
 		settings: Settings;
 		categoryList: CategoryList;
+		tags: TagOut[];
 		about: About;
 		/** The section in the URL; without one the phone shows the menu. */
 		section: SettingsSection | null;
 	};
 
-	let { settings, categoryList, about, section }: Props = $props();
+	let { settings, categoryList, tags: loadedTags, about, section }: Props = $props();
 
 	const phone = new MediaQuery('max-width: 639px');
 
@@ -39,11 +41,13 @@
 	let updateCheckEnabled = $state(untrack(() => settings.update_check_enabled));
 	let categories = $state(untrack(() => categoryList.categories));
 	let missingDefaults = $state(untrack(() => categoryList.missing_defaults));
+	let tags = $state(untrack(() => loadedTags));
 	const aiForm = new AiForm(untrack(() => settings.ai));
 
 	const titles: Record<SettingsSection, string> = $derived({
 		'preferred-format': t('settings.preferredFormat.title'),
 		categories: t('settings.categories.title'),
+		tags: t('settings.tags.title'),
 		password: t('settings.password.title'),
 		ai: t('settings.ai.title'),
 		language: t('settings.language.title'),
@@ -51,11 +55,15 @@
 	});
 
 	const currentSection = $derived(section ?? SETTINGS_SECTIONS[0]);
-	const phoneSubtitle = $derived(
-		section === 'categories' && categories.length > 0
-			? t('settings.categories.subtitle', { count: categories.length })
-			: t('settings.subtitle')
-	);
+	const phoneSubtitle = $derived.by(() => {
+		if (section === 'categories' && categories.length > 0) {
+			return t('settings.categories.subtitle', { count: categories.length });
+		}
+		if (section === 'tags' && tags.length > 0) {
+			return t('settings.tags.subtitle', { count: tags.length });
+		}
+		return t('settings.subtitle');
+	});
 
 	function shows(candidate: SettingsSection): boolean {
 		return !phone.current || candidate === section;
@@ -74,8 +82,13 @@
 		const refresh = ++latestRefresh;
 		let next: Settings;
 		let nextCategoryList: CategoryList;
+		let nextTags: TagOut[];
 		try {
-			[next, nextCategoryList] = await Promise.all([getSettings(fetch), loadCategoryList(fetch)]);
+			[next, nextCategoryList, nextTags] = await Promise.all([
+				getSettings(fetch),
+				loadCategoryList(fetch),
+				listTags(fetch)
+			]);
 		} catch {
 			return;
 		}
@@ -85,6 +98,7 @@
 		updateCheckEnabled = next.update_check_enabled;
 		categories = nextCategoryList.categories;
 		missingDefaults = nextCategoryList.missing_defaults;
+		tags = nextTags;
 		void aiForm.refresh(next.ai);
 	}
 
@@ -100,6 +114,7 @@
 	<PhoneSettingsMenu
 		{preferredFormat}
 		categoryCount={categories.length}
+		tagCount={tags.length}
 		{password}
 		ai={aiForm}
 		{about}
@@ -139,6 +154,9 @@
 			{/if}
 			{#if shows('categories')}
 				<CategoriesCard bind:categories bind:missingDefaults onchanged={refreshFromServer} />
+			{/if}
+			{#if shows('tags')}
+				<TagsCard bind:tags onchanged={refreshFromServer} />
 			{/if}
 			{#if shows('password')}
 				<PasswordCard bind:password />

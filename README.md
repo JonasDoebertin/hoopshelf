@@ -18,6 +18,7 @@ Status: version 0.3.0.
 - Several ZIPs can be dropped at once. They are added one after another, and a duplicate or damaged ZIP does not stop the rest.
 - Uploading the same ZIP twice is detected by checksum.
 - Categories (a first set comes with the app, in your language), tags, notes, a comment per design, and search that includes the text of PDF and Word instructions.
+- The settings list every tag. Rename, merge or delete one there, and it changes on all its patterns.
 - Optional title, category and tag suggestions from any OpenAI-compatible API. They are off by default, and without them Hoopshelf sends nothing to an AI service. Its only other request is the [update check](docs/self-hosting.md#update-check), which you can switch off.
 - An optional shared password instead of user accounts.
 - English interface with a German translation, ready for more languages.

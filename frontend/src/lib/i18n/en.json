@@ -220,6 +220,8 @@
 	"error.request_too_large": "This request is too large.",
 	"error.sign_in_required": "Enter the password to continue.",
 	"error.suggestion_not_found": "This suggestion is no longer available. Reload the page.",
+	"error.tag_exists": "This tag already exists.",
+	"error.tag_not_found": "We could not find this tag.",
 	"error.too_many_attempts": "Too many attempts. Try again in {wait}.",
 	"error.unknown": "Something went wrong. Please try again.",
 	"error.upload_too_large": "This file is too large. You can upload up to {max_mb} MB.",
@@ -520,6 +522,48 @@
 	"settings.preferredFormat.title": "Preferred format",
 	"settings.sections": "Settings sections",
 	"settings.subtitle": "Settings",
+	"settings.tags.delete": "Delete tag {name}",
+	"settings.tags.deleteConfirm": "Delete tag",
+	"settings.tags.deleteText": {
+		"one": "{count} pattern has this tag. It stays in the library without it.",
+		"other": "{count} patterns have this tag. They stay in the library without it."
+	},
+	"settings.tags.deleteTitle": "Delete tag “{name}”?",
+	"settings.tags.empty": "No tags yet. Add them while reviewing a pattern.",
+	"settings.tags.exists": {
+		"one": "“{existing}” already exists. {theirs} and the {count} of “{name}” will share that tag.",
+		"other": "“{existing}” already exists. {theirs} and the {count} of “{name}” will share that tag."
+	},
+	"settings.tags.existsTheirs": {
+		"one": "Its {count} pattern",
+		"other": "Its {count} patterns"
+	},
+	"settings.tags.filter": "Filter tags…",
+	"settings.tags.merge": "Merge",
+	"settings.tags.mergeTags": "Merge tags",
+	"settings.tags.merged": "“{name}” merged into “{existing}”",
+	"settings.tags.name": "Tag name",
+	"settings.tags.noMatch": "No tag matches.",
+	"settings.tags.note": "Deleting a tag removes it from its patterns. The patterns stay in the library.",
+	"settings.tags.patternCount": {
+		"one": "{count} pattern",
+		"other": "{count} patterns"
+	},
+	"settings.tags.rename": "Rename tag {name}",
+	"settings.tags.renameText": {
+		"one": "The pattern with this tag gets the new name.",
+		"other": "All {count} patterns with this tag get the new name."
+	},
+	"settings.tags.renameTitle": "Rename “{name}”",
+	"settings.tags.save": "Save",
+	"settings.tags.saveName": "Save name",
+	"settings.tags.showAll": "Show all {count} tags",
+	"settings.tags.subtitle": {
+		"one": "Settings · {count} tag",
+		"other": "Settings · {count} tags"
+	},
+	"settings.tags.text": "Each pattern can have several. Add new ones while reviewing.",
+	"settings.tags.title": "Tags",
 	"settings.title": "Settings",
 	"signIn.forgotEnv": "Forgot it? The password is set in your Docker setup (HOOPSHELF_PASSWORD).",
 	"signIn.forgotSettings": "Lost it? Set HOOPSHELF_PASSWORD in your Docker setup and restart. It replaces this password.",

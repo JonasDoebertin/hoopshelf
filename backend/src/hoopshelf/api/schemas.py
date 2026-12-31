@@ -123,6 +123,7 @@ class CategoryList(BaseModel):
 
 
 class TagOut(BaseModel):
+    id: int
     name: str
     pattern_count: int
 
@@ -330,6 +331,8 @@ PatternNotes = Annotated[
 TagName = Annotated[
     str, BeforeValidator(_normalize_if_text), StringConstraints(max_length=TAG_NAME_MAX_LENGTH)
 ]
+
+RequiredTagName = Annotated[TagName, StringConstraints(min_length=1)]
 
 CategoryName = Annotated[
     str,

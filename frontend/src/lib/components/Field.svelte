@@ -13,7 +13,13 @@
 		value?: string;
 		hint?: string;
 		error?: string;
+		/** Marks the value as wrong where the message stands outside the field. */
+		invalid?: boolean;
+		/** The id of a message outside the field. */
+		describedBy?: string;
 		locked?: boolean;
+		/** Draws a search field like the other fields, for a white background. */
+		outlined?: boolean;
 		/** Sets the value in the mono font, as for URLs. */
 		monospace?: boolean;
 		/** Keeps the label for assistive technology only, where the context already names the field. */
@@ -29,7 +35,10 @@
 		value = $bindable(''),
 		hint,
 		error,
+		invalid = false,
+		describedBy,
 		locked = false,
+		outlined = false,
 		monospace = false,
 		labelHidden = false,
 		element = $bindable(),
@@ -40,7 +49,7 @@
 	const id = $props.id();
 	let revealed = $state(false);
 
-	const invalid = $derived(Boolean(error));
+	const isInvalid = $derived(invalid || Boolean(error));
 	const description = $derived(error || hint);
 	const showsRevealButton = $derived(kind === 'password' && !locked);
 	const inputType = $derived.by(() => {
@@ -54,7 +63,12 @@
 	<label class="label" class:visually-hidden={kind === 'search' || labelHidden} for="{id}-input">
 		{label}
 	</label>
-	<div class="box" class:search={kind === 'search'} class:locked class:invalid>
+	<div
+		class="box"
+		class:sunken={kind === 'search' && !outlined}
+		class:locked
+		class:invalid={isInvalid}
+	>
 		{#if kind === 'search'}
 			<Search class="leading" size={18} aria-hidden="true" />
 		{/if}
@@ -66,8 +80,8 @@
 			bind:value
 			class:monospace
 			readonly={locked}
-			aria-invalid={invalid ? 'true' : undefined}
-			aria-describedby={description ? `${id}-description` : undefined}
+			aria-invalid={isInvalid ? 'true' : undefined}
+			aria-describedby={description ? `${id}-description` : describedBy}
 		/>
 		{#if showsRevealButton}
 			<button
@@ -99,7 +113,7 @@
 		{/if}
 	</div>
 	{#if description}
-		<p class="description" class:invalid id="{id}-description">{description}</p>
+		<p class="description" class:invalid={isInvalid} id="{id}-description">{description}</p>
 	{/if}
 </div>
 
@@ -133,7 +147,7 @@
 		box-shadow: inset 0 0 0 1px var(--accent);
 	}
 
-	.box.search {
+	.box.sunken {
 		border-color: transparent;
 		background: var(--surface-sunken);
 	}

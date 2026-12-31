@@ -37,6 +37,7 @@ Backend commands run in `backend/` (uv, Python 3.14), frontend commands in `fron
 - Writes go through `transaction(conn)` (BEGIN IMMEDIATE), consistent reads through `read_snapshot(conn)`.
 - Schema changes are numbered SQL files in `db/migrations/`, applied by `user_version`. Add a new file; never edit an applied one.
 - A new library starts with the categories in `db/default_categories.py`. They keep a `default_key`, and their `name` is rewritten when the app language changes, so everything else reads `name` alone. Renaming a default clears its key.
+- Tag names are unique without regard to case, and a tag no pattern uses is deleted. Renaming one to a name that exists is refused; the settings merge the two instead (`merge_tags`).
 - Search is an FTS5 table with the trigram tokenizer, so it matches inside words; `search/folding.py` folds umlauts and case on both sides.
 
 **Jobs** (`db/jobs.py`, `jobs/worker.py`): a job table in SQLite and one worker thread started in the app's lifespan (`main.py`).

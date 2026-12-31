@@ -3,7 +3,7 @@
 	import { MediaQuery, SvelteSet } from 'svelte/reactivity';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
-	import { suggestTags, TAG_QUERY_MAX_LENGTH, type CategoryRef } from '#lib/api/editing.js';
+	import { suggestTags, TAG_NAME_MAX_LENGTH, type CategoryRef } from '#lib/api/editing.js';
 	import Button from '#lib/components/Button.svelte';
 	import Combobox from '#lib/components/Combobox.svelte';
 	import Field from '#lib/components/Field.svelte';
@@ -252,7 +252,7 @@
 			tags={editor.tags}
 			suggestions={tagSuggestions}
 			placeholder={t('editor.details.tagPlaceholder')}
-			maxlength={TAG_QUERY_MAX_LENGTH}
+			maxlength={TAG_NAME_MAX_LENGTH}
 			onchange={setTags}
 			onquery={queryTags}
 		/>

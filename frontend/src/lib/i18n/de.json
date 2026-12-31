@@ -220,6 +220,8 @@
 	"error.request_too_large": "Diese Anfrage ist zu groß.",
 	"error.sign_in_required": "Gib das Passwort ein, um weiterzumachen.",
 	"error.suggestion_not_found": "Diesen Vorschlag gibt es nicht mehr. Lade die Seite neu.",
+	"error.tag_exists": "Diesen Tag gibt es schon.",
+	"error.tag_not_found": "Wir konnten diesen Tag nicht finden.",
 	"error.too_many_attempts": "Zu viele Versuche. Versuch es in {wait} noch einmal.",
 	"error.unknown": "Etwas ist schiefgelaufen. Versuch es bitte noch einmal.",
 	"error.upload_too_large": "Diese Datei ist zu groß. Du kannst bis zu {max_mb} MB hochladen.",
@@ -520,6 +522,48 @@
 	"settings.preferredFormat.title": "Bevorzugtes Format",
 	"settings.sections": "Bereiche der Einstellungen",
 	"settings.subtitle": "Einstellungen",
+	"settings.tags.delete": "Tag {name} löschen",
+	"settings.tags.deleteConfirm": "Tag löschen",
+	"settings.tags.deleteText": {
+		"one": "{count} Motiv hat diesen Tag. Es bleibt ohne ihn in der Bibliothek.",
+		"other": "{count} Motive haben diesen Tag. Sie bleiben ohne ihn in der Bibliothek."
+	},
+	"settings.tags.deleteTitle": "Tag „{name}“ löschen?",
+	"settings.tags.empty": "Noch keine Tags. Du legst sie beim Prüfen eines Motivs an.",
+	"settings.tags.exists": {
+		"one": "„{existing}“ gibt es schon. {theirs} und das eine von „{name}“ teilen sich dann diesen Tag.",
+		"other": "„{existing}“ gibt es schon. {theirs} und die {count} von „{name}“ teilen sich dann diesen Tag."
+	},
+	"settings.tags.existsTheirs": {
+		"one": "Das eine Motiv davon",
+		"other": "Die {count} Motive davon"
+	},
+	"settings.tags.filter": "Tags filtern…",
+	"settings.tags.merge": "Zusammenlegen",
+	"settings.tags.mergeTags": "Tags zusammenlegen",
+	"settings.tags.merged": "„{name}“ in „{existing}“ zusammengelegt",
+	"settings.tags.name": "Name des Tags",
+	"settings.tags.noMatch": "Kein Tag passt.",
+	"settings.tags.note": "Löschst du einen Tag, verschwindet er aus seinen Motiven. Die Motive bleiben in der Bibliothek.",
+	"settings.tags.patternCount": {
+		"one": "{count} Motiv",
+		"other": "{count} Motive"
+	},
+	"settings.tags.rename": "Tag {name} umbenennen",
+	"settings.tags.renameText": {
+		"one": "Das Motiv mit diesem Tag bekommt den neuen Namen.",
+		"other": "Alle {count} Motive mit diesem Tag bekommen den neuen Namen."
+	},
+	"settings.tags.renameTitle": "„{name}“ umbenennen",
+	"settings.tags.save": "Speichern",
+	"settings.tags.saveName": "Namen speichern",
+	"settings.tags.showAll": "Alle {count} Tags zeigen",
+	"settings.tags.subtitle": {
+		"one": "Einstellungen · {count} Tag",
+		"other": "Einstellungen · {count} Tags"
+	},
+	"settings.tags.text": "Jedes Motiv kann mehrere haben. Neue legst du beim Prüfen an.",
+	"settings.tags.title": "Tags",
 	"settings.title": "Einstellungen",
 	"signIn.forgotEnv": "Vergessen? Das Passwort steht in deinem Docker-Setup (HOOPSHELF_PASSWORD).",
 	"signIn.forgotSettings": "Verloren? Setz HOOPSHELF_PASSWORD in deinem Docker-Setup und starte neu. Das ersetzt dieses Passwort.",

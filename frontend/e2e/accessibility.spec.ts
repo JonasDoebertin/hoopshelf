@@ -28,6 +28,7 @@ const SCREENS = [
 	{ name: 'settings', path: '/settings' },
 	{ name: 'preferred format', path: '/settings/preferred-format' },
 	{ name: 'categories', path: '/settings/categories' },
+	{ name: 'tags', path: '/settings/tags' },
 	{ name: 'password', path: '/settings/password' },
 	{ name: 'AI suggestions', path: '/settings/ai' },
 	{ name: 'language', path: '/settings/language' },

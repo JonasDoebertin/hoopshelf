@@ -8,6 +8,7 @@
 <SettingsPage
 	settings={data.settings}
 	categoryList={data.categoryList}
+	tags={data.tags}
 	about={data.about}
 	section={params.section ?? null}
 />

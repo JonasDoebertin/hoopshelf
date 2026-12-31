@@ -37,6 +37,7 @@ const SCREENS: Screen[] = [
 	{ name: 'settings', path: '/settings' },
 	{ name: 'preferred format', path: '/settings/preferred-format', settingsSection: true },
 	{ name: 'categories', path: '/settings/categories', settingsSection: true },
+	{ name: 'tags', path: '/settings/tags', settingsSection: true },
 	{ name: 'password', path: '/settings/password', settingsSection: true },
 	{ name: 'AI suggestions', path: '/settings/ai', settingsSection: true },
 	{ name: 'language', path: '/settings/language', settingsSection: true },

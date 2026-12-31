@@ -16,8 +16,9 @@
 	import CategoryRow from '#lib/components/CategoryRow.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ConfirmPrompt from '#lib/features/ConfirmPrompt.svelte';
-	import { intlLocale, t } from '#lib/i18n/index.svelte.js';
+	import { t } from '#lib/i18n/index.svelte.js';
 	import { toasts } from '#lib/stores/toasts.svelte.js';
+	import { byName } from './names.js';
 	import SettingsCard from './SettingsCard.svelte';
 
 	type Props = {
@@ -51,10 +52,6 @@
 
 	function failureText(failure: unknown): string {
 		return errorMessage(failure instanceof ApiFailure ? failure.body : undefined);
-	}
-
-	function byName(a: CategoryOut, b: CategoryOut): number {
-		return a.name.localeCompare(b.name, intlLocale(), { sensitivity: 'base' });
 	}
 
 	function startRename(category: CategoryOut) {
