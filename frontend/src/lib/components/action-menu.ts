@@ -19,6 +19,9 @@ type ActionMenuItemBase = {
 /** Fits the longest entry of a file's menu in every language, in pixels. */
 export const FILE_MENU_WIDTH = 280;
 
+/** The same for the menu of a photo. */
+export const PHOTO_MENU_WIDTH = 220;
+
 /** An item runs `onselect`, or follows `href` and then runs `onselect`. */
 export type ActionMenuItem = ActionMenuItemBase &
 	(

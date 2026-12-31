@@ -14,15 +14,35 @@ from hoopshelf.ingest.corrections import (
     PatternNotFound,
 )
 from hoopshelf.ingest.library import FolderNameTaken
+from hoopshelf.ingest.pattern_files import (
+    FileNameInvalid,
+    FileNameMissing,
+    FileNameTaken,
+    FileNeedsUpload,
+    FileNotRenamable,
+    ImageNotFound,
+    ImageNotHideable,
+    PhotoFormatUnsupported,
+    PhotoUnreadable,
+)
 from hoopshelf.ingest.sets import InvalidSplit
 
 _STATUS_OF_REJECTION: dict[type[CorrectionRejected], int] = {
     PatternNotFound: 404,
     FileNotFound: 404,
     DesignNotFound: 404,
+    ImageNotFound: 404,
     PatternBusy: 409,
     PatternFolderMissing: 409,
     DesignNameTaken: 409,
+    FileNameTaken: 409,
+    PhotoFormatUnsupported: 415,
+    FileNeedsUpload: 415,
+    PhotoUnreadable: 422,
+    FileNameMissing: 422,
+    FileNameInvalid: 422,
+    FileNotRenamable: 422,
+    ImageNotHideable: 422,
     FileNotMovable: 422,
     DesignNotInPattern: 422,
     InvalidSplit: 422,

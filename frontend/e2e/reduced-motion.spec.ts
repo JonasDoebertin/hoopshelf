@@ -75,7 +75,7 @@ test.describe('with a preference for reduced motion', () => {
 	test('the sheets, menus and dialogs stand still', async ({ page }, testInfo) => {
 		await open(page, '/patterns/1');
 		if (isPhone(testInfo)) {
-			await page.getByRole('button', { name: 'More actions' }).click();
+			await page.getByRole('button', { name: 'More actions', exact: true }).click();
 			await expect(page.getByRole('dialog')).toBeVisible();
 			expect(await motion(page), 'the action sheet has no motion').toEqual([]);
 			await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();

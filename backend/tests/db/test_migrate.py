@@ -25,7 +25,7 @@ EXPECTED_TABLES = {
 }
 
 
-NEWEST_VERSION = 14
+NEWEST_VERSION = 15
 
 
 def test_migrate_applies_every_migration_and_is_idempotent(tmp_path):
@@ -176,8 +176,8 @@ def test_upgrading_from_version_1_keeps_every_row(tmp_path, monkeypatch):
 
     images = conn.execute("SELECT * FROM images ORDER BY id").fetchall()
     assert [tuple(row) for row in images] == [
-        (1, 1, "stitch", None, 1, 1, 1),
-        (2, 1, "photo", 1, None, 3, 1),
+        (1, 1, "stitch", None, 1, 1, 1, 0),
+        (2, 1, "photo", 1, None, 3, 1, 0),
     ]
     attempts = dict(conn.execute("SELECT id, attempts FROM jobs").fetchall())
     assert attempts == {"queued-job": 0, "running-job": 1}

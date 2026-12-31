@@ -15,6 +15,7 @@ import anyio
 import pytest
 from fastapi.testclient import TestClient
 
+from hoopshelf import disk
 from hoopshelf.api import uploads
 from hoopshelf.api.schemas import StepKey
 from hoopshelf.api.uploads import _ReceivedUpload, _register_upload, upload_filename
@@ -104,7 +105,7 @@ def test_staged_zip_reaches_the_disk_before_its_job_exists(
         else:
             flushed.append((status.st_size, job_count(conn_for_client)))
 
-    monkeypatch.setattr(uploads.os, "fsync", record_fsync)
+    monkeypatch.setattr(disk.os, "fsync", record_fsync)
 
     assert upload(client, data).status_code == 202
 

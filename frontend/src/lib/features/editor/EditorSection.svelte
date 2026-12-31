@@ -84,6 +84,11 @@
 			font-size: 22px;
 		}
 
+		.actions {
+			flex-basis: 100%;
+			margin: 8px 0 0;
+		}
+
 		.phone-hidden {
 			position: absolute;
 			width: 1px;

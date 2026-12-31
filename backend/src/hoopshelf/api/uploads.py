@@ -1,13 +1,11 @@
-import hashlib
 import logging
-import os
 import sqlite3
 import unicodedata
 import zipfile
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, BinaryIO
+from typing import Annotated
 from uuid import uuid4
 
 import anyio.to_thread
@@ -19,6 +17,7 @@ from hoopshelf.ai.job import ai_config_from
 from hoopshelf.api.deps import get_db
 from hoopshelf.api.errors import ApiError
 from hoopshelf.api.presenters import present_job, present_pattern_summaries
+from hoopshelf.api.receiving import receive_body, refuse_declared_length_above
 from hoopshelf.api.schemas import JobOut, UploadAccepted, UploadDuplicate, UploadList
 from hoopshelf.db.connection import connect, transaction
 from hoopshelf.db.jobs import (
@@ -29,6 +28,7 @@ from hoopshelf.db.jobs import (
     get_job,
     list_active_jobs,
 )
+from hoopshelf.disk import write_folder_to_disk
 from hoopshelf.ingest.duplicates import find_known_zip
 from hoopshelf.ingest.library import is_plain_component
 from hoopshelf.ingest.pipeline import FALLBACK_ZIP_NAME
@@ -41,7 +41,6 @@ router = APIRouter(prefix="/api/uploads")
 logger = logging.getLogger(__name__)
 
 ZIP_SUFFIX = ".zip"
-BYTES_PER_MB = 1024 * 1024
 INGEST_STEP_KEYS = tuple(key for key in STEP_KEYS if key != AI_STEP)
 ZIP_REQUEST_BODY = {
     "requestBody": {
@@ -83,14 +82,12 @@ def upload_filename(filename: str) -> str:
 async def create_upload(request: Request, filename: str) -> UploadAccepted | Response:
     stored_name = upload_filename(filename)
     max_bytes: int = request.app.state.config.max_upload_bytes
-    declared_length = request.headers.get("content-length", "")
-    if declared_length.isascii() and declared_length.isdigit() and int(declared_length) > max_bytes:
-        raise _upload_too_large(max_bytes)
+    refuse_declared_length_above(request, max_bytes)
     paths: Paths = request.app.state.paths
     job_id = uuid4().hex
     part = paths.incoming_part(job_id)
     try:
-        size_bytes, sha256 = await _receive_body(request, part, max_bytes)
+        size_bytes, sha256 = await receive_body(request, part, max_bytes)
         received = _ReceivedUpload(job_id, stored_name, part, size_bytes, sha256)
         outcome = await anyio.to_thread.run_sync(
             _register_upload, paths, request.app.state.worker, received
@@ -118,44 +115,6 @@ def get_upload(job_id: str, conn: Annotated[sqlite3.Connection, Depends(get_db)]
     return present_job(job)
 
 
-def _upload_too_large(max_bytes: int) -> ApiError:
-    return ApiError(413, "upload_too_large", {"max_mb": max_bytes // BYTES_PER_MB})
-
-
-async def _receive_body(request: Request, part: Path, max_bytes: int) -> tuple[int, str]:
-    digest = hashlib.sha256()
-    size_bytes = 0
-    file = await anyio.to_thread.run_sync(part.open, "wb")
-
-    def write(chunk: bytes) -> None:
-        file.write(chunk)
-        digest.update(chunk)
-
-    try:
-        async for chunk in request.stream():
-            size_bytes += len(chunk)
-            if size_bytes > max_bytes:
-                raise _upload_too_large(max_bytes)
-            await anyio.to_thread.run_sync(write, chunk)
-        await anyio.to_thread.run_sync(_write_to_disk, file)
-    finally:
-        file.close()
-    return size_bytes, digest.hexdigest()
-
-
-def _write_to_disk(file: BinaryIO) -> None:
-    file.flush()
-    os.fsync(file.fileno())
-
-
-def _write_folder_to_disk(folder: Path) -> None:
-    descriptor = os.open(folder, os.O_RDONLY)
-    try:
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
-
-
 def _register_upload(paths: Paths, worker: Worker, upload: _ReceivedUpload) -> UploadOutcome:
     if upload.size_bytes == 0:
         raise ApiError(400, "empty_upload")
@@ -169,7 +128,7 @@ def _register_upload(paths: Paths, worker: Worker, upload: _ReceivedUpload) -> U
                 if earlier is not None:
                     return earlier
                 upload.part.rename(staged_zip)
-                _write_folder_to_disk(staged_zip.parent)
+                write_folder_to_disk(staged_zip.parent)
                 job = create_job(
                     conn,
                     job_id=upload.job_id,

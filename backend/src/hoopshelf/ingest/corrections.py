@@ -36,6 +36,7 @@ from hoopshelf.db.patterns import (
     DESIGN_COMMENT_MAX_LENGTH,
     DESIGN_NAME_MAX_LENGTH,
     bump_image_version,
+    can_be_cover,
     choose_default_cover,
     delete_design,
     delete_file_row,
@@ -44,7 +45,6 @@ from hoopshelf.db.patterns import (
     get_file,
     get_pattern,
     get_stitch_image,
-    image_belongs_to,
     insert_image,
     list_design_files,
     list_designs,
@@ -525,9 +525,9 @@ def _format_in_design(file: sqlite3.Row, design_id: int | None) -> str | None:
 
 
 def keep_a_cover(conn: sqlite3.Connection, pattern_id: int) -> None:
-    """Pick the default cover when the current one is gone or there was none yet."""
+    """Pick the default cover when the current one is gone or hidden, or there was none yet."""
     cover_image_id = get_pattern(conn, pattern_id)["cover_image_id"]
-    if cover_image_id is None or not image_belongs_to(conn, cover_image_id, pattern_id):
+    if cover_image_id is None or not can_be_cover(conn, cover_image_id, pattern_id):
         set_cover(conn, pattern_id, choose_default_cover(conn, pattern_id))
 
 

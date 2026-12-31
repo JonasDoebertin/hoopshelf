@@ -1,5 +1,6 @@
 <script lang="ts">
 	import FileText from '@lucide/svelte/icons/file-text';
+	import { t } from '#lib/i18n/index.svelte.js';
 	import type { ActionMenuItem } from './action-menu.js';
 	import FileControl from './FileControl.svelte';
 	import { documentMeta, type InstructionOut } from './instruction-files.js';
@@ -60,6 +61,9 @@
 		<span class="text">
 			<span class="name" title={instruction.name}>{instruction.name}</span>
 			<span class="sub">{documentMeta(instruction)}</span>
+			{#if hasActions && instruction.is_added}
+				<span class="sub">{t('addedByYou')}</span>
+			{/if}
 		</span>
 		<FileControl file={instruction} {actions} {onactions} />
 	</div>
@@ -138,7 +142,7 @@
 		padding: 12px 8px 12px 14px;
 	}
 
-	.meta :global(.icon) {
+	.meta > :global(.icon) {
 		flex-shrink: 0;
 		color: var(--danger);
 	}

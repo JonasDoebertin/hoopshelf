@@ -79,8 +79,9 @@ def _without_lone_surrogates(text: str) -> str:
     return _SURROGATE.sub(REPLACEMENT_CHARACTER, text)
 
 
-def read_document(path: Path) -> DocumentText | None:
-    extension = path.suffix.lower()
+def read_document(path: Path, name: str | None = None) -> DocumentText | None:
+    """Read a PDF or DOCX; `name` tells its type while it is stored under another name."""
+    extension = PurePosixPath(name or path.name).suffix.lower()
     if extension not in (".pdf", ".docx"):
         return None
     try:

@@ -200,6 +200,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/files/{file_id}/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rename */
+        post: operations["rename_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/files/{file_id}/view": {
         parameters: {
             query?: never;
@@ -232,6 +249,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/images/{image_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Image */
+        patch: operations["update_image"];
         trace?: never;
     };
     "/api/images/{image_id}/full": {
@@ -349,6 +383,26 @@ export interface paths {
         get: operations["download_format"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patterns/{pattern_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Pattern File
+         * @description Add one file to the pattern. A picture becomes a photo of it.
+         */
+        post: operations["add_pattern_file"];
         delete?: never;
         options?: never;
         head?: never;
@@ -891,6 +945,8 @@ export interface components {
         FileOut: {
             /** Archive Name */
             archive_name: string | null;
+            /** Can Rename */
+            can_rename: boolean;
             /** Companion Ids */
             companion_ids: number[];
             /** Download Url */
@@ -899,6 +955,8 @@ export interface components {
             format: string | null;
             /** Id */
             id: number;
+            /** Is Added */
+            is_added: boolean;
             /** Is Preferred */
             is_preferred: boolean;
             /**
@@ -910,6 +968,14 @@ export interface components {
             name: string;
             /** Size Bytes */
             size_bytes: number;
+        };
+        /**
+         * FileRename
+         * @description The new name without its extension, which stays as it is.
+         */
+        FileRename: {
+            /** Stem */
+            stem: string;
         };
         /**
          * FileUpdate
@@ -933,6 +999,7 @@ export interface components {
         ImageOut: {
             /** Design Id */
             design_id: number | null;
+            file: components["schemas"]["PhotoFileOut"] | null;
             /** File Id */
             file_id: number | null;
             /** Full Url */
@@ -949,10 +1016,17 @@ export interface components {
             /** Thumb Url */
             thumb_url: string;
         };
+        /** ImageUpdate */
+        ImageUpdate: {
+            /** Is Hidden */
+            is_hidden: boolean;
+        };
         /** InstructionOut */
         InstructionOut: {
             /** Archive Name */
             archive_name: string | null;
+            /** Can Rename */
+            can_rename: boolean;
             /** Companion Ids */
             companion_ids: number[];
             /**
@@ -968,6 +1042,8 @@ export interface components {
             heading: string | null;
             /** Id */
             id: number;
+            /** Is Added */
+            is_added: boolean;
             /** Is Preferred */
             is_preferred: boolean;
             /**
@@ -1160,6 +1236,8 @@ export interface components {
             formats: string[];
             /** Has Preferred Format */
             has_preferred_format: boolean;
+            /** Hidden Photos */
+            hidden_photos: components["schemas"]["ImageOut"][];
             /** Hoop Sizes */
             hoop_sizes: string[];
             /** Id */
@@ -1189,6 +1267,8 @@ export interface components {
             /** Title */
             title: string;
             title_suggestion: components["schemas"]["TitleSuggestion"];
+            /** Zip File Count */
+            zip_file_count: number;
             /** Zips */
             zips: components["schemas"]["ZipOut"][];
         };
@@ -1258,6 +1338,15 @@ export interface components {
             tags?: string[];
             /** Title */
             title?: string;
+        };
+        /** PhotoFileOut */
+        PhotoFileOut: {
+            /** Download Url */
+            download_url: string;
+            /** Is Added */
+            is_added: boolean;
+            /** Name */
+            name: string;
         };
         /** SessionOut */
         SessionOut: {
@@ -2169,6 +2258,59 @@ export interface operations {
             };
         };
     };
+    rename_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     view_file: {
         parameters: {
             query?: never;
@@ -2232,6 +2374,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    update_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                image_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternDetail"];
                 };
             };
             /** @description Unprocessable Content */
@@ -2678,6 +2873,62 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    add_pattern_file: {
+        parameters: {
+            query: {
+                filename: string;
+                only_photos?: boolean;
+            };
+            header?: never;
+            path: {
+                pattern_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternDetail"];
+                };
             };
             /** @description Unprocessable Content */
             422: {

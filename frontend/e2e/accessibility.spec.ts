@@ -95,7 +95,7 @@ test.describe('every overlay meets WCAG AA', () => {
 	test('the delete prompt and the phone action sheet', async ({ page }, testInfo) => {
 		await open(page, `/patterns/${SAVED_PATTERN}`);
 		if (isPhone(testInfo)) {
-			await page.getByRole('button', { name: 'More actions' }).click();
+			await page.getByRole('button', { name: 'More actions', exact: true }).click();
 			const sheet = page.getByRole('dialog');
 			await expect(sheet).toBeVisible();
 			await checkScreen(page, testInfo, 'action sheet');
@@ -298,7 +298,11 @@ test('upload, review, save, search, download and delete work by keyboard alone',
 
 	await test.step('delete', async () => {
 		if (isPhone(testInfo)) {
-			await pressOn(page, page.getByRole('button', { name: 'More actions' }), 'more actions');
+			await pressOn(
+				page,
+				page.getByRole('button', { name: 'More actions', exact: true }),
+				'more actions'
+			);
 			await pressOn(
 				page,
 				page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }),

@@ -19,7 +19,7 @@ export function imageLabel(image: ImageOut, designs: DesignOut[], title: string)
 	return designs.find(({ id }) => id === image.design_id)?.name ?? title;
 }
 
-/** "1 photo from the ZIP · 6 stitch previews", leaving out a part whose count is 0. */
+/** "1 photo · 6 stitch previews", leaving out a part whose count is 0. */
 export function galleryCaption(images: ImageOut[]): string {
 	const photoCount = images.filter(({ kind }) => kind === 'photo').length;
 	const stitchCount = images.length - photoCount;

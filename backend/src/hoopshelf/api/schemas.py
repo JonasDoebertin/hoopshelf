@@ -18,6 +18,7 @@ from hoopshelf.settings.formats import PREFERRED_FORMATS
 PATTERN_TITLE_MAX_LENGTH = 200
 PATTERN_NOTES_MAX_LENGTH = 20_000
 CATEGORY_NAME_MAX_LENGTH = 60
+FILE_STEM_MAX_LENGTH = 200
 
 PreferredFormatCode = Literal[*PREFERRED_FORMATS]
 
@@ -174,6 +175,9 @@ class FileOut(BaseModel):
     """The name of the ZIP an EXP with companions is downloaded as; other files come as they are."""
     size_bytes: int
     is_preferred: bool
+    is_added: bool
+    """Someone added the file later, so no original ZIP has a copy of it."""
+    can_rename: bool
     download_url: str
 
 
@@ -191,6 +195,13 @@ class InstructionOut(FileOut):
     page_preview: PagePreviewOut | None
 
 
+class PhotoFileOut(BaseModel):
+    name: str
+    is_added: bool
+    """Someone added the photo later, so no original ZIP has a copy of it."""
+    download_url: str
+
+
 class ImageOut(BaseModel):
     id: int
     kind: Literal["photo", "stitch"]
@@ -199,6 +210,8 @@ class ImageOut(BaseModel):
     thumb_url: str
     full_url: str
     is_cover: bool
+    file: PhotoFileOut | None
+    """The file of a photo; a stitch preview has none."""
 
 
 class DesignOut(BaseModel):
@@ -293,8 +306,11 @@ class PatternDetail(PatternSummary):
     notes: str
     zips: list[ZipOut]
     file_count: int
+    zip_file_count: int
+    """The files that came in the ZIPs, without those someone added later."""
     title_suggestion: TitleSuggestion
     images: list[ImageOut]
+    hidden_photos: list[ImageOut]
     designs: list[DesignOut]
     motifs: list[MotifOut]
     designs_by_zip: list[ZipDesignsOut]
@@ -449,6 +465,20 @@ class FileUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     design_id: int | None
+
+
+class FileRename(BaseModel):
+    """The new name without its extension, which stays as it is."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    stem: Annotated[str, StringConstraints(max_length=FILE_STEM_MAX_LENGTH)]
+
+
+class ImageUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    is_hidden: bool
 
 
 class ErrorBody(BaseModel):

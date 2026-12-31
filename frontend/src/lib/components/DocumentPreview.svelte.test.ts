@@ -18,6 +18,8 @@ const pdf: Instruction = {
 	companion_ids: [],
 	archive_name: null,
 	is_preferred: false,
+	is_added: false,
+	can_rename: true,
 	download_url: '/api/files/7/download',
 	document_type: 'pdf',
 	heading: 'Herbstblätter – Stickanleitung',

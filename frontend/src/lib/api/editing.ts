@@ -49,6 +49,25 @@ export function deleteFile(fileId: number): Promise<PatternDetail> {
 	);
 }
 
+/** Renames a file; `stem` is the new name without its extension, which stays. */
+export function renameFile(fileId: number, stem: string): Promise<PatternDetail> {
+	return dataOrFailure(
+		api.POST('/api/files/{file_id}/rename', {
+			params: { path: { file_id: fileId } },
+			body: { stem }
+		})
+	);
+}
+
+export function setPhotoHidden(imageId: number, isHidden: boolean): Promise<PatternDetail> {
+	return dataOrFailure(
+		api.PATCH('/api/images/{image_id}', {
+			params: { path: { image_id: imageId } },
+			body: { is_hidden: isHidden }
+		})
+	);
+}
+
 export function createCategory(name: string): Promise<CategoryOut> {
 	return dataOrFailure(api.POST('/api/categories', { body: { name } }));
 }
@@ -83,6 +102,7 @@ export function addMissingDefaultCategories(): Promise<CategoryList> {
 
 export const TAG_NAME_MAX_LENGTH = 50;
 export const DESIGN_COMMENT_MAX_LENGTH = 2000;
+export const FILE_STEM_MAX_LENGTH = 200;
 
 export async function suggestTags(query: string): Promise<string[]> {
 	const { tags } = await dataOrFailure(

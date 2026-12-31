@@ -24,6 +24,7 @@ from hoopshelf.api.schemas import (
     PatternDetail,
     PatternMatch,
     PatternSummary,
+    PhotoFileOut,
     TitleSuggestion,
     ZipDesignsOut,
     ZipOut,
@@ -44,6 +45,7 @@ from hoopshelf.ingest.duplicates import find_matching_files
 from hoopshelf.ingest.export import companion_archive_names
 from hoopshelf.ingest.instructions import instructions_of_pattern
 from hoopshelf.ingest.needs_look import Assessment, assess_designs
+from hoopshelf.ingest.pattern_files import renamable_file_ids
 from hoopshelf.ingest.sets import designs_by_zip, motifs_of, title_of_design
 from hoopshelf.naturalsort import natural_sort_key
 from hoopshelf.previews.hoops import HOOP_LABELS, hoop_for
@@ -256,6 +258,11 @@ def _present_pattern_detail(
         )
         for design in designs
     ]
+    file_by_id = {file["id"]: file for file in files}
+    images = [
+        (row, _present_image(row, file_by_id.get(row["file_id"]), pattern["cover_image_id"]))
+        for row in sorted(image_rows, key=lambda row: _is_added(file_by_id.get(row["file_id"])))
+    ]
     other_files = [file for file in loose_files if file["kind"] not in ("image", "instruction")]
     hoops = {
         hoop_for(design["width_mm"], design["height_mm"])
@@ -267,12 +274,14 @@ def _present_pattern_detail(
         notes=pattern["notes"],
         zips=[_present_zip(conn, row) for row in zips],
         file_count=len(files),
+        zip_file_count=sum(file["zip_sha256"] is not None for file in files),
         title_suggestion=TitleSuggestion(
             value=pattern["title_suggestion"],
             source=pattern["title_suggestion_source"],
             detail=pattern["title_suggestion_detail"],
         ),
-        images=[_present_image(image, pattern["cover_image_id"]) for image in image_rows],
+        images=[image for row, image in images if not row["is_hidden"]],
+        hidden_photos=[image for row, image in images if row["is_hidden"]],
         designs=design_outs,
         motifs=[
             MotifOut(title=motif.title or pattern["title"], design_ids=list(motif.design_ids))
@@ -310,6 +319,8 @@ def _present_file(
     settings: Settings,
     companions: Sequence[sqlite3.Row] = (),
     archive_name: str | None = None,
+    *,
+    can_rename: bool,
 ) -> FileOut:
     return FileOut(
         id=file["id"],
@@ -320,8 +331,14 @@ def _present_file(
         archive_name=archive_name,
         size_bytes=file["size_bytes"],
         is_preferred=file["format"] is not None and file["format"] == settings.preferred_format,
-        download_url=f"/api/files/{file['id']}/download",
+        is_added=_is_added(file),
+        can_rename=can_rename,
+        download_url=_download_url(file),
     )
+
+
+def _download_url(file: sqlite3.Row) -> str:
+    return f"/api/files/{file['id']}/download"
 
 
 def _present_files(
@@ -329,10 +346,15 @@ def _present_files(
 ) -> list[FileOut]:
     """The files of one design, or those without one, each EXP followed by its companions."""
     companions_of = companions_by_exp(files)
+    renamable_ids = renamable_file_ids(files)
     companion_ids = {file["id"] for companions in companions_of.values() for file in companions}
     return [
         _present_file(
-            member, settings, companions_of.get(member["id"], ()), archive_names.get(member["id"])
+            member,
+            settings,
+            companions_of.get(member["id"], ()),
+            archive_names.get(member["id"]),
+            can_rename=member["id"] in renamable_ids,
         )
         for file in files
         if file["id"] not in companion_ids
@@ -343,7 +365,7 @@ def _present_files(
 def _present_instruction(file: sqlite3.Row, settings: Settings) -> InstructionOut:
     document_type = file["name"].rsplit(".", 1)[-1].lower()
     return InstructionOut(
-        **_present_file(file, settings).model_dump(),
+        **_present_file(file, settings, can_rename=True).model_dump(),
         document_type=document_type if document_type in _DOCUMENT_TYPES else "pdf",
         heading=file["heading"],
         page_count=file["page_count"],
@@ -364,7 +386,14 @@ def _present_page_preview(file: sqlite3.Row) -> PagePreviewOut | None:
     )
 
 
-def _present_image(image: sqlite3.Row, cover_image_id: int | None) -> ImageOut:
+def _is_added(file: sqlite3.Row | None) -> bool:
+    """Whether someone added the file later instead of it coming in a ZIP."""
+    return file is not None and file["zip_sha256"] is None
+
+
+def _present_image(
+    image: sqlite3.Row, file: sqlite3.Row | None, cover_image_id: int | None
+) -> ImageOut:
     return ImageOut(
         id=image["id"],
         kind=image["kind"],
@@ -373,6 +402,10 @@ def _present_image(image: sqlite3.Row, cover_image_id: int | None) -> ImageOut:
         thumb_url=image_thumb_url(image["id"], image["version"]),
         full_url=f"/api/images/{image['id']}/full?v={image['version']}",
         is_cover=image["id"] == cover_image_id,
+        file=file
+        and PhotoFileOut(
+            name=file["name"], is_added=_is_added(file), download_url=_download_url(file)
+        ),
     )
 
 

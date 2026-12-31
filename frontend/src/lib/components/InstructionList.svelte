@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/index.svelte.js';
 	import type { ActionMenuItem } from './action-menu.js';
 	import DocumentPreview from './DocumentPreview.svelte';
 	import { documentMeta, isCompactList, type InstructionOut } from './instruction-files.js';
@@ -14,6 +15,12 @@
 	};
 
 	let { instructions, labelledby, actions, onactions }: Props = $props();
+
+	function noteOn(instruction: InstructionOut): string {
+		const meta = documentMeta(instruction);
+		const manageable = actions !== undefined || onactions !== undefined;
+		return manageable && instruction.is_added ? `${meta} · ${t('addedByYou')}` : meta;
+	}
 </script>
 
 {#if isCompactList(instructions)}
@@ -21,7 +28,7 @@
 		rows={instructions.map((instruction) => ({
 			instruction,
 			name: instruction.name,
-			note: documentMeta(instruction)
+			note: noteOn(instruction)
 		}))}
 		{labelledby}
 		{actions}

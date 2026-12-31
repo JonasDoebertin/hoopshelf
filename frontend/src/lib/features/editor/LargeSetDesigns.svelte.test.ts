@@ -29,6 +29,8 @@ function file(name: string): FileOut {
 		companion_ids: [],
 		archive_name: null,
 		is_preferred: format === PREFERRED,
+		is_added: false,
+		can_rename: false,
 		size_bytes: 12 * 1024,
 		download_url: `/api/files/${nextFileId}/download`
 	};
@@ -81,6 +83,7 @@ const schoolAlphabet: PatternDetail = {
 	created_at: '2026-12-18T10:00:00Z',
 	design_count: 27,
 	file_count: 78,
+	zip_file_count: 78,
 	formats: ['PES', 'EXP', 'VP3'],
 	preferred_format: PREFERRED,
 	has_preferred_format: true,
@@ -104,6 +107,7 @@ const schoolAlphabet: PatternDetail = {
 		detail: 'Schulalphabet_Applikation.zip'
 	},
 	images: [],
+	hidden_photos: [],
 	designs: [
 		...letters,
 		design(STRAY_ID, 'ABC_O', [file('ABC_O.pes')], {

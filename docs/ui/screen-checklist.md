@@ -165,6 +165,20 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [x] `PvyZs`, `FzEk4`, `tuwEE` Row states · `/?view=list`, laptop, tablet and phone
 - [x] `pXrLy` Formats on a card · `/`, with and without the preferred format
 
+## 15 · Photos and files of a pattern `f93D9X`
+
+- [x] `L2F0cy`, `IhqCQ` Photos and files · `/patterns/{id}/edit`, laptop, with added photos and files, English and German
+- [x] `cZC1o`, `K8fN6` Photo menu · the same, ⋯ of a photo from the ZIP and of an added one
+- [x] `AZayG` Hidden photos · the same, "Hidden photos" open
+- [x] `lYaQw` Uploading and failed · the same, while photos and files are on their way
+- [x] `QubQ3` File menu · the same, ⋯ of an added file
+- [x] `CFTiu`, `Ir0kp` Rename · the same, "Rename…" chosen, and a name that is taken
+- [x] `METWj`, `kyRfW` Delete · the same, "Delete photo" and "Delete file" of something added
+- [x] `ucSbG` No photos, no instructions · the same, a pattern without either
+- [x] `WhIB2` Tablet · `/patterns/{id}/edit`, tablet
+- [x] `EdI7O`, `XzJMh`, `K9fmcB`, `I1pQ1C` Phone · the strip in English and German, the sheet of a photo, hidden photos
+- [x] `k8xeHS`, `H72Zq`, `uqC71` Phone · uploading, renaming and deleting a file
+
 ## Kept differences
 
 Differences the app keeps on purpose, so a walk does not report them again:
@@ -193,4 +207,7 @@ Differences the app keeps on purpose, so a walk does not report them again:
 - The files behind an open file sheet are not highlighted (`ShaMS`, `L22KM`).
 - The rows of a large set run from left to right, not down the columns (`pL60T`, `XUbtE`).
 - `DpfXU` draws the settings without the Tags card; the app always shows it.
+- The tile that opens the rest of the gallery says "+4 images", because photos can be among them; the frames say "previews".
+- Setting a cover does not move it to the front of the gallery on the edit page: photos from the ZIP come first, then added ones, then stitch previews.
+- The cover on the phone has no "Cover · Photo from ZIP" label on it (`EdI7O`).
 - The buttons of a tag being renamed are 44 px high on the tablet, those of a category 36 px.

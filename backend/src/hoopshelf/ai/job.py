@@ -71,12 +71,17 @@ def collect_request(
     if pattern is None:
         raise PatternGone(pattern_id)
     zips = list_zips(conn, pattern_id)
-    partial_zips = {row["sha256"] for row in zips if row["is_partial"]}
+    shared_origins = {row["sha256"] for row in zips if row["is_partial"]}
+    if shared_origins:
+        # A split hands the files someone added to every part, like those of the shared ZIP.
+        shared_origins.add(None)
+    hidden_file_ids = {row["file_id"] for row in list_images(conn, pattern_id) if row["is_hidden"]}
     files = sorted(
         (
             file
             for file in list_files(conn, pattern_id)
-            if file["design_id"] is not None or file["zip_sha256"] not in partial_zips
+            if (file["design_id"] is not None or file["zip_sha256"] not in shared_origins)
+            and file["id"] not in hidden_file_ids
         ),
         key=lambda file: path_order_key(file["stored_path"]),
     )

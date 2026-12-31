@@ -1,5 +1,7 @@
 <script lang="ts">
+	import Plus from '@lucide/svelte/icons/plus';
 	import type { components } from '#lib/api/schema.js';
+	import Button from '#lib/components/Button.svelte';
 	import { companionPositions } from '#lib/components/companion-files.js';
 	import FileRow from '#lib/components/FileRow.svelte';
 	import { isCompactList } from '#lib/components/instruction-files.js';
@@ -7,12 +9,15 @@
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { Editor } from '#lib/stores/editor.svelte.js';
 	import type { ActionMenuItem } from '#lib/components/action-menu.js';
+	import { takeChosenFiles } from '#lib/components/zip-picker.js';
+	import AdditionRows from './AdditionRows.svelte';
 	import EditorSection from './EditorSection.svelte';
 
 	type FileOut = components['schemas']['FileOut'];
 
 	type Props = {
 		editor: Editor;
+		phone: boolean;
 		headingId: string;
 		otherHeadingId: string;
 		fileActions: (file: FileOut) => ActionMenuItem[];
@@ -20,7 +25,8 @@
 		onfileactions?: (file: FileOut) => void;
 	};
 
-	let { editor, headingId, otherHeadingId, fileActions, onfileactions }: Props = $props();
+	let { editor, phone, headingId, otherHeadingId, fileActions, onfileactions }: Props = $props();
+	let picker = $state<HTMLInputElement>();
 	const instructionsHeadingId = $props.id();
 	const instructions = $derived(editor.pattern.instructions);
 	const compact = $derived(isCompactList(instructions));
@@ -30,7 +36,22 @@
 	const companions = $derived(companionPositions(otherFiles));
 </script>
 
-<EditorSection title={t('editor.files.title')} {headingId}>
+{#snippet addAction()}
+	<Button type="secondary" size={phone ? 'md' : 'sm'} icon={Plus} onclick={() => picker?.click()}>
+		{t('editor.files.add')}
+	</Button>
+	<input
+		bind:this={picker}
+		type="file"
+		multiple
+		hidden
+		data-testid="add-files-input"
+		onchange={(event) => editor.additions.add(takeChosenFiles(event.currentTarget), 'file')}
+	/>
+{/snippet}
+
+<EditorSection title={t('editor.files.title')} {headingId} actions={addAction}>
+	<AdditionRows additions={editor.additions} items={editor.additions.files} bordered />
 	<div class="row" class:compact>
 		<div class="instructions">
 			{#if compact}

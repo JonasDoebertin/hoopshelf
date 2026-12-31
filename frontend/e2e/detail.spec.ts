@@ -30,7 +30,7 @@ async function downloadOf(page: Page, start: () => Promise<void>) {
 /** The phone keeps the less frequent actions in a sheet behind "More actions". */
 async function openMoreActions(page: Page, testInfo: TestInfo) {
 	if (isPhone(testInfo)) {
-		await page.getByRole('button', { name: 'More actions' }).click();
+		await page.getByRole('button', { name: 'More actions', exact: true }).click();
 		return page.getByRole('dialog', { name: TITLE });
 	}
 	return page.locator('main');

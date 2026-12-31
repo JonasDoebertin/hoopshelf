@@ -15,6 +15,8 @@ function file(id: number, format: string): FileOut {
 		companion_ids: [],
 		archive_name: null,
 		is_preferred: false,
+		is_added: false,
+		can_rename: false,
 		size_bytes: 1024,
 		download_url: `/api/files/${id}/download`
 	};

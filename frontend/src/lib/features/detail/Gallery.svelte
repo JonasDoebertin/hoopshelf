@@ -76,7 +76,7 @@
 						onclick={() => (showingAll = true)}
 					>
 						<span class="more-count">{t('galleryMoreTile.count', { count: hiddenCount })}</span>
-						<span class="more-label">{t('galleryMoreTile.previews', { count: hiddenCount })}</span>
+						<span class="more-label">{t('galleryMoreTile.images', { count: hiddenCount })}</span>
 					</button>
 				</li>
 			{/if}

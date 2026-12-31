@@ -12,7 +12,7 @@
 <div class="gallery-more-tile">
 	<span class="box" aria-hidden="true">
 		<span class="count">{t('galleryMoreTile.count', { count })}</span>
-		<span class="label">{t('galleryMoreTile.previews', { count })}</span>
+		<span class="label">{t('galleryMoreTile.images', { count })}</span>
 	</span>
 	<button
 		type="button"

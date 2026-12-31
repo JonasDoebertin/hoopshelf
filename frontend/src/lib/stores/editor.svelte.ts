@@ -12,6 +12,7 @@ import { getPatternDetail, type PatternDetail } from '#lib/api/patterns.js';
 import { refreshLibrary } from '#lib/api/refresh-library.js';
 import { type NamedAfter, splitPattern, type SplitResult } from '#lib/api/sets.js';
 import * as suggestions from '#lib/api/suggestions.js';
+import { addPatternFile, type PatternFileOptions } from '#lib/api/upload.js';
 import {
 	type JobOut,
 	type SuggestionField,
@@ -19,6 +20,7 @@ import {
 	willAskForSuggestions
 } from '#lib/api/suggestions.js';
 import { t } from '#lib/i18n/index.svelte.js';
+import { type Addition, PatternAdditions } from '#lib/stores/pattern-additions.svelte.js';
 import { toasts } from '#lib/stores/toasts.svelte.js';
 import { upload } from '#lib/stores/upload.svelte.js';
 
@@ -27,6 +29,9 @@ export type EditorClient = {
 	updateDesign: (designId: number, body: DesignUpdate) => Promise<PatternDetail>;
 	moveFile: (fileId: number, designId: number | null) => Promise<PatternDetail>;
 	deleteFile: (fileId: number) => Promise<PatternDetail>;
+	renameFile: (fileId: number, stem: string) => Promise<PatternDetail>;
+	setPhotoHidden: (imageId: number, isHidden: boolean) => Promise<PatternDetail>;
+	addFile: (patternId: number, file: File, options: PatternFileOptions) => Promise<PatternDetail>;
 	deletePattern: (patternId: number) => Promise<void>;
 	splitPattern: (
 		patternId: number,
@@ -138,6 +143,9 @@ const defaultClient: EditorClient = {
 	updateDesign: editing.updateDesign,
 	moveFile: editing.moveFile,
 	deleteFile: editing.deleteFile,
+	renameFile: editing.renameFile,
+	setPhotoHidden: editing.setPhotoHidden,
+	addFile: addPatternFile,
 	deletePattern: editing.deletePattern,
 	splitPattern,
 	createCategory: editing.createCategory,
@@ -183,6 +191,10 @@ function failureText(error: unknown): string {
  */
 export class Editor {
 	pattern = $state() as PatternDetail;
+	/** The photos and files on their way to the pattern, next to the edits of its fields. */
+	readonly additions = new PatternAdditions((addition, signal) =>
+		this.#sendAddition(addition, signal)
+	);
 
 	#client: EditorClient;
 	#drafts = $state<Drafts>({});
@@ -212,13 +224,13 @@ export class Editor {
 		return this.#inFlight > 0;
 	}
 
-	/** A file is being moved or deleted; the lists show it as they were until the answer. */
+	/** A file or photo is being changed; the lists show it as they were until the answer. */
 	get changingFiles(): boolean {
 		return this.#fileChanges > 0;
 	}
 
 	get hasUnsavedChanges(): boolean {
-		return this.#inFlight > 0 || this.#unsentFields().length > 0;
+		return this.#inFlight > 0 || this.#unsentFields().length > 0 || this.additions.running;
 	}
 
 	get title(): string {
@@ -321,6 +333,22 @@ export class Editor {
 		return this.#changeFiles(() => this.#client.deleteFile(fileId));
 	}
 
+	/** Answers why the file keeps its name, which stands at the field she typed the new one in. */
+	async renameFile(fileId: number, stem: string): Promise<{ error: string } | null> {
+		let failure: unknown = null;
+		await this.#changeFiles(() =>
+			this.#client.renameFile(fileId, stem).catch((error: unknown) => {
+				failure = error;
+				return null;
+			})
+		);
+		return failure === null ? null : { error: failureText(failure) };
+	}
+
+	setPhotoHidden(imageId: number, isHidden: boolean): Promise<boolean> {
+		return this.#changeFiles(() => this.#client.setPhotoHidden(imageId, isHidden));
+	}
+
 	/** The suggested title replaces the title, also one she has typed and not yet stored. */
 	acceptTitle(): Promise<boolean> {
 		this.#forgetDraft('title');
@@ -410,8 +438,12 @@ export class Editor {
 		this.#flushing += 1;
 		try {
 			return await this.#trackFailures(async () => {
-				await Promise.all(this.#unsentFields().map((field) => this.#send(field)));
-				await this.#settled();
+				const additions = this.additions.running ? this.additions.settled() : null;
+				await this.#storeFields();
+				if (!additions) return;
+				const failure = await additions;
+				if (failure !== null) this.#reportText(failure);
+				await this.#storeFields();
 			});
 		} finally {
 			this.#flushing -= 1;
@@ -437,6 +469,7 @@ export class Editor {
 		this.#timers.clear();
 		this.#drafts = {};
 		this.#accepted = {};
+		this.additions.cancel();
 		await this.#settled();
 		try {
 			await this.#client.deletePattern(this.pattern.id);
@@ -483,6 +516,7 @@ export class Editor {
 	 * and nothing more is sent from here.
 	 */
 	handOverUnsavedChanges(): void {
+		this.additions.cancel();
 		for (const timer of this.#timers.values()) clearTimeout(timer);
 		this.#timers.clear();
 		const drafts = Object.fromEntries(
@@ -598,12 +632,35 @@ export class Editor {
 		});
 	}
 
-	/** A file that leaves its design can empty it, which changes the library counts. */
-	async #changeFiles(request: () => Promise<PatternDetail>): Promise<boolean> {
+	/**
+	 * An upload runs beside the other requests, so its answer can be older than one that came
+	 * before it. The pattern is loaded again in turn instead.
+	 */
+	async #sendAddition(addition: Addition, signal: AbortSignal): Promise<void> {
+		const answer = await this.#client.addFile(this.pattern.id, addition.file, {
+			onlyPhotos: addition.kind === 'photo',
+			onProgress: (sentBytes, totalBytes) => addition.reportProgress(sentBytes, totalBytes),
+			signal
+		});
+		await this.#enqueue(async () => {
+			const fresh = await this.#client.getPattern(this.pattern.id).catch(() => null);
+			this.#accept(fresh ?? answer);
+		});
+		void this.#client.refreshLibrary().catch(() => undefined);
+	}
+
+	/**
+	 * A file that leaves its design can empty it, which changes the library counts. A request that
+	 * answers null left everything as it was.
+	 */
+	async #changeFiles(request: () => Promise<PatternDetail | null>): Promise<boolean> {
 		this.#fileChanges += 1;
 		try {
 			const changed = await this.#trackFailures(() =>
-				this.#enqueue(async () => this.#accept(await request()))
+				this.#enqueue(async () => {
+					const answer = await request();
+					if (answer) this.#accept(answer);
+				})
 			);
 			if (changed) void this.#client.refreshLibrary().catch(() => undefined);
 			return changed;
@@ -753,6 +810,13 @@ export class Editor {
 				delete this.#accepted[field];
 			}
 		}
+		const { cover } = this.#drafts;
+		if (cover != null && !answer.images.some(({ id }) => id === cover)) this.#forgetDraft('cover');
+	}
+
+	async #storeFields(): Promise<void> {
+		await Promise.all(this.#unsentFields().map((field) => this.#send(field)));
+		await this.#settled();
 	}
 
 	async #settled(): Promise<void> {
@@ -764,12 +828,15 @@ export class Editor {
 	}
 
 	#report(error: unknown): void {
+		// A change turned away for a sign-in waits for the editor she opens after signing in.
+		this.#reportText(failureText(error), { waits: isSignInRequired(error) });
+	}
+
+	#reportText(text: string, { waits = false } = {}): void {
 		this.#failures += 1;
-		const text = failureText(error);
 		this.#lastFailure = text;
 		if (this.#splitting) return;
-		// A change turned away for a sign-in waits for the editor she opens after signing in.
-		const notStored = this.#flushing > 0 && !isSignInRequired(error);
+		const notStored = this.#flushing > 0 && !waits;
 		toasts.show(notStored ? t('editor.notStored', { error: text }) : text, { tone: 'danger' });
 	}
 

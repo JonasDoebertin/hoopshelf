@@ -190,7 +190,7 @@ test('a discarded upload leaves the library empty again', async ({ page, sampleZ
 	await uploadAndReview(page, testInfo, await sampleZip('autumn_leaves'));
 
 	if (isPhone(testInfo)) {
-		await page.getByRole('button', { name: 'More actions' }).click();
+		await page.getByRole('button', { name: 'More actions', exact: true }).click();
 		await page.getByRole('dialog').getByRole('button', { name: 'Discard upload' }).click();
 	} else {
 		await page.getByRole('button', { name: 'Discard upload' }).click();

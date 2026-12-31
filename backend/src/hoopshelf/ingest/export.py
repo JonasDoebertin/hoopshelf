@@ -26,7 +26,9 @@ def download_file_name(title: str, fmt: str) -> str:
 
 
 def own_file_name(file: sqlite3.Row) -> str:
-    """The name the file had in the uploaded ZIP."""
+    """The name someone gave the file, or the one it had in the uploaded ZIP."""
+    if file["is_renamed"]:
+        return file["name"]
     return PurePosixPath(file["original_path"]).name
 
 

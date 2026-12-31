@@ -19,7 +19,7 @@ async function checkDialog(page: Page, testInfo: TestInfo, name: string) {
 
 async function openSplitDialog(page: Page, testInfo: TestInfo) {
 	if (isPhone(testInfo)) {
-		await page.getByRole('button', { name: 'More actions' }).click();
+		await page.getByRole('button', { name: 'More actions', exact: true }).click();
 		await page.getByRole('dialog').getByRole('button', { name: 'Split pattern…' }).click();
 	} else {
 		await page.getByRole('button', { name: 'Split…' }).last().click();

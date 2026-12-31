@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { components } from '#lib/api/schema.js';
 	import { formatBytes } from '#lib/format/format.js';
+	import { t } from '#lib/i18n/index.svelte.js';
 	import type { ActionMenuItem } from './action-menu.js';
 	import type { CompanionPosition } from './companion-files.js';
 	import FileControl from './FileControl.svelte';
@@ -20,6 +21,9 @@
 	};
 
 	let { file, actions, onactions, flagged = false, showSize = true, companion }: Props = $props();
+
+	/** Where the file can be deleted, it matters that no ZIP has a copy of it. */
+	const showsAdded = $derived(file.is_added && (actions !== undefined || onactions !== undefined));
 </script>
 
 <div class="file-row" class:flagged>
@@ -32,7 +36,10 @@
 	{:else if companion}
 		<span class="connector {companion}" aria-hidden="true"></span>
 	{/if}
-	<span class="name" class:muted={companion} title={file.name}>{file.name}</span>
+	<span class="text">
+		<span class="name" class:muted={companion} title={file.name}>{file.name}</span>
+		{#if showsAdded}<span class="added">{t('addedByYou')}</span>{/if}
+	</span>
 	{#if showSize}
 		<span class="size">{formatBytes(file.size_bytes)}</span>
 	{/if}
@@ -95,9 +102,19 @@
 		height: 1.5px;
 	}
 
-	.name {
+	.text {
+		display: flex;
 		flex: 1;
+		flex-direction: column;
 		min-width: 0;
+	}
+
+	.added {
+		color: var(--text-muted);
+		font: 400 13px/1.3 var(--font-body);
+	}
+
+	.name {
 		overflow: hidden;
 		color: var(--text);
 		font: 400 13px/1.3 var(--font-mono);

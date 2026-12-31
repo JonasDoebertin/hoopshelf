@@ -35,6 +35,8 @@ function file(id: number, name: string, format: string, isPreferred: boolean): F
 		companion_ids: [],
 		archive_name: null,
 		is_preferred: isPreferred,
+		is_added: false,
+		can_rename: false,
 		size_bytes: 42 * KB,
 		download_url: `/api/files/${id}/download`
 	};
@@ -71,6 +73,7 @@ const autumnLeaves: PatternDetail = {
 	created_at: '2026-12-18T10:00:00Z',
 	design_count: 6,
 	file_count: 27,
+	zip_file_count: 27,
 	formats: ['EXP', 'PES'],
 	preferred_format: 'EXP',
 	has_preferred_format: true,
@@ -94,6 +97,7 @@ const autumnLeaves: PatternDetail = {
 		detail: 'Herbstblaetter_2026.zip'
 	},
 	images: [],
+	hidden_photos: [],
 	designs: [oakLeaf],
 	instructions: [],
 	other_files: [],
@@ -183,9 +187,7 @@ describe('PhoneDetailView', () => {
 
 		await userEvent.keyboard('{ArrowRight}');
 		await expect.element(instructions).toHaveFocus();
-		await expect
-			.element(page.getByRole('tabpanel'))
-			.toHaveTextContent('The ZIP came without instructions.');
+		await expect.element(page.getByRole('tabpanel')).toHaveTextContent('No instructions yet');
 
 		await userEvent.keyboard('{ArrowRight}');
 		await expect.element(designs).toHaveFocus();
@@ -203,9 +205,7 @@ describe('PhoneDetailView', () => {
 		const list = page.getByRole('list', { name: 'For single designs' });
 		await expect.element(list.getByRole('listitem')).toHaveTextContent('Oak leaf 10x10 Sheet.pdf');
 		await expect.element(list.getByRole('link', { name: 'Open Sheet.pdf' })).toBeVisible();
-		await expect
-			.element(page.getByText('The ZIP came without instructions.'))
-			.not.toBeInTheDocument();
+		await expect.element(page.getByText('No instructions yet')).not.toBeInTheDocument();
 	});
 
 	it('names every original ZIP of a merged set', async () => {

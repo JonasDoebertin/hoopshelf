@@ -3,6 +3,7 @@ import { type PatternUpdate } from '#lib/api/editing.js';
 import { ApiFailure } from '#lib/api/failure.js';
 import type { PatternDetail } from '#lib/api/patterns.js';
 import type { components } from '#lib/api/schema.js';
+import { UploadFailure } from '#lib/api/upload.js';
 import {
 	createEditor,
 	forgetHandedOverChangesUnlessFor,
@@ -29,6 +30,8 @@ function file(id: number, name: string, format: string): FileOut {
 		companion_ids: [],
 		archive_name: null,
 		is_preferred: format === 'EXP',
+		is_added: false,
+		can_rename: false,
 		size_bytes: 42 * 1024,
 		download_url: `/api/files/${id}/download`
 	};
@@ -70,6 +73,7 @@ const autumnLeaves: PatternDetail = {
 	created_at: '2026-12-18T10:00:00Z',
 	design_count: 2,
 	file_count: 2,
+	zip_file_count: 2,
 	formats: ['EXP'],
 	preferred_format: 'EXP',
 	has_preferred_format: true,
@@ -93,6 +97,7 @@ const autumnLeaves: PatternDetail = {
 		detail: 'Herbstblätter – Autumn Leaves Set'
 	},
 	images: [],
+	hidden_photos: [],
 	designs: [design(1, 'Oak leaf 10x10', [oakFile]), design(2, 'Maple leaf 10x10', [mapleFile])],
 	instructions: [],
 	other_files: [],
@@ -148,6 +153,9 @@ function fakeClient(overrides: Partial<EditorClient> = {}) {
 		updateDesign: vi.fn<EditorClient['updateDesign']>(() => Promise.resolve(autumnLeaves)),
 		moveFile: vi.fn<EditorClient['moveFile']>(() => Promise.resolve(autumnLeaves)),
 		deleteFile: vi.fn<EditorClient['deleteFile']>(() => Promise.resolve(autumnLeaves)),
+		renameFile: vi.fn<EditorClient['renameFile']>(() => Promise.resolve(autumnLeaves)),
+		setPhotoHidden: vi.fn<EditorClient['setPhotoHidden']>(() => Promise.resolve(autumnLeaves)),
+		addFile: vi.fn<EditorClient['addFile']>(() => Promise.resolve(autumnLeaves)),
 		deletePattern: vi.fn<EditorClient['deletePattern']>(() => Promise.resolve()),
 		splitPattern: vi.fn<EditorClient['splitPattern']>(() =>
 			Promise.resolve({ patterns: [], remaining: null })
@@ -527,6 +535,108 @@ describe('editor store', () => {
 
 		expect(await editor.moveFile(11, null)).toBe(false);
 		expect(client.refreshLibrary).not.toHaveBeenCalled();
+	});
+
+	it('says why a file keeps its name at its field instead of in a toast', async () => {
+		const taken = new ApiFailure({ error: { code: 'file_name_taken', params: {} } }, 409);
+		const client = fakeClient({ renameFile: vi.fn(() => Promise.reject(taken)) });
+		const editor = createEditor(autumnLeaves, client);
+
+		expect(await editor.renameFile(4, 'Leaves')).toEqual({
+			error: 'Another file in this pattern already has this name.'
+		});
+		expect(toasts.items).toEqual([]);
+		expect(editor.changingFiles).toBe(false);
+	});
+
+	it('forgets the picked cover when its photo is deleted', async () => {
+		const client = fakeClient({ updatePattern: vi.fn(() => Promise.reject(busy)) });
+		const editor = createEditor(autumnLeaves, client);
+		editor.setCover(7);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(editor.coverImageId).toBe(7);
+
+		await editor.deleteFile(70);
+
+		expect(editor.coverImageId).toBeNull();
+	});
+
+	const photo = (name: string) => new File(['pixels'], name);
+
+	it('sends added photos one after the other and shows them as the server has them', async () => {
+		const first = deferred<PatternDetail>();
+		const addFile = vi.fn<EditorClient['addFile']>(() => Promise.resolve(autumnLeaves));
+		addFile.mockReturnValueOnce(first.promise);
+		const fresh = { ...autumnLeaves, file_count: 3 };
+		const client = fakeClient({ addFile, getPattern: vi.fn(() => Promise.resolve(fresh)) });
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.additions.add([photo('one.jpg'), photo('two.PNG')], 'photo');
+		expect(editor.additions.uploadingPhotos).toHaveLength(2);
+		expect(editor.hasUnsavedChanges).toBe(true);
+		expect(addFile).toHaveBeenCalledOnce();
+		addFile.mock.calls[0][2].onProgress(3, 6);
+		expect(editor.additions.uploadingPhotos[0].fraction).toBe(0.5);
+
+		first.resolve(autumnLeaves);
+		expect(await editor.flush()).toBe(true);
+
+		expect(addFile.mock.calls.map(([, { name }, { onlyPhotos }]) => [name, onlyPhotos])).toEqual([
+			['one.jpg', true],
+			['two.PNG', true]
+		]);
+		expect(editor.pattern.file_count).toBe(3);
+		expect(editor.additions.running).toBe(false);
+	});
+
+	it('turns away files of the wrong type before it sends them', async () => {
+		const client = fakeClient();
+		const { additions } = createEditor(autumnLeaves, client);
+
+		additions.add([photo('IMG_2047.heic')], 'photo');
+		additions.add([photo('Herbst_Extra.zip')], 'file');
+		await additions.settled();
+
+		expect(client.addFile).not.toHaveBeenCalled();
+		expect(additions.failedPhotos.map(({ error }) => error)).toEqual([
+			'Use a JPG, PNG, WebP, GIF or BMP photo.'
+		]);
+		expect(additions.files.map(({ error }) => error)).toEqual([
+			'Embroidery files and ZIPs can’t be added here. Upload them as a new pattern.'
+		]);
+
+		additions.dismiss(additions.failedPhotos[0].id);
+		expect(additions.failedPhotos).toEqual([]);
+	});
+
+	it('stays on the page when a photo fails while she leaves', async () => {
+		const failure = new UploadFailure('photo_unreadable');
+		const client = fakeClient({ addFile: vi.fn(() => Promise.reject(failure)) });
+		const editor = createEditor(autumnLeaves, client);
+
+		editor.additions.add([photo('broken.jpg')], 'photo');
+
+		expect(await editor.flush()).toBe(false);
+		expect(editor.additions.failedPhotos[0].error).toBe('This photo could not be read.');
+		expect(toasts.items[0].text).toContain('This photo could not be read.');
+		expect(await editor.flush()).toBe(true);
+	});
+
+	it('stops adding files when she discards the pattern', async () => {
+		const addFile = vi.fn<EditorClient['addFile']>(
+			(_id, _file, { signal }) =>
+				new Promise((_resolve, reject) =>
+					signal?.addEventListener('abort', () => reject(new UploadFailure('connection_lost')))
+				)
+		);
+		const editor = createEditor(autumnLeaves, fakeClient({ addFile }));
+		editor.additions.add([photo('one.jpg'), photo('two.jpg')], 'photo');
+
+		await editor.discard();
+		await editor.additions.settled();
+
+		expect(addFile).toHaveBeenCalledOnce();
+		expect(editor.additions.failedPhotos).toEqual([]);
 	});
 
 	it('does not overwrite a title she is still typing with an answer', async () => {

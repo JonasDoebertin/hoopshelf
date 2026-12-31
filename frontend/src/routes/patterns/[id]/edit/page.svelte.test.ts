@@ -19,6 +19,7 @@ const autumnLeaves: PatternDetail = {
 	created_at: '2026-12-18T10:00:00Z',
 	design_count: 0,
 	file_count: 0,
+	zip_file_count: 0,
 	formats: [],
 	preferred_format: 'EXP',
 	has_preferred_format: false,
@@ -42,6 +43,7 @@ const autumnLeaves: PatternDetail = {
 		detail: 'Herbstblaetter_2026.zip'
 	},
 	images: [],
+	hidden_photos: [],
 	designs: [],
 	instructions: [],
 	other_files: [],

@@ -231,6 +231,13 @@ def list_design_files(conn: sqlite3.Connection, design_id: int) -> list[sqlite3.
     ).fetchall()
 
 
+def set_file_name(conn: sqlite3.Connection, file_id: int, *, name: str, stored_path: str) -> None:
+    conn.execute(
+        "UPDATE files SET name = ?, stored_path = ?, is_renamed = 1 WHERE id = ?",
+        (name, stored_path, file_id),
+    )
+
+
 def set_file_design(
     conn: sqlite3.Connection, file_id: int, design_id: int | None, file_format: str | None
 ) -> None:
@@ -334,6 +341,14 @@ def insert_image(
     return cursor.lastrowid
 
 
+def get_image(conn: sqlite3.Connection, image_id: int) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM images WHERE id = ?", (image_id,)).fetchone()
+
+
+def set_image_hidden(conn: sqlite3.Connection, image_id: int, hidden: bool) -> None:
+    conn.execute("UPDATE images SET is_hidden = ? WHERE id = ?", (int(hidden), image_id))
+
+
 def delete_image(conn: sqlite3.Connection, image_id: int) -> None:
     conn.execute("DELETE FROM images WHERE id = ?", (image_id,))
 
@@ -416,10 +431,12 @@ def update_pattern(conn: sqlite3.Connection, pattern_id: int, values: Mapping[st
     )
 
 
-def image_belongs_to(conn: sqlite3.Connection, image_id: int, pattern_id: int) -> bool:
+def can_be_cover(conn: sqlite3.Connection, image_id: int, pattern_id: int) -> bool:
+    """Whether the image belongs to the pattern and is not hidden."""
     return (
         conn.execute(
-            "SELECT 1 FROM images WHERE id = ? AND pattern_id = ?", (image_id, pattern_id)
+            "SELECT 1 FROM images WHERE id = ? AND pattern_id = ? AND is_hidden = 0",
+            (image_id, pattern_id),
         ).fetchone()
         is not None
     )
@@ -450,14 +467,20 @@ def list_folder_tombstones(conn: sqlite3.Connection) -> list[str]:
 
 
 def choose_default_cover(conn: sqlite3.Connection, pattern_id: int) -> int | None:
-    """The first photo in path order, else the first stitch preview in design order."""
+    """The first photo, else the first stitch preview in design order.
+
+    Photos go in path order, those of the ZIP before those someone added.
+    """
     photos = conn.execute(
-        "SELECT images.id, files.stored_path FROM images JOIN files ON files.id = images.file_id"
-        " WHERE images.pattern_id = ? AND images.kind = 'photo'",
+        "SELECT images.id, files.stored_path, files.zip_sha256 FROM images JOIN files ON files.id = images.file_id"
+        " WHERE images.pattern_id = ? AND images.kind = 'photo' AND images.is_hidden = 0",
         (pattern_id,),
     ).fetchall()
     if photos:
-        return min(photos, key=lambda row: path_order_key(row["stored_path"]))["id"]
+        return min(
+            photos,
+            key=lambda row: (row["zip_sha256"] is None, path_order_key(row["stored_path"])),
+        )["id"]
     stitch_image_by_design = {
         row["design_id"]: row["id"]
         for row in conn.execute(

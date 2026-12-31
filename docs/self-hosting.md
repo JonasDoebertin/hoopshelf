@@ -98,9 +98,9 @@ Hoopshelf stores everything in two folders inside the container. Map each one to
 | Folder | Holds | Good place |
 | --- | --- | --- |
 | `/data` | the SQLite database `hoopshelf.db`, previews, settings, sessions and the AI API key | a fast disk, such as an SSD or the Unraid appdata share |
-| `/library` | each original ZIP, byte for byte, and its unpacked files, one folder per pattern | any disk with enough space |
+| `/library` | each original ZIP, byte for byte, its unpacked files, and the photos and files added in the app, one folder per pattern | any disk with enough space |
 
-The database and the library belong together. A backup is a copy of both folders, taken at the same moment, and a restore puts both back from the same backup.
+The database and the library belong together. A backup is a copy of both folders, taken at the same moment, and a restore puts both back from the same backup. Photos and files added in the app exist only in the library folder: no original ZIP has a copy of them.
 
 **Back up while the container is stopped.** This is the safe way:
 
@@ -148,7 +148,7 @@ A browser stays signed in for a year, and each visit extends that. After five wr
 
 ## Upload size
 
-Hoopshelf accepts ZIPs up to 512 MB. To change that, set `HOOPSHELF_MAX_UPLOAD_MB` to a whole number of megabytes above zero. Any other value stops the container at startup with a message that names the variable.
+Hoopshelf accepts ZIPs, and photos and files you add to a pattern, up to 512 MB each. To change that, set `HOOPSHELF_MAX_UPLOAD_MB` to a whole number of megabytes above zero. Any other value stops the container at startup with a message that names the variable.
 
 ## Behind a reverse proxy
 
@@ -261,12 +261,14 @@ Hoopshelf asks after each upload, once for each new pattern after you split a se
 - the names of your existing categories (up to 100) and tags (up to 200); if you have more, the least used ones are left out. The default categories come with a short description,
 - the names of the folders in the ZIP (up to 20),
 - the designs (up to 100), each with its name, size, stitch count and number of colors,
-- the names of the files in the ZIP that belong to no design (up to 200),
-- the text of the PDF and Word instructions in the ZIP (up to 6,000 characters), without those about a single design of a set,
-- up to four images, each as a JPEG of at most 768 pixels: photos from the ZIP and stitch previews, two of each when there are enough,
+- the names of the files that belong to no design (up to 200),
+- the text of the PDF and Word instructions (up to 6,000 characters), without those about a single design of a set,
+- up to four images, each as a JPEG of at most 768 pixels: photos and stitch previews, two of each when there are enough. Photos you have hidden are not sent,
 - your extra request parameters.
 
-When a split has spread the designs of a ZIP over several patterns, its name, photos, instructions and other files describe all of them. Hoopshelf then leaves these out and sends only the designs of the one pattern.
+This includes the photos, instructions and other files you have added to the pattern yourself.
+
+When a split has spread the designs of a ZIP over several patterns, its name, photos, instructions and other files describe all of them. Hoopshelf then leaves these out, along with the photos and files you have added, and sends only the designs of the one pattern.
 
 If the service refuses the images (any 4xx answer other than 401, 403 or 429), Hoopshelf asks once more without them. A request ends after 70 seconds at the latest. If the service fails, the upload still finishes, just without suggestions.
 
@@ -292,7 +294,7 @@ An invalid `HOOPSHELF_MAX_UPLOAD_MB` stops the app with `Configuration error:` a
 | `PUID` | `99` | User ID the app runs as and that owns the files. |
 | `PGID` | `100` | Group ID the app runs as and that owns the files. |
 | `HOOPSHELF_PASSWORD` | empty | Shared password for the library. Empty means no password from the environment; a password can still be set in the app. When set, it replaces the one from the app. See [Password](#password). |
-| `HOOPSHELF_MAX_UPLOAD_MB` | `512` | Largest ZIP that Hoopshelf accepts, in MB. A whole number above zero. |
+| `HOOPSHELF_MAX_UPLOAD_MB` | `512` | Largest ZIP, photo or file that Hoopshelf accepts, in MB. A whole number above zero. |
 | `HOOPSHELF_DATA_DIR` | `/data` | Folder inside the container for the database, previews and settings. Change it only to use a subfolder of the mapped volume, such as `/data/hoopshelf`. |
 | `HOOPSHELF_LIBRARY_DIR` | `/library` | Folder inside the container for the ZIPs and pattern files. Same rules as `HOOPSHELF_DATA_DIR`. |
 | `HOOPSHELF_FRONTEND_DIR` | `/app/frontend` | Where the image keeps the web interface. Leave it as it is. |
