@@ -1,4 +1,5 @@
 import type { Page, TestInfo } from '@playwright/test';
+import { checkScreen } from './a11y';
 import { expect, test } from './fixtures';
 
 test.describe.configure({ timeout: 120_000 });
@@ -220,6 +221,99 @@ test('coming back to the tab shows what another tab changed and keeps a name bei
 	await expect(field).toHaveValue('Kids & Baby');
 });
 
+const TWELVE_TAGS = Array.from({ length: 12 }, (_, index) => `motif ${index + 1}`);
+
+test('two tags become one on every pattern', async ({ page, seedPattern }, testInfo) => {
+	await seedPattern('fox', { changes: { title: 'Fox', status: 'saved', tags: ['xmas'] } });
+	await seedPattern('christmas_gnome', {
+		changes: { title: 'Gnome', status: 'saved', tags: ['xmas', 'christmas'] }
+	});
+	await openSection(page, testInfo, 'Tags');
+	if (isPhone(testInfo)) {
+		await expect(page.getByTestId('phone-page-header')).toContainText('Settings · 2 tags');
+	}
+
+	await page.getByRole('button', { name: 'Rename tag xmas' }).click();
+	const field = page.getByRole('textbox', { name: 'Tag name' });
+	await field.fill('Christmas');
+	await expect(field).toHaveAccessibleDescription(
+		'“christmas” already exists. Its 1 pattern and the 2 of “xmas” will share that tag.'
+	);
+	await checkScreen(page, testInfo, 'renaming a tag to an existing one');
+	await page.getByRole('button', { name: /^Merge/ }).click();
+
+	await expect(page.getByText('“xmas” merged into “christmas”')).toBeVisible();
+	const row = page.getByRole('listitem').filter({ hasText: 'christmas' });
+	await expect(row).toContainText('2 patterns');
+	await expect(page.getByRole('button', { name: 'Rename tag xmas' })).toBeHidden();
+
+	await page.goto('/?tag=christmas');
+	await expect(page.getByTestId('pattern-grid').getByRole('link')).toHaveCount(2);
+});
+
+test('a tag is found with the filter, renamed and deleted', async ({
+	page,
+	seedPattern
+}, testInfo) => {
+	await seedPattern('fox', {
+		changes: { title: 'Fox', status: 'saved', tags: [...TWELVE_TAGS, 'Ärmel'] }
+	});
+	await openSection(page, testInfo, 'Tags');
+	const renameButtons = page.getByRole('button', { name: /^Rename tag/ });
+	await expect(renameButtons).toHaveCount(isPhone(testInfo) ? 13 : 10);
+
+	const filter = page.getByRole('searchbox', { name: 'Filter tags…' });
+	await filter.fill('nothing');
+	await expect(page.getByText('No tag matches.')).toBeVisible();
+	await checkScreen(page, testInfo, 'no tag matches');
+	await filter.fill('arm');
+	await expect(renameButtons).toHaveCount(1);
+
+	await renameButtons.click();
+	const field = page.getByRole('textbox', { name: 'Tag name' });
+	await field.fill('sleeve');
+	await field.press('Enter');
+	await expect(page.getByRole('button', { name: 'Rename tag sleeve' })).toBeVisible();
+
+	await page.getByRole('button', { name: 'Delete tag sleeve' }).click();
+	const prompt = page.getByRole('dialog', { name: 'Delete tag “sleeve”?' });
+	await expect(prompt).toContainText('1 pattern has this tag. It stays in the library without it.');
+	await prompt.getByRole('button', { name: 'Delete tag' }).click();
+	await expect(prompt).toBeHidden();
+	await expect(page.getByText('No tag matches.')).toBeVisible();
+
+	await mainNavigation(page).getByRole('link', { name: 'Library' }).click();
+	await expect(page.getByTestId('pattern-grid').getByRole('link')).toContainText('Fox');
+});
+
+test('the field for a tag name keeps room on a narrow tablet', async ({
+	page,
+	seedPattern
+}, testInfo) => {
+	test.skip(testInfo.project.name !== 'tablet', 'Only a tablet has rows this narrow');
+	await seedPattern('fox', { changes: { status: 'saved', tags: ['xmas', 'christmas'] } });
+	await page.request.patch('/api/settings', {
+		headers: REQUEST_HEADERS,
+		data: { language: 'de' }
+	});
+	await page.setViewportSize({ width: 640, height: 900 });
+	await page.goto('/settings/tags');
+
+	await page.getByRole('button', { name: 'Tag xmas umbenennen' }).click();
+	const field = page.getByRole('textbox', { name: 'Name des Tags' });
+	await field.fill('christmas');
+
+	const merge = page.getByRole('button', { name: 'Zusammenlegen' });
+	const hint = page.getByText(/^„christmas“ gibt es schon/);
+	const [fieldBox, hintBox, mergeBox] = await Promise.all(
+		[field, hint, merge].map((part) => part.boundingBox())
+	);
+	expect(fieldBox!.width).toBeGreaterThan(200);
+	expect(hintBox!.y).toBeGreaterThan(fieldBox!.y);
+	expect(mergeBox!.y).toBeGreaterThan(hintBox!.y);
+	await checkScreen(page, testInfo, 'renaming a tag on a narrow tablet');
+});
+
 test('the phone lists the sections in groups and opens one per page', async ({
 	page
 }, testInfo) => {
@@ -233,6 +327,7 @@ test('the phone lists the sections in groups and opens one per page', async ({
 	await expect(page.getByRole('link', { name: /^Categories/ })).toContainText(
 		String(DEFAULT_CATEGORY_COUNT)
 	);
+	await expect(page.getByRole('link', { name: /^Tags/ })).toContainText('0');
 	await expect(page.getByRole('link', { name: /^Language/ })).toContainText('English');
 	await expect(page.getByRole('link', { name: /^Password/ })).toContainText('Off');
 	await expect(page.getByRole('switch', { name: 'Use an AI service' })).not.toBeChecked();

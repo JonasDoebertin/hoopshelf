@@ -8,6 +8,7 @@
 <LicensesView
 	settings={data.settings}
 	categoryList={data.categoryList}
+	tags={data.tags}
 	about={data.about}
 	content={{ kind: 'text', license: data.license }}
 />

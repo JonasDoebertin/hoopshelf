@@ -92,6 +92,11 @@ Seed data: the e2e fixture `seedLibrary` (five patterns, ids 1 to 5) with the pr
 - [x] `h6KAKk` Settings: Tablet: License text · `/settings/licenses/{id}`, tablet
 - [x] `bMNKZ` Settings: Phone: Open-source libraries · `/settings/licenses`, phone
 - [x] `xcW0m` Settings: Phone: License text · `/settings/licenses/{id}`, phone
+- [x] `Z2Jbc`, `ZZ6x6`, `e3l4K` Tags · `/settings/tags`, laptop, tablet and phone, more than 10 tags
+- [x] `d6UpA`, `boCfW`, `sjHaK` Tags (filter) · the same, with and without a match
+- [x] `UVuYT`, `fOIuC`, `mRthi` Tags (few, none) · the same, up to 10 tags and none
+- [x] `D82F9`, `Wxp2p`, `D86Kc`, `aKaVj`, `mX2AQ` Tags (renaming) · the same, in the row on laptop and tablet, in a sheet on the phone, also to a name that exists
+- [x] `yAkrN`, `vGzRp` Tags (delete) · the same, "Delete" of a tag chosen
 - [ ] `cm94g` Settings: Phone (rename category) · `/settings/categories`, phone, rename sheet open (not compared in 11.1: sheet state; compared in Task 9.3)
 - [ ] `g4QSO` Settings: Phone (delete category) · `/settings/categories`, phone, delete sheet open (not compared in 11.1: sheet state; compared in Task 9.3)
 
@@ -187,3 +192,5 @@ Differences the app keeps on purpose, so a walk does not report them again:
 - Every file row on the phone is 44 px high; `M622pj` spaces the rows without companions wider.
 - The files behind an open file sheet are not highlighted (`ShaMS`, `L22KM`).
 - The rows of a large set run from left to right, not down the columns (`pL60T`, `XUbtE`).
+- `DpfXU` draws the settings without the Tags card; the app always shows it.
+- The buttons of a tag being renamed are 44 px high on the tablet, those of a category 36 px.

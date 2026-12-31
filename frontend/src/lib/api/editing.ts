@@ -5,6 +5,7 @@ import type { components } from './schema.js';
 
 export type CategoryOut = components['schemas']['CategoryOut'];
 export type CategoryList = components['schemas']['CategoryList'];
+export type TagOut = components['schemas']['TagOut'];
 export type CategoryRef = components['schemas']['CategoryRef'];
 export type PatternUpdate = components['schemas']['PatternUpdate'];
 export type DesignUpdate = components['schemas']['DesignUpdate'];
@@ -80,12 +81,39 @@ export function addMissingDefaultCategories(): Promise<CategoryList> {
 	return dataOrFailure(api.POST('/api/categories/defaults'));
 }
 
-export const TAG_QUERY_MAX_LENGTH = 50;
+export const TAG_NAME_MAX_LENGTH = 50;
 export const DESIGN_COMMENT_MAX_LENGTH = 2000;
 
 export async function suggestTags(query: string): Promise<string[]> {
 	const { tags } = await dataOrFailure(
-		api.GET('/api/tags', { params: { query: { q: query.slice(0, TAG_QUERY_MAX_LENGTH) } } })
+		api.GET('/api/tags', { params: { query: { q: query.slice(0, TAG_NAME_MAX_LENGTH) } } })
 	);
 	return tags.map((tag) => tag.name);
+}
+
+/** Every tag by name, with the number of patterns that have it. */
+export async function listTags(fetch: typeof globalThis.fetch): Promise<TagOut[]> {
+	return (await dataOrFailure(api.GET('/api/tags/all', { fetch }))).tags;
+}
+
+export function renameTag(tagId: number, name: string): Promise<TagOut> {
+	return dataOrFailure(
+		api.PATCH('/api/tags/{tag_id}', { params: { path: { tag_id: tagId } }, body: { name } })
+	);
+}
+
+/** Gives the patterns of a tag another one instead and answers that one. */
+export function mergeTag(tagId: number, intoTagId: number): Promise<TagOut> {
+	return dataOrFailure(
+		api.POST('/api/tags/{tag_id}/merge', {
+			params: { path: { tag_id: tagId } },
+			body: { into_tag_id: intoTagId }
+		})
+	);
+}
+
+export function deleteTag(tagId: number): Promise<void> {
+	return noContentOrFailure(
+		api.DELETE('/api/tags/{tag_id}', { params: { path: { tag_id: tagId } } })
+	);
 }

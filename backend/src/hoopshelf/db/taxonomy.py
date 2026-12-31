@@ -19,6 +19,14 @@ class CategoryNameTaken(Exception):
     pass
 
 
+class TagNotFound(Exception):
+    pass
+
+
+class TagNameTaken(Exception):
+    pass
+
+
 def normalize_name(name: str) -> str:
     return " ".join(unicodedata.normalize("NFC", name).split())
 
@@ -218,6 +226,71 @@ def _get_or_create_tag(conn: sqlite3.Connection, name: str) -> int:
     return conn.execute("INSERT INTO tags (name) VALUES (?)", (name,)).lastrowid
 
 
+def list_tags(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    rows = conn.execute(
+        "SELECT tags.id, tags.name, COUNT(pattern_tags.pattern_id) AS pattern_count FROM tags"
+        " LEFT JOIN pattern_tags ON pattern_tags.tag_id = tags.id GROUP BY tags.id"
+    ).fetchall()
+    return sorted(rows, key=lambda row: _sort_key(row["name"]))
+
+
+def get_tag(conn: sqlite3.Connection, tag_id: int) -> sqlite3.Row | None:
+    return next((row for row in list_tags(conn) if row["id"] == tag_id), None)
+
+
+def _required_tag(conn: sqlite3.Connection, tag_id: int) -> sqlite3.Row:
+    tag = conn.execute("SELECT id, name FROM tags WHERE id = ?", (tag_id,)).fetchone()
+    if tag is None:
+        raise TagNotFound(tag_id)
+    return tag
+
+
+def _pattern_ids_with_tag(conn: sqlite3.Connection, tag_id: int) -> list[int]:
+    rows = conn.execute("SELECT pattern_id FROM pattern_tags WHERE tag_id = ?", (tag_id,))
+    return [row["pattern_id"] for row in rows]
+
+
+def rename_tag(conn: sqlite3.Connection, tag_id: int, name: str) -> None:
+    """Rename a tag on every pattern; a name another tag has needs `merge_tags` instead."""
+    name = normalize_name(name)
+    if name == _required_tag(conn, tag_id)["name"]:
+        return
+    if find_tag_id(conn, name) not in (None, tag_id):
+        raise TagNameTaken(name)
+    conn.execute("UPDATE tags SET name = ? WHERE id = ?", (name, tag_id))
+    for pattern_id in _pattern_ids_with_tag(conn, tag_id):
+        reindex_pattern(conn, pattern_id)
+
+
+def merge_tags(conn: sqlite3.Connection, tag_id: int, into_tag_id: int) -> None:
+    """Give the patterns of one tag the other one, which keeps its name, and drop the first."""
+    _required_tag(conn, tag_id)
+    _required_tag(conn, into_tag_id)
+    if tag_id == into_tag_id:
+        return
+    pattern_ids = _pattern_ids_with_tag(conn, tag_id)
+    conn.execute(
+        "INSERT INTO pattern_tags (pattern_id, tag_id)"
+        " SELECT pattern_id, ? FROM pattern_tags WHERE tag_id = ? ON CONFLICT DO NOTHING",
+        (into_tag_id, tag_id),
+    )
+    _delete_tag_of_patterns(conn, tag_id, pattern_ids)
+
+
+def delete_tag(conn: sqlite3.Connection, tag_id: int) -> None:
+    _required_tag(conn, tag_id)
+    _delete_tag_of_patterns(conn, tag_id, _pattern_ids_with_tag(conn, tag_id))
+
+
+def _delete_tag_of_patterns(
+    conn: sqlite3.Connection, tag_id: int, pattern_ids: Sequence[int]
+) -> None:
+    conn.execute("DELETE FROM pattern_tags WHERE tag_id = ?", (tag_id,))
+    conn.execute("DELETE FROM tags WHERE id = ?", (tag_id,))
+    for pattern_id in pattern_ids:
+        reindex_pattern(conn, pattern_id)
+
+
 def delete_unused_tags(conn: sqlite3.Connection) -> None:
     conn.execute(
         "DELETE FROM tags"
@@ -229,10 +302,6 @@ def suggest_tags(
     conn: sqlite3.Connection, prefix: str, limit: int = DEFAULT_TAG_SUGGESTION_LIMIT
 ) -> list[sqlite3.Row]:
     prefix = normalize_name(prefix).casefold()
-    rows = conn.execute(
-        "SELECT tags.name, COUNT(pattern_tags.pattern_id) AS pattern_count FROM tags"
-        " LEFT JOIN pattern_tags ON pattern_tags.tag_id = tags.id GROUP BY tags.id"
-    ).fetchall()
-    matching = [row for row in rows if row["name"].casefold().startswith(prefix)]
+    matching = [row for row in list_tags(conn) if row["name"].casefold().startswith(prefix)]
     matching.sort(key=lambda row: (-row["pattern_count"], row["name"].casefold(), row["name"]))
     return matching[:limit]

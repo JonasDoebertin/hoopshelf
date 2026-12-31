@@ -15,13 +15,15 @@
 	type Props = {
 		preferredFormat: string;
 		categoryCount: number;
+		tagCount: number;
 		password: PasswordStatus;
 		ai: AiForm;
 		about: About;
 		updateCheckEnabled: boolean;
 	};
 
-	let { preferredFormat, categoryCount, password, ai, about, updateCheckEnabled }: Props = $props();
+	let { preferredFormat, categoryCount, tagCount, password, ai, about, updateCheckEnabled }: Props =
+		$props();
 
 	const updateCheck = new UpdateCheck();
 	const updateAvailable = $derived(
@@ -72,6 +74,7 @@
 					label: t('settings.categories.title'),
 					value: String(categoryCount)
 				},
+				{ section: 'tags', label: t('settings.tags.title'), value: String(tagCount) },
 				{ section: 'language', label: t('settings.language.title'), value: languageName }
 			]
 		},

@@ -2,6 +2,7 @@
 export const SETTINGS_SECTIONS = [
 	'preferred-format',
 	'categories',
+	'tags',
 	'password',
 	'ai',
 	'language',

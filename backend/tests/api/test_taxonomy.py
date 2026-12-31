@@ -202,9 +202,10 @@ def test_tag_suggestions_match_the_prefix_and_rank_by_use(client, conn_for_clien
 
     body = client.get("/api/tags", params={"q": "BA"}).json()
 
-    assert body == {
-        "tags": [{"name": "Bagel", "pattern_count": 2}, {"name": "baby", "pattern_count": 1}]
-    }
+    assert [(tag["name"], tag["pattern_count"]) for tag in body["tags"]] == [
+        ("Bagel", 2),
+        ("baby", 1),
+    ]
 
 
 def test_tag_suggestions_without_a_query_are_the_twenty_most_used(client, conn_for_client):
@@ -240,3 +241,129 @@ def test_decomposed_and_composed_names_are_the_same(client):
 
 def test_tag_query_over_the_length_limit_is_rejected(client):
     assert client.get("/api/tags", params={"q": "x" * 51}).status_code == 422
+
+
+def add_tagged_pattern(conn, *names):
+    with transaction(conn):
+        pattern_id = add_pattern(conn)
+        set_pattern_tags(conn, pattern_id, names)
+    return pattern_id
+
+
+def tag_id_of(client, name):
+    tags = client.get("/api/tags/all").json()["tags"]
+    return next(tag["id"] for tag in tags if tag["name"] == name)
+
+
+def listed_tags(client):
+    tags = client.get("/api/tags/all").json()["tags"]
+    return [(tag["name"], tag["pattern_count"]) for tag in tags]
+
+
+def test_every_tag_is_listed_by_name_with_its_pattern_count(client, conn_for_client):
+    add_tagged_pattern(conn_for_client, *(f"tag{i:02}" for i in range(25)))
+    add_tagged_pattern(conn_for_client, "Zebra", "Ärmel", "baby", "tag00")
+
+    tags = listed_tags(client)
+
+    assert len(tags) == 28
+    assert tags[:3] == [("Ärmel", 1), ("baby", 1), ("tag00", 2)]
+    assert tags[-1] == ("Zebra", 1)
+
+
+def test_renaming_a_tag_changes_it_on_every_pattern(client, conn_for_client):
+    first = add_tagged_pattern(conn_for_client, "xmas", "gift")
+    second = add_tagged_pattern(conn_for_client, "xmas")
+    xmas = tag_id_of(client, "xmas")
+
+    response = client.patch(f"/api/tags/{xmas}", json={"name": "  winter   holidays "})
+
+    assert response.status_code == 200
+    assert response.json() == {"id": xmas, "name": "winter holidays", "pattern_count": 2}
+    assert listed_tags(client) == [("gift", 1), ("winter holidays", 2)]
+    assert search_hits(conn_for_client, "holidays") == [first, second]
+    assert search_hits(conn_for_client, "xmas") == []
+
+
+def test_renaming_only_the_case_of_a_tag_is_allowed(client, conn_for_client):
+    add_tagged_pattern(conn_for_client, "herbst")
+
+    response = client.patch(f"/api/tags/{tag_id_of(client, 'herbst')}", json={"name": "Herbst"})
+
+    assert response.status_code == 200
+    assert listed_tags(client) == [("Herbst", 1)]
+
+
+def test_renaming_a_tag_to_another_one_is_a_conflict_and_changes_nothing(client, conn_for_client):
+    add_tagged_pattern(conn_for_client, "xmas")
+    add_tagged_pattern(conn_for_client, "Christmas")
+
+    response = client.patch(f"/api/tags/{tag_id_of(client, 'xmas')}", json={"name": "christmas"})
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "tag_exists"
+    assert listed_tags(client) == [("Christmas", 1), ("xmas", 1)]
+
+
+def test_merging_keeps_the_other_tag_once_on_each_pattern(client, conn_for_client):
+    both = add_tagged_pattern(conn_for_client, "xmas", "christmas")
+    only_old = add_tagged_pattern(conn_for_client, "xmas", "gift")
+    only_new = add_tagged_pattern(conn_for_client, "christmas")
+    christmas = tag_id_of(client, "christmas")
+
+    response = client.post(
+        f"/api/tags/{tag_id_of(client, 'xmas')}/merge", json={"into_tag_id": christmas}
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"id": christmas, "name": "christmas", "pattern_count": 3}
+    assert listed_tags(client) == [("christmas", 3), ("gift", 1)]
+    assert search_hits(conn_for_client, "christmas") == [both, only_old, only_new]
+    assert search_hits(conn_for_client, "xmas") == []
+
+
+def test_merging_a_tag_into_itself_keeps_it(client, conn_for_client):
+    add_tagged_pattern(conn_for_client, "xmas")
+    xmas = tag_id_of(client, "xmas")
+
+    response = client.post(f"/api/tags/{xmas}/merge", json={"into_tag_id": xmas})
+
+    assert response.status_code == 200
+    assert listed_tags(client) == [("xmas", 1)]
+
+
+def test_deleting_a_tag_keeps_its_patterns(client, conn_for_client):
+    pattern_id = add_tagged_pattern(conn_for_client, "xmas", "gift")
+
+    response = client.delete(f"/api/tags/{tag_id_of(client, 'xmas')}")
+
+    assert response.status_code == 204
+    assert listed_tags(client) == [("gift", 1)]
+    assert search_hits(conn_for_client, "xmas") == []
+    assert search_hits(conn_for_client, "gift") == [pattern_id]
+
+
+def test_an_unknown_tag_is_not_found(client, conn_for_client):
+    add_tagged_pattern(conn_for_client, "xmas")
+    xmas = tag_id_of(client, "xmas")
+
+    responses = [
+        client.patch("/api/tags/999", json={"name": "gift"}),
+        client.delete("/api/tags/999"),
+        client.post("/api/tags/999/merge", json={"into_tag_id": xmas}),
+        client.post(f"/api/tags/{xmas}/merge", json={"into_tag_id": 999}),
+    ]
+
+    assert [response.status_code for response in responses] == [404] * 4
+    assert {response.json()["error"]["code"] for response in responses} == {"tag_not_found"}
+    assert listed_tags(client) == [("xmas", 1)]
+
+
+@pytest.mark.parametrize("name", ["x" * 51, "", "   "])
+def test_invalid_tag_names_are_rejected(client, conn_for_client, name):
+    add_tagged_pattern(conn_for_client, "xmas")
+
+    response = client.patch(f"/api/tags/{tag_id_of(client, 'xmas')}", json={"name": name})
+
+    assert response.status_code == 422
+    assert listed_tags(client) == [("xmas", 1)]
