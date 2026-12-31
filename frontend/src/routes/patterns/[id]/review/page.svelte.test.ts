@@ -18,6 +18,7 @@ const autumnLeaves: PatternDetail = {
 	created_at: '2026-12-18T10:00:00Z',
 	design_count: 0,
 	file_count: 0,
+	zip_file_count: 0,
 	formats: [],
 	preferred_format: 'EXP',
 	has_preferred_format: false,
@@ -41,6 +42,7 @@ const autumnLeaves: PatternDetail = {
 		detail: 'Herbstblaetter_2026.zip'
 	},
 	images: [],
+	hidden_photos: [],
 	designs: [],
 	instructions: [],
 	other_files: [],
@@ -60,6 +62,8 @@ const oakFile: FileOut = {
 	companion_ids: [],
 	archive_name: null,
 	is_preferred: true,
+	is_added: false,
+	can_rename: false,
 	size_bytes: 42 * 1024,
 	download_url: '/api/files/11/download'
 };
@@ -68,6 +72,7 @@ const withOakLeaf: PatternDetail = {
 	...autumnLeaves,
 	design_count: 1,
 	file_count: 1,
+	zip_file_count: 1,
 	designs: [
 		{
 			id: 1,
@@ -97,6 +102,7 @@ const withTwoOakLeaves: PatternDetail = {
 	...withOakLeaf,
 	design_count: 2,
 	file_count: 2,
+	zip_file_count: 2,
 	designs: [
 		withOakLeaf.designs[0],
 		{ ...withOakLeaf.designs[0], id: 2, name: 'Oak leaf 13x18', files: [largeOakFile] }

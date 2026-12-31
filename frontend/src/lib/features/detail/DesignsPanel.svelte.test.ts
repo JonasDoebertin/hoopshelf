@@ -22,6 +22,8 @@ function file(name: string, isPreferred = false): FileOut {
 		companion_ids: [],
 		archive_name: null,
 		is_preferred: isPreferred,
+		is_added: false,
+		can_rename: false,
 		size_bytes: 42 * 1024,
 		download_url: `/api/files/${id}/download`
 	};

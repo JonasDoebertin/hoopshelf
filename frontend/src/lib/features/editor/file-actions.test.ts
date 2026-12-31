@@ -14,6 +14,8 @@ const exp: FileOut = {
 	companion_ids: [],
 	archive_name: null,
 	is_preferred: true,
+	is_added: false,
+	can_rename: false,
 	size_bytes: 1024,
 	download_url: '/api/files/1/download'
 };
@@ -24,6 +26,7 @@ function downloadLabel(file: FileOut) {
 		inDesign: true,
 		onmovetodesign: vi.fn(),
 		onleavedesign: vi.fn(),
+		onrename: vi.fn(),
 		ondelete: vi.fn()
 	});
 	return actions.find(({ href }) => href === file.download_url)?.label;
@@ -49,6 +52,7 @@ describe('fileActions', () => {
 			...place,
 			onmovetodesign: vi.fn(),
 			onleavedesign: vi.fn(),
+			onrename: vi.fn(),
 			ondelete: vi.fn()
 		}).map(({ label }) => label);
 
@@ -59,6 +63,7 @@ describe('fileActions', () => {
 			'Open',
 			'Move to design…',
 			'Move to the whole pattern',
+			'Rename…',
 			'Download file',
 			'Delete file'
 		]);
@@ -69,8 +74,13 @@ describe('fileActions', () => {
 
 		expect(labels(docx, { canMoveToDesign: true, inDesign: false })).toEqual([
 			'Move to design…',
+			'Rename…',
 			'Download file',
 			'Delete file'
 		]);
+	});
+
+	it('renames only what does not download under the name of its design', () => {
+		expect(labels(exp, { canMoveToDesign: false, inDesign: true })).not.toContain('Rename…');
 	});
 });

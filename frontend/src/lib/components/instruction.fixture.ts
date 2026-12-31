@@ -12,6 +12,8 @@ export function instructionFixture(id: number, name: string): InstructionOut {
 		companion_ids: [],
 		archive_name: null,
 		is_preferred: false,
+		is_added: false,
+		can_rename: true,
 		download_url: `/api/files/${id}/download`,
 		document_type: isPdf ? 'pdf' : 'docx',
 		heading: null,

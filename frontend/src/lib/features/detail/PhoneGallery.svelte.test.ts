@@ -15,6 +15,7 @@ function image(id: number, kind: 'photo' | 'stitch', isCover = false): ImageOut 
 		id,
 		kind,
 		is_cover: isCover,
+		file: null,
 		design_id: kind === 'stitch' ? id : null,
 		file_id: null,
 		thumb_url: PIXEL,

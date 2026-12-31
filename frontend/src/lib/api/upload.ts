@@ -1,4 +1,5 @@
 import { redirectToSignIn, REQUEST_HEADER_NAME, REQUEST_HEADER_VALUE } from './client.js';
+import type { PatternDetail } from './patterns.js';
 import type { components } from './schema.js';
 
 export type UploadAnswer =
@@ -49,11 +50,18 @@ function isSuccess(status: number): boolean {
 	return status >= 200 && status < 300;
 }
 
-export function uploadZip(
+type SendOptions = {
+	contentType: string;
+	onProgress: (sentBytes: number, totalBytes: number) => void;
+	signal?: AbortSignal;
+};
+
+/** Sends a file as the body of a request that reports its progress, which `fetch` does not. */
+function sendFile<Answer>(
+	url: string,
 	file: File,
-	onProgress: (sentBytes: number, totalBytes: number) => void,
-	signal?: AbortSignal
-): Promise<UploadAnswer> {
+	{ contentType, onProgress, signal }: SendOptions
+): Promise<Answer> {
 	return new Promise((resolve, reject) => {
 		if (signal?.aborted) {
 			reject(connectionLost());
@@ -63,9 +71,9 @@ export function uploadZip(
 		const rejectAsLost = () => reject(connectionLost());
 		const abort = () => request.abort();
 
-		request.open('POST', `/api/uploads?filename=${encodeURIComponent(file.name)}`);
+		request.open('POST', url);
 		request.setRequestHeader(REQUEST_HEADER_NAME, REQUEST_HEADER_VALUE);
-		request.setRequestHeader('Content-Type', 'application/zip');
+		request.setRequestHeader('Content-Type', contentType);
 		request.responseType = 'json';
 		request.upload.onprogress = (event) => {
 			onProgress(event.loaded, event.lengthComputable ? event.total : file.size);
@@ -73,7 +81,7 @@ export function uploadZip(
 		request.onload = () => {
 			signal?.removeEventListener('abort', abort);
 			if (isSuccess(request.status) && request.response) {
-				resolve(request.response as UploadAnswer);
+				resolve(request.response as Answer);
 				return;
 			}
 			if (request.status === UNAUTHORIZED) redirectToSignIn();
@@ -84,5 +92,38 @@ export function uploadZip(
 		request.ontimeout = rejectAsLost;
 		signal?.addEventListener('abort', abort, { once: true });
 		request.send(file);
+	});
+}
+
+export function uploadZip(
+	file: File,
+	onProgress: (sentBytes: number, totalBytes: number) => void,
+	signal?: AbortSignal
+): Promise<UploadAnswer> {
+	return sendFile(`/api/uploads?filename=${encodeURIComponent(file.name)}`, file, {
+		contentType: 'application/zip',
+		onProgress,
+		signal
+	});
+}
+
+export type PatternFileOptions = {
+	/** Refuses every file that is not a photo. */
+	onlyPhotos: boolean;
+	onProgress: (sentBytes: number, totalBytes: number) => void;
+	signal?: AbortSignal;
+};
+
+/** Adds a file to a pattern; a picture becomes one of its photos. */
+export function addPatternFile(
+	patternId: number,
+	file: File,
+	{ onlyPhotos, onProgress, signal }: PatternFileOptions
+): Promise<PatternDetail> {
+	const query = new URLSearchParams({ filename: file.name, only_photos: String(onlyPhotos) });
+	return sendFile(`/api/patterns/${patternId}/files?${query}`, file, {
+		contentType: 'application/octet-stream',
+		onProgress,
+		signal
 	});
 }

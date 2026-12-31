@@ -47,6 +47,7 @@ Backend commands run in `backend/` (uv, Python 3.14), frontend commands in `fron
 - After a change to the stitch drawing (`previews/embroidery.py`), raise `STITCH_DRAWING_VERSION`: the next start redraws every older preview in the background (`ingest/redrawing.py`). `PAGE_DRAWING_VERSION` (`previews/pdf_page.py`) does the same for the first pages of PDFs.
 - An INF or BMP next to an EXP of the same name is its companion for BERNINA machines (`ingest/companions.py`): a file of kind `other` in the design of the EXP, downloaded, moved and deleted with it, and never a format of its own.
 - An instruction with the name of a design, or in a folder that holds only that design, belongs to it (`ingest/instructions.py`). A pattern with a single design lists its instructions as those of the pattern (`instructions_of_pattern`), so a split or merge needs no sorting.
+- Photos and files someone adds to a pattern (`ingest/pattern_files.py`) have no `zip_sha256`: no ZIP has a copy, so they are deleted for good, while a photo of a ZIP is only hidden (`images.is_hidden`). `files.original_path` keeps the name from the ZIP when a file is renamed. On a pattern whose ZIP was split, added photos and files stay out of the AI request as well.
 - After a change to the rules that sort files into designs, raise `FILE_SORTING_VERSION` (`ingest/sorting.py`) and add the new rule as a step of its own: the next start applies it to the files without a design of every older pattern, before it redraws previews (`ingest/background.py`).
 - PDF pages are drawn by PDFium in a process of its own with a time and memory limit (`previews/pdf_renderer.py`). Never load PDFium in the app: it is not thread-safe, and a broken file could take the app down.
 - AI suggestions are a separate `ai_suggest` job queued at the end of an ingest and for every new pattern of a split. After a split, `pattern_zips.is_partial` keeps the photos and instructions of the shared ZIP out of the request. `claim_next_job` runs uploads before these, but a request someone made with "Ask AI again" before both.
@@ -61,6 +62,7 @@ Backend commands run in `backend/` (uv, Python 3.14), frontend commands in `fron
 - Routes in `src/routes`, screens in `src/lib/features/<area>`, shared parts in `src/lib/components`, state in `src/lib/stores/*.svelte.ts`.
 - API calls go through `src/lib/api/` on the generated types.
 - The library at `/` lists and counts only saved patterns, `/to-review` only the others. Both use `LibraryView.svelte`; a search of the library links to its matches among the patterns to review.
+- Photos and files added to a pattern go one by one through `stores/pattern-additions.svelte.ts`, apart from the edits of the editor store. Leaving the editor waits for them.
 - Uploads are a queue (`stores/upload.svelte.ts`): the browser sends one ZIP at a time and polls only the job the server works on. A single ZIP keeps its own panels, several share the queue panels in `features/upload/`.
 - Colors, radii and spacing come only from `src/lib/styles/tokens.css`. `contrast.test.ts` checks the WCAG ratios of the token pairs.
 

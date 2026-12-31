@@ -4,7 +4,10 @@
 	import Spline from '@lucide/svelte/icons/spline';
 	import type { components } from '#lib/api/schema.js';
 	import { t } from '#lib/i18n/index.svelte.js';
+	import { PHOTO_MENU_WIDTH, type ActionMenuItem } from './action-menu.js';
+	import ActionMenu from './ActionMenu.svelte';
 	import { THUMB_MAX_PX } from './image-size.js';
+	import PhotoMoreButton from './PhotoMoreButton.svelte';
 
 	type Props = {
 		image: components['schemas']['ImageOut'];
@@ -12,32 +15,67 @@
 		label: string;
 		cover?: boolean;
 		onsetcover?: () => void;
+		/** The actions of a photo, which open as a menu. */
+		actions?: ActionMenuItem[];
+		/** Offers the actions somewhere else, such as a bottom sheet on the phone. */
+		onactions?: () => void;
+		/** An action of the photo is being stored. */
+		busy?: boolean;
+		/** Leaves out where a photo comes from, for the narrow strip of the phone. */
+		shortCaption?: boolean;
 	};
 
-	let { image, label, cover = false, onsetcover }: Props = $props();
+	let {
+		image,
+		label,
+		cover = false,
+		onsetcover,
+		actions,
+		onactions,
+		busy = false,
+		shortCaption = false
+	}: Props = $props();
 
 	const KindIcon = $derived(image.kind === 'photo' ? Image : Spline);
-	const kindLabel = $derived(
-		image.kind === 'photo' ? t('galleryThumb.photo') : t('galleryThumb.stitch')
-	);
+	const kindLabel = $derived.by(() => {
+		if (image.kind === 'stitch') return t('galleryThumb.stitch');
+		if (shortCaption) return t('galleryThumb.photoShort');
+		return image.file?.is_added ? t('addedByYou') : t('galleryThumb.photo');
+	});
+	const actionsLabel = $derived(t('editor.photo.actions', { photo: image.file?.name ?? label }));
 </script>
 
 <div class="gallery-thumb">
-	<span class="frame {image.kind}">
-		<img
-			src={image.thumb_url}
-			alt={label}
-			loading="lazy"
-			width={THUMB_MAX_PX}
-			height={THUMB_MAX_PX}
-		/>
-		{#if cover}
-			<span class="cover-marker">
-				<Check size={12} strokeWidth={3} aria-hidden="true" />
-				{t('galleryThumb.cover')}
+	<div class="picture">
+		<span class="frame {image.kind}">
+			<img
+				src={image.thumb_url}
+				alt={label}
+				loading="lazy"
+				width={THUMB_MAX_PX}
+				height={THUMB_MAX_PX}
+			/>
+			{#if cover}
+				<span class="cover-marker">
+					<Check size={12} strokeWidth={3} aria-hidden="true" />
+					{t('galleryThumb.cover')}
+				</span>
+			{/if}
+		</span>
+		{#if onactions}
+			<span class="more">
+				<PhotoMoreButton label={actionsLabel} {busy} aria-haspopup="dialog" onclick={onactions} />
+			</span>
+		{:else if actions}
+			<span class="more">
+				<ActionMenu items={actions} label={actionsLabel} width={PHOTO_MENU_WIDTH}>
+					{#snippet trigger({ props, open })}
+						<PhotoMoreButton {...props} label={actionsLabel} {open} {busy} />
+					{/snippet}
+				</ActionMenu>
 			</span>
 		{/if}
-	</span>
+	</div>
 	<span class="caption">
 		<KindIcon size={14} aria-hidden="true" />
 		{kindLabel}
@@ -61,6 +99,17 @@
 		align-items: flex-start;
 		gap: 6px;
 		min-width: 0;
+	}
+
+	.picture {
+		position: relative;
+		width: 100%;
+	}
+
+	.more {
+		position: absolute;
+		right: 0;
+		bottom: 0;
 	}
 
 	.frame {
@@ -103,11 +152,16 @@
 
 	.caption {
 		display: inline-flex;
-		align-items: center;
+		align-items: flex-start;
 		gap: 5px;
 		min-width: 0;
 		color: var(--text-muted);
 		font: 400 13px/1.3 var(--font-body);
+	}
+
+	.caption > :global(svg) {
+		flex-shrink: 0;
+		margin-top: 1.5px;
 	}
 
 	.set-cover {
@@ -116,6 +170,7 @@
 		background: transparent;
 		color: var(--accent-ink);
 		font: 600 13px/1.3 var(--font-body);
+		text-align: start;
 		cursor: pointer;
 	}
 

@@ -3,8 +3,10 @@
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import type { CategoryRef } from '#lib/api/editing.js';
 	import type { PatternDetail } from '#lib/api/patterns.js';
+	import { t } from '#lib/i18n/index.svelte.js';
 	import { isSignInPath } from '#lib/sign-in.js';
 	import { createEditor } from '#lib/stores/editor.svelte.js';
+	import { toasts } from '#lib/stores/toasts.svelte.js';
 	import type { EditorMode } from './editor-mode.js';
 	import PatternEditor from './PatternEditor.svelte';
 
@@ -39,6 +41,7 @@
 		const target = navigation.to?.url;
 		if (!target) return;
 		navigation.cancel();
+		if (editor.additions.running) toasts.show(t('fileUpload.uploading'));
 		const delta = navigation.type === 'popstate' ? navigation.delta : null;
 		void flushed.then((stored) => {
 			if (!stored) return;

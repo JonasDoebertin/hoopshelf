@@ -40,6 +40,7 @@
 	import FilesSection from './FilesSection.svelte';
 	import MoveFileDialog from './MoveFileDialog.svelte';
 	import MoveFileSheet from './MoveFileSheet.svelte';
+	import RenameFilePrompt from './RenameFilePrompt.svelte';
 	import SplitDialog from './SplitDialog.svelte';
 	import SplitQuestion from './SplitQuestion.svelte';
 
@@ -65,6 +66,7 @@
 		null
 	);
 	let sheetFile = $state<{ file: FileOut; design: DesignOut | null } | null>(null);
+	let fileToRename = $state<FileOut | null>(null);
 	let fileToDelete = $state<FileOut | null>(null);
 	let confirmingFileDelete = $state(false);
 	let deletingFile = $state(false);
@@ -82,7 +84,7 @@
 	const patternHref = $derived(resolve('/patterns/[id]', { id: String(pattern.id) }));
 	/** Duplicates matter while she decides about an upload, not once the pattern is saved. */
 	const hasDuplicates = $derived(!editing && pattern.duplicate_matches.length > 0);
-	const fileCount = $derived(t('editor.fileCount', { count: pattern.file_count }));
+	const fileCount = $derived(t('editor.fileCount', { count: pattern.zip_file_count }));
 	const zipLabel = $derived(
 		pattern.zips.length === 1
 			? pattern.zips[0].name
@@ -120,7 +122,9 @@
 		);
 		if (second) return t('editor.deleteFilePrompt.textWithTwoCompanions', { first, second });
 		if (first) return t('editor.deleteFilePrompt.textWithCompanion', { companion: first });
-		return t('editor.deleteFilePrompt.text');
+		return fileToDelete?.is_added
+			? t('editor.deleteFilePrompt.textAdded')
+			: t('editor.deleteFilePrompt.text');
 	});
 
 	const nameOf = (design: DesignOut) => editor.designName(design.id);
@@ -132,6 +136,7 @@
 			inDesign: design !== null,
 			onmovetodesign: () => startMoving(file, design),
 			onleavedesign: () => void moveFile(file, null),
+			onrename: () => (fileToRename = file),
 			ondelete: () => askToDeleteFile(file)
 		});
 	}
@@ -373,7 +378,7 @@
 			<DetailsSection {editor} {categories} showTitleOrigin={!editing} {aiEnabled} />
 		</div>
 		<div class="side">
-			<CoverSection {editor} />
+			<CoverSection {editor} phone={phone.current} />
 			{#if !editing}
 				<span class="later-note"><Banner tone="info">{t('editor.laterNote')}</Banner></span>
 			{/if}
@@ -405,6 +410,7 @@
 		>
 			<FilesSection
 				{editor}
+				phone={phone.current}
 				headingId={filesHeadingId}
 				otherHeadingId={otherFilesHeadingId}
 				fileActions={(file: FileOut) => actionsFor(file, null)}
@@ -513,6 +519,10 @@
 	zips={pattern.zips}
 	ondelete={discard}
 />
+
+{#if fileToRename}
+	<RenameFilePrompt {editor} file={fileToRename} onclose={() => (fileToRename = null)} />
+{/if}
 
 <ConfirmPrompt
 	bind:open={confirmingFileDelete}

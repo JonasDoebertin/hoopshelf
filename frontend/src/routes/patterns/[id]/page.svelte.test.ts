@@ -45,6 +45,8 @@ function letter(index: number): DesignOut {
 				companion_ids: [],
 				archive_name: null,
 				is_preferred: true,
+				is_added: false,
+				can_rename: false,
 				size_bytes: 4096,
 				download_url: `/api/files/${index + 100}/download`
 			}
@@ -65,6 +67,7 @@ const alphabet: PatternDetail = {
 	created_at: '2026-12-18T10:00:00Z',
 	design_count: LETTERS,
 	file_count: LETTERS,
+	zip_file_count: LETTERS,
 	formats: ['EXP'],
 	preferred_format: 'EXP',
 	has_preferred_format: true,
@@ -84,6 +87,7 @@ const alphabet: PatternDetail = {
 	asks_to_split: false,
 	title_suggestion: { value: 'School Alphabet', source: 'zip_name', detail: 'Schul_ABC.zip' },
 	images: [],
+	hidden_photos: [],
 	designs: Array.from({ length: LETTERS }, (_, index) => letter(index)),
 	instructions: [],
 	other_files: [],

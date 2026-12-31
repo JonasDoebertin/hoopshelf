@@ -24,6 +24,8 @@
 		monospace?: boolean;
 		/** Keeps the label for assistive technology only, where the context already names the field. */
 		labelHidden?: boolean;
+		/** Fixed text behind the value, such as the extension of a file name. */
+		suffix?: string;
 		element?: HTMLInputElement;
 		/** Offers a button that empties a search field. */
 		onclear?: () => void;
@@ -41,6 +43,7 @@
 		outlined = false,
 		monospace = false,
 		labelHidden = false,
+		suffix,
 		element = $bindable(),
 		onclear,
 		...rest
@@ -51,6 +54,11 @@
 
 	const isInvalid = $derived(invalid || Boolean(error));
 	const description = $derived(error || hint);
+	const describedByIds = $derived(
+		[suffix && `${id}-suffix`, description ? `${id}-description` : describedBy]
+			.filter(Boolean)
+			.join(' ') || undefined
+	);
 	const showsRevealButton = $derived(kind === 'password' && !locked);
 	const inputType = $derived.by(() => {
 		if (locked) return 'text';
@@ -81,8 +89,11 @@
 			class:monospace
 			readonly={locked}
 			aria-invalid={isInvalid ? 'true' : undefined}
-			aria-describedby={description ? `${id}-description` : describedBy}
+			aria-describedby={describedByIds}
 		/>
+		{#if suffix}
+			<span class="suffix" id="{id}-suffix">{suffix}</span>
+		{/if}
 		{#if showsRevealButton}
 			<button
 				type="button"
@@ -194,6 +205,11 @@
 	.box :global(.leading),
 	.box :global(.trailing) {
 		flex-shrink: 0;
+	}
+
+	.suffix {
+		flex-shrink: 0;
+		font: 400 16px/1.4 var(--font-body);
 	}
 
 	.reveal {

@@ -77,7 +77,7 @@ const scrollToCard = async (page: Page, title: string) => {
 
 async function deletePattern(page: Page, testInfo: TestInfo, patternTitle: string) {
 	if (isPhone(testInfo)) {
-		await page.getByRole('button', { name: 'More actions' }).click();
+		await page.getByRole('button', { name: 'More actions', exact: true }).click();
 		await page
 			.getByRole('dialog', { name: patternTitle })
 			.getByRole('button', { name: 'Delete', exact: true })
